@@ -6,6 +6,7 @@ MACOS_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 APP_BUNDLE="$MACOS_DIR/build/ZIME.app"
 DEST_DIR="$HOME/Library/Input Methods"
 DEST_APP="$DEST_DIR/ZIME.app"
+LEGACY_APP="$DEST_DIR/CyIME.app"
 
 if [ ! -d "$APP_BUNDLE" ]; then
   echo "[ZIME macOS] build/ZIME.app not found, building first..."
@@ -16,6 +17,13 @@ mkdir -p "$DEST_DIR"
 
 echo "[ZIME macOS] Stopping any running ZIME process..."
 pkill -x ZIME 2>/dev/null || true
+pkill -x CyIME 2>/dev/null || true
+
+if [ -d "$LEGACY_APP" ]; then
+  echo "[ZIME macOS] Removing legacy CyIME.app..."
+  /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -u "$LEGACY_APP" 2>/dev/null || true
+  rm -rf "$LEGACY_APP"
+fi
 
 echo "[ZIME macOS] Installing to $DEST_APP..."
 rm -rf "$DEST_APP"

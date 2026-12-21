@@ -2,7 +2,7 @@ import Cocoa
 import CoreGraphics
 import CoreText
 
-// Generates a crisp vector monochrome template PDF icon (stroked rounded-rect + solid "Cy" glyphs).
+// Generates a crisp vector monochrome template PDF icon (stroked rounded-rect + solid "Z" glyph).
 // Using stroked frame + solid glyphs (instead of even-odd cutout) guarantees crisp rendering across
 // macOS Menu Bar, System Settings, AND the inline CapsLock/Globe input switcher pill.
 let args = CommandLine.arguments
@@ -27,10 +27,10 @@ ctx.setLineWidth(1.5)
 ctx.addPath(borderPath)
 ctx.strokePath()
 
-// Draw solid "Cy" glyphs centered inside the stroked frame
-let ctFont = CTFontCreateWithName("HelveticaNeue-Bold" as CFString, 10.5, nil)
+// Draw solid "Z" glyph centered inside the stroked frame
+let ctFont = CTFontCreateWithName("HelveticaNeue-Bold" as CFString, 12.5, nil)
 let attrString = NSAttributedString(
-    string: "Cy",
+    string: "Z",
     attributes: [NSAttributedString.Key(kCTFontAttributeName as String): ctFont]
 )
 let line = CTLineCreateWithAttributedString(attrString)
