@@ -56,12 +56,12 @@ internal class WindowsSyncHarness(http: HttpHostApi) : AutoCloseable {
         override fun utcTime(format: String): String = error("unused")
         override fun epochSeconds() = 0L
     }
-    val runtime = LuaScriptRuntime("com.cyime.plugin.windows_clipboard", File("../plugins/cyime-windows-sync"),
+    val runtime = LuaScriptRuntime("com.zime.plugin.windows_clipboard", File("../plugins/zime-windows-sync"),
         "main.lua", store, hostApi = host, httpHostApi = http, cryptoHostApi = crypto)
     val adapter: LuaClipboardSyncPluginAdapter
     init {
         check(runtime.load())
-        val info = PluginInfo("com.cyime.plugin.windows_clipboard", "Windows", 0, 1, "0.1.0", "", "", type = "clipboard_sync")
+        val info = PluginInfo("com.zime.plugin.windows_clipboard", "Windows", 0, 1, "0.1.0", "", "", type = "clipboard_sync")
         adapter = LuaClipboardSyncPluginAdapter(runtime, PluginContext(Application(), info, configStore = store))
     }
     override fun close() = runtime.close()

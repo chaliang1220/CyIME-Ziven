@@ -348,7 +348,7 @@ private fun YamlEditor(file: File, onDeleted: () -> Unit, onBack: () -> Unit) {
     var editor by remember { mutableStateOf<CodeEditor?>(null) }
     var textLength by remember { mutableIntStateOf(0) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
-    // xime.yaml / xime.custom.yaml 是 CyIME 自己的键盘配置，Rime 不读：保存或删除后马上重读，
+    // xime.yaml / xime.custom.yaml 是 ZIME 自己的键盘配置，Rime 不读：保存或删除后马上重读，
     // 不用再去点「应用方案更改」（那一步会重新部署整个 Rime）。删除后页面就退出，不挂在页面协程上。
     val keyboardConfig = file.name == "xime.custom.yaml" || file.name == "xime.yaml"
     fun reloadKeyboardConfig() {

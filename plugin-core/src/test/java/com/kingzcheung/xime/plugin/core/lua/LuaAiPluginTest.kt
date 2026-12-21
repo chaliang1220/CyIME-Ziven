@@ -286,7 +286,7 @@ class LuaAiPluginTest {
         assertEquals(null, kotlinx.coroutines.runBlocking { adapter.onAction("testConnection") })
         assertEquals("https://api.example.com/v1/chat/completions", http.lastUrl)
 
-        // 接口报错、回包看不懂、连不上：都给出原因，不算成功（出错的话和翻译、AI 改写同一套，见 cyime_ai.lua）
+        // 接口报错、回包看不懂、连不上：都给出原因，不算成功（出错的话和翻译、AI 改写同一套，见 zime_ai.lua）
         http.response = HttpResponse(status = 401, body = "".toByteArray())
         assertEquals("密钥不对或没有权限（401）", kotlinx.coroutines.runBlocking { adapter.onAction("testConnection") })
         // 带上服务器原话，密钥遮掉

@@ -52,7 +52,7 @@ class NineFuzzyRailTest {
         rule.onNodeWithText("z 和 zh", useUnmergedTree = true).performScrollTo().performTouchInput { click() }
         rule.runOnIdle { org.junit.Assert.assertTrue(SpellingPatches.Fuzzy.Z in SpellingPatches.fuzzy(rule.activity)) }
         hint.performScrollTo().assertIsDisplayed()
-        System.getenv("CYIME_RENDER_OUT")?.let {
+        System.getenv("ZIME_RENDER_OUT")?.let {
             val root = rule.activity.window.decorView
             val bitmap = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
             rule.runOnIdle { root.draw(Canvas(bitmap)) }
@@ -99,7 +99,7 @@ class NineFuzzyRailTest {
             rule.onAllNodesWithText(reading, useUnmergedTree = true).assertCountEquals(1)
             rule.onNodeWithContentDescription("相近读音 $reading", useUnmergedTree = true).assertDoesNotExist()
         }
-        System.getenv("CYIME_RENDER_OUT")?.let {
+        System.getenv("ZIME_RENDER_OUT")?.let {
             File(it).mkdirs()
             val root = rule.activity.window.decorView
             val bitmap = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
@@ -148,7 +148,7 @@ class NineFuzzyRailTest {
             rule.runOnIdle { state.value = state.value.advanceT9Candidate(ui.inputProfile) }
             group.assertIsSelected()
         }
-        System.getenv("CYIME_RENDER_OUT")?.let {
+        System.getenv("ZIME_RENDER_OUT")?.let {
             val root = rule.activity.window.decorView
             val bitmap = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
             val bounds = rule.onNodeWithTag("keyboard").fetchSemanticsNode().boundsInWindow
@@ -186,7 +186,7 @@ class NineFuzzyRailTest {
         rule.onAllNodesWithText("≈", substring = true, useUnmergedTree = true).assertCountEquals(0)
         rule.onNodeWithText("si", useUnmergedTree = true).performTouchInput { click() }
         verify(controller).onChoiceSelected(selected)
-        System.getenv("CYIME_RENDER_OUT")?.let {
+        System.getenv("ZIME_RENDER_OUT")?.let {
             val root = rule.activity.window.decorView
             val bitmap = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
             val bounds = rule.onNodeWithTag("keyboard").fetchSemanticsNode().boundsInWindow

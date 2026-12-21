@@ -47,7 +47,7 @@ class T9SentenceReplacementTest {
     @get:Rule val rule = createAndroidComposeRule<androidx.activity.ComponentActivity>()
 
     private fun capture(name: String) {
-        val folder = System.getenv("CYIME_RENDER_OUT") ?: return
+        val folder = System.getenv("ZIME_RENDER_OUT") ?: return
         val rect = rule.onNodeWithTag("keyboard").fetchSemanticsNode().boundsInWindow
         rule.runOnIdle {
             val root = rule.activity.window.decorView

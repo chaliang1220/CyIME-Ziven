@@ -36,7 +36,7 @@ internal object SharedAiConnection {
     val KEYS: Set<String> = GROUPS.flatten().toSet()
 
     /**
-     * 插件设置页一打开就自己填上的默认值（cyime_ai.lua 的 DEFAULT_BASE_URL、DEFAULT_MODEL，以前三个插件各写一份也是这两个）。
+     * 插件设置页一打开就自己填上的默认值（zime_ai.lua 的 DEFAULT_BASE_URL、DEFAULT_MODEL，以前三个插件各写一份也是这两个）。
      * 只打开过设置页、没填密钥的那份只有这些，不算用户填的，合并时不留。
      */
     val DEFAULTS = mapOf("baseUrl" to "https://api.openai.com/v1", "model" to "gpt-4o-mini")

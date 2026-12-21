@@ -5,9 +5,9 @@ project(kime VERSION 1.0.0)
 set(CMAKE_CXX_STANDARD 17)
 
 # AGP invokes Ninja directly; bound its compiler and linker jobs too.
-set_property(GLOBAL PROPERTY JOB_POOLS cyime_compile=2 cyime_link=1)
-set(CMAKE_JOB_POOL_COMPILE cyime_compile)
-set(CMAKE_JOB_POOL_LINK cyime_link)
+set_property(GLOBAL PROPERTY JOB_POOLS zime_compile=2 zime_link=1)
+set(CMAKE_JOB_POOL_COMPILE zime_compile)
+set(CMAKE_JOB_POOL_LINK zime_link)
 
 # F-Droid 可复现构建：AGP 对 release 变体使用 RelWithDebInfo（-O2 -g -DNDEBUG），
 # 其中的 -g 会把绝对源码路径嵌入 .so 的调试信息，不同构建环境路径不同
@@ -238,8 +238,8 @@ target_compile_options(cylm PRIVATE -O2 -Wno-unused-result)
 target_link_options(cylm PRIVATE "-Wl,-z,max-page-size=16384")
 
 # CPU 测速（CpuBenchmark.kt）：一段固定计算，给性能档位用。Debug 也固定 -O2，和正式包量出同样的数。
-add_library(cyime_cpubench SHARED
+add_library(zime_cpubench SHARED
     cpu_bench.cc
 )
-target_compile_options(cyime_cpubench PRIVATE -O2)
-target_link_options(cyime_cpubench PRIVATE "-Wl,-z,max-page-size=16384")
+target_compile_options(zime_cpubench PRIVATE -O2)
+target_link_options(zime_cpubench PRIVATE "-Wl,-z,max-page-size=16384")

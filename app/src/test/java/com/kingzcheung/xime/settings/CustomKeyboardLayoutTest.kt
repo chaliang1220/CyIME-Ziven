@@ -48,7 +48,7 @@ class CustomKeyboardLayoutTest {
         val base = File("build/generated/chinese-assets/rime_ice/rime_ice.schema.yaml").readText()
         val node = Yaml.default.parseToYamlNode(layout.schema(base)) as YamlMap
         fun entry(map: YamlMap, key: String) = map.entries.entries.first { it.key.content == key }.value
-        val shortcuts = entry(node, "cyime_particle_shortcuts") as YamlMap
+        val shortcuts = entry(node, "zime_particle_shortcuts") as YamlMap
         val keys = (entry(shortcuts, "alphabet") as YamlScalar).content
         // On this layout w shares q: the tail-initial shortcut for 我呢 must be qon.
         assertEquals("qon", "won".map { keys[it - 'a'] }.joinToString(""))
@@ -87,7 +87,7 @@ class CustomKeyboardLayoutTest {
             .map { (it as YamlScalar).content }
         assertEquals(listOf("derive/[w]/q/", "derive/[o]/i/", "derive/[k]/j/"), append)
         // 只给部署编表用，不进方案列表。
-        assertTrue(CyimeInputDefaults.isDependency(prism))
+        assertTrue(ZimeInputDefaults.isDependency(prism))
         // 没有合并键的布局照旧用雾凇英文表。
         val plain = CustomKeyboardLayout.fresh()
         assertNull(plain.englishSchemaId)
@@ -97,7 +97,7 @@ class CustomKeyboardLayoutTest {
         val base = File("build/generated/chinese-assets/rime_ice/rime_ice.schema.yaml").readText()
         val layout = CustomKeyboardLayout.fresh().merge("w")
         val previous = layout.schema(base).lineSequence().filterNot {
-            it.startsWith("  cyime_exact_letters:") || it.startsWith("    - \"derive/^(.{") && it.contains("})w(.*)")
+            it.startsWith("  zime_exact_letters:") || it.startsWith("    - \"derive/^(.{") && it.contains("})w(.*)")
         }.joinToString("\n")
         val current = checkNotNull(CustomKeyboardLayouts.refreshedSchema(base, previous, layout))
         assertNotEquals(previous, current)
@@ -107,7 +107,7 @@ class CustomKeyboardLayoutTest {
         assertEquals("ww", layout.encode("we"))
 
         val speller = (Yaml.default.parseToYamlNode(current) as YamlMap).get<YamlMap>("speller")!!
-        val pair = speller.get<YamlScalar>("cyime_exact_letters")!!.content
+        val pair = speller.get<YamlScalar>("zime_exact_letters")!!.content
         assertEquals(2, pair.length)
         assertEquals('w', pair.first())
         val exact = pair.last()
@@ -323,8 +323,8 @@ class CustomKeyboardLayoutTest {
         val current = saved.schema(base)
         assertEquals(current, CustomKeyboardLayouts.refreshedSchema(base, old, saved))
         assertEquals(current, CustomKeyboardLayouts.refreshedSchema(base, current, saved))
-        // A rime_ice that is not CyIME's own (market or hand-written) never overwrites layout schemas.
-        assertNull(CustomKeyboardLayouts.refreshedSchema(base.replace("cyime_neighbor_correction: true", ""), old, null))
+        // A rime_ice that is not ZIME's own (market or hand-written) never overwrites layout schemas.
+        assertNull(CustomKeyboardLayouts.refreshedSchema(base.replace("zime_neighbor_correction: true", ""), old, null))
     }
     @Test fun mergedKeyLongPressListsEachLettersOwnChoices() {
         // 用户 11-17：长按自建合并键只出 w、e 两个字母，带声调的字母、大写出不来。

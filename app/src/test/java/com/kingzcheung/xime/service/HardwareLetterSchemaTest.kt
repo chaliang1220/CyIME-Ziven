@@ -17,7 +17,7 @@ class HardwareLetterSchemaTest {
         "double_pinyin_flypy_14jian" to profile(InputScheme.DOUBLE_PINYIN, InputLayout.MERGED14),
         "double_pinyin_flypy_t9" to profile(InputScheme.DOUBLE_PINYIN, InputLayout.T9),
         "wubi86" to profile(InputScheme.WUBI, InputLayout.QWERTY),
-        "cyime_zhuyin" to profile(InputScheme.ZHUYIN, InputLayout.ZHUYIN),
+        "zime_zhuyin" to profile(InputScheme.ZHUYIN, InputLayout.ZHUYIN),
         "stroke" to profile(InputScheme.STROKE, InputLayout.STROKE),
         "japanese_kana" to InputProfile(InputLanguage.JAPANESE, InputScheme.KANA, InputLayout.KANA, EngineProfile.Rime("japanese_kana")),
         "japanese" to InputProfile(InputLanguage.JAPANESE, InputScheme.ROMAJI, InputLayout.QWERTY, EngineProfile.Rime("japanese")),
@@ -42,7 +42,7 @@ class HardwareLetterSchemaTest {
     }
 
     @Test fun `schemes already typed letter by letter stay as they are`() {
-        for (id in listOf("rime_ice", "luna_pinyin", "double_pinyin_flypy", "wubi86", "cyime_zhuyin", "japanese"))
+        for (id in listOf("rime_ice", "luna_pinyin", "double_pinyin_flypy", "wubi86", "zime_zhuyin", "japanese"))
             assertNull(id, choose(id))
     }
 

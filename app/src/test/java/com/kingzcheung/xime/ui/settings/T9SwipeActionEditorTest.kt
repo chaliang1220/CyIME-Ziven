@@ -91,7 +91,7 @@ class T9SwipeActionEditorTest {
     }
 
     private fun save(name: String, dialog: Boolean = false) {
-        val out = System.getenv("CYIME_RENDER_OUT") ?: return
+        val out = System.getenv("ZIME_RENDER_OUT") ?: return
         rule.waitForIdle()
         rule.runOnIdle {
             val view = if (dialog) android.view.inspector.WindowInspector.getGlobalWindowViews().last()

@@ -25,7 +25,7 @@ import java.io.File
 
 /**
  * 符号面板「常用」页补了 ℃ 等两排、新加「@」邮箱后缀页（用户 11-25）。
- * 点邮箱后缀原样上屏；设了 CYIME_RENDER_OUT 时另外出两页的图看排版。
+ * 点邮箱后缀原样上屏；设了 ZIME_RENDER_OUT 时另外出两页的图看排版。
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], application = Application::class, qualifiers = "w400dp-h800dp-xxhdpi")
@@ -44,7 +44,7 @@ class SymbolCommonEmailRenderTest {
                     keyBgColor = Color.White, modifier = Modifier.size(400.dp, 280.dp))
             }
         }
-        val out = System.getenv("CYIME_RENDER_OUT")?.takeIf { it.isNotEmpty() }?.let { File(it).apply { mkdirs() } }
+        val out = System.getenv("ZIME_RENDER_OUT")?.takeIf { it.isNotEmpty() }?.let { File(it).apply { mkdirs() } }
         fun shot(name: String) {
             out ?: return
             val root = rule.activity.window.decorView

@@ -13,7 +13,7 @@ data class CpuMeasurement(val singleNs: Long, val dualNs: Long, val version: Int
 object CpuBenchmark {
     /** cpu_bench.cc 的计算量或算法一改就加一。 */
     const val VERSION = 1
-    private const val LIBRARY = "cyime_cpubench"
+    private const val LIBRARY = "zime_cpubench"
     private const val WARMUP = 2
     private const val REPS = 5
     private const val MIN_REPS = 3
@@ -103,7 +103,7 @@ object CpuBenchmark {
 
     /**
      * 给电脑上的校准脚本（tools/ime_lab/cpu_bench_calibrate.py）用：
-     * `CLASSPATH=<base.apk> taskset <核> app_process /system/bin com.kingzcheung.xime.runtime.adaptation.CpuBenchmark <libcyime_cpubench.so 路径>`。
+     * `CLASSPATH=<base.apk> taskset <核> app_process /system/bin com.kingzcheung.xime.runtime.adaptation.CpuBenchmark <libzime_cpubench.so 路径>`。
      * 和应用里跑的是同一个原生库、同一段计算；打印一行 JSON。
      */
     @JvmStatic

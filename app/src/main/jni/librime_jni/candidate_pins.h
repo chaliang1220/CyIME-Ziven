@@ -2,8 +2,8 @@
 // 固定候选 (pinned candidates): words the user pinned for a code. A pin either goes to the front (first pinned
 // first) or stays at a fixed place in the list (固定在第 N 位); words that are not pinned keep their learned
 // order in the places left.
-// Shared by CyIME Android (app/src/main/jni/librime_jni) and CyIME Windows (third_party/cyime-engine/policy);
-// keep both copies identical. Storage: <Rime user dir>/cyime_pins.txt, one pin per line,
+// Shared by ZIME Android (app/src/main/jni/librime_jni) and CyIME Windows (third_party/zime-engine/policy);
+// keep both copies identical. Storage: <Rime user dir>/zime_pins.txt, one pin per line,
 // "code<TAB>text<TAB>pinned at (Unix seconds)[<TAB>place[<TAB>schema]]"; no place (or 0) = front. schema is the
 // schema the word was pinned in (1.16; shown by the settings page, the pin works for the code in any schema as
 // before); a pin with a schema always writes its place, 0 for front. Lines starting with # are comments. A reader
@@ -14,13 +14,13 @@
 
 namespace rime { class Context; }
 
-namespace cyime::pins {
+namespace zime::pins {
 // Highest place a pin can be fixed at: three pages of nine.
 constexpr int kMaxPlace = 27;
 
 struct Entry { std::string code; std::string text; int place = 0; std::string schema; };  // place 0 = front
 
-// Loads the pins and registers the "cyime_pins" filter. librime's engine appends that filter after every
+// Loads the pins and registers the "zime_pins" filter. librime's engine appends that filter after every
 // schema's own filters (engine.cc, InitializeComponents), so no schema lists it. The same filter also keeps every
 // menu to one emoji, third at the earliest (emoji_limit.h). Call once after Rime is initialized, before sessions are
 // created.
@@ -59,4 +59,4 @@ struct Placed { std::string text; int place = 0; };
 // keeps it and the other goes right after). Later copies of a pinned text are dropped.
 std::vector<size_t> Arrange(const std::vector<std::string>& texts, const std::vector<Placed>& pins);
 }  // namespace detail
-}  // namespace cyime::pins
+}  // namespace zime::pins

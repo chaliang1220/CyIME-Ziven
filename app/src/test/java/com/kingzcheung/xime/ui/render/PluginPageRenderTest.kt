@@ -54,7 +54,7 @@ class PluginPageRenderTest {
         for (plugin in XimeIndexSource.bundledPlugins(app).plugins) PluginManager.installerManager.uninstallPlugin(plugin.id)
     }
 
-    private fun shot(name: String) = System.getenv("CYIME_RENDER_OUT")?.let { dir ->
+    private fun shot(name: String) = System.getenv("ZIME_RENDER_OUT")?.let { dir ->
         val view = rule.activity.window.decorView
         val image = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
         rule.runOnIdle { view.draw(Canvas(image)) }

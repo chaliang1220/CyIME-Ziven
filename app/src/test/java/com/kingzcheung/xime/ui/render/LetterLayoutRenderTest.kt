@@ -58,7 +58,7 @@ import java.io.File
 
 /**
  * Cyletix10 / Colemak / Typewise typed in Chinese, English and Japanese romaji: 4 themes × glass, phone and tablet,
- * plus the layout picker for English and Japanese. Only renders when CYIME_RENDER_OUT is set.
+ * plus the layout picker for English and Japanese. Only renders when ZIME_RENDER_OUT is set.
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], application = android.app.Application::class, qualifiers = "w1000dp-h900dp-xhdpi")
@@ -115,7 +115,7 @@ class LetterLayoutRenderTest {
     }
 
     private fun shot(name: String) {
-        val out = System.getenv("CYIME_RENDER_OUT")?.takeIf { it.isNotBlank() } ?: return
+        val out = System.getenv("ZIME_RENDER_OUT")?.takeIf { it.isNotBlank() } ?: return
         File(out).mkdirs()
         val body = rule.onNodeWithTag("layout-body", true).fetchSemanticsNode().boundsInRoot
         val root = rule.activity.window.decorView
@@ -127,7 +127,7 @@ class LetterLayoutRenderTest {
     }
 
     @Test fun renderLetterLayouts() {
-        val out = System.getenv("CYIME_RENDER_OUT")
+        val out = System.getenv("ZIME_RENDER_OUT")
         assumeTrue(!out.isNullOrEmpty())
         val app = ApplicationProvider.getApplicationContext<Application>()
         KeysConfigHelper.loadConfig(app); KeyboardThemes.reload(app)
@@ -182,7 +182,7 @@ class LetterLayoutRenderTest {
             rule.runOnIdle { vm.resetKeyboard(a, s); schema = s; ascii = a; theme = t; glass = g; tablet = tab; panel = picker; revision++ }
             rule.waitForIdle()
         }
-        val only = System.getenv("CYIME_RENDER_LAYOUTS")?.split(',')?.map { "pinyin_$it" }
+        val only = System.getenv("ZIME_RENDER_LAYOUTS")?.split(',')?.map { "pinyin_$it" }
         for (layout in listOf(Cyletix10Layout.ID, ColemakLayout.ID, TypewiseLayout.ID).filter { only == null || it in only })
             for (language in listOf("zh", "en", "ja"))
             for (t in listOf("transparent_glass", "pure_black", "lavender_purple", "soft_blue"))

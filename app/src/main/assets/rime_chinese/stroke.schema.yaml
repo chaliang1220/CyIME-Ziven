@@ -2,16 +2,16 @@
 # encoding: utf-8
 #
 # 源自 rime/rime-stroke（LGPL-3.0）1e8fff9b9494ddec23b0cbc526bcfd8171a6fd48 的 stroke.schema.yaml。
-# CyIME 适配：名称用简体；去掉依赖 luna_pinyin 的拼音反查（CyIME 不带 luna_pinyin，笔画键盘也打不出 `）；
-# 候选页数沿用全局设置；* 作通配符代替一笔（lua/cyime_stroke_wildcard.lua）；
-# 没打完的常用字按字频排在生僻字前面（lua/cyime_stroke_rank.lua）；
-# 用分词键隔开、每个字只打头几笔时按词表出词（lua/cyime_stroke_phrase.lua，词表 stroke_phrase 构建时生成）。
+# ZIME 适配：名称用简体；去掉依赖 luna_pinyin 的拼音反查（ZIME 不带 luna_pinyin，笔画键盘也打不出 `）；
+# 候选页数沿用全局设置；* 作通配符代替一笔（lua/zime_stroke_wildcard.lua）；
+# 没打完的常用字按字频排在生僻字前面（lua/zime_stroke_rank.lua）；
+# 用分词键隔开、每个字只打头几笔时按词表出词（lua/zime_stroke_phrase.lua，词表 stroke_phrase 构建时生成）。
 # 码表 stroke.dict.yaml 由 app/build-logic/tasks-stroke.gradle.kts 构建时下载并按常用字频重排。
 
 schema:
   schema_id: stroke
   name: "笔画"
-  version: "0.6-cyime5"
+  version: "0.6-zime5"
   dependencies:
     - stroke_phrase
   author:
@@ -51,18 +51,18 @@ engine:
   translators:
     - punct_translator
     - table_translator
-    - lua_translator@*cyime_stroke_wildcard
-    - lua_translator@*cyime_stroke_phrase
+    - lua_translator@*zime_stroke_wildcard
+    - lua_translator@*zime_stroke_phrase
   filters:
-    # 日文汉字、韩文汉字、粤语字（设置 › 中文输入，默认关）：开关关着时这些字不出（11-20 他：仓颉、注音都要一样），见 lua/cyime_char_lists.lua。
-    - lua_filter@*cyime_char_lists
-    - lua_filter@*cyime_stroke_rank
+    # 日文汉字、韩文汉字、粤语字（设置 › 中文输入，默认关）：开关关着时这些字不出（11-20 他：仓颉、注音都要一样），见 lua/zime_char_lists.lua。
+    - lua_filter@*zime_char_lists
+    - lua_filter@*zime_stroke_rank
     # 设置 › 中文输入 › 中文输出 的几项（时间日期、表情、符号名、化学式、繁体输出）笔画也要生效（12-13 他：设置写什么就做到什么；
     # GitHub 1002 笔画开了繁体输出打字时还是简体）。表按简体词查，所以放在转繁体之前；同注音、九键。
-    - cyime_datetime
+    - zime_datetime
     - simplifier@emoji
-    - simplifier@cyime_symbols
-    - simplifier@cyime_chemistry
+    - simplifier@zime_symbols
+    - simplifier@zime_chemistry
     - simplifier@traditionalize
     # 码表里简繁都有：转成繁体后「门」「門」是同一个字，去掉重复的。
     - uniquifier
@@ -127,17 +127,17 @@ emoji:
   opencc_config: emoji.json
   inherit_comment: false
 
-cyime_symbols:
-  option_name: cyime_symbol_names
-  opencc_config: cyime_symbols.json
+zime_symbols:
+  option_name: zime_symbol_names
+  opencc_config: zime_symbols.json
   inherit_comment: false
 
-cyime_chemistry:
-  option_name: cyime_chemical_formulas
-  opencc_config: cyime_chemistry.json
+zime_chemistry:
+  option_name: zime_chemical_formulas
+  opencc_config: zime_chemistry.json
   inherit_comment: false
 
 traditionalize:
   option_name: traditionalization
-  opencc_config: cyime_s2tw.json
+  opencc_config: zime_s2tw.json
   tips: none

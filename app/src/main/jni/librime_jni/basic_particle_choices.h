@@ -7,7 +7,7 @@
 #include <map>
 #include <set>
 
-namespace cyime {
+namespace zime {
 
 // First-page alternatives for a small explicit set of abbreviated everyday words.
 // The schema supplies its actual key alphabet; imported schemas are opt-in.
@@ -31,4 +31,4 @@ class BasicParticleChoices {
   std::string language_;
   bool loaded_ = false;
 };
-}  // namespace cyime
+}  // namespace zime

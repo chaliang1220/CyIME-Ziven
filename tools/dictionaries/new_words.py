@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""新词（游戏名、网络流行语、新产品名）补进主词库：从候选表算出 app/data/cyime_new_words.tsv。
+"""新词（游戏名、网络流行语、新产品名）补进主词库：从候选表算出 app/data/zime_new_words.tsv。
 
 用法（仓库根目录，Python 用 uv）：
   uv run --with pypinyin python tools/dictionaries/new_words.py 候选表... [--block 不要的词.txt]
-输出 app/data/cyime_new_words.tsv（整份重写），逐条说明打印出来（或 --report 写到文件，不要放进仓库）。
+输出 app/data/zime_new_words.tsv（整份重写），逐条说明打印出来（或 --report 写到文件，不要放进仓库）。
 构建时（tasks-chinese.gradle.kts）和 scripts/dict/publish_word_updates.py（在线下发）都会读这份表。
 
 游戏榜自动取候选（App Store 中国区游戏免费榜、畅销榜各前 200，取名字开头的汉字，去掉「-」「：」后面的广告语）：
@@ -13,7 +13,7 @@
 比如 原神 压过 元神）。tools/dict_contribute/aggregate.py 的输出（词、拼音、人数、次数、new）也能直接当候选表。
 
 去噪：
-- 只收 2～8 个汉字；`--block` 里的词、cyime_removed_names.txt 里的人名去掉。
+- 只收 2～8 个汉字；`--block` 里的词、zime_removed_names.txt 里的人名去掉。
 - 词库里已经排在同音第一、或权重已经够的，不再写。
 - 拼音：词库里有这个词就用词库的读音；没有用 pypinyin，有多音字的在报告里标「多音」，要人看一眼，读错的在候选表里写拼音。
 
@@ -31,7 +31,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT / "app/data"
-OUT = DATA / "cyime_new_words.tsv"
+OUT = DATA / "zime_new_words.tsv"
 HAN = re.compile(r"[一-鿿]{2,8}")
 CODE = re.compile(r"[a-z]{1,8}( [a-z]{1,8})*")
 BASE = 3000
@@ -48,7 +48,7 @@ def pinyin(word: str) -> tuple[str, bool]:
 def load_dict() -> tuple[dict[str, tuple[str, int]], dict[str, list[tuple[int, str]]], set[str]]:
     """词 → (词库读音, 权重)；全拼 → [(权重, 词)]。tencent 没有读音列，用 pypinyin 算（约 20 秒）。"""
     from pypinyin import Style, lazy_pinyin
-    removed = {l.strip() for l in gzip.open(DATA / "cyime_removed_words.txt.gz", "rt", encoding="utf-8")}
+    removed = {l.strip() for l in gzip.open(DATA / "zime_removed_words.txt.gz", "rt", encoding="utf-8")}
     words: dict[str, tuple[str, int]] = {}
     by_code: dict[str, list[tuple[int, str]]] = {}
 
@@ -98,7 +98,7 @@ def fetch_app_store(out: Path) -> None:
     import urllib.request
     names: list[str] = []
     for chart in ("topfreeapplications", "topgrossingapplications"):
-        request = urllib.request.Request(APP_STORE.format(chart=chart), headers={"User-Agent": "cyime-new-words"})
+        request = urllib.request.Request(APP_STORE.format(chart=chart), headers={"User-Agent": "zime-new-words"})
         feed = json.loads(urllib.request.urlopen(request, timeout=60).read().decode("utf-8"))["feed"]
         for entry in feed.get("entry", []):
             match = LEADING_HAN.match(entry["im:name"]["label"].strip())
@@ -124,7 +124,7 @@ def main() -> None:
         ap.error("要给候选表")
     block = {l.strip() for p in args.block for l in p.read_text(encoding="utf-8-sig").splitlines()
              if l.strip() and not l.startswith("#")}
-    names = DATA / "cyime_removed_names.txt"
+    names = DATA / "zime_removed_names.txt"
     if names.exists():
         block |= {l.strip().split("\t")[0] for l in names.read_text(encoding="utf-8").splitlines()
                   if l.strip() and not l.startswith("#")}
@@ -150,7 +150,7 @@ def main() -> None:
         rows.append(f"{word}\t{code}\t{max(floor, 1)}")
         report.append(f"写 {max(floor, 1)}\t" + line)
     header = ("# 新词：游戏名、网络流行语、新产品名。由 tools/dictionaries/new_words.py 从候选表生成，请勿手改。\n"
-              "# 构建时和 cyime_domain_terms.tsv 一样只往上提权重；publish_word_updates.py 在线下发。词<TAB>拼音<TAB>权重\n")
+              "# 构建时和 zime_domain_terms.tsv 一样只往上提权重；publish_word_updates.py 在线下发。词<TAB>拼音<TAB>权重\n")
     args.out.write_text(header + "\n".join(rows) + "\n", encoding="utf-8", newline="\n")
     if args.report:
         args.report.write_text("\n".join(report) + "\n", encoding="utf-8", newline="\n")

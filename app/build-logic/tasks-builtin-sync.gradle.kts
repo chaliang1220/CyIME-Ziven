@@ -1,6 +1,6 @@
 // Both editions ship the same reviewed Windows transport, generated from its source.
 val prepareBuiltinClipboardSync by tasks.registering(Zip::class) {
-    from(rootProject.file("plugins/cyime-windows-sync")) {
+    from(rootProject.file("plugins/zime-windows-sync")) {
         include("manifest.yaml", "main.lua")
     }
     archiveFileName.set("windows-clipboard.xipk")

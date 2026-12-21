@@ -11,15 +11,15 @@
         <string>zh-Hant</string>
     </array>
     <key>CFBundleDisplayName</key>
-    <string>CyIME</string>
+    <string>ZIME</string>
     <key>CFBundleExecutable</key>
-    <string>CyIME</string>
+    <string>ZIME</string>
     <key>CFBundleIdentifier</key>
-    <string>com.cyletix.inputmethod.CyIME</string>
+    <string>com.ziven.inputmethod.ZIME</string>
     <key>CFBundleInfoDictionaryVersion</key>
     <string>6.0</string>
     <key>CFBundleName</key>
-    <string>CyIME</string>
+    <string>ZIME</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
@@ -33,33 +33,33 @@
     <key>LSMinimumSystemVersion</key>
     <string>13.0</string>
     <key>NSMicrophoneUsageDescription</key>
-    <string>CyIME 需要使用麦克风进行本地离线语音输入识别。</string>
+    <string>ZIME 需要使用麦克风进行本地离线语音输入识别。</string>
     <key>NSSpeechRecognitionUsageDescription</key>
-    <string>CyIME 需要使用本地语音识别将你的语音实时转换为文字。</string>
+    <string>ZIME 需要使用本地语音识别将你的语音实时转换为文字。</string>
     <key>NSPrincipalClass</key>
     <string>NSApplication</string>
     <key>InputMethodConnectionName</key>
-    <string>CyIME_1_Connection</string>
+    <string>ZIME_1_Connection</string>
     <key>InputMethodServerControllerClass</key>
-    <string>CyIMEInputController</string>
+    <string>ZIMEInputController</string>
     <key>InputMethodServerDelegateClass</key>
-    <string>CyIMEInputController</string>
+    <string>ZIMEInputController</string>
     <key>TICapsLockLanguageSwitchCapable</key>
     <true/>
     <key>TISInputSourceID</key>
-    <string>com.cyletix.inputmethod.CyIME</string>
+    <string>com.ziven.inputmethod.ZIME</string>
     <key>TISIntendedLanguage</key>
     <string>zh-Hans</string>
     <key>tsInputMethodIconFileKey</key>
-    <string>cyime_menu.pdf</string>
+    <string>zime_menu.pdf</string>
     <key>ComponentInputModeDict</key>
     <dict>
         <key>tsInputModeListKey</key>
         <dict>
-            <key>com.cyletix.inputmethod.CyIME.zh</key>
+            <key>com.ziven.inputmethod.ZIME.zh</key>
             <dict>
                 <key>TISInputSourceID</key>
-                <string>com.cyletix.inputmethod.CyIME.zh</string>
+                <string>com.ziven.inputmethod.ZIME.zh</string>
                 <key>TISIntendedLanguage</key>
                 <string>zh-Hans</string>
                 <key>tsInputModeCharacterRepertoireKey</key>
@@ -72,11 +72,11 @@
                 <key>tsInputModeIsVisibleKey</key>
                 <true/>
                 <key>tsInputModeMenuIconFileKey</key>
-                <string>cyime_menu.pdf</string>
+                <string>zime_menu.pdf</string>
                 <key>tsInputModeAlternateMenuIconFileKey</key>
-                <string>cyime_menu.pdf</string>
+                <string>zime_menu.pdf</string>
                 <key>tsInputModePaletteIconFileKey</key>
-                <string>cyime_menu.pdf</string>
+                <string>zime_menu.pdf</string>
                 <key>tsInputModePrimaryInScriptKey</key>
                 <true/>
                 <key>tsInputModeScriptKey</key>
@@ -85,7 +85,7 @@
         </dict>
         <key>tsVisibleInputModeOrderedArrayKey</key>
         <array>
-            <string>com.cyletix.inputmethod.CyIME.zh</string>
+            <string>com.ziven.inputmethod.ZIME.zh</string>
         </array>
     </dict>
 </dict>

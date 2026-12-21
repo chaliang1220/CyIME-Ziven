@@ -6,7 +6,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
-/** 仓颉五代：键盘的字根键帽、送给 Rime 的字母码和 cyime_cangjie 方案显示的字根三者对得上；构建出的码表按字频排。 */
+/** 仓颉五代：键盘的字根键帽、送给 Rime 的字母码和 zime_cangjie 方案显示的字根三者对得上；构建出的码表按字频排。 */
 class CangjieSchemeTest {
     private fun repoFile(rel: String): File {
         var dir: File? = File(System.getProperty("user.dir")).absoluteFile
@@ -18,7 +18,7 @@ class CangjieSchemeTest {
         error("missing $rel")
     }
 
-    private val schema by lazy { repoFile("src/main/assets/rime_chinese/cyime_cangjie.schema.yaml").readText() }
+    private val schema by lazy { repoFile("src/main/assets/rime_chinese/zime_cangjie.schema.yaml").readText() }
     private val ximeYaml by lazy { repoFile("src/main/assets/xime.yaml").readText() }
 
     /** 方案 preedit_format 的 xlit：字母码 → 屏上显示的字根。 */
@@ -29,7 +29,7 @@ class CangjieSchemeTest {
     }
 
     @Test fun `every key cap shows the radical the schema shows for its code`() {
-        assertEquals("qwerty_cangjie", KeysConfigHelper.parseSchemaBindingsYamlText(ximeYaml)["cyime_cangjie"])
+        assertEquals("qwerty_cangjie", KeysConfigHelper.parseSchemaBindingsYamlText(ximeYaml)["zime_cangjie"])
         val rows = KeysConfigHelper.parseKeyboardLayoutYamlText(ximeYaml, "qwerty_cangjie") ?: error("xime.yaml 缺少 qwerty_cangjie rows")
         assertEquals(listOf(10, 9, 7), rows.map { it.size })
         val keys = KeysConfigHelper.parseKeyboardYamlSection(ximeYaml, "qwerty_cangjie") ?: error("xime.yaml 缺少 qwerty_cangjie keys")
@@ -46,8 +46,8 @@ class CangjieSchemeTest {
         for ((code, radical) in shown) assertEquals(radical, comment.component2()[comment.component1().indexOf(code)])
     }
 
-    @Test fun `cyime_cangjie is the Chinese cangjie scheme on 26 keys`() {
-        val profile = InputProfiles.describe("cyime_cangjie")
+    @Test fun `zime_cangjie is the Chinese cangjie scheme on 26 keys`() {
+        val profile = InputProfiles.describe("zime_cangjie")
         assertEquals(InputLanguage.CHINESE, profile.language)
         assertEquals(InputScheme.CANGJIE, profile.scheme)
         assertEquals(LayoutKind.ALPHABETIC, profile.layout.kind)
@@ -58,12 +58,12 @@ class CangjieSchemeTest {
     }
 
     @Test fun `schema converts with a bundled config and needs no missing dictionary`() {
-        assertTrue(schema.contains("schema_id: cyime_cangjie"))
-        assertTrue(schema.contains("dictionary: cyime_cangjie"))
-        // CyIME 不带 luna_pinyin / essay；方案不能依赖装不上的词典。
+        assertTrue(schema.contains("schema_id: zime_cangjie"))
+        assertTrue(schema.contains("dictionary: zime_cangjie"))
+        // ZIME 不带 luna_pinyin / essay；方案不能依赖装不上的词典。
         assertTrue(schema.lines().filterNot { it.trimStart().startsWith("#") }.none { "luna_pinyin" in it || "reverse_lookup" in it })
-        assertTrue(schema.contains("  option_name: simplification\n  opencc_config: cyime_t2s.json\n"))
-        val config = repoFile("src/main/assets/rime_chinese/opencc/cyime_t2s.json").readText()
+        assertTrue(schema.contains("  option_name: simplification\n  opencc_config: zime_t2s.json\n"))
+        val config = repoFile("src/main/assets/rime_chinese/opencc/zime_t2s.json").readText()
         val tables = Regex(""""file":\s*"([^"]+)"""").findAll(config).map { it.groupValues[1] }.toList()
         for (table in tables) assertTrue("$table 没有随包", repoFile("src/main/assets/rime_chinese/opencc/$table").isFile)
         // 只看实际引用的表；配置名里写着「no TSCharactersExt」不算
@@ -71,7 +71,7 @@ class CangjieSchemeTest {
     }
 
     @Test fun `generated table weights characters by use and encodes words itself`() {
-        val dict = repoFile("build/generated/cangjie-assets/rime_chinese/cyime_cangjie.dict.yaml").readLines()
+        val dict = repoFile("build/generated/cangjie-assets/rime_chinese/zime_cangjie.dict.yaml").readLines()
         assertTrue(dict.contains("use_preset_vocabulary: false"))
         val rows = dict.dropWhile { it.trim() != "..." }.drop(1).filter { it.isNotBlank() && !it.startsWith("#") }.map { it.split('\t') }
         fun weight(text: String, code: String) = rows.first { it[0] == text && it[1] == code }[2].toLong()
@@ -90,16 +90,16 @@ class CangjieSchemeTest {
     }
 
     @Test fun `quick shares the cangjie keyboard and cuts codes to first and last letter`() {
-        assertEquals("qwerty_cangjie", KeysConfigHelper.parseSchemaBindingsYamlText(ximeYaml)["cyime_quick"])
-        val profile = InputProfiles.describe("cyime_quick")
+        assertEquals("qwerty_cangjie", KeysConfigHelper.parseSchemaBindingsYamlText(ximeYaml)["zime_quick"])
+        val profile = InputProfiles.describe("zime_quick")
         assertEquals(InputLanguage.CHINESE, profile.language)
         assertEquals(InputScheme.CANGJIE, profile.scheme)
-        val quick = repoFile("src/main/assets/rime_chinese/cyime_quick.schema.yaml").readText()
-        assertTrue(quick.contains("dictionary: cyime_quick"))
+        val quick = repoFile("src/main/assets/rime_chinese/zime_quick.schema.yaml").readText()
+        assertTrue(quick.contains("dictionary: zime_quick"))
         // 键帽、编码栏字根与仓颉同一套
         for (format in listOf("preedit_format:", "comment_format:"))
             assertEquals(schema.substringAfter(format).lines()[1], quick.substringAfter(format).lines()[1])
-        val dict = repoFile("build/generated/cangjie-assets/rime_chinese/cyime_quick.dict.yaml").readLines()
+        val dict = repoFile("build/generated/cangjie-assets/rime_chinese/zime_quick.dict.yaml").readLines()
         val rows = dict.dropWhile { it.trim() != "..." }.drop(1).filter { it.isNotBlank() && !it.startsWith("#") }.map { it.split('\t') }
         assertTrue(rows.size > 25000)
         assertTrue(rows.all { it[1].length in 1..2 && it[1][0] !in "xz" })
@@ -111,13 +111,13 @@ class CangjieSchemeTest {
 
     /** 单字提前放在去重后面会先取走一批候选，傳、传都转成「传」时去不掉，同一码出两个「传」。 */
     @Test fun `single characters are lifted before duplicates are removed`() {
-        for (file in listOf("cyime_cangjie", "cyime_quick")) {
+        for (file in listOf("zime_cangjie", "zime_quick")) {
             val filters = repoFile("src/main/assets/rime_chinese/$file.schema.yaml").readText()
                 .substringAfter("  filters:\n").substringBefore("\n\n").lines().filter { it.trim().startsWith("- ") }.map { it.trim().removePrefix("- ") }
             // 日文汉字、韩文汉字、粤语字的开关（11-20）在最前面，关着时那些字不出。
             // 12-13 起中文输出的时间日期、表情、符号名、化学式也接到仓颉（放在单字提前之后、去重之前）。
-            assertEquals(file, listOf("lua_filter@*cyime_char_lists", "simplifier", "single_char_filter",
-                "cyime_datetime", "simplifier@emoji", "simplifier@cyime_symbols", "simplifier@cyime_chemistry", "uniquifier"), filters)
+            assertEquals(file, listOf("lua_filter@*zime_char_lists", "simplifier", "single_char_filter",
+                "zime_datetime", "simplifier@emoji", "simplifier@zime_symbols", "simplifier@zime_chemistry", "uniquifier"), filters)
         }
     }
 }

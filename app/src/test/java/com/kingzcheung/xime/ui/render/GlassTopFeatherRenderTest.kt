@@ -47,7 +47,7 @@ import kotlin.math.roundToInt
  * 玻璃「柔化顶部边缘」的底色那层（B站用户 10-31：磨玻璃在别的应用上割裂感很重）：
  * 开着时卡片上沿 16dp 里玻璃底色从几乎没有渐变到满，一路不回头；这段以下和关着时一模一样；
  * 关着时上沿第一行就是满的（原样）。Robolectric 没有系统模糊，这里只看底色；模糊细条的切法见 GlassTopFeatherTest。
- * 设了 CYIME_RENDER_OUT=<目录> 时另出对照图 glass-top-feather.png（左关右开，深浅两种主题）。
+ * 设了 ZIME_RENDER_OUT=<目录> 时另出对照图 glass-top-feather.png（左关右开，深浅两种主题）。
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], application = android.app.Application::class, qualifiers = "w900dp-h900dp-mdpi")
@@ -85,7 +85,7 @@ class GlassTopFeatherRenderTest {
         val root = rule.activity.window.decorView
         val bitmap = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
         rule.runOnIdle { root.draw(android.graphics.Canvas(bitmap)) }
-        System.getenv("CYIME_RENDER_OUT")?.takeIf { it.isNotEmpty() }?.let { out ->
+        System.getenv("ZIME_RENDER_OUT")?.takeIf { it.isNotEmpty() }?.let { out ->
             File(out).mkdirs()
             File(out, "glass-top-feather.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         }

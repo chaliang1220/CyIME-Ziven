@@ -36,7 +36,7 @@ import kotlin.math.roundToInt
 /**
  * 悬浮键盘拖到最小（平板 300×186dp）时整块按比例缩小：工具栏、周边键、中间的键和正常大小时的比例一样
  * （用户 11-25「缩小到最小的时候比例都失调了，中间那 9 个键小成啥样了…这不是按比例的吗」）。
- * 设了 CYIME_RENDER_OUT 时把正常大小和最小两种、四种布局各存一张图。
+ * 设了 ZIME_RENDER_OUT 时把正常大小和最小两种、四种布局各存一张图。
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], application = Application::class, qualifiers = "sw800dp-w800dp-h1280dp-mdpi")
@@ -95,7 +95,7 @@ class FloatingMinSizeRenderTest {
     }
 
     private fun save(name: String, tag: String) {
-        val dir = System.getenv("CYIME_RENDER_OUT") ?: return
+        val dir = System.getenv("ZIME_RENDER_OUT") ?: return
         val root = rule.activity.window.decorView
         val bitmap = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
         rule.runOnIdle { root.draw(android.graphics.Canvas(bitmap)) }

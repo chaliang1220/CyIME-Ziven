@@ -4,7 +4,7 @@
 #include "../src/exact_letter_mask.h"
 
 TEST(ExactLetterMask, AliasInsertLookupAfterEditSegment) {
-  using namespace cyime::exact_letter;
+  using namespace zime::exact_letter;
   EXPECT_TRUE(Alias("w!r%", 'w') == '!');
   EXPECT_TRUE(Alias("w!r%", 'r') == '%');
   EXPECT_FALSE(Alias("w!r%", 'e'));

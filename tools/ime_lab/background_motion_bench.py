@@ -38,7 +38,7 @@ PACKAGE = bench.PACKAGE
 def pid(serial):
     out = bench.adb(serial, "shell", "pidof", PACKAGE, check=False).split()
     if not out:
-        raise SystemExit("CyIME process not running")
+        raise SystemExit("ZIME process not running")
     return out[0]
 
 
@@ -80,7 +80,7 @@ def measure(args, on, ticks_per_second):
     bench.restart_ime(args)
     time.sleep(args.settle)
     if not keyboard_up(args.serial, args.host_window):
-        raise SystemExit(f"stopped: {args.host_window} is not in front with the CyIME keyboard up")
+        raise SystemExit(f"stopped: {args.host_window} is not in front with the ZIME keyboard up")
     process = pid(args.serial)
     bench.adb(args.serial, "shell", "dumpsys", "gfxinfo", PACKAGE, "reset")
     start_ticks = cpu_ticks(args.serial, process)

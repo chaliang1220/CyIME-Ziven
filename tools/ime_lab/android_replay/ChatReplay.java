@@ -1,4 +1,4 @@
-package com.cyime.audit;
+package com.zime.audit;
 
 import com.kingzcheung.xime.rime.RimeEngine;
 import org.json.JSONArray;
@@ -227,7 +227,7 @@ public final class ChatReplay {
             }
             engine.nativeSetOption("ascii_mode", false);
             engine.nativeSetOption("full_shape", false);
-            idleSpelling = engine.nativeGetSchemaString(schema, "cyime_edit_schema") != null;
+            idleSpelling = engine.nativeGetSchemaString(schema, "zime_edit_schema") != null;
             JSONObject settings = new JSONObject();
             for (String key : Arrays.asList("t9/dictionary_beam", "t9/sentence_beam", "t9/result_budget",
                     "t9/word_penalty", "t9/spelling_penalty", "t9/sentence_model", "t9/sentence_weight",
@@ -625,8 +625,8 @@ public final class ChatReplay {
             if (root.exists()) {
                 throw new IOException("Host audit root must be a new nonexistent directory: " + root);
             }
-        } else if (!root.getPath().startsWith("/data/local/tmp/cyime-chat-audit-")) {
-            throw new IllegalArgumentException("--root must be a dedicated /data/local/tmp/cyime-chat-audit-* directory");
+        } else if (!root.getPath().startsWith("/data/local/tmp/zime-chat-audit-")) {
+            throw new IllegalArgumentException("--root must be a dedicated /data/local/tmp/zime-chat-audit-* directory");
         }
         return root;
     }

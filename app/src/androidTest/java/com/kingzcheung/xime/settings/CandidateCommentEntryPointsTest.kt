@@ -16,7 +16,7 @@ class CandidateCommentEntryPointsTest {
         assertTrue(engine.ensureSession())
         val oldSchema = engine.getCurrentSchema()
         val oldAscii = engine.getOption("ascii_mode")
-        val oldComments = engine.getOption("_cyime_candidate_comments")
+        val oldComments = engine.getOption("_zime_candidate_comments")
         val savedSchema = engine.getUserConfigString("var/previously_selected_schema").orEmpty()
         val savedAscii = engine.getUserConfigBool("var/option/ascii_mode")
         try {
@@ -27,7 +27,7 @@ class CandidateCommentEntryPointsTest {
                     engine.setOption("ascii_mode", false)
                     if (schema == "t9_pinyin") engine.clearQueuedT9Composition()
                     // Force a fresh option state so the legacy path cannot mask a broken batch path.
-                    engine.setOption("_cyime_candidate_comments", false)
+                    engine.setOption("_zime_candidate_comments", false)
                     if (batched) {
                         val result = input.map {
                             if (schema == "t9_pinyin") requireNotNull(engine.processQueuedT9KeyAndGetResult(it.code)).state
@@ -50,7 +50,7 @@ class CandidateCommentEntryPointsTest {
             engine.clearComposition()
             engine.switchSchema(oldSchema)
             engine.setOption("ascii_mode", oldAscii)
-            engine.setOption("_cyime_candidate_comments", oldComments)
+            engine.setOption("_zime_candidate_comments", oldComments)
             engine.setUserConfigString("var/previously_selected_schema", savedSchema)
             engine.setUserConfigBool("var/option/ascii_mode", savedAscii)
         }

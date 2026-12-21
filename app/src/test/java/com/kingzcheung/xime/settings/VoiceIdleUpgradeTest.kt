@@ -12,7 +12,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
-/** 12-14 用户「CyIME 占了 1G 多内存」：旧中配用完语音留 30 分钟。升级时旧中配值换成新中配，别的值不动。 */
+/** 12-14 用户「ZIME 占了 1G 多内存」：旧中配用完语音留 30 分钟。升级时旧中配值换成新中配，别的值不动。 */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], application = Application::class)
 class VoiceIdleUpgradeTest {

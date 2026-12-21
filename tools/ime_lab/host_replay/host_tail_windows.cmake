@@ -23,7 +23,7 @@ target_link_libraries(rime_jni PRIVATE rime-static onnxruntime)
 target_link_options(rime_jni PRIVATE "LINKER:/WHOLEARCHIVE:$<TARGET_FILE:rime-static>")
 set_target_properties(rime_jni PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib"
   LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib" PREFIX "lib")
-# POSIX calls in the CyIME sources (localtime_r, S_ISDIR, two-argument mkdir, sigaction...): force-include the
+# POSIX calls in the ZIME sources (localtime_r, S_ISDIR, two-argument mkdir, sigaction...): force-include the
 # Windows compat header only into those targets; glog's own Windows port already defines localtime_r.
 foreach(target rime-t9-objs rime_jni)
   target_compile_options(${target} PRIVATE "SHELL:-include \"${HOST_ADAPTER_DIR}/win/posix_compat.h\"")

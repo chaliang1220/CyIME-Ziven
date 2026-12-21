@@ -1,4 +1,4 @@
-# CyIME 图形工作台
+# ZIME 图形工作台
 
 在仓库根目录执行 `./scripts/start-visual-lab.ps1`，打开 http://127.0.0.1:4319 。只监听本机，不需要安装网页依赖。
 
@@ -7,7 +7,7 @@
 - **共享参数 JSON**：七段独立图标路径与渐变、四组图标配色、三层材质参数。可以查看透明图标、明暗键盘及设置卡片，20 个样片可逐项放大。
 - **自由 SVG**：直接预览生成的静态 SVG 代码；可导出 SVG 和 PNG。脚本和外部资源不执行。
 
-“编译 Android 资源”将当前 JSON 保存为 `design.json`，生成 `MaterialRecipes.kt` 和四份 `cyime_mark_*.xml`。重新构建 APK 后生效，编译按钮本身不安装／发布应用。CLI 等价命令：`node tools/visual-lab/compile.mjs`。
+“编译 Android 资源”将当前 JSON 保存为 `design.json`，生成 `MaterialRecipes.kt` 和四份 `zime_mark_*.xml`。重新构建 APK 后生效，编译按钮本身不安装／发布应用。CLI 等价命令：`node tools/visual-lab/compile.mjs`。
 
 `node tools/visual-lab/compile.mjs --check` 检查生成文件是否与源参数一致；`node --test tools/visual-lab/renderer.test.mjs` 检查源一致性、参数顺序、图标无底板、材质分层、20 个输出。
 

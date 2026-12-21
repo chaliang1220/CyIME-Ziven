@@ -8,7 +8,7 @@ import org.json.JSONObject
  *
  * 只存在这台手机上（[TypoReports]），用户在「打错的句子」页看过、点上传才发出去。
  * 不记输入框前后的文字、不记在哪个应用里打的、不记几点钟，只记哪一天。
- * 上传格式见 docs：`cyime-typo-report` 第 [VERSION] 版，一行一条 JSON。
+ * 上传格式见 docs：`zime-typo-report` 第 [VERSION] 版，一行一条 JSON。
  */
 data class TypoReport(
     val id: String,
@@ -85,7 +85,7 @@ data class TypoReport(
         .toString()
 
     companion object {
-        const val FORMAT = "cyime-typo-report"
+        const val FORMAT = "zime-typo-report"
         const val VERSION = 1
         const val MAX_SHOWN = 5
 

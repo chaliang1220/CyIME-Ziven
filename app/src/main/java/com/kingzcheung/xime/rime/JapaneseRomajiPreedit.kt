@@ -4,9 +4,9 @@ package com.kingzcheung.xime.rime
 private const val ROMAJI_VOWELS = "aiueo"
 
 /**
- * L 键是不是长音 ー（「26 键 › 长音键」选 L 键时，默认）：翻译器 cyime_azookey_translator、原 jaroomaji 都把 l 当 ー。
+ * L 键是不是长音 ー（「26 键 › 长音键」选 L 键时，默认）：翻译器 zime_azookey_translator、原 jaroomaji 都把 l 当 ー。
  * 选了单独的 ー 键时 L 是字母 l（la → ぁ），和别的辅音一样要等元音。由 ImeSessionController.applyCandidateOptions
- * 和引擎选项 `_cyime_l_letter` 一起写。
+ * 和引擎选项 `_zime_l_letter` 一起写。
  */
 @Volatile internal var japaneseLIsLongVowel: Boolean = true
 

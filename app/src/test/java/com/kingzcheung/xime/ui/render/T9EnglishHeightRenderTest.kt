@@ -79,7 +79,7 @@ class T9EnglishHeightRenderTest {
             // KeyboardView reads persisted preferences and installs its own composition local.
             val row = rule.onNodeWithTag("number-row", true)
             if (english && numberRow) row.assertExists() else row.assertDoesNotExist()
-            System.getenv("CYIME_RENDER_OUT")?.takeIf { it.isNotBlank() }?.let { out ->
+            System.getenv("ZIME_RENDER_OUT")?.takeIf { it.isNotBlank() }?.let { out ->
                 val image = Bitmap.createBitmap(frame.width.toInt(), frame.height.toInt(), Bitmap.Config.ARGB_8888)
                 rule.runOnIdle {
                     rule.activity.window.decorView.draw(android.graphics.Canvas(image).apply { translate(-frame.left, -frame.top) })

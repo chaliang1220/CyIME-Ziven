@@ -18,7 +18,7 @@ object SchemaPicking {
     /** [installed] 是装着的方案（含关着的），[enabled] 是启用的方案 ID；只返回启用的（连同它们的组合）。 */
     fun offered(installed: List<SchemaInfo>, enabled: Collection<String>): List<SchemaInfo> {
         val installedIds = installed.map { it.schemaId }.toSet()
-        val ids = CyimeInputDefaults.withCompanions(enabled.filter { it in installedIds }.distinct(), installedIds).toSet() + enabled
+        val ids = ZimeInputDefaults.withCompanions(enabled.filter { it in installedIds }.distinct(), installedIds).toSet() + enabled
         return installed.filter { it.schemaId in ids }.distinctBy { it.schemaId }
     }
 
@@ -36,7 +36,7 @@ object SchemaPicking {
 
     /** 启用关着的方案：组合（如小鹤 14 键）连同它需要的双拼和 14 键一起启用，并打开方案的语言。读写文件，在 IO 线程调用。 */
     fun enable(context: Context, schemaId: String) {
-        val needs = CyimeInputDefaults.companionNeeds(schemaId) ?: listOf(schemaId)
+        val needs = ZimeInputDefaults.companionNeeds(schemaId) ?: listOf(schemaId)
         val before = SchemaManager.getEnabledSchemas(context)
         InputModes.placeNewlyEnabledLast(context, SchemaManager.discoverSchemas(context).map { it.toSchemaInfo() }, before, needs)
         SchemaManager.setEnabledSchemas(context, (before + needs).distinct())

@@ -102,7 +102,7 @@ class CtrlDragLineTest {
     }
 
     private fun save(pixels: Bitmap, name: String) {
-        val out = System.getenv("CYIME_RENDER_OUT") ?: return
+        val out = System.getenv("ZIME_RENDER_OUT") ?: return
         File(out).mkdirs()
         File(out, "$name.png").outputStream().use { pixels.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }

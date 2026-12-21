@@ -9,7 +9,7 @@ import java.util.zip.GZIPInputStream
 /**
  * 宿主内置只读拆字词典模块（`require("chaizi_data")`）：
  * - 字表：kfcd/chaizi（CC BY 3.0）+ BabelStone IDS 补全，共 27,818 字（8105 通用规范汉字除 12 个独体部件字外全覆盖，含 暃=日 非）。
- * - 读音与排序：`cyime_standard_chars.tsv`（8105 规范汉字优先排前）+ 常用偏旁读音与同形映射（水↔氵、人↔亻、手↔扌 等）。
+ * - 读音与排序：`zime_standard_chars.tsv`（8105 规范汉字优先排前）+ 常用偏旁读音与同形映射（水↔氵、人↔亻、手↔扌 等）。
  * 纯内存只读索引，供面板候选（`tool.panel_candidates: true`）或被动面板插件在 15 ms 热路径预算内查询。
  */
 internal object BuiltinChaiziModule {

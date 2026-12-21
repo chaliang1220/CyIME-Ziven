@@ -1,11 +1,11 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "CyIME generated lexicon reply v1",
+  "title": "ZIME generated lexicon reply v1",
   "type": "object",
   "additionalProperties": false,
   "required": ["format", "entries"],
   "properties": {
-    "format": {"const": "cyime.lexicon.v1"},
+    "format": {"const": "zime.lexicon.v1"},
     "entries": {
       "type": "array", "minItems": 1, "maxItems": 128,
       "items": {

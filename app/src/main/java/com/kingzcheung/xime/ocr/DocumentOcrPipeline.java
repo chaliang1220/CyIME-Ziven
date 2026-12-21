@@ -1,7 +1,7 @@
 /*
  * DB detection, perspective crops and CTC decoding adapted from PaddleOCR / RapidOCR.
  * Copyright (c) 2020-2026 PaddlePaddle Authors. Licensed under Apache-2.0.
- * CyIME changes: bounded strip resolution, single-crop inference, shared Android/desktop
+ * ZIME changes: bounded strip resolution, single-crop inference, shared Android/desktop
  * implementation and spatial text assembly. See assets/licenses/ocr/PP-OCR-NOTICE.txt.
  */
 package com.kingzcheung.xime.ocr;
@@ -120,7 +120,7 @@ public final class DocumentOcrPipeline implements AutoCloseable {
         int[][] profiles = ruleProfiles(bgr, level, across, down);
         double[] rows = OcrTableLayout.lines(profiles[0], across, text * .5);
         double[] columns = OcrTableLayout.lines(profiles[1], down, text * .5);
-        if (Boolean.getBoolean("cyime.ocr.diagnostics"))
+        if (Boolean.getBoolean("zime.ocr.diagnostics"))
             System.err.println("table rows=" + Arrays.toString(rows) + " columns=" + Arrays.toString(columns));
         return OcrTableLayout.format(OcrTableLayout.grid(leveled, rows, columns), format);
     }
@@ -148,7 +148,7 @@ public final class DocumentOcrPipeline implements AutoCloseable {
                 sums.get(0, 0, columns);
                 for (int i = 0; i < columns.length; i++) columns[i] /= 255;
                 int[][] gaps = OcrTableLayout.blankRuns(columns, Math.max(1, crop.rows() / 25), (int)Math.round(crop.rows() * .5));
-                if (Boolean.getBoolean("cyime.ocr.diagnostics") && gaps.length > 0)
+                if (Boolean.getBoolean("zime.ocr.diagnostics") && gaps.length > 0)
                     System.err.println("split " + region.text + " at " + Arrays.deepToString(gaps) + " of " + crop.cols());
                 // Each side keeps a little of the gap as margin for the recognizer; the rest stays a gap
                 // between the new boxes, so the columns can still be found from them.
@@ -161,7 +161,7 @@ public final class DocumentOcrPipeline implements AutoCloseable {
                     Line line;
                     try { line = read(piece); } finally { piece.release(); }
                     budget--;
-                    if (Boolean.getBoolean("cyime.ocr.diagnostics")) System.err.println("  piece " + line.text + " " + line.confidence);
+                    if (Boolean.getBoolean("zime.ocr.diagnostics")) System.err.println("  piece " + line.text + " " + line.confidence);
                     // Edge clutter beside a word reads as a lone bracket or dash: a symbol-only side must be sure.
                     if (!line.accepted() || (line.confidence < .9 && line.text.codePoints().noneMatch(Character::isLetterOrDigit))) {
                         parts.clear(); break;
@@ -223,7 +223,7 @@ public final class DocumentOcrPipeline implements AutoCloseable {
         TensorOutput prediction = run(detection, normalize(bgr, width, height, width, true),
                 new long[]{1, 3, height, width});
         List<Point[]> boxes = detect(prediction, bgr.cols(), bgr.rows());
-        if (Boolean.getBoolean("cyime.ocr.diagnostics")) System.err.println("boxes=" + boxes.size());
+        if (Boolean.getBoolean("zime.ocr.diagnostics")) System.err.println("boxes=" + boxes.size());
         List<TextRegion> text = new ArrayList<>();
         boolean refined = false;
         // Bound work in one frame; this process never queues OCR alongside IME key events.
@@ -232,7 +232,7 @@ public final class DocumentOcrPipeline implements AutoCloseable {
             try {
                 Line line = read(crop);
                 String result = line.text;
-                if (Boolean.getBoolean("cyime.ocr.diagnostics")) System.err.println(Arrays.toString(box) + " => " + result + " " + line.confidence);
+                if (Boolean.getBoolean("zime.ocr.diagnostics")) System.err.println(Arrays.toString(box) + " => " + result + " " + line.confidence);
                 if (line.accepted()) {
                     text.add(new TextRegion(box, result, line.confidence));
                 } else if (refineTiltedRegion && !refined && crop.cols() > crop.rows() * 3 &&
@@ -328,7 +328,7 @@ public final class DocumentOcrPipeline implements AutoCloseable {
             kernel.release(); centroids.release(); stats.release(); labels.release();
             otsu.release(); map.release(); gray.release();
         }
-        if (Boolean.getBoolean("cyime.ocr.diagnostics")) System.err.println("isolated marks=" + marks);
+        if (Boolean.getBoolean("zime.ocr.diagnostics")) System.err.println("isolated marks=" + marks);
         // A lone glyph has no line context ("<" reads as "く", ">" as "V"). Read each row of marks
         // together with the detected words beside it, and keep only the symbols the detector
         // missed: detected text is never re-read, replaced or duplicated.
@@ -367,7 +367,7 @@ public final class DocumentOcrPipeline implements AutoCloseable {
             Mat crop = bgr.submat(band);
             Line line;
             try { line = read(crop); } finally { crop.release(); }
-            if (Boolean.getBoolean("cyime.ocr.diagnostics")) System.err.println("row " + band + " => " + line.text + " " + line.confidence);
+            if (Boolean.getBoolean("zime.ocr.diagnostics")) System.err.println("row " + band + " => " + line.text + " " + line.confidence);
             if (!line.accepted()) continue;
             String missed = missedSymbols(line.text, known.toString());
             if (missed.isEmpty()) continue;

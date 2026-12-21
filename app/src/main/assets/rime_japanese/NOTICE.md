@@ -35,7 +35,7 @@ time, checks every file against a recorded content hash and bundles it in each A
 `azookey/dictionary.zip`; the phone unpacks it to `rime/azookey/dictionary`. No download is needed
 on the phone. The Apache License 2.0 text is in LICENSE in this directory.
 
-Changed by CyIME (2026-11-03): its `louds/` files also hold about 400,000 nouns from the Mozc open-source
+Changed by ZIME (2026-11-03): its `louds/` files also hold about 400,000 nouns from the Mozc open-source
 dictionary that azooKey lacks (names such as 暁山, places, organisations), built by
 `tools/azookey/build-dictionary.sh` from https://github.com/google/mozc/tree/00724c6d6395cd3cc6ca6e32ec0975f962d6c800/src/data/dictionary_oss
 (Mozc: BSD 3-Clause License, Copyright 2010-2018 Google Inc.). As its README states, that vocabulary
@@ -120,7 +120,7 @@ Mozc BSD 3-Clause License:
 > IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT
 > OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-CyIME additions inside the library: the particles は/へ/を are also accepted as pronounced
+ZIME additions inside the library: the particles は/へ/を are also accepted as pronounced
 (wa/e/o), by copying their dictionary entries under those readings at start-up.
 
 ## Schemas: rime-jaroomaji
@@ -131,7 +131,7 @@ README.md and LICENSE are the unmodified upstream files.
 
 `japanese.schema.yaml` and `japanese_kana.schema.yaml` are Xime-CyletixFork adaptations (modified 2026-09-23) of
 the upstream schema, with different names/IDs and Japanese mode enabled by default, plus full-width
-parentheses for the phone flick keys. On 2026-11-02 CyIME replaced their dictionary translator, its
+parentheses for the phone flick keys. On 2026-11-02 ZIME replaced their dictionary translator, its
 spelling rules and preedit rules with the azooKey translator; `jaroomaji.schema.yaml` got the same change.
 The jaroomaji dictionaries are no longer bundled.
 The kana touch layout emits the same romanized readings as the QWERTY layout.

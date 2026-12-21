@@ -32,7 +32,7 @@ class HandwritingUploadTest {
     private val batches = mutableListOf<Int>()
     private var failFrom = Int.MAX_VALUE
     /** 健康检查（GET /）回的内容：线上旧接收端不报上限。 */
-    @Volatile private var health = """{"ok":true,"service":"cyime-contribute"}"""
+    @Volatile private var health = """{"ok":true,"service":"zime-contribute"}"""
     private val sentIds = mutableListOf<String>()
 
     @Before fun start() {

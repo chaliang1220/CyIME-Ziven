@@ -51,7 +51,7 @@ object PermissionHelper {
         voiceRequested = true
         voiceGrantedAt = 0L
         voiceSettingsAt = 0L
-        // Its own task every time: with a plain NEW_TASK an existing CyIME task whose root intent is the same
+        // Its own task every time: with a plain NEW_TASK an existing ZIME task whose root intent is the same
         // MainActivity (extras do not count) is only brought forward, onCreate never runs and no dialog appears.
         // Its own task also returns to the app being typed in, not to the settings pages, when it finishes.
         val intent = Intent(context, com.kingzcheung.xime.MainActivity::class.java).setAction(ACTION_REQUEST_RECORD_AUDIO)

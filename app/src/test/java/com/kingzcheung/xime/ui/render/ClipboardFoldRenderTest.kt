@@ -39,7 +39,7 @@ import java.io.File
 /**
  * 剪贴板固定内容折叠时的「展开 N 条」与工具栏「固定 N」，用真实 ClipboardBoardView 在电脑上渲染。
  * 手机和平板宽度、深浅色、玻璃各一张；固定内容全是假数据。
- * 只在设置了环境变量 CYIME_RENDER_OUT=<目录> 时出图（平时跳过）。
+ * 只在设置了环境变量 ZIME_RENDER_OUT=<目录> 时出图（平时跳过）。
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], application = android.app.Application::class, qualifiers = "w1400dp-h1600dp-hdpi")
@@ -48,7 +48,7 @@ class ClipboardFoldRenderTest {
     @get:Rule val rule = createAndroidComposeRule<androidx.activity.ComponentActivity>()
 
     @Test fun renderFoldLabels() {
-        val out = System.getenv("CYIME_RENDER_OUT")
+        val out = System.getenv("ZIME_RENDER_OUT")
         assumeTrue(!out.isNullOrEmpty())
         KeyboardThemes.initFromConfig(ApplicationProvider.getApplicationContext<Context>())
         val pinned = (1L..12L).map { ClipboardItem(it, "示例固定内容 $it", timestamp = 100 - it, isPinned = true) }

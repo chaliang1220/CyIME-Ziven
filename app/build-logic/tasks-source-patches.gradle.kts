@@ -1,9 +1,9 @@
 // Keep local engine changes reproducible without publishing commits to upstream submodules.
-val applyCyimeSourcePatches by tasks.registering {
+val applyZimeSourcePatches by tasks.registering {
     val patches = listOf(
-        "src/main/jni/librime" to "cyime-librime.patch",
-        "src/main/jni/librime-lua-deps" to "cyime-lua-android.patch",
-        "src/main/assets/rime" to "cyime-rime-schema.patch",
+        "src/main/jni/librime" to "zime-librime.patch",
+        "src/main/jni/librime-lua-deps" to "zime-lua-android.patch",
+        "src/main/assets/rime" to "zime-rime-schema.patch",
     )
     doLast {
         for ((directory, name) in patches) {
@@ -24,6 +24,6 @@ val applyCyimeSourcePatches by tasks.registering {
 }
 tasks.configureEach {
     if (name == "preBuild" || name.startsWith("configureCMake") || name.startsWith("buildCMake")) {
-        dependsOn(applyCyimeSourcePatches)
+        dependsOn(applyZimeSourcePatches)
     }
 }

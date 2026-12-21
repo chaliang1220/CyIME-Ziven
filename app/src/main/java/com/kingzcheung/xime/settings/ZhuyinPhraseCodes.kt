@@ -3,7 +3,7 @@ package com.kingzcheung.xime.settings
 /**
  * 「我的短语」在注音（大千）里的编码（注音用户 11-29：注音不支持自定义短语）。
  *
- * 注音方案的编码是大千键码（ㄅ=1 ㄆ=q ㄉ=2 ㄓ=5 …，见 cyime_zhuyin.schema.yaml），短语表里写的拼音字母
+ * 注音方案的编码是大千键码（ㄅ=1 ㄆ=q ㄉ=2 ㄓ=5 …，见 zime_zhuyin.schema.yaml），短语表里写的拼音字母
  * 直接挂上去会变成另一串注音（dz 是 ㄎㄈ），以前就干脆不挂。现在换成注音里实际打出的键码另存一份：
  * - 编码写的是注音符号（ㄉㄓ、ㄉㄧˋㄓˇ）：逐个换成大千键码；写了声调的再给一份去掉声调的，打不打声调都能出。
  * - 编码写的是拼音（dz、dizhi、di'zhi）：按音节拆开，每个音节照方案的拼写规则换成注音再落到大千键位，不带声调；
@@ -20,7 +20,7 @@ internal object ZhuyinPhraseCodes {
     private const val ZHUYIN_LETTERS = "bpmfdtnlgkhjqxZCSrzcsiuvaoeEAIOUMNKGR"
     private const val ZHUYIN_KEYS = "1qaz2wsxedcrfv5tgbyhnujm8ik,9ol.0p;/-"
 
-    /** cyime_zhuyin.schema.yaml 的 speller/algebra 里拼音 → 注音那几条 xform，照原顺序。 */
+    /** zime_zhuyin.schema.yaml 的 speller/algebra 里拼音 → 注音那几条 xform，照原顺序。 */
     private val XFORMS = listOf(
         "iu" to "iou", "ui" to "uei", "ong" to "ung", "^yi?" to "i", "^wu?" to "u", "iu" to "v",
         "^([jqx])u" to "$1v", "([iuv])n" to "$1en", "^zhi?" to "Z", "^chi?" to "C", "^shi?" to "S",

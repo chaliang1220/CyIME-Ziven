@@ -21,7 +21,7 @@ enum class LetterLanguage(
         "ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎㅏㅐㅑㅒㅓㅔㅕㅖㅗㅛㅜㅠㅡㅣ", "words-ko");
 
     /** 词表文件名带版本；换新版时改这里和商店目录。 */
-    val wordsFile: String? get() = wordsModel?.let { "cyime-$it-v1.txt" }
+    val wordsFile: String? get() = wordsModel?.let { "zime-$it-v1.txt" }
 
     companion object {
         /** 所有语言键盘上的非 a–z 字母，键帽随 Shift 改大小写时用。 */

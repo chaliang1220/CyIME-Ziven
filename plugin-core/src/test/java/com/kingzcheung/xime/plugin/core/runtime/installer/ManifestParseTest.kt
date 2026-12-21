@@ -8,10 +8,10 @@ import org.junit.Test
 class ManifestParseTest {
     @Test
     fun `Windows clipboard polling capability and host version parse from real manifest`() {
-        val content = java.io.File("../plugins/cyime-windows-sync/manifest.yaml").readText()
+        val content = java.io.File("../plugins/zime-windows-sync/manifest.yaml").readText()
         val config = (InstallerManager.parseManifestContent(content) as PluginParseResult.Success).config
         assertEquals("1.3.20", config.minHostVersion)
-        assertEquals(listOf("cyime-windows-v1"), config.capabilities?.clipboardSync?.protocols)
+        assertEquals(listOf("zime-windows-v1"), config.capabilities?.clipboardSync?.protocols)
         assertEquals(2_000L, config.capabilities?.clipboardSync?.foregroundPollIntervalMs)
         assertEquals(65_536, config.capabilities?.clipboardSync?.maxTextBytes)
         val capped = (InstallerManager.parseManifestContent(content.replace("2000", "1")) as PluginParseResult.Success).config
@@ -36,7 +36,7 @@ class ManifestParseTest {
     fun `录音转文字插件只声明 transcribe 能力：不联网、没有自己的按钮`() {
         val content = java.io.File("../plugins/transcribe/manifest.yaml").readText()
         val config = (InstallerManager.parseManifestContent(content) as PluginParseResult.Success).config
-        assertEquals("com.cyletix.cyime.plugin.transcribe", config.id)
+        assertEquals("com.ziven.zime.plugin.transcribe", config.id)
         assertEquals("tool", config.type)
         assertTrue(config.capabilities?.transcribe == true)
         assertTrue(config.capabilities?.contacts != true)

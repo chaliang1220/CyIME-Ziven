@@ -50,8 +50,8 @@ SEED_MIN_EVENTS = 200   # 预置词库回放至少要比这么多处
 # 决定「学过的词怎么排」的源码和配置：改了任何一个，旧回执作废。
 FINGERPRINT_GLOBS = (
     "app/src/main/jni/cmake/RimeDictionary.patch",
-    "app/src/main/jni/cyime_rime/*.cc",
-    "app/src/main/jni/cyime_rime/*.h",
+    "app/src/main/jni/zime_rime/*.cc",
+    "app/src/main/jni/zime_rime/*.h",
     "app/src/main/jni/librime-t9/src/learned_*.h",
     "app/src/main/jni/librime_jni/candidate_policy.cc",
     "app/build-logic/tasks-chinese.gradle.kts",

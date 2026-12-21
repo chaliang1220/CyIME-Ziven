@@ -16,7 +16,7 @@ import org.junit.Test
 import java.io.File
 
 class DirectAuxCodeTest {
-    private val flypy = "cyime_aux_flypy"
+    private val flypy = "zime_aux_flypy"
     private val profile = InputProfile(InputLanguage.CHINESE, InputScheme.DOUBLE_PINYIN, InputLayout.QWERTY,
         EngineProfile.Rime(DoublePinyinScheme.FLYPY.id))
 
@@ -59,7 +59,7 @@ class DirectAuxCodeTest {
         assertEquals("dv", DoublePinyinScheme.FLYPY.code("dui"))
         assertEquals("he", DoublePinyinScheme.FLYPY.code("he"))
         val data = AuxCodeTables.directTable({ path ->
-            assertEquals("rime_chinese/cyime_aux_flypy.dict.yaml", path)
+            assertEquals("rime_chinese/zime_aux_flypy.dict.yaml", path)
             File("src/main/assets", path).inputStream()
         }, flypy, emptyList(), false)
         val map = rows(data.toString(Charsets.UTF_8))

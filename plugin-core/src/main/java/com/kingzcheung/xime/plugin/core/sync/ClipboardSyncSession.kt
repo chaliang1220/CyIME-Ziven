@@ -91,7 +91,7 @@ class ClipboardSyncSession(
                 if (clipboard.read() != copy) { pending = null }
                 else {
                     if (now() < retryAt) return
-                    val profile = ClipboardProfile.fromText(copy.text!!, "CyIME-Android")
+                    val profile = ClipboardProfile.fromText(copy.text!!, "ZIME-Android")
                     if (profile.size > maxTextBytes || profile.text.contains('\u0000')) {
                         pending = null
                         reportFailure(IllegalArgumentException("文本超出同步服务支持的范围"))

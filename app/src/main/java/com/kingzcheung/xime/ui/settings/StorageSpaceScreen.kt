@@ -348,7 +348,7 @@ private fun StorageBreakdownBar(categories: List<StorageStats.Category>, totalBy
 }
 
 /**
- * 运行内存（用户 11-04「更多对内存的控制和指示」）：CyIME 每个进程占多少、本机还剩多少；
+ * 运行内存（用户 11-04「更多对内存的控制和指示」）：ZIME 每个进程占多少、本机还剩多少；
  * 语音模型在内存里时可以立刻释放。系统不足时会自己先收回后台的语音进程。
  */
 @Composable

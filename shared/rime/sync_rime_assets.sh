@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Assemble a complete Rime SharedSupport directory from CyIME's single-source assets
+# Assemble a complete Rime SharedSupport directory from ZIME's single-source assets
 # + rime-ice base lexicon for any desktop platform (macOS / Linux / Windows).
 #
 # Usage: sync_rime_assets.sh <rime_ice_dir> <output_shared_support_dir>
@@ -15,7 +15,7 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 RIME_ICE_DIR="$1"
 OUT_DIR="$2"
-CYIME_RIME_CHINESE="$REPO_ROOT/app/src/main/assets/rime_chinese"
+ZIME_RIME_CHINESE="$REPO_ROOT/app/src/main/assets/rime_chinese"
 
 if [ ! -d "$RIME_ICE_DIR" ]; then
   echo "Error: rime-ice directory not found at $RIME_ICE_DIR" >&2
@@ -34,28 +34,28 @@ rsync -a \
   --exclude='others' \
   "$RIME_ICE_DIR/" "$OUT_DIR/"
 
-# 2. Overlay CyIME shared Chinese assets (OpenCC tables, Lua scripts, aux/extra schemas)
-if [ -d "$CYIME_RIME_CHINESE" ]; then
-  if [ -d "$CYIME_RIME_CHINESE/opencc" ]; then
+# 2. Overlay ZIME shared Chinese assets (OpenCC tables, Lua scripts, aux/extra schemas)
+if [ -d "$ZIME_RIME_CHINESE" ]; then
+  if [ -d "$ZIME_RIME_CHINESE/opencc" ]; then
     mkdir -p "$OUT_DIR/opencc"
-    cp -f "$CYIME_RIME_CHINESE/opencc/"* "$OUT_DIR/opencc/"
+    cp -f "$ZIME_RIME_CHINESE/opencc/"* "$OUT_DIR/opencc/"
   fi
-  if [ -d "$CYIME_RIME_CHINESE/lua" ]; then
+  if [ -d "$ZIME_RIME_CHINESE/lua" ]; then
     mkdir -p "$OUT_DIR/lua"
-    cp -f "$CYIME_RIME_CHINESE/lua/"* "$OUT_DIR/lua/"
+    cp -f "$ZIME_RIME_CHINESE/lua/"* "$OUT_DIR/lua/"
   fi
-  for f in "$CYIME_RIME_CHINESE"/*.yaml; do
+  for f in "$ZIME_RIME_CHINESE"/*.yaml; do
     [ -e "$f" ] || continue
     base="$(basename "$f")"
     # Keep desktop-friendly schemas & punctuators, skip touch-only T9/14-key layouts by default
     case "$base" in
-      t9_*|*_14jian*|cyime_t9_*|cyime_k14_*) continue ;;
+      t9_*|*_14jian*|zime_t9_*|zime_k14_*) continue ;;
       *) cp -f "$f" "$OUT_DIR/$base" ;;
     esac
   done
 fi
 
-# 3. Install CyIME desktop default.custom.yaml baseline
+# 3. Install ZIME desktop default.custom.yaml baseline
 cp -f "$SCRIPT_DIR/desktop.default.custom.yaml" "$OUT_DIR/default.custom.yaml"
 
-echo "[CyIME shared] Synced Rime assets -> $OUT_DIR"
+echo "[ZIME shared] Synced Rime assets -> $OUT_DIR"

@@ -43,7 +43,7 @@ class PortableBackupRenderTest {
         rule.onNodeWithText("管理符号预设").performScrollTo().assertIsDisplayed()
         rule.onNodeWithText("导入 JSON").performScrollTo().assertIsDisplayed().assertIsEnabled()
         rule.onNodeWithText("导出 JSON").assertIsDisplayed().assertIsEnabled()
-        System.getenv("CYIME_RENDER_OUT")?.let { out ->
+        System.getenv("ZIME_RENDER_OUT")?.let { out ->
             rule.runOnIdle {
                 val view = rule.activity.window.decorView
                 val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
@@ -54,7 +54,7 @@ class PortableBackupRenderTest {
     }
 
     private fun capture(name: String) {
-        System.getenv("CYIME_RENDER_OUT")?.let { out ->
+        System.getenv("ZIME_RENDER_OUT")?.let { out ->
             rule.runOnIdle {
                 val view = android.view.inspector.WindowInspector.getGlobalWindowViews().last()
                 val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)

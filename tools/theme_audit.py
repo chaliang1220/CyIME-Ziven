@@ -1,4 +1,4 @@
-"""Theme legibility audit: replays CyIME's key color math on white and black backdrops.
+"""Theme legibility audit: replays ZIME's key color math on white and black backdrops.
 
 Usage: python tools/theme_audit.py [--csv out.csv]
 

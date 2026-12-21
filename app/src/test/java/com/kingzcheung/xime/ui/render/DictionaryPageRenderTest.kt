@@ -40,7 +40,7 @@ import java.io.File
 
 /**
  * 重构后的词库页：左为整页（我的短语 / 查词标签），右为「导入的词库」开了一个 12 万条的词库时底部的代价和删除按钮。
- * 浅色、深色各一张。只在设置了 CYIME_RENDER_OUT 时出图。
+ * 浅色、深色各一张。只在设置了 ZIME_RENDER_OUT 时出图。
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], application = android.app.Application::class, qualifiers = "w880dp-h900dp-mdpi")
@@ -60,7 +60,7 @@ class DictionaryPageRenderTest {
         rule.onNode(hasSetTextAction()).performTextInput(item.name)
         rule.onNodeWithContentDescription("${item.name}的更多操作").performClick()
         rule.onNodeWithText("删除前请关闭词库并应用更改").assertIsNotEnabled()
-        System.getenv("CYIME_RENDER_OUT")?.let { out ->
+        System.getenv("ZIME_RENDER_OUT")?.let { out ->
             rule.runOnIdle {
                 val popup = android.view.inspector.WindowInspector.getGlobalWindowViews().last()
                 val bitmap = Bitmap.createBitmap(popup.width, popup.height, Bitmap.Config.ARGB_8888)
@@ -76,7 +76,7 @@ class DictionaryPageRenderTest {
     }
 
     @Test fun renderDictionaryPage() {
-        val out = System.getenv("CYIME_RENDER_OUT")
+        val out = System.getenv("ZIME_RENDER_OUT")
         assumeTrue(!out.isNullOrEmpty())
         val context = ApplicationProvider.getApplicationContext<Context>()
         KeyboardThemes.initFromConfig(context)

@@ -28,7 +28,7 @@ class SpellingPatchesTest {
     }
 
     @Test fun particleShortcutsUseActualDoublePinyinSpansAndRespectAbbreviationSwitch() {
-        val source = java.io.File("src/main/assets/rime_chinese/cyime_particle_shortcuts.yaml").readText()
+        val source = java.io.File("src/main/assets/rime_chinese/zime_particle_shortcuts.yaml").readText()
         val phrases = SpellingPatches.particlePhrases(source)
         val on = SpellingPatches.particleLines(DoublePinyinScheme.FLYPY, phrases, true)
         val off = SpellingPatches.particleLines(DoublePinyinScheme.FLYPY, phrases, false)
@@ -80,7 +80,7 @@ class SpellingPatchesTest {
         val patched = SpellingPatches.patch("# 用户注释\n", SpellingPatches.fuzzyLines(listOf("erase/^hm$/"), setOf(SpellingPatches.Fuzzy.IN)))!!
         assertTrue(patched.startsWith("# 用户注释\npatch:\n"))
         assertEquals(listOf("erase/^hm$/", "fuzz/ing$/in/", "fuzz/in$/ing/", "erase/^hm$/"), algebraIn(patched))
-        assertNull(SpellingPatches.patch("patch:\n  # BEGIN CYIME SPELLING\n", listOf("\"translator/enable_correction\": true")))
+        assertNull(SpellingPatches.patch("patch:\n  # BEGIN ZIME SPELLING\n", listOf("\"translator/enable_correction\": true")))
     }
 
     @Test fun doublePinyinCorrectionIsOneTranslatorKey() {
@@ -144,7 +144,7 @@ class SpellingPatchesTest {
         InputProfiles.updateInstalled(emptyList())
         val dir = kotlin.io.path.createTempDirectory("spelling").toFile()
         try {
-            for (id in listOf("rime_ice", "pinyin_18jian", "luna_pinyin", "t9_pinyin", "cyime_cn_en", "wubi86", "my_import"))
+            for (id in listOf("rime_ice", "pinyin_18jian", "luna_pinyin", "t9_pinyin", "zime_cn_en", "wubi86", "my_import"))
                 java.io.File(dir, "$id.schema.yaml").writeText("schema:\n  schema_id: $id\n")
             assertEquals(listOf("luna_pinyin", "pinyin_18jian"), SpellingPatches.otherFullPinyinSchemas(dir, setOf("rime_ice")))
         } finally {
@@ -155,7 +155,7 @@ class SpellingPatchesTest {
     @Test fun importedFullPinyinUsesMeasuredNeighborsOnlyOnAlphabeticLayout() {
         fun patch(id: String, lead: TypoStrength.Lead = TypoStrength.LEAD_DEFAULT) =
             SpellingPatches.importedCorrectionParts(InputProfiles.describe(id).layout.kind, lead).flatMap { it.lines }
-        assertEquals(listOf("\"translator/enable_correction\": true", "\"translator/cyime_neighbor_correction\": true",
+        assertEquals(listOf("\"translator/enable_correction\": true", "\"translator/zime_neighbor_correction\": true",
             "\"t9/correction_lead_bias\": 2.3"), patch("luna_pinyin"))
         assertEquals("\"t9/correction_lead_bias\": 99.0", patch("luna_pinyin", TypoStrength.Lead.NEVER).last())
         assertTrue(patch("pinyin_18jian").isEmpty())
@@ -286,31 +286,31 @@ class SpellingPatchesTest {
 
     /** 11-03 统一纠错：顺序、多键、漏键默认开（不写补丁，同以前）；关了只写方案里本来有的键。 */
     @Test fun typoSwitchesWriteOnlyWhatIsTurnedOffAndPresent() {
-        val iceSchema = schema + "  enable_correction: true\n  cyime_neighbor_correction: true\n" +
-            "  cyime_doubled_letter_correction: true\n  cyime_transposition_correction: true\n" +
-            "  cyime_extra_letter_correction: true\n  cyime_stray_initial_correction: true\n" +
-            "cyime_omission_schema: cyime_omission\ncyime_edit_schema: cyime_letter_swap\n"
+        val iceSchema = schema + "  enable_correction: true\n  zime_neighbor_correction: true\n" +
+            "  zime_doubled_letter_correction: true\n  zime_transposition_correction: true\n" +
+            "  zime_extra_letter_correction: true\n  zime_stray_initial_correction: true\n" +
+            "zime_omission_schema: zime_omission\nzime_edit_schema: zime_letter_swap\n"
         val all = SpellingPatches.Typo.entries.toSet()
         assertTrue(SpellingPatches.typoParts(iceSchema, all).all { it.lines.isEmpty() })
         val lines = SpellingPatches.typoParts(iceSchema, emptySet()).flatMap { it.lines }
-        assertEquals(listOf("\"translator/cyime_transposition_correction\": false", "\"cyime_edit_schema\": \"\"",
-            "\"translator/cyime_extra_letter_correction\": false", "\"translator/cyime_doubled_letter_correction\": false",
-            "\"cyime_omission_schema\": \"\""), lines)
+        assertEquals(listOf("\"translator/zime_transposition_correction\": false", "\"zime_edit_schema\": \"\"",
+            "\"translator/zime_extra_letter_correction\": false", "\"translator/zime_doubled_letter_correction\": false",
+            "\"zime_omission_schema\": \"\""), lines)
         // 只关顺序：停顿后的打反补查也关，漏键、多键不动。
-        assertEquals(listOf("\"translator/cyime_transposition_correction\": false", "\"cyime_edit_schema\": \"\""),
+        assertEquals(listOf("\"translator/zime_transposition_correction\": false", "\"zime_edit_schema\": \"\""),
             SpellingPatches.typoParts(iceSchema, all - SpellingPatches.Typo.TRANSPOSITION).flatMap { it.lines })
         // 没有这些键的方案什么都不写。
         assertTrue(SpellingPatches.typoParts(schema, emptySet()).all { it.lines.isEmpty() })
         // 14 键（11-20）：停顿纠错一个索引管三种，开关由会话选项各管各的，关了漏键也不把索引写成空名。
-        val k14 = schema + "cyime_omission_schema: cyime_pause_14jian\ncyime_pause_correction:\n  margin: 3.0\n  letters: true\n"
+        val k14 = schema + "zime_omission_schema: zime_pause_14jian\nzime_pause_correction:\n  margin: 3.0\n  letters: true\n"
         assertTrue(SpellingPatches.typoParts(k14, emptySet()).all { it.lines.isEmpty() })
         // 写出来是合法补丁，Rime 读到的是 false 和空名。
         val custom = SpellingPatches.patch("", lines)!!
         val patch = (SchemaManager.yaml.parseToYamlNode(custom) as YamlMap).entries.entries.single { it.key.content == "patch" }.value as YamlMap
         fun value(key: String) = (patch.entries.entries.single { it.key.content == key }.value as YamlScalar).content
-        assertEquals("false", value("translator/cyime_transposition_correction"))
-        assertEquals("", value("cyime_omission_schema"))
-        assertEquals("", value("cyime_edit_schema"))
+        assertEquals("false", value("translator/zime_transposition_correction"))
+        assertEquals("", value("zime_omission_schema"))
+        assertEquals("", value("zime_edit_schema"))
     }
 
     private val doublePinyinSchema = """
@@ -339,17 +339,17 @@ class SpellingPatchesTest {
     @Test fun auxCodeSwapsOnlyTheRadicalSearchAndAddsItsTable() {
         val parts = SpellingPatches.auxCodeParts(doublePinyinSchema, SpellingPatches.AuxCode.FLYPY)
         val custom = SpellingPatches.patch("", parts.flatMap { it.lines })!!
-        assertEquals(listOf("simplifier@traditionalize_user", "lua_filter@*search@cyime_aux_flypy", "uniquifier"),
+        assertEquals(listOf("simplifier@traditionalize_user", "lua_filter@*search@zime_aux_flypy", "uniquifier"),
             patchedList(custom, "engine/filters"))
-        assertEquals(listOf("melt_eng", "radical_pinyin", "cyime_aux_flypy"), patchedList(custom, "schema/dependencies"))
+        assertEquals(listOf("melt_eng", "radical_pinyin", "zime_aux_flypy"), patchedList(custom, "schema/dependencies"))
         assertTrue(custom.contains("\"${SpellingPatches.AUX_CODE_MARK}\": flypy"))
     }
 
     @Test fun switchingAuxTablesDoesNotPileUpDependencies() {
-        val withZrm = doublePinyinSchema.replace("    - radical_pinyin\n", "    - radical_pinyin\n    - cyime_aux_zrm\n")
+        val withZrm = doublePinyinSchema.replace("    - radical_pinyin\n", "    - radical_pinyin\n    - zime_aux_zrm\n")
         val parts = SpellingPatches.auxCodeParts(withZrm, SpellingPatches.AuxCode.FLYPY)
         val custom = SpellingPatches.patch("", parts.flatMap { it.lines })!!
-        assertEquals(listOf("melt_eng", "radical_pinyin", "cyime_aux_flypy"), patchedList(custom, "schema/dependencies"))
+        assertEquals(listOf("melt_eng", "radical_pinyin", "zime_aux_flypy"), patchedList(custom, "schema/dependencies"))
     }
 
     /** 关着、或者方案自己改过没有部件拼音筛选时，一行都不写，方案原样。 */
@@ -369,7 +369,7 @@ class SpellingPatchesTest {
     @Test fun auxCodeIdsAndTablesStayStable() {
         // 存的值是 id，改了旧设置就读不出来。
         assertEquals(listOf("zrm", "flypy", "shouyou", "shouyou_plus"), SpellingPatches.AuxCode.entries.map { it.id })
-        assertEquals(setOf("cyime_aux_zrm", "cyime_aux_flypy", "cyime_aux_shouyou", "cyime_aux_shouyou_plus"), SpellingPatches.AuxCode.schemaIds)
+        assertEquals(setOf("zime_aux_zrm", "zime_aux_flypy", "zime_aux_shouyou", "zime_aux_shouyou_plus"), SpellingPatches.AuxCode.schemaIds)
         assertNull(SpellingPatches.AuxCode.of(null))
         assertNull(SpellingPatches.AuxCode.of("off"))
         assertEquals("`", SpellingPatches.AUX_CODE_TRIGGER)
@@ -417,16 +417,16 @@ class SpellingPatchesTest {
      */
     @Test fun fuzzyPinyinTurnsTheFourteenKeyWeightLeadOff() {
         val k14 = java.io.File("src/main/assets/rime_chinese/pinyin_14jian.schema.yaml").readText()
-        assertTrue(Regex("(?m)^  cyime_fuzzy_lead_margin: [1-9]").containsMatchIn(k14))
+        assertTrue(Regex("(?m)^  zime_fuzzy_lead_margin: [1-9]").containsMatchIn(k14))
         var read = 0
         assertTrue(SpellingPatches.fuzzyLeadLines({ read++; k14 }, emptySet()).isEmpty())
         assertEquals(0, read)
         val nl = setOf(SpellingPatches.Fuzzy.NL)
-        assertEquals(listOf("\"translator/cyime_fuzzy_lead_margin\": 0"), SpellingPatches.fuzzyLeadLines({ k14 }, nl))
+        assertEquals(listOf("\"translator/zime_fuzzy_lead_margin\": 0"), SpellingPatches.fuzzyLeadLines({ k14 }, nl))
         assertTrue(SpellingPatches.fuzzyLeadLines({ schema }, nl).isEmpty())
         val custom = SpellingPatches.patch("", SpellingPatches.fuzzyLeadLines({ k14 }, nl))!!
         val patch = (SchemaManager.yaml.parseToYamlNode(custom) as YamlMap).entries.entries.single { it.key.content == "patch" }.value as YamlMap
-        assertEquals("0", (patch.entries.entries.single { it.key.content == "translator/cyime_fuzzy_lead_margin" }.value as YamlScalar).content)
+        assertEquals("0", (patch.entries.entries.single { it.key.content == "translator/zime_fuzzy_lead_margin" }.value as YamlScalar).content)
     }
 
     /** 默认档就是出厂方案里写的数：改了一边忘了另一边，默认档的人会拿到别的强度。 */
@@ -435,7 +435,7 @@ class SpellingPatchesTest {
         assertTrue(gradle.contains("\"  correction_lead_bias: ${TypoStrength.LEAD_DEFAULT.bias}\\n\""))
         val nine = java.io.File("src/main/assets/rime_chinese/t9_pinyin.schema.yaml").readText()
         assertTrue(nine.contains("\n  digit_edit_margin: ${TypoStrength.DIGIT_DEFAULT.margin}\n"))
-        assertTrue(nine.contains("\ncyime_edit_schema: cyime_digit_edit\n"))
-        assertTrue(nine.contains("    - cyime_digit_edit\n    - cyime_digit_tap\n"))
+        assertTrue(nine.contains("\nzime_edit_schema: zime_digit_edit\n"))
+        assertTrue(nine.contains("    - zime_digit_edit\n    - zime_digit_tap\n"))
     }
 }

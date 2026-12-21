@@ -64,8 +64,8 @@ class JapaneseSchemasTest {
         listOf("japanese", "japanese_kana", "jaroomaji").forEach { schema ->
             val path = "src/main/assets/rime_japanese/$schema.schema.yaml"
             val text = listOf(File(path), File("app/$path")).first { it.isFile }.readText()
-            assertTrue(schema, "    - cyime_azookey_translator\n" in text.replace("\r\n", "\n"))
-            assertFalse(schema, "script_translator" in text || "dictionary:" in text || "cyime_japanese_completion" in text)
+            assertTrue(schema, "    - zime_azookey_translator\n" in text.replace("\r\n", "\n"))
+            assertFalse(schema, "script_translator" in text || "dictionary:" in text || "zime_japanese_completion" in text)
         }
     }
 

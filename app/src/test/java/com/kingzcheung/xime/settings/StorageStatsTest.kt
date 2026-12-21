@@ -103,7 +103,7 @@ class StorageStatsTest {
         val ext = tmp.newFolder("ext")
         val speech = File(ext, "speech_tuning").apply { mkdirs(); File(this, "a.pcm").writeText("123") }
         val hw = File(ext, "handwriting_models").apply { mkdirs(); File(this, "m.onnx").writeText("456") }
-        val dev = File(ext, "cyime-dev").apply { mkdirs(); File(this, "snap.tsv").writeText("789") }
+        val dev = File(ext, "zime-dev").apply { mkdirs(); File(this, "snap.tsv").writeText("789") }
         val learn = File(ext, "learn.tsv").apply { writeText("abc") }
         val unlearn = File(ext, "unlearn.tsv").apply { writeText("d") }
         // 本机实测代价表、以后的版本新加的目录、用户 adb 推进来的东西：不认识就不删（12-13 P0 排查 R03）。

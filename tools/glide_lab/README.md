@@ -61,7 +61,7 @@ python -B tools/glide_lab/run.py --output .codex-artifacts/glide-next --baseline
 
 | 字段 | 含义 |
 |---|---|
-| `schema` / `kind` | `cyime.glide.fixture.v1` / `synthetic`，目前只接收明确标注的合成样例 |
+| `schema` / `kind` | `zime.glide.fixture.v1` / `synthetic`，目前只接收明确标注的合成样例 |
 | `id`, `language`, `scheme` | 样例标识及独立语言／编码方案；实验只允许 `en/direct`、`zh/pinyin` |
 | `layout.revision` | 该坐标快照的版本；实际接入还需绑定输入会话与配置版本 |
 | `layout.key_unit`, `keys` | 正数键距尺度、每个小写拉丁字符的中心坐标；同一坐标系且一字符一个中心 |

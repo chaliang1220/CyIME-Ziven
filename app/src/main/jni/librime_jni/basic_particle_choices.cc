@@ -4,7 +4,7 @@
 #include <rime/schema.h>
 #include <sstream>
 
-namespace cyime {
+namespace zime {
 using namespace rime;
 
 namespace {
@@ -22,7 +22,7 @@ BasicParticleChoices::BasicParticleChoices(const Ticket& ticket)
   auto* config = ticket.schema->config();
   // Some schemes have their own syllable encoding. They may promote an existing
   // whole dictionary candidate for an explicit raw code without using full-pinyin shortcuts.
-  if (auto exact = config->GetList("cyime_particle_shortcuts/exact")) {
+  if (auto exact = config->GetList("zime_particle_shortcuts/exact")) {
     for (size_t i = 0; i < exact->size(); ++i) {
       if (auto value = exact->GetValueAt(i)) {
         std::istringstream line(value->str());
@@ -34,7 +34,7 @@ BasicParticleChoices::BasicParticleChoices(const Ticket& ticket)
   }
   // 26-key double pinyin with abbreviations enabled: "来了 lai:ld le:l".
   // Use the scheme's real key spans for selection, but the dictionary's original syllables for learning.
-  if (auto encoded = config->GetList("cyime_particle_shortcuts/encoded")) {
+  if (auto encoded = config->GetList("zime_particle_shortcuts/encoded")) {
     for (size_t i = 0; i < encoded->size(); ++i) {
       auto value = encoded->GetValueAt(i);
       if (!value) continue;
@@ -65,9 +65,9 @@ BasicParticleChoices::BasicParticleChoices(const Ticket& ticket)
     config->GetString("translator/dictionary", &language_);
     language_ = Language::get_language_component(language_);
   }
-  if (!config->GetString("cyime_particle_shortcuts/alphabet", &alphabet) || alphabet.size() != 26)
+  if (!config->GetString("zime_particle_shortcuts/alphabet", &alphabet) || alphabet.size() != 26)
     return;
-  const auto phrases = config->GetList("cyime_particle_shortcuts/phrases");
+  const auto phrases = config->GetList("zime_particle_shortcuts/phrases");
   if (!phrases) return;
   for (size_t i = 0; i < phrases->size(); ++i) {
     const auto value = phrases->GetValueAt(i);
@@ -163,4 +163,4 @@ void BasicParticleChoices::Promote(const string& input, size_t start, CandidateL
     seen.insert(word.text);
   }
 }
-}  // namespace cyime
+}  // namespace zime

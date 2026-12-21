@@ -8,16 +8,16 @@ import org.json.JSONObject
  */
 object NewerBackupNames {
     /** 备份包里设置、文件这些条目开头的目录名。这一版的是 [BackupManager.META_PREFIX]，读备份包时当成它（[BackupManager.incomingEntry]）。 */
-    const val META_PREFIX = "_cyime_backup/"
+    const val META_PREFIX = "_zime_backup/"
 
     /** rime/ 下用户自己写的键盘配置的文件名。恢复时落到这一版的文件名上；两个都在时留这一版的（[BackupRestoreTransaction]）。 */
-    const val KEYBOARD_CUSTOM_FILE = "cyime.custom.yaml"
+    const val KEYBOARD_CUSTOM_FILE = "zime.custom.yaml"
 
     /** 键盘配置里商店目录那一段的键名。只写了它、没写这一版的键名时照样认（[XimeConfig.storeIndex]）。 */
     const val STORE_INDEX_KEY = "store_index"
 
     /** 「英文」这个输入方式的内部名，存在设置的值里。这一版的是 [InputModes.ENGLISH]，恢复时换过来（[incomingSettings]）。 */
-    const val ENGLISH_MODE_ID = "__cyime_english"
+    const val ENGLISH_MODE_ID = "__zime_english"
 
     private val newerEnglish = Regex("(?<![A-Za-z0-9_])" + Regex.escape(ENGLISH_MODE_ID) + "(?![A-Za-z0-9_])")
 

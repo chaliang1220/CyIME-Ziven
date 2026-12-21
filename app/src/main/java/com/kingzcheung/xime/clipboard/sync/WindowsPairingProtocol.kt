@@ -42,19 +42,19 @@ object WindowsPairingProtocol {
     fun fingerprint(value: String): String = value.also { require(it.matches(Regex("[0-9a-f]{64}"))) }
     fun code(pin: String, proof: String): String {
         val hash = java.security.MessageDigest.getInstance("SHA-256")
-            .digest("cyime-nearby-v1\n${fingerprint(pin)}\n$proof".toByteArray(Charsets.UTF_8))
+            .digest("zime-nearby-v1\n${fingerprint(pin)}\n$proof".toByteArray(Charsets.UTF_8))
         return ((ByteBuffer.wrap(hash).int.toLong() and 0xffffffffL) % 100000000).toString().padStart(8, '0')
     }
     fun offer(uri: String): JSONObject {
         require(uri.length <= 8192) { "二维码内容过长" }
         val data = when {
-            uri.startsWith("cyime://pair?v=2&c=") -> compactOffer(uri.substringAfter("&c="))
-            uri.startsWith("cyime://pair?v=2&data=") -> {
+            uri.startsWith("zime://pair?v=2&c=") -> compactOffer(uri.substringAfter("&c="))
+            uri.startsWith("zime://pair?v=2&data=") -> {
                 val bytes = Base64.getUrlDecoder().decode(uri.substringAfter("&data="))
                 require(bytes.size <= 4096)
                 JSONObject(bytes.toString(Charsets.UTF_8))
             }
-            else -> error("不是 CyIME 电脑配对二维码")
+            else -> error("不是 ZIME 电脑配对二维码")
         }
         return data.also {
             require(data.getInt("v") == 2)
@@ -84,13 +84,13 @@ object WindowsPairingProtocol {
         }
         fun uuid() = UUID(buffer.long, buffer.long).toString()
         fun take(size: Int) = ByteArray(size).also { buffer.get(it) }
-        return JSONObject().put("v", 2).put("endpoints", origins).put("name", "CyIME 电脑")
+        return JSONObject().put("v", 2).put("endpoints", origins).put("name", "ZIME 电脑")
             .put("server_id", uuid())
             .put("certificate_sha256", take(32).joinToString("") { "%02x".format(it.toInt() and 255) })
             .put("pairing_id", uuid()).put("secret", Base64.getUrlEncoder().withoutPadding().encodeToString(take(32)))
             .put("expires_at", buffer.long)
     }
-    /** The order number of a clipboard item; 0 from an older CyIME that has none. */
+    /** The order number of a clipboard item; 0 from an older ZIME that has none. */
     fun stamp(json: JSONObject): Long = json.optLong("stamp", 0L).coerceAtLeast(0L)
 
     /** Checks a push registration (`POST /api/peer`) and returns where to push to. */
@@ -101,7 +101,7 @@ object WindowsPairingProtocol {
         require(port in 1..65535)
         val token = json.getString("token")
         require(token.matches(Regex("[A-Za-z0-9_-]{43}")))
-        val name = json.optString("name").filterNot { it.isISOControl() }.take(64).ifBlank { "CyIME 设备" }
+        val name = json.optString("name").filterNot { it.isISOControl() }.take(64).ifBlank { "ZIME 设备" }
         val host = if (remoteHost.contains(':')) "[$remoteHost]" else remoteHost
         return WindowsPeer(id, name, localOrigin("https://$host:$port"), fingerprint(json.getString("fingerprint")), token)
     }

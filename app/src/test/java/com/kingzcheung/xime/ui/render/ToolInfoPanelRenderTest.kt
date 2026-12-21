@@ -51,7 +51,7 @@ import java.io.File
  * AI 改写面板（键盘里的全屏插件面板）：11-03 用户「点一下打开之后的窗口全是错的、重叠在一起」。
  * 平板是玻璃 + 键盘透明度 0%，后面的设置页透上来和面板里的字叠在一起。
  * 这里把面板盖在一张假的设置页上，四个时刻（刚打开、生成中、出结果、没通过）× 浅色/深色 × 玻璃开/关。
- * 设了 CYIME_RENDER_OUT=<目录> 时出图 tool-info-panel.png。
+ * 设了 ZIME_RENDER_OUT=<目录> 时出图 tool-info-panel.png。
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], application = Application::class, qualifiers = "w1700dp-h2400dp-mdpi")
@@ -105,7 +105,7 @@ class ToolInfoPanelRenderTest {
         rule.waitForIdle()
         // 生成中：标题旁写「生成中…」，四个变体各一处。
         assertEquals(variants.size, rule.onAllNodesWithText("生成中…").fetchSemanticsNodes().size)
-        System.getenv("CYIME_RENDER_OUT")?.takeIf { it.isNotEmpty() }?.let { out ->
+        System.getenv("ZIME_RENDER_OUT")?.takeIf { it.isNotEmpty() }?.let { out ->
             val root = rule.activity.window.decorView
             val bitmap = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
             rule.runOnIdle { root.draw(android.graphics.Canvas(bitmap)) }

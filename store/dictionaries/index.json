@@ -1,5 +1,5 @@
 {
-  "format": "cyime.builtin-dicts.v1",
+  "format": "zime.builtin-dicts.v1",
   "dictionaries": {
     "builtin_arknights": {
       "version": 3,

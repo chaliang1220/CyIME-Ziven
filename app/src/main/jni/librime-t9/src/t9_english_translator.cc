@@ -20,14 +20,14 @@ bool T9EnglishSlotted(const Phrase& phrase) {
          std::any_of(text.begin(), text.end(), [](char c) { return static_cast<unsigned char>(c) >= 0x80; });
 }
 // 2026-12-06 GitHub #871 (九键按 65 首屏没有 ok): English words of three letters or fewer and how common they are in
-// Chinese text (cyime_english_weights.txt: lowercase word, count on the Chinese dictionary's scale), only those at
+// Chinese text (zime_english_weights.txt: lowercase word, count on the Chinese dictionary's scale), only those at
 // least as common as its common line (the median count of base.dict's two-character words: ok, app, bug, you).
 // Loaded once from the deployed set in use (the shared data directory); prepareChineseDictionaries ships the file.
 // Empty when the file is missing: short words then stay as before.
 const std::map<string, double>& CommonShortWords() {
   static const std::map<string, double> words = [] {
     std::map<string, double> result;
-    std::ifstream in((Service::instance().deployer().shared_data_dir / "cyime_english_weights.txt").string());
+    std::ifstream in((Service::instance().deployer().shared_data_dir / "zime_english_weights.txt").string());
     double common = 0;
     std::vector<std::pair<string, double>> rows;
     for (string line; std::getline(in, line);) {
@@ -78,7 +78,7 @@ class EnglishLearningTranslation : public CacheTranslation {
     auto phrase = As<Phrase>(candidate);
     // 2026-11-11「都按权重算」: a mixed word (B站, 哆啦A梦; Han characters with letters) typed in full is a whole word
     // like an exact Chinese phrase, 1 + its weight, which comes from public-corpus counts on the Chinese scale
-    // (data/cyime_mixed_word_counts.tsv). Before, every one got exact_quality and was placed 6th, off the bar.
+    // (data/zime_mixed_word_counts.tsv). Before, every one got exact_quality and was placed 6th, off the bar.
     if (phrase && phrase->entry().commit_count <= 0 && phrase->type() == "table" && HasHan(phrase->text())) {
       phrase->set_quality(1.0 + std::exp(phrase->weight()));
       return candidate;
@@ -86,7 +86,7 @@ class EnglishLearningTranslation : public CacheTranslation {
     if (phrase && exact_quality_ > -1e9 && phrase->entry().commit_count <= 0 &&
         (phrase->type() == "table" || phrase->type() == "user_table") && T9EnglishSlotted(*phrase)) {
       // exact_quality: a whole word not learned yet comes right after the fully spelled Chinese words, among
-      // the candidates cyime_candidate_policy places (candidate_policy.cc); completions keep theirs.
+      // the candidates zime_candidate_policy places (candidate_policy.cc); completions keep theirs.
       phrase->set_quality(exact_quality_);
     }
     // 2026-12-07 GitHub #871 (14 键打 ok 的两个键，翻 300 个也没有): 14 keys' short words keep quality -1, after every
@@ -139,7 +139,7 @@ an<Translation> T9EnglishTranslator::Query(const string& input, const Segment& s
     for (const auto& word : words) sorted->Append(word);
     exact = exact->exhausted() ? an<Translation>(sorted) : an<Translation>(sorted + exact);
   }
-  // CyIME: a few common words starting with the typed keys, after the whole words: English typed
+  // ZIME: a few common words starting with the typed keys, after the whole words: English typed
   // half way shows up as on 26 keys. From 4 keys on, so short inputs stay Chinese.
   if (completion_limit_ > 0 && input.size() >= 4 && input.size() <= 32 &&
       input.find_first_not_of(completion_keys_) == string::npos && segment.HasAnyTagIn(tags_) &&

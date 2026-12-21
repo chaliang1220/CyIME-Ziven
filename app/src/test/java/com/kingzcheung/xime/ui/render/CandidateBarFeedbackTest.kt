@@ -54,7 +54,7 @@ import java.io.File
 /**
  * 候选栏两端按钮（用户 11-03）：最多两个——左边取消「<」，最右展开；收起键盘只在空闲时有。
  * B站反馈（10-31）的「候选词间距加宽」默认关，关着时样子不变。
- * 设了 CYIME_RENDER_OUT=<目录> 时出对照图 candidate-feedback-0.png（原样）、-1.png（加宽间距），各主题。
+ * 设了 ZIME_RENDER_OUT=<目录> 时出对照图 candidate-feedback-0.png（原样）、-1.png（加宽间距），各主题。
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], application = android.app.Application::class, qualifiers = "w900dp-h1400dp-hdpi")
@@ -142,7 +142,7 @@ class CandidateBarFeedbackTest {
                 val canvas = android.graphics.Canvas(bmp)
                 canvas.translate(-rect.left, -rect.top)
                 root.draw(canvas)
-                System.getenv("CYIME_RENDER_OUT")?.let { out ->
+                System.getenv("ZIME_RENDER_OUT")?.let { out ->
                     File(out, "$tag-$phase.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
                 }
                 bmp
@@ -278,7 +278,7 @@ class CandidateBarFeedbackTest {
         assertEquals(2, countTag("candidate-expansion"))
         val root = rule.activity.window.decorView
         fun capture(name: String) {
-            val out = System.getenv("CYIME_RENDER_OUT") ?: return
+            val out = System.getenv("ZIME_RENDER_OUT") ?: return
             val image = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
             rule.runOnIdle { root.draw(android.graphics.Canvas(image)) }
             File(out, name).outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
@@ -331,7 +331,7 @@ class CandidateBarFeedbackTest {
     }
 
     @Test fun renderCandidateFeedback() {
-        val out = System.getenv("CYIME_RENDER_OUT")
+        val out = System.getenv("ZIME_RENDER_OUT")
         org.junit.Assume.assumeTrue(!out.isNullOrEmpty())
         com.kingzcheung.xime.ui.keyboard.AppFonts.initialize(context)
         val themes = listOf(Triple("soft_blue", false, "柔和蓝·浅"), Triple("soft_blue", true, "柔和蓝·深"),

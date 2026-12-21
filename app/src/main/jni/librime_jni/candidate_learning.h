@@ -4,7 +4,7 @@
 #include <rime/dict/user_dictionary.h>
 #include <rime/gear/translator_commons.h>
 
-namespace cyime::learning {
+namespace zime::learning {
 
 // CommitEntry and T9Processor both learn the concatenated text and code. The
 // decoder can show the same entry as several words, even when it was learned
@@ -43,4 +43,4 @@ inline bool ForgetPhrase(rime::UserDictionary& user, rime::Dictionary& dict,
     return (sentence && ForgetCredits(user, dict, *sentence)) || forgotten;
 }
 
-}  // namespace cyime::learning
+}  // namespace zime::learning

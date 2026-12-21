@@ -1,17 +1,17 @@
-#ifndef CYIME_EXACT_LETTER_MASK_H_
-#define CYIME_EXACT_LETTER_MASK_H_
+#ifndef ZIME_EXACT_LETTER_MASK_H_
+#define ZIME_EXACT_LETTER_MASK_H_
 
 #include <algorithm>
 #include <string>
 #include <string_view>
 
-namespace cyime::exact_letter {
+namespace zime::exact_letter {
 
 // The keyboard marks an explicit left swipe at the JNI boundary only. In the
 // editor and in Rime's Context, a tap on "we" and a left swipe both remain w.
 inline constexpr int kFlag = 0x40000000;
-inline constexpr char kProperty[] = "_cyime_exact_letter_v1";
-inline constexpr char kAliases[] = "speller/cyime_exact_letters";
+inline constexpr char kProperty[] = "_zime_exact_letter_v1";
+inline constexpr char kAliases[] = "speller/zime_exact_letters";
 
 inline char Alias(std::string_view pairs, char letter) {
   if (pairs.size() % 2 != 0) return 0;
@@ -64,5 +64,5 @@ inline std::string AfterEdit(const std::string& value, const std::string& input,
   return query == input ? std::string() : input + query;
 }
 
-}  // namespace cyime::exact_letter
+}  // namespace zime::exact_letter
 #endif

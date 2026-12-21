@@ -1,6 +1,6 @@
 xime_index:
-  # CyIME 自己的方案/插件商店目录（仓库 store/ 目录）。
-  # 上游 ximeiorg/xime-index 的条目都要求 Xime 2.x，CyIME 装不了，已不再使用。
+  # ZIME 自己的方案/插件商店目录（仓库 store/ 目录）。
+  # 上游 ximeiorg/xime-index 的条目都要求 Xime 2.x，ZIME 装不了，已不再使用。
   # 可在 xime.custom.yaml 换成自建代理/镜像；下载器逐个尝试，直到成功为止。末尾需要 /。
   # 按地区排序：国内先用魔搭（scripts/store/sync_modelscope.py 同步），海外先用 jsDelivr/GitHub。
   base_urls:
@@ -33,7 +33,7 @@ style:
 #     fit: cover                             # cover | contain | fill | fit_width | fit_height | none
 #
 # 自定义图片背景有两种方式：
-# 1. 在系统相册/文件管理中把图片「分享到 CyIME」，图片会自动存入
+# 1. 在系统相册/文件管理中把图片「分享到 ZIME」，图片会自动存入
 #    rime/themes/custom_<时间戳>.jpg，并把可用的 color_schemes 配置模板复制到剪贴板，
 #    粘贴到 rime/xime.custom.yaml 后即可在主题设置中选择。
 # 2. 手动把图片放入 rime/themes/（如通过 USB 或文件管理器），然后在
@@ -198,7 +198,7 @@ keyboard:
   # 英文键盘布局
   qwerty_en:
     # 英文单词方案（字母先进组字区、选词上屏）用同一套英文键帽和角标；英文直接输入不经过 schemas 绑定。
-    schemas: [cyime_english]
+    schemas: [zime_english]
     # ── 按键布局模式 ──
     # standard: 默认布局（主文字居中，下滑提示在底部）
     # compact: 紧凑布局（主文字在左上，下滑提示占满键帽中部）
@@ -389,12 +389,12 @@ keyboard:
       "'": { tap: { label: "，", value: "," }, swipe_up: { label: "。", value: "." } , long_press: { display: "bubble", values: [ ",","."] }}
       earth: { tap: { label: "@language", action: "toggle_ascii" }, long_press: { display: "bubble", values: [ { label: "选择输入法", action: "command", value: "show_ime_picker" } ] } }
 
-  # 注音（大千式，对应方案 cyime_zhuyin，默认不启用）：键帽是注音符号，同电脑大千键盘的列，
+  # 注音（大千式，对应方案 zime_zhuyin，默认不启用）：键帽是注音符号，同电脑大千键盘的列，
   # 第一行 11 键，第二三行 10 键缩进半键，第四行 10 键加一键半宽的删除键（KeyboardLayout 按 LayoutKind.ZHUYIN 排）。
   # 键帽送注音符号，ImeKeyRouter 换成大千键码（ZhuyinKeys）。第一声是空格。
   # 大千的逗号句号键是 ㄝ ㄡ，底排逗号键直接上屏全角标点，不经 Rime。
   zhuyin:
-    schemas: [cyime_zhuyin]
+    schemas: [zime_zhuyin]
     button_layout: standard
     layout:
       rows:
@@ -419,10 +419,10 @@ keyboard:
       "'": { tap: { label: "，", value: "，" }, swipe_up: { label: "。", value: "。" } , long_press: { display: "bubble", values: [ "，", "。", "、", "？", "！", "：", "「", "」", "『", "』"] }}
       earth: { tap: { label: "@language", action: "toggle_ascii" }, long_press: { display: "bubble", values: [ { label: "选择输入法", action: "command", value: "show_ime_picker" } ] } }
 
-  # 仓颉五代（对应方案 cyime_cangjie，默认不启用）：同 26 键排列，键帽是仓颉字根，点按送字母码。
+  # 仓颉五代（对应方案 zime_cangjie，默认不启用）：同 26 键排列，键帽是仓颉字根，点按送字母码。
   # 字根同方案 preedit_format 的 xlit（z 在五仓里是符号码，键帽「符」）。上下角标同 26 键（QwertySwipeSymbols），这里不配。
   qwerty_cangjie:
-    schemas: [cyime_cangjie, cyime_quick]
+    schemas: [zime_cangjie, zime_quick]
     button_layout: standard
     layout:
       rows:

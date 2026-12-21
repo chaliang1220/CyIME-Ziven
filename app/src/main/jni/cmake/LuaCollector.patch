@@ -6,7 +6,7 @@ index b5a6bf5..d80d400 100644
  }
  
  LuaTranslation::~LuaTranslation() {
-+  // CyIME (2026-11-27): a filter's coroutine kept the translation it filtered until the collector found the
++  // ZIME (2026-11-27): a filter's coroutine kept the translation it filtered until the collector found the
 +  // coroutine, and that translation kept the one before it the same way: a chain of Lua filters came apart one
 +  // collector cycle a link, so the collector was driven hard to hold memory down (32 KB of work after every
 +  // translation and a full collection every 256, about a tenth of the time of a key on a tablet, more with the
@@ -42,7 +42,7 @@ index b5a6bf5..d80d400 100644
 -  auto f = lua_->newthread<an<LuaObj>, an<Translation>,
 -                           an<LuaObj>, CandidateList *>(func_, translation, env_, candidates);
 -  return New<LuaTranslation>(lua_, f);
-+  // CyIME: as Lua::newthread, keeping hold of the userdata made for `translation` (see ~LuaTranslation).
++  // ZIME: as Lua::newthread, keeping hold of the userdata made for `translation` (see ~LuaTranslation).
 +  an<LuaObj> f, held;
 +  lua_->to_state([&](lua_State *L) {
 +    LuaType<an<LuaObj>>::pushdata(L, func_);
@@ -65,7 +65,7 @@ index b5a6bf5..d80d400 100644
 -  if (t->exhausted())
 +  auto t = New<LuaTranslation>(lua_, f);
 +  if (t->exhausted()) {
-+    // CyIME: most translators have nothing for an ordinary key (date, lunar date, uuid, unicode, numbers,
++    // ZIME: most translators have nothing for an ordinary key (date, lunar date, uuid, unicode, numbers,
 +    // calculator): what such a call leaves is a few small objects, not worth a collector step each.
 +    t->set_idle();
      return an<Translation>();
@@ -86,13 +86,13 @@ index 8c44c6f..3ce8e99 100644
  public:
 -  LuaTranslation(Lua *lua, an<LuaObj> f)
 -    : lua_(lua), f_(f) {
-+  // CyIME: `held` is the userdata through which a filter's script reads the translation it filters.
++  // ZIME: `held` is the userdata through which a filter's script reads the translation it filters.
 +  LuaTranslation(Lua *lua, an<LuaObj> f, an<LuaObj> held = nullptr)
 +    : lua_(lua), f_(f), held_(held) {
      Next();
    }
  
-+  // CyIME: a translator's translation that had nothing from the start: dropped without a collector step.
++  // ZIME: a translator's translation that had nothing from the start: dropped without a collector step.
 +  void set_idle() { idle_ = true; }
 +
    bool Next();

@@ -98,7 +98,7 @@ pub fn verify_basic_auth(auth_header: &str, pairing_code: &str) -> bool {
     if pairing_code.len() < 16 || pairing_code.len() > 128 {
         return false;
     }
-    let expected_raw = format!("cyime:{pairing_code}");
+    let expected_raw = format!("zime:{pairing_code}");
     let expected_header = format!("Basic {}", BASE64.encode(expected_raw.as_bytes()));
     constant_time_eq(auth_header.as_bytes(), expected_header.as_bytes())
 }
@@ -120,9 +120,9 @@ mod tests {
 
     #[test]
     fn clipboard_profile_and_auth() {
-        let p = ClipboardProfileV1::create("你好 CyIME 🚀", Some("CyIME-macOS")).unwrap();
+        let p = ClipboardProfileV1::create("你好 ZIME 🚀", Some("ZIME-macOS")).unwrap();
         assert!(p.is_valid());
-        assert_eq!(p.size, "你好 CyIME 🚀".len());
+        assert_eq!(p.size, "你好 ZIME 🚀".len());
 
         let mut tampered = p.clone();
         tampered.text = "tampered".to_string();
@@ -130,7 +130,7 @@ mod tests {
 
         let code = generate_pairing_code(24).expect("getrandom should succeed in tests");
         assert_eq!(code.len(), 24);
-        let auth = format!("Basic {}", BASE64.encode(format!("cyime:{code}")));
+        let auth = format!("Basic {}", BASE64.encode(format!("zime:{code}")));
         assert!(verify_basic_auth(&auth, &code));
         assert!(!verify_basic_auth(&auth, "wrong_pairing_code_123456"));
     }

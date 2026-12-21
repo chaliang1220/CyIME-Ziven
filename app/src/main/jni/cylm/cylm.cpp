@@ -86,14 +86,14 @@ static const uint8_t* MapFile(const char* path) {
   void* addr = mmap(nullptr, size_t(st.st_size), PROT_READ, MAP_SHARED, fd, 0);
   ::close(fd);
   if (addr == MAP_FAILED) return nullptr;
-  // Lookups jump around the file: no read-ahead, so only the pages actually read take memory (CyIME Android).
+  // Lookups jump around the file: no read-ahead, so only the pages actually read take memory (ZIME Android).
   madvise(addr, size_t(st.st_size), MADV_RANDOM);
   return static_cast<const uint8_t*>(addr);
 #endif
 }
 
 // Cache caps. Inside an input method the caches live as long as the keyboard process, so the library keeps them to
-// a few tens of MB (CyIME Android 2026-10-26: uncapped, the session hit cache grew to ~900 MB of native heap after
+// a few tens of MB (ZIME Android 2026-10-26: uncapped, the session hit cache grew to ~900 MB of native heap after
 // a day of typing and the device swapped on every key).
 // kWordCacheMax: the per-word prior and weight caches (Decoder::prior_cache, lnw_cache), which had no cap at all.
 #ifdef CYLM_LIBRARY
@@ -218,7 +218,7 @@ struct C3 {
 // ------------------------------------------------------------------ adaptive model
 // A count table kept small for a long-lived process: sorted (key, value) pairs plus a hash map of what was added
 // since (learning); Freeze merges the additions into the sorted part. A hash map costs ~50 bytes an entry, the sorted
-// pairs 8-12 (CyIME Android 2026-10-27: the user's 77k-trigram layer was 21 MB of heap).
+// pairs 8-12 (ZIME Android 2026-10-27: the user's 77k-trigram layer was 21 MB of heap).
 template <class K, class V, class H = std::hash<K>> struct Packed {
   std::vector<std::pair<K, V>> base; std::unordered_map<K, V, H> add;
   V Get(K k) const {
@@ -325,7 +325,7 @@ struct Adapt {
     if (removed) Rebuild(kept);
     return removed;
   }
-  // cylm_forget of a sentence (CyIME 2026-12-14): takes back what learning this text added, and nothing else. Each
+  // cylm_forget of a sentence (ZIME 2026-12-14): takes back what learning this text added, and nothing else. Each
   // trigram of the text's path loses `take` (the times the text was learned, as cylm_learn adds them); a trigram
   // other sentences share (<s> <s> 我, 去 北京 的) keeps their counts. Entries left under 0.5 go, as in Decay.
   // Returns the number of trigram types changed.
@@ -1528,7 +1528,7 @@ static size_t ForgetRuns(Adapt& adapt, const std::vector<std::vector<std::string
     const int32_t x = adapt.Lookup(runs.front().front());
     return x >= 0 ? adapt.Forget(std::unordered_set<int32_t>{x}) : 0;
   }
-  // A sentence: only what learning this sentence added (CyIME 2026-12-14). Taking out every trigram with one of its
+  // A sentence: only what learning this sentence added (ZIME 2026-12-14). Taking out every trigram with one of its
   // words wiped the learning of every other sentence with 明天 or 北京 in it: one long press undid unrelated picks.
   std::unordered_map<uint64_t, float> path;  // the text's trigrams, as cylm_learn adds them, with how often each
   const int32_t start = adapt.Lookup("<s>"), end = adapt.Lookup("</s>");

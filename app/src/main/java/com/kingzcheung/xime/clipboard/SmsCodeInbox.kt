@@ -15,7 +15,7 @@ import kotlinx.coroutines.flow.asStateFlow
  * - 有的系统在后台写剪贴板会被拦或弹确认。
  * 现在短信一到先交到这里，候选栏从这里拿；系统剪贴板照旧写一份，只为手动粘贴。
  *
- * 只在内存里放验证码；收到短信、认出验证码的时间另记（不记内容），设置页据此告诉用户短信到没到 CyIME。
+ * 只在内存里放验证码；收到短信、认出验证码的时间另记（不记内容），设置页据此告诉用户短信到没到 ZIME。
  */
 object SmsCodeInbox {
     data class Code(val text: String, val arrivedAt: Long)

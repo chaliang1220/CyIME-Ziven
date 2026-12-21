@@ -7,22 +7,22 @@ import java.io.File
 
 /**
  * 「化学式」（默认关）：打化学物质名时在词后面多出对应化学式（如 硫酸亚铁 → FeSO₄）。
- * 独立于表情和符号名表；九键、14 键、注音方案直接带 simplifier@cyime_chemistry，
- * 26 键雾凇和双拼由 tasks-chinese.gradle.kts 插入；共用 opencc/cyime_chemistry.json。
+ * 独立于表情和符号名表；九键、14 键、注音方案直接带 simplifier@zime_chemistry，
+ * 26 键雾凇和双拼由 tasks-chinese.gradle.kts 插入；共用 opencc/zime_chemistry.json。
  */
 class ChemicalFormulaSchemaTest {
     private val chinese = File("src/main/assets/rime_chinese")
-    private val table = File(chinese, "opencc/cyime_chemistry.txt")
-    private val symbolsTable = File(chinese, "opencc/cyime_symbols.txt")
+    private val table = File(chinese, "opencc/zime_chemistry.txt")
+    private val symbolsTable = File(chinese, "opencc/zime_symbols.txt")
 
     @Test fun allChineseSchemasCarryTheChemistryFilter() {
         for (name in listOf("t9_pinyin", "pinyin_14jian", "double_pinyin_flypy_14jian")) {
             val text = File(chinese, "$name.schema.yaml").readText()
-            assertTrue(name, text.contains("    - simplifier@cyime_symbols\n") && text.contains("    - simplifier@cyime_chemistry\n"))
-            assertTrue(name, text.indexOf("    - simplifier@cyime_symbols\n") < text.indexOf("    - simplifier@cyime_chemistry\n"))
-            assertTrue(name, text.indexOf("    - simplifier@cyime_chemistry\n") < text.indexOf("    - simplifier@traditionalize\n"))
-            assertTrue(name, text.contains("\ncyime_chemistry:\n  option_name: cyime_chemical_formulas\n  opencc_config: cyime_chemistry.json\n"))
-            assertTrue(name, !text.contains("- name: cyime_chemical_formulas"))
+            assertTrue(name, text.contains("    - simplifier@zime_symbols\n") && text.contains("    - simplifier@zime_chemistry\n"))
+            assertTrue(name, text.indexOf("    - simplifier@zime_symbols\n") < text.indexOf("    - simplifier@zime_chemistry\n"))
+            assertTrue(name, text.indexOf("    - simplifier@zime_chemistry\n") < text.indexOf("    - simplifier@traditionalize\n"))
+            assertTrue(name, text.contains("\nzime_chemistry:\n  option_name: zime_chemical_formulas\n  opencc_config: zime_chemistry.json\n"))
+            assertTrue(name, !text.contains("- name: zime_chemical_formulas"))
         }
         val gradle = File("build-logic/tasks-chinese.gradle.kts").readText()
         assertTrue(gradle.contains("withChemicalFormulas(withSymbolNames(withDatetimeHints(it)))"))
@@ -32,11 +32,11 @@ class ChemicalFormulaSchemaTest {
         val generated = File("build/generated/chinese-assets/rime_ice")
         for (name in listOf("rime_ice", "double_pinyin_flypy")) {
             val text = File(generated, "$name.schema.yaml").readText()
-            assertTrue(name, text.contains("    - simplifier@cyime_chemistry\n"))
-            assertTrue(name, text.indexOf("    - simplifier@cyime_symbols\n") < text.indexOf("    - simplifier@cyime_chemistry\n"))
-            assertTrue(name, text.indexOf("    - simplifier@cyime_chemistry\n") < text.indexOf("    - simplifier@traditionalize"))
-            assertTrue(name, text.contains("\ncyime_chemistry:\n  option_name: cyime_chemical_formulas\n  opencc_config: cyime_chemistry.json\n"))
-            assertTrue(name, !text.contains("- name: cyime_chemical_formulas"))
+            assertTrue(name, text.contains("    - simplifier@zime_chemistry\n"))
+            assertTrue(name, text.indexOf("    - simplifier@zime_symbols\n") < text.indexOf("    - simplifier@zime_chemistry\n"))
+            assertTrue(name, text.indexOf("    - simplifier@zime_chemistry\n") < text.indexOf("    - simplifier@traditionalize"))
+            assertTrue(name, text.contains("\nzime_chemistry:\n  option_name: zime_chemical_formulas\n  opencc_config: zime_chemistry.json\n"))
+            assertTrue(name, !text.contains("- name: zime_chemical_formulas"))
         }
     }
 

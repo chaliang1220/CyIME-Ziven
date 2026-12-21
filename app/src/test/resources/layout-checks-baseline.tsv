@@ -25,7 +25,7 @@ service/RawCompositionCommit.kt	2	编码换算	原样上屏时合并键编码换
 service/T9CandidateNavigation.kt	4	布局专属	九键、笔画键盘用方向键选候选
 service/XimeInputMethodService.kt	7	画键盘	键盘尺寸；打字统计按键盘分类；合并键读音（电脑 main 12-07 新合入一处）
 settings/CellDictionaryEnglish.kt	3	编码换算+待迁移	导入词库里的英文词按键盘编码；所有合并键都按 14 键编，17/18/自建合并键上打不出
-settings/CyimeInputDefaults.kt	1	编码换算	14 键双拼依赖的方案
+settings/ZimeInputDefaults.kt	1	编码换算	14 键双拼依赖的方案
 settings/DoublePinyinScheme.kt	1	布局专属	乱序十七自带的键盘段
 settings/DoublePinyinSchemes.kt	1	编码换算	只有小鹤模板 26 键双拼的字母表含大写
 settings/InputProfileSelection.kt	2	设置页	语言换用的字母键盘

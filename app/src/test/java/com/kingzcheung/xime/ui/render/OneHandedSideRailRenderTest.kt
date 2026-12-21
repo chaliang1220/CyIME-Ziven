@@ -45,7 +45,7 @@ class OneHandedSideRailRenderTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
     private fun savePng(name: String, bitmap: Bitmap) {
-        val dir = System.getenv("CYIME_RENDER_OUT")?.takeIf { it.isNotBlank() } ?: return
+        val dir = System.getenv("ZIME_RENDER_OUT")?.takeIf { it.isNotBlank() } ?: return
         val outDir = File(dir).apply { mkdirs() }
         File(outDir, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
@@ -97,7 +97,7 @@ class OneHandedSideRailRenderTest {
                                     .background(palette.background),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Text("CyIME Keyboard", color = palette.text)
+                                Text("ZIME Keyboard", color = palette.text)
                             }
                         }
                     }
@@ -210,7 +210,7 @@ class OneHandedSideRailRenderTest {
                             onOneHandedExpand = { cardWidth = 411; offsetX = 0 },
                             onOneHandedResize = {},
                         ) {
-                            Box(Modifier.fillMaxSize()) { Text("CyIME") }
+                            Box(Modifier.fillMaxSize()) { Text("ZIME") }
                         }
                     }
                 }
@@ -259,7 +259,7 @@ class OneHandedSideRailRenderTest {
                             onOneHandedExpand = {},
                             onOneHandedResize = {},
                         ) {
-                            Box(Modifier.fillMaxSize()) { Text("CyIME") }
+                            Box(Modifier.fillMaxSize()) { Text("ZIME") }
                         }
                     }
                 }
@@ -324,7 +324,7 @@ class OneHandedSideRailRenderTest {
                             onOneHandedExpand = {},
                             onOneHandedResize = {},
                         ) {
-                            Box(Modifier.fillMaxSize()) { Text("CyIME") }
+                            Box(Modifier.fillMaxSize()) { Text("ZIME") }
                         }
                     }
                 }

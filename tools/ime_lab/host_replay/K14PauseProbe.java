@@ -6,7 +6,7 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * 14-key full pinyin after a pause (cyime_pause_14jian): one key left out, one key pressed twice and two keys typed
+ * 14-key full pinyin after a pause (zime_pause_14jian): one key left out, one key pressed twice and two keys typed
  * in the wrong order inside one syllable gain the intended word after nativeRefineOmission; correctly typed input
  * keeps its menu; the first two candidates never move. A slip whose word the typing already offers (abbreviations,
  * sentence parts) only has to keep the first two. One exception (t9/model_sentences_on_pause): the sentence the word
@@ -17,7 +17,7 @@ import java.util.List;
  * the target leads and the candidate that led while typing is second) or "off<TAB>omission|extra|swap|all|none" (the
  * keyboard's 漏键, 多键, 顺序 switches as the session options the app sets; all turns the three off, none back on) or
  * "trace<TAB>input" (lists the pause prism's own readings of the whole input, in its order, with no gate: it patches
- * an engine into cyime_pause_14jian in USER before deploying, so use a disposable copy).
+ * an engine into zime_pause_14jian in USER before deploying, so use a disposable copy).
  */
 public final class K14PauseProbe {
   static String off = "none";
@@ -39,7 +39,7 @@ public final class K14PauseProbe {
       cases.add(new String[]{"keep", "QOmEB"});
     }
     if (cases.stream().anyMatch(c -> c[0].equals("trace")))
-      Files.writeString(new File(args[1], "cyime_pause_14jian.custom.yaml").toPath(),
+      Files.writeString(new File(args[1], "zime_pause_14jian.custom.yaml").toPath(),
           "patch:\n  engine/processors: [speller, express_editor]\n  engine/segmentors: [abc_segmentor]\n" +
           "  engine/translators: [script_translator]\n  menu/page_size: 9\n");
     RimeEngine e = new RimeEngine();
@@ -104,14 +104,14 @@ public final class K14PauseProbe {
     e.nativeSetOption("ascii_mode", false);
     // Options starting with _ are cleared on a schema switch; the app sets them again after one.
     for (String kind : new String[]{"omission", "extra", "swap"})
-      e.nativeSetOption("_cyime_pause_" + kind + "_off", off.equals(kind) || off.equals("all"));
+      e.nativeSetOption("_zime_pause_" + kind + "_off", off.equals(kind) || off.equals("all"));
     for (char ch : code.toCharArray()) if (!e.nativeProcessKey(ch, 0)) throw new Exception("unhandled key " + ch);
     if (!code.equals(e.nativeGetInput())) throw new Exception("input changed: " + e.nativeGetInput());
   }
 
   static void trace(RimeEngine e, String code) throws Exception {
     e.nativeProcessKey(0xff1b, 0);
-    if (!e.nativeSwitchSchema("cyime_pause_14jian")) throw new Exception("cyime_pause_14jian unavailable");
+    if (!e.nativeSwitchSchema("zime_pause_14jian")) throw new Exception("zime_pause_14jian unavailable");
     e.nativeSetOption("ascii_mode", false);
     for (char ch : code.toCharArray()) if (!e.nativeProcessKey(ch, 0)) throw new Exception("unhandled key " + ch);
     List<String> whole = new ArrayList<>();

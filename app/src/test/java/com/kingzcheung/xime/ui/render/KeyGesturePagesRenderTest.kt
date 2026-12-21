@@ -30,7 +30,7 @@ import java.io.File
 
 /**
  * 「键上滑动」「角标与长按」两页的卡（他 12-18）：每张卡画真键（26 键 w：上方 2 在右上、下方 @ 在左下），四行字和
- * [planKeyGestures] 算的一样。设 CYIME_RENDER_OUT 时把两页存成图，供交付前看图核对。
+ * [planKeyGestures] 算的一样。设 ZIME_RENDER_OUT 时把两页存成图，供交付前看图核对。
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], application = Application::class, qualifiers = "w400dp-h2200dp-xhdpi")
@@ -39,7 +39,7 @@ class KeyGesturePagesRenderTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
     private fun shot(name: String) {
-        val out = System.getenv("CYIME_RENDER_OUT") ?: return
+        val out = System.getenv("ZIME_RENDER_OUT") ?: return
         val root = rule.activity.window.decorView
         val bitmap = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
         rule.runOnIdle { root.draw(android.graphics.Canvas(bitmap)) }

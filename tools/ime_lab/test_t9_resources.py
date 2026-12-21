@@ -17,7 +17,7 @@ REQUIRED = (
     "app/src/main/assets/rime/default.yaml",
     "app/build/generated/chinese-assets/rime_ice/rime_ice.dict.yaml",
     "app/build/generated/chinese-assets/rime_ice/cn_dicts/base.dict.yaml",
-    "app/build/generated/chinese-assets/rime_ice/cyime_t9_english.dict.yaml",
+    "app/build/generated/chinese-assets/rime_ice/zime_t9_english.dict.yaml",
     "app/src/main/assets/rime_chinese/t9_pinyin.schema.yaml",
     "app/src/main/assets/rime_chinese/t9_sentence.onnx",
     "app/src/main/assets/rime_chinese/t9_sentence.vocab",

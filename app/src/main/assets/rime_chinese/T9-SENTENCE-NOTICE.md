@@ -7,9 +7,9 @@ Revision: f22b50972cc3cf472c6cdfdd71ca2635dfbd434c
 Source project: https://github.com/dbiir/UER-py (Apache License 2.0).
 See LICENSE-t9-sentence for the source project's license.
 
-CyIME changes: export the masked-position log-probability head to ONNX opset
+ZIME changes: export the masked-position log-probability head to ONNX opset
 17; untie shared export initializers; quantize MatMul/Gather weights to INT8.
-No training or fine-tuning on CyIME's reported examples.
+No training or fine-tuning on ZIME's reported examples.
 
 Reproduction: tools/ime_lab/export_t9_sentence_model.py and
 tools/ime_lab/requirements-t9-model.txt. All source downloads are SHA-256 pinned.

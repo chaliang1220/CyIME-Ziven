@@ -343,7 +343,7 @@ fun SchemaSettingsContent(
         ) {
             val installedIds = uiState.allSchemas.map { it.schemaId }.toSet()
             val visibleSchemas = uiState.allSchemas.filter {
-                com.kingzcheung.xime.settings.CyimeInputDefaults.hasIndependentToggle(it.schemaId, installedIds)
+                com.kingzcheung.xime.settings.ZimeInputDefaults.hasIndependentToggle(it.schemaId, installedIds)
             }
             val schemaById = visibleSchemas.associateBy { it.schemaId }
             val fullOrder = remember(uiState.allSchemas, modeOrderRevision) {
@@ -439,7 +439,7 @@ fun SchemaSettingsContent(
                 // 关着的方案一个列表全部列出（用户 11-23：分「常用」和「其他已安装方案」两组多余）。
                 // 原来名单里的（双拼、五笔、仓颉、注音、笔画等）排在前面，其余接在后面。
                 val disabledAll = visibleSchemas.filter { it.schemaId !in uiState.enabledSchemas }.sortedBy { rankOf(it.schemaId) }
-                    .sortedBy { it.schemaId !in com.kingzcheung.xime.settings.CyimeInputDefaults.listedWhenOff }
+                    .sortedBy { it.schemaId !in com.kingzcheung.xime.settings.ZimeInputDefaults.listedWhenOff }
 
                 // 关掉一个方案的那一帧，上面拖动排序的列表还没更新，同一个 id 会在两段里各出现一次；关着的行加前缀，key 不撞（11-03 关自然码崩溃）。
                 itemsIndexed(disabledAll, key = { _, schema -> "off:${schema.schemaId}" }) { row, schema ->
@@ -543,7 +543,7 @@ internal fun reorderEnabledModes(context: Context, schemas: List<SchemaMeta>, en
     englishEnabled: Boolean, reordered: List<String>): Boolean {
     val installedIds = schemas.map { it.schemaId }.toSet()
     val visibleIds = schemas.filter {
-        com.kingzcheung.xime.settings.CyimeInputDefaults.hasIndependentToggle(it.schemaId, installedIds)
+        com.kingzcheung.xime.settings.ZimeInputDefaults.hasIndependentToggle(it.schemaId, installedIds)
     }.mapTo(mutableSetOf()) { it.schemaId }
     val fullOrder = orderedInstalledModeIds(context, schemas)
     val enabledOrder = fullOrder.filter { id ->
@@ -633,7 +633,7 @@ internal fun SchemaToggleItem(
                     Text(if (schema.languageChosen || schema.language != InputLanguage.UNSPECIFIED) "修改语言" else "选择语言",
                         style = MaterialTheme.typography.labelLarge)
                 }
-                com.kingzcheung.xime.settings.CyimeInputDefaults.description(schema.schemaId)?.let { description ->
+                com.kingzcheung.xime.settings.ZimeInputDefaults.description(schema.schemaId)?.let { description ->
                     Text(description, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 if (isBuiltIn) {

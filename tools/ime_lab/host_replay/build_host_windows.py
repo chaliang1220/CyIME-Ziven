@@ -199,7 +199,7 @@ def build(args):
                  "-DCMAKE_LINKER_TYPE=MSVC", "-DCMAKE_NINJA_FORCE_RESPONSE_FILE=ON",  # 150+ Boost include paths overflow CreateProcess
                  "-DHOST_ADAPTER_DIR=" + posix(adapters), "-DHOST_JNI_INCLUDE=" + posix(jdk / "include"),
                  "-DHOST_ORT_DIR=" + posix(dll.parent), "-DHOST_ORT_LIBRARY=" + posix(implib),
-                 "-DBUILD_TESTING=OFF", "-DBUILD_TEST=OFF", "-DCYIME_T9_WORK_COUNTERS=ON"]
+                 "-DBUILD_TESTING=OFF", "-DBUILD_TEST=OFF", "-DZIME_T9_WORK_COUNTERS=ON"]
     compile_args = [cmake, "--build", directory, "--target", "rime_jni", "--parallel", "2"]
     manifest = {"format_version": 1, "status": "building", "backend": "windows-x64-production-jni",
                 "source_repo": str(repo), "source_root": str(source), "source_sha256": identity,

@@ -87,7 +87,7 @@ class SentenceSingleDragTest {
         move(center(target) - Offset(0f,rise))
         assertEquals(target..target,preview)
         assertEquals(center(target),focus)
-        System.getenv("CYIME_RENDER_OUT")?.let { dir ->
+        System.getenv("ZIME_RENDER_OUT")?.let { dir ->
             val f = File(dir,"sentence-single-focus.png")
             f.parentFile?.mkdirs()
             val view = rule.activity.window.decorView

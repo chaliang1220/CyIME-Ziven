@@ -14,7 +14,7 @@ from test_t9_replay_compare import write_manifest, write_run
 NAMES = ["joint_decodes", "joint_cache_hits", "dict_table_queries", "beam_evaluations", "gram_lookups"]
 START = datetime(2026, 10, 10, 1, 0, tzinfo=timezone.utc)
 SCHEMA = "__build_info:\n  rime_version: 1.17.0\n  timestamps:\n    default: {stamp}\n    t9_pinyin.schema: {stamp}\n" \
-         "cyime:\n  candidate_policy: true\n"
+         "zime:\n  candidate_policy: true\n"
 
 
 def instrument(path, work=None, latency_us=4000, user_dict=None, settle=None, inspect=None, tag=None):

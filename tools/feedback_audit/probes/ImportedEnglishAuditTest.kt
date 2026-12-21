@@ -30,8 +30,8 @@ class ImportedEnglishAuditTest {
         whenever(assets.list("")).thenReturn(arrayOf("english_trie.bin"))
         whenever(assets.open("english_trie.bin")).thenAnswer { trie.inputStream() }
         val prediction = PredictionManager(app, this, {})
-        val word = "cyimequokka"
-        suspend fun hasWord() = prediction.getEnglishAssociations("cyimequok").any { it.equals(word, true) }
+        val word = "zimequokka"
+        suspend fun hasWord() = prediction.getEnglishAssociations("zimequok").any { it.equals(word, true) }
         assertTrue("Bundled completion must work", "hello" in prediction.getEnglishAssociations("hel"))
         assertFalse("Unique word must initially be absent", hasWord())
         val store = CellDictionaryManager.store(app)
@@ -50,7 +50,7 @@ class ImportedEnglishAuditTest {
         }
         apply(true)
         assertTrue(store.read().appliedEnglish)
-        assertTrue(File(rime, "user_cyime_cells_en26.dict.yaml").readText().contains(word))
+        assertTrue(File(rime, "user_zime_cells_en26.dict.yaml").readText().contains(word))
         val withDictionary = hasWord()
         apply(false)
         assertFalse("Disabling the import should remove the word", hasWord())

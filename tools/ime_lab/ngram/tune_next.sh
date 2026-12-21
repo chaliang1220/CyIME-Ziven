@@ -4,10 +4,10 @@
 # Each setting is a schema value; the schema is restored at the end. The reference run keeps its
 # deployed copy for ChunkReplay (left context); other runs drop their regenerable copies.
 set -u
-REPO=/mnt/d/GitHub/CyIME
+REPO=/mnt/d/GitHub/ZIME
 SCHEMA=$REPO/app/src/main/assets/rime_chinese/t9_pinyin.schema.yaml
 OUT=${OUT:-$REPO/.codex-artifacts/t9-ngram-20261010/next}
-M=${M:-$HOME/cyime-work/ngram}  # build workspace; inputs archived in D:/CyIME-Data/corpus, models in D:/CyIME-Data/models
+M=${M:-$HOME/zime-work/ngram}  # build workspace; inputs archived in D:/CyIME-Data/corpus, models in D:/CyIME-Data/models
 TARGET=$REPO/app/build/generated/t9-ngram/rime_chinese/t9_ngram.lm
 JAR=/mnt/c/Users/<user>/.gradle/caches/modules-2/files-2.1/org.json/json/20240303/ebb88e8fb5122b7506d5cf1d69f1ccdb790d22a/json-20240303.jar
 A=.codex-artifacts/t9-ngram-20261010
@@ -34,11 +34,11 @@ for model in w12 w21; do run "$model" "$M/model-v5-$model.lm"; done
 # Left context (committed text before the composition), engine and deployed data of the reference run.
 RUN=$OUT/base-tune
 LIB=$(python3 -c "import json;import os;print(os.path.dirname(json.load(open('$RUN/engine-build.json'))['library']))")
-W=$HOME/cyime-work/chunk; rm -rf "$W"; mkdir -p "$W/classes" "$W/user"
-"$HOME/.cache/cyime-t9-host/dependencies/javac" -encoding UTF-8 -cp "$RUN/runner/classes:$JAR" -d "$W/classes" tools/ime_lab/ngram/ChunkReplay.java
+W=$HOME/zime-work/chunk; rm -rf "$W"; mkdir -p "$W/classes" "$W/user"
+"$HOME/.cache/zime-t9-host/dependencies/javac" -encoding UTF-8 -cp "$RUN/runner/classes:$JAR" -d "$W/classes" tools/ime_lab/ngram/ChunkReplay.java
 rsync -a --exclude build --exclude '*.userdb' "$RUN/native-run/user/" "$W/user/"
 for cases in tune-dev test; do
-  nice -n 19 /usr/bin/java -cp "$W/classes:$RUN/runner/classes:$JAR" com.cyime.audit.ChunkReplay "$LIB" "$W/user" \
+  nice -n 19 /usr/bin/java -cp "$W/classes:$RUN/runner/classes:$JAR" com.zime.audit.ChunkReplay "$LIB" "$W/user" \
     "$OUT/chunk-$cases.jsonl" "$A/chunk/$cases.json" > "$OUT/chunk-$cases.summary" 2> "$OUT/chunk-$cases.log"
   echo "chunk:$cases exit=$? $(cat "$OUT/chunk-$cases.summary")" | tee -a "$OUT/runs.log"
 done

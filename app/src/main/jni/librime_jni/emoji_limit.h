@@ -2,22 +2,22 @@
 // 候选里的附加条目（表情、时间日期、希腊字母）在候选栏顶条上同类最多一个、最早排第三（保前两个普通词）；
 // 表情多余的不出（Cyletix 2026-12-07），时间日期和希腊字母多余的格式标记为仅展开页显示并延后到前 4 个普通词之后
 // （Cyletix 2026-12-18：「时间的条目占太多了，说好的第三个 同类只能有一个呢，打个事件还要展开找词，多余的都放到展开里」）。
-// 这里在每个方案自己的过滤器之后（cyime_pins 过滤器里，engine.cc 把它接在所有方案后面）统一处理，
+// 这里在每个方案自己的过滤器之后（zime_pins 过滤器里，engine.cc 把它接在所有方案后面）统一处理，
 // 所以所有布局、所有方案（26 键、九键、14/17/18 键、双拼、注音、五笔、仓颉、自建和导入方案）都一样：
 // - 前面至少有两个普通候选（时间/日期/希腊字母互相不计入普通候选）：原来就排第三或更后，位置不变；排第一、第二的，
 //   挪到第二个普通候选后面。表情凑不满两个普通候选不出；时间日期和希腊字母在纯快捷码（如 rqzh/rqen）下仍保留在末尾。
 // - 候选栏顶条里同类最多一个：时间日期首个（如 22:12、2026-12-18、星期五）排第三起，其余格式（22:12:56、2026年12月18日、
-//   周五、晚上 10:12 等）包成 cyime_datetime_extra（希腊字母大写包成 cyime_greek_extra），延后到第 4 个普通词之后并只在展开页显示。
-// - 表情只管 simplifier 转出来的（候选类型 simplified）。用户自己固定的候选（cyime_pins）不挪不删；
+//   周五、晚上 10:12 等）包成 zime_datetime_extra（希腊字母大写包成 zime_greek_extra），延后到第 4 个普通词之后并只在展开页显示。
+// - 表情只管 simplifier 转出来的（候选类型 simplified）。用户自己固定的候选（zime_pins）不挪不删；
 //   符号方案里专门列表情的（/bq 这类 punct 候选）、我的短语里写的表情不受影响。
 // 肤色不在候选栏上一个个摆出来：长按（Windows 右键）这个表情选肤色（安卓 EmojiSkinTone、Windows emoji_tone.hpp）。
-// Shared by CyIME Android (app/src/main/jni/librime_jni) and CyIME Windows (third_party/cyime-engine/policy); keep both
+// Shared by ZIME Android (app/src/main/jni/librime_jni) and CyIME Windows (third_party/zime-engine/policy); keep both
 // copies identical. No librime types here, so the rules can be tested without the engine (test/emoji_limit_test.cc).
 #include <cstddef>
 #include <cstdint>
 #include <string>
 
-namespace cyime::emoji_limit {
+namespace zime::emoji_limit {
 
 // The place a primary auxiliary candidate may take at the earliest (1-based): always protect the first two ordinary words.
 constexpr std::size_t kEarliestPlace = 3;
@@ -28,8 +28,8 @@ constexpr std::size_t kEarliestPlace = 3;
 constexpr std::size_t kOverflowAfterWords = 4;
 
 // Candidate types emitted for overflow extras: hidden from the collapsed/top candidate bar, shown in the expanded grid.
-constexpr char kDatetimeExtraType[] = "cyime_datetime_extra";
-constexpr char kGreekExtraType[] = "cyime_greek_extra";
+constexpr char kDatetimeExtraType[] = "zime_datetime_extra";
+constexpr char kGreekExtraType[] = "zime_greek_extra";
 
 enum class ExtraKind {
   kNormal,
@@ -39,7 +39,7 @@ enum class ExtraKind {
 };
 
 inline bool IsDatetimeType(const std::string& type) {
-  return type == "cyime_datetime" || type == "date" || type == "time" || type == "week" ||
+  return type == "zime_datetime" || type == "date" || type == "time" || type == "week" ||
          type == "datetime" || type == "timestamp" || type == "lunar" || type == "date_hint" ||
          type == kDatetimeExtraType;
 }
@@ -236,4 +236,4 @@ class ExtraPlacement {
   bool greek_held_ = false;
 };
 
-}  // namespace cyime::emoji_limit
+}  // namespace zime::emoji_limit

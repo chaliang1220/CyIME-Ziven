@@ -91,7 +91,7 @@ class CustomPhraseViewModel(application: Application) : AndroidViewModel(applica
         }
     }
 
-    /** 固定的词从引擎读（cyime_pins.txt 由引擎管，长按固定和这里改的是同一份）。读不到就空着。 */
+    /** 固定的词从引擎读（zime_pins.txt 由引擎管，长按固定和这里改的是同一份）。读不到就空着。 */
     private suspend fun loadPins() {
         val entries = _uiState.value.entries
         val loaded = withContext(Dispatchers.IO) {

@@ -18,7 +18,7 @@ import java.util.zip.GZIPOutputStream
  * - 只收这一页写的字；输入法手写板平时写的内容不经过这里，也不会被保存或上传。
  * - 样本存在 app 私有目录 `files/handwriting_contribute/`，和训练模式的样本分开。
  * - 每条样本带一个本机随机生成的 `writer`（不含任何账号或设备标识），用来把同一个人写的字归在一起。
- * - 上传前要先同意一次「样本用于训练 CyIME 手写模型」。
+ * - 上传前要先同意一次「样本用于训练 ZIME 手写模型」。
  */
 object HandwritingContribution {
     /** 样本目录和进度存储名，传给 [TrainingSampleStore]。 */
@@ -134,7 +134,7 @@ object HandwritingContribution {
     }
 
     private fun limits(appVersion: String): Limits = runCatching {
-        val request = Request.Builder().url(endpoint.removeSuffix("upload")).header("User-Agent", "CyIME/$appVersion").get().build()
+        val request = Request.Builder().url(endpoint.removeSuffix("upload")).header("User-Agent", "ZIME/$appVersion").get().build()
         client.newCall(request).execute().use { r ->
             val o = JSONObject(r.body.string())
             val base = Limits()
@@ -239,9 +239,9 @@ object HandwritingContribution {
         val body = gzip(batch.joinToString("\n", postfix = "\n", transform = ::licensedSample).toByteArray(Charsets.UTF_8))
         check(body.size <= MAX_UPLOAD_BYTES) { "样本太多，请先分享文件" }
         val request = Request.Builder().url(endpoint)
-            .header("User-Agent", "CyIME/$appVersion")
-            .header("X-CyIME-Writer", writerId(context))
-            .header("X-CyIME-Format", "${TrainingSampleCodec.FORMAT}/${TrainingSampleCodec.VERSION}")
+            .header("User-Agent", "ZIME/$appVersion")
+            .header("X-ZIME-Writer", writerId(context))
+            .header("X-ZIME-Format", "${TrainingSampleCodec.FORMAT}/${TrainingSampleCodec.VERSION}")
             .post(body.toRequestBody("application/gzip".toMediaType()))
             .build()
         val response = try {

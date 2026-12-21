@@ -107,7 +107,7 @@ internal class KeySpeculation<R>(private val ops: Ops<R>) {
     }
 }
 
-/** 抬手这一键取没取到先算的结果，延迟探针（CyIMELatency 的 spec=）在同一线程读走：hit / miss / none（没先算）。 */
+/** 抬手这一键取没取到先算的结果，延迟探针（ZIMELatency 的 spec=）在同一线程读走：hit / miss / none（没先算）。 */
 object KeySpeculationMeter {
     internal val outcome = ThreadLocal<String?>()
     fun clear() = outcome.set(null)

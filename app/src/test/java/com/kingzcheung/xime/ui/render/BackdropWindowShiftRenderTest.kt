@@ -222,7 +222,7 @@ class BackdropWindowShiftRenderTest {
         }
         val afterGrowLight = settleAndCapture()
 
-        System.getenv("CYIME_RENDER_OUT")?.takeIf { it.isNotEmpty() }?.let { dir ->
+        System.getenv("ZIME_RENDER_OUT")?.takeIf { it.isNotEmpty() }?.let { dir ->
             File(dir).mkdirs()
             val sheet = Bitmap.createBitmap(kbWidthPx * 2 + 24, kbHeightPx * 2 + 24, Bitmap.Config.ARGB_8888)
             val c = Canvas(sheet)

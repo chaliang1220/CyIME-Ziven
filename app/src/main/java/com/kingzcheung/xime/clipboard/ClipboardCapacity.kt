@@ -23,7 +23,7 @@ internal object ClipboardCapacity {
     /**
      * Copies received from another device have their own room, outside [CEILING_BYTES]: the oldest
      * received copy makes way for a new one, so they never push out or block this phone's own copies
-     * or fixed records (user 2026-10-30). Same numbers as CyIME for Windows.
+     * or fixed records (user 2026-10-30). Same numbers as ZIME for Windows.
      */
     const val DEVICE_COUNT = 100
     const val DEVICE_BYTES = 1L * 1024 * 1024

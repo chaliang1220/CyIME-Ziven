@@ -61,7 +61,7 @@ class PluginMarketTest {
         rule.onNodeWithContentDescription("插件市场").performClick()
         rule.waitUntil(10_000) { rule.onAllNodesWithText(plugin.name).fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithText(plugin.name).assertIsDisplayed()
-        System.getenv("CYIME_RENDER_OUT")?.let { dir ->
+        System.getenv("ZIME_RENDER_OUT")?.let { dir ->
             val view = rule.activity.window.decorView
             val image = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
             rule.runOnIdle { view.draw(Canvas(image)) }

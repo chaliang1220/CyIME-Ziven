@@ -1,4 +1,4 @@
-# CyIME 桌面端共享默认配置（供 macOS / Windows / Linux 桌面客户端复用）
+# ZIME 桌面端共享默认配置（供 macOS / Windows / Linux 桌面客户端复用）
 # 同步自 app/src/main/assets/default.custom.yaml 并针对实体键盘调优
 patch:
   schema_list:
@@ -15,7 +15,7 @@ patch:
     page_size: 7
 
   switcher:
-    caption: "【 CyIME 方案 】"
+    caption: "【 ZIME 方案 】"
     hotkeys:
       - "F4"
       - "Control+grave"

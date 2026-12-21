@@ -37,7 +37,7 @@ class SymbolShortcodesTest {
     }
 
     @Test fun bundledPunctuatorHasTheSameTableOnceEach() {
-        val text = File("src/main/assets/rime_chinese/cyime_punctuator.yaml").readText()
+        val text = File("src/main/assets/rime_chinese/zime_punctuator.yaml").readText()
         for (line in SymbolShortcodes.punctuatorLines()) assertTrue(line, text.lines().contains(line))
         for ((code, _) in SymbolShortcodes.CODES)
             assertEquals("/$code 只能有一条", 1, Regex("(?m)^    '/$code':").findAll(text).count())
@@ -46,7 +46,7 @@ class SymbolShortcodesTest {
     }
 
     @Test fun greekNamesAreTheEnglishNamesTheGreekSwitchUses() {
-        val lua = File("data/cyime_greek_letters.lua").readText()
+        val lua = File("data/zime_greek_letters.lua").readText()
         val greek = SymbolShortcodes.CODES.filter { (_, values) -> values.first().first() in 'α'..'ω' }
         assertEquals(24, greek.size)
         for ((code, values) in greek) {

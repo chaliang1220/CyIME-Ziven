@@ -117,9 +117,9 @@ class NeighborAndMixedInputTest {
             android.os.SystemClock.sleep(300)
             assertEquals(keys, expected, e.getCandidates().getOrNull(rank - 1))
         }
-        val mixed = e.getOption("cyime_mixed_input")
+        val mixed = e.getOption("zime_mixed_input")
         try {
-            e.setOption("cyime_mixed_input", true)
+            e.setOption("zime_mixed_input", true)
             for ((keys, expected) in listOf("woDebug" to "我Debug", "wodeGitHub" to "我的GitHub",
                         "wodeGit" to "我的Git", "wodeQZXV" to "我的QZXV", "women" to "我们",
                         "danshi" to "但是", "shenmejingranyouzhezhongbug" to "什么竟然有这种bug",
@@ -130,7 +130,7 @@ class NeighborAndMixedInputTest {
             e.clearQueuedComposition()
             assertTrue(e.switchSchema("double_pinyin_flypy"))
             e.setOption("ascii_mode", false)
-            e.setOption("cyime_mixed_input", true)
+            e.setOption("zime_mixed_input", true)
             checkFirst("wodeGit", "我的Git")
             checkFirst("wodeGitHub", "我的GitHub")
             checkFirst("vegeFeaturemktmReviewyixx", "这个Feature明天Review一下")
@@ -145,7 +145,7 @@ class NeighborAndMixedInputTest {
         } finally {
             e.clearQueuedComposition()
             e.switchSchema("rime_ice")
-            e.setOption("cyime_mixed_input", mixed)
+            e.setOption("zime_mixed_input", mixed)
         }
     }
 

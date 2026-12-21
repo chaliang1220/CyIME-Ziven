@@ -1,5 +1,5 @@
-# CyIME demo note, typed key by key (see demo_typer.py). Text follows the user's script
-# (Notebook @Inbox/2026-10-26 CyIME 演示文稿 v2.md); each segment's `text` is sliced from it by tools
+# ZIME demo note, typed key by key (see demo_typer.py). Text follows the user's script
+# (Notebook @Inbox/2026-10-26 ZIME 演示文稿 v2.md); each segment's `text` is sliced from it by tools
 # that regenerate this file, so edit the manuscript and the do-lines together.
 # A plain token is typed and committed with space; `x~` types without committing; `<key>` presses
 # a key (`<key:left>` flicks, `<key:hold>` long-presses); `@name` taps interface elements at a
@@ -11,7 +11,7 @@
 # 26-key with no composition. Special features (calculator, Shift and next-item drags) commit by
 # picking the candidate, never by typing the answer. Hand-operated parts (handwriting, photo
 # recognition, floating keyboard) are recorded separately; their segments only type the narration.
-note: /sdcard/Documents/test/CyIME：做世界做好的输入法.md
+note: /sdcard/Documents/test/ZIME：做世界做好的输入法.md
 
 pace: {interval: 40, hold: 15, pre_commit: 160, per_letter: 0, commit: 60, sentence: 0, paragraph: 300, ui: 400, after_enter: 150}
 
@@ -30,11 +30,11 @@ voices:
 segments:
 - name: 开场
   layout: cn26
-  text: "# CyIME：做世界上最好用的开源输入法\n\n今天给大家介绍我做的安卓输入法 CyIME。我认为它是目前最强的开源安卓输入法，几乎可以闭着眼睛换。\n\n当今输入法群魔乱舞，CyIME 是集大成者。我看过很多输入法，有些确实有各自的特色，不过大部分都是纯垃圾，缺陷很大。虽然我们都是站在巨人肩膀上做事，但这些无异于在巨人肩膀上拉屎的 vibe 产物，我实在是吃不下，于是想到为何不自己做一个键盘呢？\n\n我想做出世界上最好用的开源输入法：最好的词库、最好的算法、最好的性能优化、最全面的多模态辅助输入、最好看的主题、音效、震动，最合理的排布，最全面的输入法，以及仅离线就能使用所有完整的服务。\n\n于是花了一个月时间做了个键盘，基于 Xime（Rime 引擎），目前只支持 Android。我也做了一个 Windows 版本，不过还需要时间打磨。\n\n谦虚地说，CyIME 目前几乎在所有领域都处于领先水平，或者至少不落后，是综合体验最强的输入法。\n不谦虚地说，老子就是最强的，不服来比划两下！！！\n\n"
+  text: "# ZIME：做世界上最好用的开源输入法\n\n今天给大家介绍我做的安卓输入法 ZIME。我认为它是目前最强的开源安卓输入法，几乎可以闭着眼睛换。\n\n当今输入法群魔乱舞，ZIME 是集大成者。我看过很多输入法，有些确实有各自的特色，不过大部分都是纯垃圾，缺陷很大。虽然我们都是站在巨人肩膀上做事，但这些无异于在巨人肩膀上拉屎的 vibe 产物，我实在是吃不下，于是想到为何不自己做一个键盘呢？\n\n我想做出世界上最好用的开源输入法：最好的词库、最好的算法、最好的性能优化、最全面的多模态辅助输入、最好看的主题、音效、震动，最合理的排布，最全面的输入法，以及仅离线就能使用所有完整的服务。\n\n于是花了一个月时间做了个键盘，基于 Xime（Rime 引擎），目前只支持 Android。我也做了一个 Windows 版本，不过还需要时间打磨。\n\n谦虚地说，ZIME 目前几乎在所有领域都处于领先水平，或者至少不落后，是综合体验最强的输入法。\n不谦虚地说，老子就是最强的，不服来比划两下！！！\n\n"
   do:
-  - "<hash> <space> en:CyIME <colon> zuoshijieshang zuihaoyongde kaiyuanshurufa <enter> <enter>"
-  - "jintiangeidajiajieshaowo zuodeanzhuoshurufa <space> en:CyIME <period> worenwei ta~ wait:300 tap:385:2000 shimuqian zuiqiangdekaiyuan anzhuoshurufa <comma> jihukeyi bizheyanjing huan <period> <enter> <enter>"
-  - "dangjinshurufa qunmoluanwu <comma> en:CyIME <space> shijidachengzhe <period> wokanguohenduoshurufa <comma> youxiequeshiyougezide tese <comma>"
+  - "<hash> <space> en:ZIME <colon> zuoshijieshang zuihaoyongde kaiyuanshurufa <enter> <enter>"
+  - "jintiangeidajiajieshaowo zuodeanzhuoshurufa <space> en:ZIME <period> worenwei ta~ wait:300 tap:385:2000 shimuqian zuiqiangdekaiyuan anzhuoshurufa <comma> jihukeyi bizheyanjing huan <period> <enter> <enter>"
+  - "dangjinshurufa qunmoluanwu <comma> en:ZIME <space> shijidachengzhe <period> wokanguohenduoshurufa <comma> youxiequeshiyougezide tese <comma>"
   - "buguodabufendoushi chunlaji <comma> quexianhenda <period>"
   - "suiranwomendoushizhanzai jurenjianbangshangzuoshi <comma> danzhexiewuyiyuzaijuren jianbangshang lashide <space> vibe <space> chanwu <comma>"
   - "woshizaishichibuxia <comma> yushixiangdaoweihebuziji zuoyigejianpanne <question> <enter> <enter>"
@@ -44,7 +44,7 @@ segments:
   - "yiji jin~ wait:300 tap:432:2000 lixianjiuneng shiyongsuoyouwanzhengde fuwu <period> <enter> <enter>"
   - "yushi hualeyigeyueshijianzuole gejianpan <comma> ji~ wait:300 tap:1545:2000 yu~ wait:300 tap:418:2000 <space> en:Xime <lparen> en:Rime <space> yinqing <rparen> <comma> muqianzhizhichi <space> android <period>"
   - "woyezuoleyige <space> windows <space> banben <comma> buguohaixuyaoshijiandamo <period> <enter> <enter>"
-  - "qianxudishuo <comma> en:CyIME <space> muqianjihuzai suoyoulingyudou chuyulingxianshuiping <comma> huozhezhishao buluohou <comma> shizonghetiyanzuiqiangde shurufa <period> <enter>"
+  - "qianxudishuo <comma> en:ZIME <space> muqianjihuzai suoyoulingyudou chuyulingxianshuiping <comma> huozhezhishao buluohou <comma> shizonghetiyanzuiqiangde shurufa <period> <enter>"
   - "buqianxudishuo <comma> laozijiushizuiqiangde <comma> bufulaibi hua~ wait:300 tap:912:2000 liangxia <exclaim> <exclaim> <exclaim> <enter> <enter>"
 
 - name: 备注
@@ -60,10 +60,10 @@ segments:
 
 - name: 词库
   layout: cn26
-  text: "## 词库\n\n先说最核心的词库。CyIME 用的是我自己训练的 N-gram 模型和长句算法 CyLM，在我自己的测试集上几乎持平了排名第一的搜狗。\n\n同一批 1987 个题目（2026-10-23），搜狗（平板测试）对 CyLM 完整版：\n- 26 键全拼（长句，693 个题目）：89.6 对 90.6，持平\n- 26 键简拼（2-4 字，754 个题目）：54.8 对 **63.0**，**+8.2**\n- 九键（长句，540 个题目）：75.5 对 **81.6**，**+6.1**\n\nCyLM 的数字是电脑上跑的同一套引擎和模型，搜狗是平板测试。\n\n"
+  text: "## 词库\n\n先说最核心的词库。ZIME 用的是我自己训练的 N-gram 模型和长句算法 CyLM，在我自己的测试集上几乎持平了排名第一的搜狗。\n\n同一批 1987 个题目（2026-10-23），搜狗（平板测试）对 CyLM 完整版：\n- 26 键全拼（长句，693 个题目）：89.6 对 90.6，持平\n- 26 键简拼（2-4 字，754 个题目）：54.8 对 **63.0**，**+8.2**\n- 九键（长句，540 个题目）：75.5 对 **81.6**，**+6.1**\n\nCyLM 的数字是电脑上跑的同一套引擎和模型，搜狗是平板测试。\n\n"
   do:
   - "<hash> <hash> <space> ciku <enter> <enter>"
-  - "xianshuozuihexindeciku <period> en:CyIME <space> yongdeshiwozijixunliande <space> en:N-gram <space> moxinghechangjusuanfa <space> en:CyLM <comma>"
+  - "xianshuozuihexindeciku <period> en:ZIME <space> yongdeshiwozijixunliande <space> en:N-gram <space> moxinghechangjusuanfa <space> en:CyLM <comma>"
   - "zai wo ziji de ceshiji shang jihuchipinglepaimingdiyi desougou <period> <enter> <enter>"
   - "tongyipi <space> <1> <9> <8> <7> <space> getimu <lparen> en:2026-10-23 <rparen> <comma> sougou <lparen> pingbanceshi <rparen> dui <space> en:CyLM <space> wanzhengban <colon> <enter>"
   - "en:-_ <2> <6> <space> jian quanpin <lparen> changju <comma> <6> <9> <3> <space> getimu <rparen> <colon> en:89.6 <space> dui <space> en:90.6 <comma> chiping <enter>"
@@ -186,13 +186,13 @@ segments:
 
 - name: 符号
   layout: cn26
-  text: "## 符号\n\n常用符号是我精心设计的一套上下角标滑动输入逻辑，符号位置都精心安排过：既保留了电脑上数字键的习惯，又尽可能让同类符号挨在一起，还考虑了只开上角标时的布局。上角标是全角符号，下角标是英文半角，打符号不用切换面板，效率高很多：\n\n> (1+2)*3=9, 50%, #CyIME, @Cyletix, ~/notes/a_b.md\n> 价格：¥99（含税）！\n\n数字键盘还能直接算加减乘除：\n\n> 12+30*2=72\n\n"
+  text: "## 符号\n\n常用符号是我精心设计的一套上下角标滑动输入逻辑，符号位置都精心安排过：既保留了电脑上数字键的习惯，又尽可能让同类符号挨在一起，还考虑了只开上角标时的布局。上角标是全角符号，下角标是英文半角，打符号不用切换面板，效率高很多：\n\n> (1+2)*3=9, 50%, #ZIME, @Cyletix, ~/notes/a_b.md\n> 价格：¥99（含税）！\n\n数字键盘还能直接算加减乘除：\n\n> 12+30*2=72\n\n"
   do:
   - "<hash> <hash> <space> fuhao <enter> <enter>"
   - "changyongfuhao shiwo jingxinshejide yitaoshangxia jiaobiaohuadong shuruluoji <comma> fuhaoweizhidou jingxinanpaiguo <colon>"
   - "ji baoliu le diannao shang shuzijian de xiguan <comma> you jinkeneng rang tonglei fuhao aizai yiqi <comma> hai kaolv le zhi kai shangjiaobiao shi de buju <period>"
   - "shangjiaobiao shi quanjiaofuhao <comma> xiajiaobiao shi yingwen banjiao <comma> da fuhaobuyongqiehuan mianban <comma> xiaolv gao henduo <colon> <enter> <enter>"
-  - "<gt> <space> @lang layout=en26 (1+2)*3=9, 50%, #CyIME, <@> Cyletix, ~/notes/a_b.md~ <enter>"
+  - "<gt> <space> @lang layout=en26 (1+2)*3=9, 50%, #ZIME, <@> Cyletix, ~/notes/a_b.md~ <enter>"
   - "@lang layout=cn26 jiage <colon> <yen> <9> <9> <lparen> hanshui <rparen> <exclaim> <enter> <enter>"
   - "shuzijianpanhai nengzhijiesuan jiajianchengchu <colon> <enter> <enter>"
   - "<gt> <space> <123> layout=num wait:400 12+30*2~ wait:1200 tap:892:2001 <enter> <enter> <abc> layout=cn26 wait:400"
@@ -207,10 +207,10 @@ segments:
 
 - name: 编辑和快捷键
   layout: cn26
-  text: "## 编辑和快捷键\n\nCyIME 有一组编辑按钮，常见的文本编辑操作全在里面。即使不打开编辑罗盘，长按空格左右滑动，光标就跟着走，灵敏度是我精心调教过的。\n\n点亮大写键再长按空格拖动就能选中文字。我还给符号键做了功能集成：按住符号键，字母键会换成快捷键，拖到字母上就是 Ctrl 快捷键，让 26 键也能像电脑一样 Ctrl+C、Ctrl+V，比如：\n\n> 把这两个字**加粗**。\n\n"
+  text: "## 编辑和快捷键\n\nZIME 有一组编辑按钮，常见的文本编辑操作全在里面。即使不打开编辑罗盘，长按空格左右滑动，光标就跟着走，灵敏度是我精心调教过的。\n\n点亮大写键再长按空格拖动就能选中文字。我还给符号键做了功能集成：按住符号键，字母键会换成快捷键，拖到字母上就是 Ctrl 快捷键，让 26 键也能像电脑一样 Ctrl+C、Ctrl+V，比如：\n\n> 把这两个字**加粗**。\n\n"
   do:
   - "<hash> <hash> <space> bianjihekuaijiejian <enter> <enter>"
-  - "en:CyIME <space> youyizubianjianniu <comma> changjiandewenbenbianji caozuoquanzailimian <period>"
+  - "en:ZIME <space> youyizubianjianniu <comma> changjiandewenbenbianji caozuoquanzailimian <period>"
   - "jishibudakaibianjiluopan <comma> changankongge zuoyouhuadong <comma> guangbiaojiugenzhezou <comma> lingmindushiwo jingxintiaojiao guode <period> <enter> <enter>"
   - "dianliang daxiejian zai changan kongge tuodong jiuneng xuanzhong wenzi <period> wo hai gei fuhaojian zuole gongneng jicheng <colon>"
   - "anzhufuhaojian <comma> zimujianhui huancheng kuaijiejian <comma> tuodaozimushang jiushi <space> en:Ctrl <space> kuaijiejian <comma>"
@@ -299,7 +299,7 @@ segments:
   - "<hash> <hash> <space> jiantieban <enter> <enter>"
   - "jiantieban hui jixia fuzhiguo de wenzi he tupian <comma> an lianjie <dun> dianhua <dun> youxiang deng fenlei <comma> keyi guding changyong neirong <comma>"
   - "yeneng ba yitiao jilu chaicheng yigegeci tiaozhe shangping <semicolon> gangjiedetu hui zai houxuanlan tishi yijianzhantie <period>"
-  - "he diannao shang de <space> en:CyIME_Windows <space> peidui yihou <comma> liangbian jiantieban zidong tongbu <comma> zhi zai ziji de juyuwang li zhichuan <period> <enter> <enter>"
+  - "he diannao shang de <space> en:ZIME_Windows <space> peidui yihou <comma> liangbian jiantieban zidong tongbu <comma> zhi zai ziji de juyuwang li zhichuan <period> <enter> <enter>"
 
 - name: 设置
   layout: cn26
@@ -336,20 +336,20 @@ segments:
 
 - name: 发布
   layout: cn26
-  text: "## 发布\n\nCyIME 有两个版本。轻量版安装包小，模型用到的时候再从网上下载；完整版把语音、手写、公式这些模型全部装好，装上不联网就能用。用过旧版的，直接覆盖安装就行。Windows 版还在打磨，Linux 版还在规划中，精力有限，随时咕咕~\n\n"
+  text: "## 发布\n\nZIME 有两个版本。轻量版安装包小，模型用到的时候再从网上下载；完整版把语音、手写、公式这些模型全部装好，装上不联网就能用。用过旧版的，直接覆盖安装就行。Windows 版还在打磨，Linux 版还在规划中，精力有限，随时咕咕~\n\n"
   do:
   - "<hash> <hash> <space> fabu <enter> <enter>"
-  - "en:CyIME <space> youlianggebanben <period> qingliangbananzhuangbao xiao <comma> moxingyongdaodeshihou zaicong wangshang xiazai <semicolon>"
+  - "en:ZIME <space> youlianggebanben <period> qingliangbananzhuangbao xiao <comma> moxingyongdaodeshihou zaicong wangshang xiazai <semicolon>"
   - "wanzhengbanbayuyin <dun> shouxie <dun> gongshizhexiemoxing quanbuzhuanghao <comma> zhuangshang bulianwang jiunengyong <period>"
   - "yongguojiubande <comma> zhijiefugaianzhuang jiuxing <period> en:Windows <space> ban haizai damo <comma> en:Linux <space> ban haizai guihuazhong <comma> jingliyouxian <comma> suishi gugu <tilde> <enter> <enter>"
 
 - name: 最后
   layout: cn26
-  text: "## 最后\n\n打字、语音和手写识别都是在这台平板上现场完成的。CyIME 开源在 GitHub：Cyletix/CyIME，遵循 GPLv3 协议，请尊重前人的劳动成果，fork 的项目同样以 GPLv3 开源。\n\n**这就是当前最强输入法！**"
+  text: "## 最后\n\n打字、语音和手写识别都是在这台平板上现场完成的。ZIME 开源在 GitHub：Cyletix/CyIME，遵循 GPLv3 协议，请尊重前人的劳动成果，fork 的项目同样以 GPLv3 开源。\n\n**这就是当前最强输入法！**"
   do:
   - "<hash> <hash> <space> zuihou <enter> <enter>"
   - "dazi <dun> yuyinheshouxieshibie doushizaizhetaipingban shangxianchangwanchengde <period>"
-  - "en:CyIME <space> kaiyuanzai <space> github <colon> en:Cyletix/CyIME <comma> zunxun <space> en:GPLv3 <space> xieyi <comma> qingzunzhong qianren de laodong chengguo <comma>"
+  - "en:ZIME <space> kaiyuanzai <space> github <colon> en:Cyletix/CyIME <comma> zunxun <space> en:GPLv3 <space> xieyi <comma> qingzunzhong qianren de laodong chengguo <comma>"
   - "en:fork <space> dexiangmu tongyangyi <space> en:GPLv3 <space> kaiyuan <period> <enter> <enter>"
   - "en:** zhejiushidangqian zuiqiangshurufa <exclaim> en:**"
   - "wait:paragraph @hide_keyboard @reading_view"

@@ -61,8 +61,8 @@ class HardwareKeyboardSystemRenderTest {
     @get:Rule val rule = createAndroidComposeRule<androidx.activity.ComponentActivity>()
 
     private fun saveScreenshot(name: String) {
-        val raw = System.getProperty("cyime.screenshotDir")?.takeIf { it.isNotBlank() }
-            ?: System.getenv("CYIME_RENDER_OUT")?.takeIf { it.isNotBlank() }
+        val raw = System.getProperty("zime.screenshotDir")?.takeIf { it.isNotBlank() }
+            ?: System.getenv("ZIME_RENDER_OUT")?.takeIf { it.isNotBlank() }
             ?: return
         val dir = File(raw).apply { mkdirs() }
         val root = rule.activity.window.decorView

@@ -18,8 +18,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** CyIME 引擎补丁里的选项：全角默认只换全角标点表；开着时上屏的字母、数字、空格也改成全角（日文全角英数）。 */
-internal const val FULL_SHAPE_ASCII_OPTION = "cyime_full_shape_ascii"
+/** ZIME 引擎补丁里的选项：全角默认只换全角标点表；开着时上屏的字母、数字、空格也改成全角（日文全角英数）。 */
+internal const val FULL_SHAPE_ASCII_OPTION = "zime_full_shape_ascii"
 
 /**
  * 字母键盘停一下后要不要让引擎补查一遍。26 键全拼补漏键和打反两种，各跟自己的开关（关掉时方案补丁已让引擎不查）；
@@ -125,7 +125,7 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
     private var wordsFixJob: kotlinx.coroutines.Job? = null
 
     /**
-     * 英文单词方案（Rime cyime_english）：补全按前一个词排、打的不是词时首选后面给改正词，规矩见 [EnglishWordsCandidates]，
+     * 英文单词方案（Rime zime_english）：补全按前一个词排、打的不是词时首选后面给改正词，规矩见 [EnglishWordsCandidates]，
      * 纠错和前后词表与直接上屏的英文同一份（AssociationService）。在后台算，算完候选栏还是这一帧才换。
      */
     private fun scheduleWordsFixes(input: String, asciiMode: Boolean, hasPrevPage: Boolean) {
@@ -698,48 +698,48 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
             prefs.getString(KeyboardInputPreferences.JAPANESE_LONG_VOWEL_KEY, null)).lIsLongVowel
         com.kingzcheung.xime.rime.japaneseLIsLongVowel = !lLetter
         val options = buildList {
-            add("cyime_mixed_input" to prefs.getBoolean(KeyboardInputPreferences.MIXED_INPUT_KEY, false))
+            add("zime_mixed_input" to prefs.getBoolean(KeyboardInputPreferences.MIXED_INPUT_KEY, false))
             add("traditionalization" to traditional)
             if (scheme == InputScheme.CANGJIE) add("simplification" to !traditional)
             if (scheme == InputScheme.ZHUYIN) {
                 add("zh_tw" to true) // 声调表使用台湾字形，简体输出在声调筛选后转换。
                 add("zhuyin_simplified" to !traditional) // 注音也跟「繁体输出」：关时转简体。
             }
-            add("_cyime_datetime_off" to !prefs.getBoolean(KeyboardInputPreferences.DATETIME_CANDIDATES_KEY, false))
+            add("_zime_datetime_off" to !prefs.getBoolean(KeyboardInputPreferences.DATETIME_CANDIDATES_KEY, false))
             add("emoji" to prefs.getBoolean(KeyboardInputPreferences.CANDIDATE_EMOJI_KEY, true))
-            add("cyime_symbol_names" to prefs.getBoolean(KeyboardInputPreferences.SYMBOL_NAMES_KEY, true))
-            add("cyime_chemical_formulas" to prefs.getBoolean(KeyboardInputPreferences.CHEMICAL_FORMULAS_KEY, false))
-            add("cyime_greek_letters" to prefs.getBoolean(KeyboardInputPreferences.GREEK_LETTERS_KEY, false))
+            add("zime_symbol_names" to prefs.getBoolean(KeyboardInputPreferences.SYMBOL_NAMES_KEY, true))
+            add("zime_chemical_formulas" to prefs.getBoolean(KeyboardInputPreferences.CHEMICAL_FORMULAS_KEY, false))
+            add("zime_greek_letters" to prefs.getBoolean(KeyboardInputPreferences.GREEK_LETTERS_KEY, false))
             val cylmAlternative = prefs.getBoolean(KeyboardInputPreferences.CYLM_LONG_ALTERNATIVE_KEY, false)
-            if (persist || cylmAlternative) add("cyime_cylm_alternative" to cylmAlternative)
-            add("cyime_rare_chars" to prefs.getBoolean(KeyboardInputPreferences.RARE_CHARACTERS_KEY, false))
+            if (persist || cylmAlternative) add("zime_cylm_alternative" to cylmAlternative)
+            add("zime_rare_chars" to prefs.getBoolean(KeyboardInputPreferences.RARE_CHARACTERS_KEY, false))
             // 日文汉字、韩文汉字、粤语字（11-20 从生僻字分出来），同一个 lua 按各自的选项查各自的表。
-            add("cyime_japanese_kanji" to KeyboardInputPreferences.splitFromRare(prefs, KeyboardInputPreferences.JAPANESE_KANJI_KEY))
-            add("cyime_korean_hanja" to KeyboardInputPreferences.splitFromRare(prefs, KeyboardInputPreferences.KOREAN_HANJA_KEY))
-            add("cyime_cantonese_chars" to KeyboardInputPreferences.splitFromRare(prefs, KeyboardInputPreferences.CANTONESE_CHARACTERS_KEY))
+            add("zime_japanese_kanji" to KeyboardInputPreferences.splitFromRare(prefs, KeyboardInputPreferences.JAPANESE_KANJI_KEY))
+            add("zime_korean_hanja" to KeyboardInputPreferences.splitFromRare(prefs, KeyboardInputPreferences.KOREAN_HANJA_KEY))
+            add("zime_cantonese_chars" to KeyboardInputPreferences.splitFromRare(prefs, KeyboardInputPreferences.CANTONESE_CHARACTERS_KEY))
             // 九键停一下后的数字纠错跟「拼音纠错」的开关走：按到上下左右的键跟邻键纠错，两个数字按反跟顺序纠错
             // （设置页里它要先开邻键纠错），少按一个跟漏键纠错。选项为真 = 关，没写过时都开。
             val neighbor = prefs.getBoolean("neighbor_correction", true)
-            add("_cyime_digit_tap_off" to !neighbor)
-            add("_cyime_digit_swap_off" to
+            add("_zime_digit_tap_off" to !neighbor)
+            add("_zime_digit_swap_off" to
                 !(neighbor && com.kingzcheung.xime.settings.SpellingPatches.typo(service, com.kingzcheung.xime.settings.SpellingPatches.Typo.TRANSPOSITION)))
-            add("_cyime_digit_omission_off" to
+            add("_zime_digit_omission_off" to
                 !com.kingzcheung.xime.settings.SpellingPatches.typo(service, com.kingzcheung.xime.settings.SpellingPatches.Typo.OMISSION))
-            // 九键打字时纠错（11-30，单独开关，默认关）：t9_pinyin 的 translator/cyime_merged_neighbor_option 读这个选项，
+            // 九键打字时纠错（11-30，单独开关，默认关）：t9_pinyin 的 translator/zime_merged_neighbor_option 读这个选项，
             // 选项为真 = 开（和上面几个反过来，没写过时是关）。关着时引擎不查纠错，和没有这个功能一样快。
-            add("cyime_t9_typing_correction" to
+            add("zime_t9_typing_correction" to
                 prefs.getBoolean(KeyboardInputPreferences.T9_TYPING_CORRECTION_KEY, false))
             // 双拼停一下后的纠错跟同样三个开关走：少打一个键跟漏键纠错，同一个键多按一下跟多键纠错，两个键打反跟顺序纠错
             // （后两个在设置页里要先开邻键纠错）。
-            add("_cyime_pause_omission_off" to
+            add("_zime_pause_omission_off" to
                 !com.kingzcheung.xime.settings.SpellingPatches.typo(service, com.kingzcheung.xime.settings.SpellingPatches.Typo.OMISSION))
-            add("_cyime_pause_extra_off" to
+            add("_zime_pause_extra_off" to
                 !(neighbor && com.kingzcheung.xime.settings.SpellingPatches.typo(service, com.kingzcheung.xime.settings.SpellingPatches.Typo.EXTRA)))
-            add("_cyime_pause_swap_off" to
+            add("_zime_pause_swap_off" to
                 !(neighbor && com.kingzcheung.xime.settings.SpellingPatches.typo(service, com.kingzcheung.xime.settings.SpellingPatches.Typo.TRANSPOSITION)))
-            // 14 键打字时的邻键纠错（固定键位表，见 pinyin_14jian 的 cyime_merged_key_neighbors）跟「邻键纠错」走。
-            add("_cyime_merged_neighbor_off" to !neighbor)
-            add("_cyime_l_letter" to lLetter)
+            // 14 键打字时的邻键纠错（固定键位表，见 pinyin_14jian 的 zime_merged_key_neighbors）跟「邻键纠错」走。
+            add("_zime_merged_neighbor_off" to !neighbor)
+            add("_zime_l_letter" to lLetter)
         }
         var changed = false
         for ((name, value) in options) {

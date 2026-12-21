@@ -1,4 +1,4 @@
-"""生成候选“中英释义”词典包（cyime_gloss）。
+"""生成候选“中英释义”词典包（zime_gloss）。
 
 输入：
   ECDICT ecdict.csv（MIT，https://github.com/skywind3000/ECDICT）：英文词 → 中文释义
@@ -21,7 +21,7 @@ v4：不可靠的单字释义加 “~” 前缀，供 App 拼整句英文时跳�
 v3：修 v2 反查时没拆开 ECDICT 多行释义的错误；单字改为“正好译回本字 → 按顺序第一个含本字的义项 → 首义”；
 “X 的异体 / 见 X” 借用 X 的释义；CC-CEDICT 没收的常用词组用 ECDICT 反查补（很多 → plenty，博客 → blog）。
 
-用法：python -I build_glossary.py --ecdict ecdict.csv --cedict cedict.txt.gz         --rime-dict app/src/main/assets/rime/pinyin_simp.dict.yaml         --rime-dict app/src/main/assets/rime/pinyin_simp_ext.dict.yaml --mt-phrases mt-phrases.tsv --output cyime_gloss-v8.tsv
+用法：python -I build_glossary.py --ecdict ecdict.csv --cedict cedict.txt.gz         --rime-dict app/src/main/assets/rime/pinyin_simp.dict.yaml         --rime-dict app/src/main/assets/rime/pinyin_simp_ext.dict.yaml --mt-phrases mt-phrases.tsv --output zime_gloss-v8.tsv
 """
 from __future__ import annotations
 
@@ -68,7 +68,7 @@ EN_GLOSS_MAX = 24
 EN_GLOSS_FULL_MAX = 28   # 不超过这个长度的释义整条保留；更长的才截断，截断的只在没有更短义项时才用（见 clean_en）
 
 HEADER = [
-    "# CyIME 候选中英释义词典 cyime_gloss",
+    "# ZIME 候选中英释义词典 zime_gloss",
     "# 英→中释义取自 ECDICT，https://github.com/skywind3000/ECDICT ，其许可如下：",
     "#   MIT License. Copyright (c) 2025 Linwei",
     "#   Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated",

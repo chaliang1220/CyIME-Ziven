@@ -7,7 +7,7 @@ glide_pinyin_extra.txt 里的词（雾凇词频偏低的口语，如牛逼 niu b
 另外补进来，排在第 FLOOR_RANK 名的位置；原有编码一个不少，顺序不变。
 
 同时生成 glide_pinyin_words.txt，和 glide_pinyin.txt 一行对一行：这个编码最常用的词（补充词的编码用补充词本身，
-生成词库时会删掉的词 cyime_removed_words 不用）。九键滑行的备选拿它当候选栏里显示和上屏的字（#214）。
+生成词库时会删掉的词 zime_removed_words 不用）。九键滑行的备选拿它当候选栏里显示和上屏的字（#214）。
 
 用法：python -B tools/glide_lab/build_pinyin_lexicon.py
 """
@@ -20,7 +20,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 SOURCES = ["app/data/rime_ice_8105_weights.tsv.gz", "app/data/rime_ice_base_weights.tsv.gz"]
 OUTPUT = ROOT / "app/src/main/assets/glide_pinyin.txt"
 WORDS = ROOT / "app/src/main/assets/glide_pinyin_words.txt"
-REMOVED = ROOT / "app/data/cyime_removed_words.txt.gz"
+REMOVED = ROOT / "app/data/zime_removed_words.txt.gz"
 EXTRA = ROOT / "tools/glide_lab/glide_pinyin_extra.txt"
 LIMIT = 30000
 FLOOR_RANK = 10000

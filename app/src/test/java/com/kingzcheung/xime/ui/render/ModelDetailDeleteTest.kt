@@ -31,7 +31,7 @@ class ModelDetailDeleteTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
     private val app get() = ApplicationProvider.getApplicationContext<Application>()
     private val modelId = "words-ko"
-    private val wordList get() = File(ModelStorage.getModelDir(app, modelId), "cyime-words-ko-v1.txt")
+    private val wordList get() = File(ModelStorage.getModelDir(app, modelId), "zime-words-ko-v1.txt")
 
     @Before fun setup() {
         File(app.filesDir, "rime/xime.custom.yaml").apply {

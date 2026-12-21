@@ -504,7 +504,7 @@ public class FloatingFooterProbe {
         // A standalone shell process obtains the settings provider with the same external
         // token interface as Android's content command, rather than an Activity token.
         Object am=ActivityManager.class.getDeclaredMethod("getService").invoke(null);
-        Object holder=invoke(am,"getContentProviderExternal","settings",0,new Binder(),"CyIME floating footer");
+        Object holder=invoke(am,"getContentProviderExternal","settings",0,new Binder(),"ZIME floating footer");
         for(Method m:thread.getClass().getDeclaredMethods()) if(m.getName().equals("installProvider")&&m.getParameterCount()==6){
             m.setAccessible(true);m.invoke(thread,shell,holder,field(holder.getClass(),"info").get(holder),false,true,true);
         }
@@ -521,10 +521,10 @@ public class FloatingFooterProbe {
             field(ContentResolver.class,"sContentService").set(null,isolated);
         }
         reader=ImageReader.newInstance(W,H,PixelFormat.RGBA_8888,3);
-        vd=shell.getSystemService(DisplayManager.class).createVirtualDisplay("CyIME floating footer",W,H,160,
+        vd=shell.getSystemService(DisplayManager.class).createVirtualDisplay("ZIME floating footer",W,H,160,
             reader.getSurface(),DisplayManager.VIRTUAL_DISPLAY_FLAG_PRESENTATION|DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY);
         Context display=shell.createDisplayContext(vd.getDisplay()).createWindowContext(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,null);
-        Context userResources=system.createPackageContext("com.cyletix.cyime",0).createDisplayContext(vd.getDisplay());
+        Context userResources=system.createPackageContext("com.ziven.zime",0).createDisplayContext(vd.getDisplay());
         Map<String,SharedPreferences> files=new HashMap<>();
         ctx=new ContextWrapper(display) {
             public SharedPreferences getSharedPreferences(String name,int flags){return files.computeIfAbsent(name,FloatingFooterProbe::scratch);}

@@ -1,5 +1,5 @@
-#ifndef CYIME_T9_CANDIDATE_POOL_H_
-#define CYIME_T9_CANDIDATE_POOL_H_
+#ifndef ZIME_T9_CANDIDATE_POOL_H_
+#define ZIME_T9_CANDIDATE_POOL_H_
 #include <algorithm>
 #include <functional>
 #include <set>

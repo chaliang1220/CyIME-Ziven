@@ -19,18 +19,18 @@ internal object InputLatencyTrace {
         if (pending.size >= 128) pending.keys.minOrNull()?.let { finish(it, "dropped") }
         val id = sequence.incrementAndGet()
         pending[id] = SystemClock.elapsedRealtimeNanos()
-        Trace.beginAsyncSection("CyIME.input", id)
+        Trace.beginAsyncSection("ZIME.input", id)
         return id
     }
     inline fun <T> phase(id: Int, name: String, block: () -> T): T {
         if (id == 0) return block()
-        Trace.beginSection("CyIME.$id.$name")
+        Trace.beginSection("ZIME.$id.$name")
         return try { block() } finally { Trace.endSection() }
     }
     fun finish(id: Int, outcome: String) {
         if (id == 0 || !AndroidPlatform.asyncTrace) return
         val start = pending.remove(id) ?: return
-        phase(id, outcome) { Trace.setCounter("CyIME.input_us", (SystemClock.elapsedRealtimeNanos() - start) / 1000) }
-        Trace.endAsyncSection("CyIME.input", id)
+        phase(id, outcome) { Trace.setCounter("ZIME.input_us", (SystemClock.elapsedRealtimeNanos() - start) / 1000) }
+        Trace.endAsyncSection("ZIME.input", id)
     }
 }

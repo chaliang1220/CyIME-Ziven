@@ -58,7 +58,7 @@ import java.io.File
 
 /**
  * 候选栏随键盘尺寸半速放大：手机/平板、几档键盘尺寸、九键与 26 键、深浅色与玻璃，
- * 每档出改前（固定 44dp）与改后两张，拼音浮块画在候选栏上方。只在设了 CYIME_RENDER_OUT 时出图。
+ * 每档出改前（固定 44dp）与改后两张，拼音浮块画在候选栏上方。只在设了 ZIME_RENDER_OUT 时出图。
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], application = android.app.Application::class, qualifiers = "w1400dp-h1100dp-hdpi")
@@ -69,7 +69,7 @@ class CandidateBarScaleRenderTest {
     private data class Size(val name: String, val width: Int, val height: Int, val screenWidth: Int, val screenHeight: Int)
 
     @Test fun renderCandidateBarScale() {
-        val out = System.getenv("CYIME_RENDER_OUT")
+        val out = System.getenv("ZIME_RENDER_OUT")
         assumeTrue(!out.isNullOrEmpty())
         val app = ApplicationProvider.getApplicationContext<Application>()
         // 九键要靠 keyboard.t9.schemas 绑定才认得出来。

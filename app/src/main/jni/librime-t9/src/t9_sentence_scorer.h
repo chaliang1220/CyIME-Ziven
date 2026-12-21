@@ -1,5 +1,5 @@
-#ifndef CYIME_T9_SENTENCE_SCORER_H_
-#define CYIME_T9_SENTENCE_SCORER_H_
+#ifndef ZIME_T9_SENTENCE_SCORER_H_
+#define ZIME_T9_SENTENCE_SCORER_H_
 #include <string>
 #include <vector>
 namespace rime {

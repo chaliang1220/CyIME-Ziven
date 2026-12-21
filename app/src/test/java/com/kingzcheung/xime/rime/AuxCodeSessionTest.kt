@@ -195,10 +195,10 @@ class AuxCodeSessionTest {
     }
 
     @Test fun shapeTablesFilterCharacters() {
-        val zrm = AuxCodeTables.load(::asset, "cyime_aux_zrm")
+        val zrm = AuxCodeTables.load(::asset, "zime_aux_zrm")
         assertTrue(zrm.hasShapes)
         assertTrue('好' in zrm.allowed("nz")!!)   // 自然码：女子
-        val flypy = AuxCodeTables.load(::asset, "cyime_aux_flypy")
+        val flypy = AuxCodeTables.load(::asset, "zime_aux_flypy")
         assertTrue('我' in flypy.allowed("pd")!!)
         assertTrue('好' in flypy.allowed("nz")!!)
         // 形码 + 声调一起：3 声的 hao 留着好，4 声的号去掉。
@@ -207,7 +207,7 @@ class AuxCodeSessionTest {
     }
 
     @Test fun autoTableListsTwoLetterAndFirstLetterCodes() {
-        val rows = AuxCodeTables.load(::asset, "cyime_aux_flypy").autoTable().lineSequence()
+        val rows = AuxCodeTables.load(::asset, "zime_aux_flypy").autoTable().lineSequence()
             .filter { it.isNotEmpty() }.associate { it.substringBefore('\t') to it.substringAfter('\t') }
         assertTrue('再' in rows.getValue("ar"))   // 小鹤形码：再 ar
         assertTrue('再' in rows.getValue("a"))

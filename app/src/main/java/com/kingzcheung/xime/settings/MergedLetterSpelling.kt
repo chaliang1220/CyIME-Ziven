@@ -9,7 +9,7 @@ internal class MergedLetterSpelling(groups: List<String>, reserved: String) {
     private val pairs = groups.filter { it.length == 2 }.map { it.first() }
         .zip("!%+,-.:<=>?@^~_".filterNot { it in reserved }.toList())
 
-    /** speller/cyime_exact_letters 每两个 ASCII 字符一组，供原生查表读取。 */
+    /** speller/zime_exact_letters 每两个 ASCII 字符一组，供原生查表读取。 */
     val aliases = pairs.joinToString("") { (letter, alias) -> "$letter$alias" }
 
     fun derives(positions: IntRange): List<String> = positions.flatMap { position ->

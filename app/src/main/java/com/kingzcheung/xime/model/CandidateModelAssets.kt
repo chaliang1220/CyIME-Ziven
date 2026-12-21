@@ -44,7 +44,7 @@ internal object CandidateModelAssets {
             model.versions.any { hasDownloadedModelFiles(ModelStorage.getModelDir(context, model.id), it) }
     }
 
-    /** 安装包自带、由 BundledRimeSync 放进 rime/ 的同名文件同样是 CyIME 自己的，用户下载新的一档时可以换掉。 */
+    /** 安装包自带、由 BundledRimeSync 放进 rime/ 的同名文件同样是 ZIME 自己的，用户下载新的一档时可以换掉。 */
     private fun isBundledCopy(context: Context, name: String, file: File): Boolean {
         val manifest = runCatching {
             context.assets.open("rime-bundled-manifest.tsv").bufferedReader().use { it.readText() }
@@ -100,7 +100,7 @@ internal object CandidateModelAssets {
      */
     fun installDownloaded(context: Context, model: ModelInfo, version: ModelVersion, replaceUnknown: Boolean = false) {
         // 用户主动安装时，同名文件若是目录里的已知内容（旧格式、或二选一的另一档）、安装包自带的那份，
-        // 或以前的安装包带过的那份，属于 CyIME 自己的文件，直接替换。
+        // 或以前的安装包带过的那份，属于 ZIME 自己的文件，直接替换。
         installCandidateModel(ModelStorage.getModelDir(context, model.id), File(context.filesDir, "rime"), version) { name, file ->
             val owner = knownCatalogOwner(name, file)
             if (owner != null && owner.id != model.id) setDisabled(context, owner.id, true)
@@ -176,7 +176,7 @@ internal object CandidateModelAssets {
                 val file = File(runtime, name)
                 file.isFile && !File(modelDir, name).isFile && !isBundledCopy(context, name, file)
             }) return
-        val manifest = File(runtime, ".cyime-bundled-manifest").takeIf { it.isFile }?.readText().orEmpty()
+        val manifest = File(runtime, ".zime-bundled-manifest").takeIf { it.isFile }?.readText().orEmpty()
         if (hasExternalGrammarConsumer(runtime,
                 com.kingzcheung.xime.rime.RimePaths.activeBuild(context), manifest, names)) return
         if (!ModelManager.deleteModel(context, grammar))
@@ -214,7 +214,7 @@ internal object CandidateModelAssets {
         }
     }
 
-    /** 用户确认后删掉 [unknownRuntimeFiles] 认出的文件；CyIME 认得的同名文件一个也不动。没有可删的也算成功。 */
+    /** 用户确认后删掉 [unknownRuntimeFiles] 认出的文件；ZIME 认得的同名文件一个也不动。没有可删的也算成功。 */
     fun removeUnknownRuntimeFiles(context: Context, model: ModelInfo): Boolean {
         val runtime = File(context.filesDir, "rime")
         return unknownRuntimeFiles(context, model).all { name ->

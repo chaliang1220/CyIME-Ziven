@@ -1,5 +1,5 @@
 # Xime adaptation: schema ID/name and default input mode changed; conversion by azooKey
-# (cyime_azookey_translator). See NOTICE.md.
+# (zime_azookey_translator). See NOTICE.md.
 # Rime schema
 # encoding: utf-8
 #
@@ -30,7 +30,7 @@ switches:
   - name: full_shape
     states: [ 半角記号, 全角記号 ]
     reset: 0  # デフォルトで半角記号モード
-  # CyIME: 候選の絵文字（「候选里显示表情」と同じスイッチ、入力法が emoji オプションを書く）。
+  # ZIME: 候選の絵文字（「候选里显示表情」と同じスイッチ、入力法が emoji オプションを書く）。
   - name: emoji
     reset: 0
     states: [ 絵文字なし, 絵文字 ]
@@ -41,7 +41,7 @@ switches:
 engine:
   processors:
     - ascii_composer
-    - lua_processor@*cyime_japanese_romaji
+    - lua_processor@*zime_japanese_romaji
     - recognizer
     - key_binder
     - speller
@@ -58,10 +58,10 @@ engine:
   translators:
     - echo_translator
     - punct_translator
-    - cyime_azookey_translator
+    - zime_azookey_translator
   filters:
-    # CyIME 12-14: ラーメン → 🍜（Unicode CLDR の絵文字名と同じ候補だけ）。位置と数はエンジンの emoji_limit（最多一个、最早第三）。
-    - simplifier@cyime_emoji_ja
+    # ZIME 12-14: ラーメン → 🍜（Unicode CLDR の絵文字名と同じ候補だけ）。位置と数はエンジンの emoji_limit（最多一个、最早第三）。
+    - simplifier@zime_emoji_ja
     - uniquifier
 
 # # # # # # # # # # # # # # # # # # # #
@@ -73,7 +73,7 @@ speller:
   delimiter: " "
 
 # # # # # # # # # # # # # # # # # # # #
-# 変換: azooKey (CyIME)
+# 変換: azooKey (ZIME)
 # Dictionary <user_data_dir>/azookey/dictionary, learning <user_data_dir>/azookey/memory.
 # Each candidate carries its kana reading as preedit, so Enter commits the kana.
 # Pronounced particles (wa/e/o for は/へ/を) are handled inside the converter.
@@ -137,8 +137,8 @@ recognizer:
     # Uppercase romaji requests katakana; it must not become an ASCII token.
     uppercase: "(?!)"
 
-# CyIME 12-14: 候補の絵文字。表は tools/emoji/build_emoji_candidates.py が Unicode CLDR 日本語の絵文字名から作る。
-cyime_emoji_ja:
+# ZIME 12-14: 候補の絵文字。表は tools/emoji/build_emoji_candidates.py が Unicode CLDR 日本語の絵文字名から作る。
+zime_emoji_ja:
   option_name: emoji
-  opencc_config: cyime_emoji_ja.json
+  opencc_config: zime_emoji_ja.json
   inherit_comment: false

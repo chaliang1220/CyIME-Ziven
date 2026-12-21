@@ -1,5 +1,5 @@
 ﻿# 同步手写、词库和滑行练习。优先设置为登录及每天运行；计划任务不可用时设置当前用户登录启动项。
-# 移除时删除计划任务「CyIME 手写样本」或当前用户启动文件夹中的「CyIME 贡献样本同步.lnk」。
+# 移除时删除计划任务「ZIME 手写样本」或当前用户启动文件夹中的「ZIME 贡献样本同步.lnk」。
 param(
     [string]$Time = "23:30",
     [string]$Python = ""
@@ -21,8 +21,8 @@ if (-not (Test-Path $pythonw)) { throw "找不到 $pythonw" }
 $log = "D:\CyIME-Data\handwriting_training\contrib\task.log"
 New-Item -ItemType Directory -Force -Path (Split-Path $log) | Out-Null
 $arguments = "-X utf8 `"$script`" --log `"$log`""
-$shortcutPath = Join-Path ([Environment]::GetFolderPath("Startup")) "CyIME 贡献样本同步.lnk"
-$taskName = "CyIME 手写样本"
+$shortcutPath = Join-Path ([Environment]::GetFolderPath("Startup")) "ZIME 贡献样本同步.lnk"
+$taskName = "ZIME 手写样本"
 try {
     $action = New-ScheduledTaskAction -Execute $pythonw -Argument $arguments -WorkingDirectory $repo
     $trigger = @((New-ScheduledTaskTrigger -Daily -At $Time), (New-ScheduledTaskTrigger -AtLogOn -User ([System.Security.Principal.WindowsIdentity]::GetCurrent().Name)))

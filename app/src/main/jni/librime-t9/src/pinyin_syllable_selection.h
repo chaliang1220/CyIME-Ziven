@@ -1,5 +1,5 @@
-#ifndef CYIME_PINYIN_SYLLABLE_SELECTION_H_
-#define CYIME_PINYIN_SYLLABLE_SELECTION_H_
+#ifndef ZIME_PINYIN_SYLLABLE_SELECTION_H_
+#define ZIME_PINYIN_SYLLABLE_SELECTION_H_
 
 #include <algorithm>
 #include <cstdint>
@@ -24,17 +24,17 @@
 #include "exact_letter_mask.h"
 #include "t9_rail_choice.h"
 
-namespace cyime {
+namespace zime {
 namespace pinyin_selection {
 
 // A session-local constraint, never a spelling rewrite. The underscore makes
 // Rime discard it at the schema boundary. The engine update hook preserves
 // an unchanged selected prefix across suffix edits, while dropping damaged
 // readings immediately so that clearing/retyping cannot revive an old selection.
-inline constexpr const char* kProperty = "_cyime_pinyin_syllable_lock_v1";
-inline constexpr const char* kAppliedProperty = "_cyime_pinyin_syllable_applied_v1";
+inline constexpr const char* kProperty = "_zime_pinyin_syllable_lock_v1";
+inline constexpr const char* kAppliedProperty = "_zime_pinyin_syllable_applied_v1";
 // Local sentence editing includes initials even alongside a complete spelling.
-inline constexpr const char* kAllowAbbreviationProperty = "_cyime_sentence_allow_abbreviation";
+inline constexpr const char* kAllowAbbreviationProperty = "_zime_sentence_allow_abbreviation";
 
 // One chosen reading. Like nine-key choices, readings are chosen one after
 // another: each span starts where the previous one ended (after delimiters).
@@ -418,7 +418,7 @@ inline void AppendGraph(const rime::SyllableGraph& part, size_t offset,
 inline void ApplyRailChoice(rime::Context* context, const std::string& input,
                             size_t segment_start, rime::SyllableGraph* graph) {
   if (!context || input.empty() || input.front() < 'a' || input.front() > 'z') return;
-  const auto prefix = context->get_property(cyime::kRailChoice);
+  const auto prefix = context->get_property(zime::kRailChoice);
   if (prefix.size() <= segment_start || context->input().compare(0, prefix.size(), prefix) != 0 ||
       (segment_start && prefix[segment_start - 1] != '\'')) return;
   bool changed = false;
@@ -659,7 +659,7 @@ inline std::vector<Option> OptionsAt(rime::Context* context, rime::Schema* schem
   const bool need_completion = result.empty() && completion && !strict;
   bool correction = false;
   std::unique_ptr<rime::Corrector> corrector;
-  if (engine && !context->get_property("cyime_neighbors").empty() &&
+  if (engine && !context->get_property("zime_neighbors").empty() &&
       schema->config()->GetBool("translator/enable_correction", &correction) && correction) {
     auto component = rime::Corrector::Require("corrector");
     if (component) corrector.reset(component->Create(
@@ -850,5 +850,5 @@ inline bool Undo(rime::Context* context, rime::Schema* schema,
 }
 
 }  // namespace pinyin_selection
-}  // namespace cyime
-#endif  // CYIME_PINYIN_SYLLABLE_SELECTION_H_
+}  // namespace zime
+#endif  // ZIME_PINYIN_SYLLABLE_SELECTION_H_

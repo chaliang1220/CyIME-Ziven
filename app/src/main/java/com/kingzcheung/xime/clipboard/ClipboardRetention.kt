@@ -15,10 +15,10 @@ internal object ClipboardRetention {
     const val NEVER = 0
     const val DAY_MS = 24 * 60 * 60_000L
 
-    /** Same choices as CyIME for Windows (100 / 300 / 1000), plus room for people who keep documents here. */
+    /** Same choices as ZIME for Windows (100 / 300 / 1000), plus room for people who keep documents here. */
     val COUNT_OPTIONS = listOf(100, 300, 1000, 5000, UNLIMITED)
     const val DEFAULT_COUNT = 1000
-    /** Same choices and words as CyIME for Windows; history never expired here before, so 不过期 stays the default. */
+    /** Same choices and words as ZIME for Windows; history never expired here before, so 不过期 stays the default. */
     val DAY_OPTIONS = listOf(1, 7, 30, 90, NEVER)
     const val DEFAULT_DAYS = NEVER
 

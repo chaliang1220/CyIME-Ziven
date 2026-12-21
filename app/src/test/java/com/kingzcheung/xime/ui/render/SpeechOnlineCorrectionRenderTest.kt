@@ -72,7 +72,7 @@ class SpeechOnlineCorrectionRenderTest {
         assertTrue(searchSettings("在线校正").any { it.title == "本地识别后在线校正" })
         assertEquals("校正等待上限", searchSettings("校正等待上限").first().title)
 
-        System.getenv("CYIME_RENDER_OUT")?.let { outDir ->
+        System.getenv("ZIME_RENDER_OUT")?.let { outDir ->
             File(outDir).mkdirs()
             rule.runOnIdle {
                 val view = rule.activity.window.decorView

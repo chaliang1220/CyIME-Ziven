@@ -54,7 +54,7 @@ object JapaneseSchemas {
     fun installAssets(context: Context, target: File) {
         target.mkdirs()
         for (name in context.assets.list(ASSET_DIRECTORY).orEmpty()) {
-            val processor = name in setOf("cyime_japanese_romaji.lua", "cyime_japanese_completion.lua")
+            val processor = name in setOf("zime_japanese_romaji.lua", "zime_japanese_completion.lua")
             if (!name.endsWith(".yaml") && !processor) continue
             val destination = File(target, if (processor) "lua/$name" else name)
             if (destination.exists()) {
@@ -76,7 +76,7 @@ object JapaneseSchemas {
 
     private const val AZOOKEY_DICTIONARY = "azookey/dictionary.zip"
     private const val AZOOKEY_DICTIONARY_VERSION = "azookey/dictionary.version"
-    private const val INSTALLED_VERSION = ".cyime-version"
+    private const val INSTALLED_VERSION = ".zime-version"
 
     /**
      * azooKey 词典随 APK 打包成一个 zip，版本变了才解压到 rime/azookey/dictionary（日语翻译器从这里读）。
@@ -91,8 +91,8 @@ object JapaneseSchemas {
         val dictionary = File(root, "dictionary")
         val marker = File(dictionary, INSTALLED_VERSION)
         if (marker.isFile && marker.readText() == version) return
-        val staging = File(root, "dictionary.cyime-installing")
-        val retired = File(root, "dictionary.cyime-old")
+        val staging = File(root, "dictionary.zime-installing")
+        val retired = File(root, "dictionary.zime-old")
         staging.deleteRecursively()
         retired.deleteRecursively()
         try {

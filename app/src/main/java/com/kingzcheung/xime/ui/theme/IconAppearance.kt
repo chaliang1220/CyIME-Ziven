@@ -13,10 +13,10 @@ import com.kingzcheung.xime.settings.SettingsPreferences
 import com.kingzcheung.xime.platform.AndroidPlatform
 
 object IconAppearance {
-    const val KEY_STYLE = "cyime_icon_style"
-    const val KEY_LINKED = "cyime_icon_linked"
-    const val KEY_FRAMED = "cyime_icon_framed"
-    const val KEY_FOLLOW_THEME = "cyime_icon_follow_theme"
+    const val KEY_STYLE = "zime_icon_style"
+    const val KEY_LINKED = "zime_icon_linked"
+    const val KEY_FRAMED = "zime_icon_framed"
+    const val KEY_FOLLOW_THEME = "zime_icon_follow_theme"
     var framed by mutableStateOf(true)
         private set
     /** 桌面图标改用键盘主题色的折面图标（带底板）；关闭时回到所选样式。 */

@@ -63,7 +63,7 @@ class LuaScriptRuntime(
 
         /** `require(名字)` 能拿到的宿主内置 Lua 模块（资源路径）。插件 libs/ 里同名的文件不会盖掉它们。 */
         internal val BUILTIN_LUA_MODULES = mapOf(
-            "cyime_ai" to "/com/kingzcheung/xime/plugin/core/builtin/cyime_ai.lua",
+            "zime_ai" to "/com/kingzcheung/xime/plugin/core/builtin/zime_ai.lua",
         )
 
         /** 插件业务调用（load/call/onLoad/onUnload）超时：覆盖同步 HTTP 最长 30s 与用户自定义
@@ -538,7 +538,7 @@ class LuaScriptRuntime(
                         loadedModules[name] = module
                         return@luaFunction module
                     }
-                    // 宿主内置 Lua 模块（翻译、AI 改写、AI 回复共用的 AI 接口，见 builtin/cyime_ai.lua）：
+                    // 宿主内置 Lua 模块（翻译、AI 改写、AI 回复共用的 AI 接口，见 builtin/zime_ai.lua）：
                     // 在调用它的插件的沙箱里跑，用的是那个插件自己的 host。
                     BUILTIN_LUA_MODULES[name]?.let { path ->
                         val source = LuaScriptRuntime::class.java.getResourceAsStream(path)

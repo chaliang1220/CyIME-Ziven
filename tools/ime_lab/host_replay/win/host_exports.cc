@@ -6,9 +6,9 @@
 
 #include "candidate_policy.h"
 
-extern "C" __declspec(dllexport) RimeApi* cyime_host_rime_get_api() { return rime_get_api(); }
+extern "C" __declspec(dllexport) RimeApi* zime_host_rime_get_api() { return rime_get_api(); }
 
-extern "C" __declspec(dllexport) void cyime_host_initialize_candidate_policy(const char* user_dir) {
+extern "C" __declspec(dllexport) void zime_host_initialize_candidate_policy(const char* user_dir) {
   const std::string dir = user_dir ? std::string(user_dir) : std::string();
-  cyime::InitializeCandidatePolicy(dir, dir);
+  zime::InitializeCandidatePolicy(dir, dir);
 }

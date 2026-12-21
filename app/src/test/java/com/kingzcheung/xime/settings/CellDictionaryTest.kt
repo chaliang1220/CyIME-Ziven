@@ -130,8 +130,8 @@ class CellDictionaryTest {
         assertEquals(2, bindings.map { it.pack }.distinct().size)
         assertFalse(File(rime, "japanese.custom.yaml").exists())
         assertFalse(File(rime, "wubi86.custom.yaml").exists())
-        assertTrue(File(rime, "$pack.dict.yaml").readText().contains("cyime_cells/cell_${entry.id}"))
-        assertTrue(File(rime, "cyime_cells/cell_${entry.id}.dict.yaml").readText().contains("你好\tni hao"))
+        assertTrue(File(rime, "$pack.dict.yaml").readText().contains("zime_cells/cell_${entry.id}"))
+        assertTrue(File(rime, "zime_cells/cell_${entry.id}.dict.yaml").readText().contains("你好\tni hao"))
         val before = File(rime, "$pack.dict.yaml").lastModified()
         CellDictionaryRime.prepare(rime, store, schemas, setOf(entry.id))
         assertEquals(before, File(rime, "$pack.dict.yaml").lastModified())
@@ -154,22 +154,22 @@ class CellDictionaryTest {
         for ((schema, kind) in listOf("t9_pinyin" to CellDictionaryEnglish.Kind.T9,
                 "pinyin_14jian" to CellDictionaryEnglish.Kind.MERGED, "rime_ice" to CellDictionaryEnglish.Kind.ALPHABETIC)) {
             val custom = File(rime, "$schema.custom.yaml").readText()
-            assertTrue(custom.contains("${kind.translator}@cyime_cells_en"))
+            assertTrue(custom.contains("${kind.translator}@zime_cells_en"))
             assertTrue(custom.contains("\"schema/dependencies/+\": [\"${kind.dictionary}\"]"))
             assertTrue(File(rime, "${kind.dictionary}.schema.yaml").readText().contains("dictionary: ${kind.dictionary}"))
         }
-        assertTrue(File(rime, "user_cyime_cells_en9.dict.yaml").readText().contains("Ame\t263\t"))
-        assertTrue(File(rime, "user_cyime_cells_en9.dict.yaml").readText().contains("N0tail\t608245\t"))
-        val k14 = File(rime, "user_cyime_cells_en14.dict.yaml").readText()
+        assertTrue(File(rime, "user_zime_cells_en9.dict.yaml").readText().contains("Ame\t263\t"))
+        assertTrue(File(rime, "user_zime_cells_en9.dict.yaml").readText().contains("N0tail\t608245\t"))
+        val k14 = File(rime, "user_zime_cells_en14.dict.yaml").readText()
         assertTrue(k14.contains("Ame\tAmE\t") && !k14.contains("N0tail"))  // 14 keys have no digits
-        assertTrue(File(rime, "user_cyime_cells_en26.dict.yaml").readText().contains("Ame\tame\t"))
+        assertTrue(File(rime, "user_zime_cells_en26.dict.yaml").readText().contains("Ame\tame\t"))
         CellDictionaryRime.prepare(rime, store, schemas, emptySet())
-        assertFalse(File(rime, "rime_ice.custom.yaml").readText().contains("cyime_cells_en"))
+        assertFalse(File(rime, "rime_ice.custom.yaml").readText().contains("zime_cells_en"))
         store.remove(entry.id)
         assertTrue(store.englishWords(entry.id).isEmpty())
     }
 
-    @Test fun `imported english words work in direct English and cyime_english even when Chinese-keyboard switch is off`() {
+    @Test fun `imported english words work in direct English and zime_english even when Chinese-keyboard switch is off`() {
         val store = store()
         val entry = store.install("Ame\nTensorRT\nKubernetes\n".toByteArray())
         assertEquals(3, entry.english)
@@ -181,17 +181,17 @@ class CellDictionaryTest {
         assertFalse(store.read().appliedEnglish)
         assertEquals(listOf("TensorRT"), store.englishCompletions("ten", 5))
         assertEquals(listOf("Kubernetes"), store.englishCompletions("kub", 5))
-        // 英文单词方案（cyime_english）同样直接挂载 user_cyime_cells_en26，而中文 rime_ice 保持未挂载。
+        // 英文单词方案（zime_english）同样直接挂载 user_zime_cells_en26，而中文 rime_ice 保持未挂载。
         val rime = temp.newFolder()
         val schemas = listOf(SchemaMeta("rime_ice", "拼音"), SchemaMeta(InputModes.ENGLISH_WORDS, "英文单词"))
         schemas.forEach { File(rime, "${it.schemaId}.schema.yaml").writeText("translator:\n  dictionary: ${it.schemaId}\n") }
         CellDictionaryRime.prepare(rime, store, schemas, setOf(entry.id), includeEnglish = false)
         assertFalse(File(rime, "rime_ice.custom.yaml").readText().contains(CellDictionaryEnglish.NAMESPACE))
         val enCustom = File(rime, "${InputModes.ENGLISH_WORDS}.custom.yaml").readText()
-        assertTrue(enCustom.contains("table_translator@cyime_cells_en"))
-        assertTrue(enCustom.contains("\"schema/dependencies/+\": [\"user_cyime_cells_en26\"]"))
-        assertTrue(File(rime, "user_cyime_cells_en26.dict.yaml").readText().contains("TensorRT\ttensorrt\t"))
-        // 取消应用后同步清理 cyime_english.custom.yaml 与英文补全。
+        assertTrue(enCustom.contains("table_translator@zime_cells_en"))
+        assertTrue(enCustom.contains("\"schema/dependencies/+\": [\"user_zime_cells_en26\"]"))
+        assertTrue(File(rime, "user_zime_cells_en26.dict.yaml").readText().contains("TensorRT\ttensorrt\t"))
+        // 取消应用后同步清理 zime_english.custom.yaml 与英文补全。
         CellDictionaryRime.prepare(rime, store, schemas, emptySet(), includeEnglish = false)
         assertFalse(File(rime, "${InputModes.ENGLISH_WORDS}.custom.yaml").readText().contains(CellDictionaryEnglish.NAMESPACE))
         store.markApplied(emptySet())
@@ -221,14 +221,14 @@ class CellDictionaryTest {
         assertFalse(store.read().pending)
     }
 
-    /** 「我的短语」有词条时 CyIME 自己往方案里追加 custom_phrase 翻译器；和带英文词的词库同时开时不能互相挡住。 */
+    /** 「我的短语」有词条时 ZIME 自己往方案里追加 custom_phrase 翻译器；和带英文词的词库同时开时不能互相挡住。 */
     @Test fun `english words merge beside the custom phrase translator`() {
         val phrase = "patch:\n  \"engine/translators/+\":\n    - table_translator@custom_phrase\n  \"custom_phrase\":\n    dictionary: \"\"\n"
         for (kind in CellDictionaryEnglish.Kind.entries) {
             val patched = CellDictionaryRime.patch(phrase, pack, kind)
             assertTrue(patched.contains("table_translator@custom_phrase"))
-            assertTrue(patched.contains("${kind.translator}@cyime_cells_en"))
-            if (kind != CellDictionaryEnglish.Kind.T9) assertTrue(patched.contains("\"engine/translators/@next\": \"${kind.translator}@cyime_cells_en\""))
+            assertTrue(patched.contains("${kind.translator}@zime_cells_en"))
+            if (kind != CellDictionaryEnglish.Kind.T9) assertTrue(patched.contains("\"engine/translators/@next\": \"${kind.translator}@zime_cells_en\""))
             assertEquals(patched, CellDictionaryRime.patch(patched, pack, kind))
             assertEquals(phrase, CellDictionaryRime.patch(patched, null))
         }
@@ -402,13 +402,13 @@ class CellDictionaryTest {
         val schemas = listOf(SchemaMeta("rime_ice", "拼音"))
         File(rime, "rime_ice.schema.yaml").writeText("translator:\n  dictionary: rime_ice\n")
         CellDictionaryRime.prepare(rime, store, schemas, setOf(entry.id))
-        assertEquals(text, File(rime, "cyime_cells/cell_${entry.id}.dict.yaml").readText())
+        assertEquals(text, File(rime, "zime_cells/cell_${entry.id}.dict.yaml").readText())
     }
 
     @Test fun `a small file picked by the user still goes through the scel and json readers`() {
         val store = store()
         assertEquals(store.install(scelFixture()).id, store.installFile(scelFixture().inputStream()).id)
-        val json = "{\"format\": \"cyime.dictionary.v1\", \"name\": \"我的词库\", \"language\": \"zh\", " +
+        val json = "{\"format\": \"zime.dictionary.v1\", \"name\": \"我的词库\", \"language\": \"zh\", " +
             "\"scheme\": \"pinyin\", \"entries\": [{\"word\": \"你好\", \"code\": \"ni hao\"}]}"
         assertEquals("我的词库", store.installFile(("  \n" + json).byteInputStream()).name)
         val big = ByteArray(ScelDictionary.MAX_BYTES + 1) { ' '.code.toByte() }.also { it[it.size - 1] = '{'.code.toByte() }

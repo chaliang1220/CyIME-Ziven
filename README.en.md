@@ -1,29 +1,29 @@
-<h1 align="center">CyIME-Ziven</h1>
+<h1 align="center">ZIME</h1>
 
 <p align="center">
   <a href="README.md">简体中文</a> · English · <a href="README.zh-TW.md">繁體中文</a>
 </p>
 
-A personal fork of [CyIME](https://github.com/Cyletix/CyIME). On top of the upstream Android Rime input method, this fork adds a **native macOS client** and a **shared cross-platform layer**.
+ZIME is a personal fork of [CyIME](https://github.com/Cyletix/CyIME). On top of the upstream Android Rime input method, this fork adds a **native macOS client** and a **shared cross-platform layer**.
 
-> **About this repository**: this is not the official CyIME release channel. For Android packages, signature verification and issue reports, use upstream [Cyletix/CyIME](https://github.com/Cyletix/CyIME). The macOS client is source-only for now — build and install it yourself.
+> **About this repository**: this is not the official ZIME release channel. For Android packages, signature verification and issue reports, use upstream [Cyletix/CyIME](https://github.com/Cyletix/CyIME). The macOS client is source-only for now — build and install it yourself.
 
 ## What this fork adds
 
 | Module | Path | Description |
 | --- | --- | --- |
 | macOS native input method | [`platforms/macos/`](platforms/macos/README.md) | Swift + InputMethodKit + librime (with lua / octagram / predict plugins) |
-| Shared core | [`shared/core/`](shared/core/) | Rust crate `cyime-core`: Portable Backup v1, custom phrases, clipboard sync protocol, constant-time auth FFI |
+| Shared core | [`shared/core/`](shared/core/) | Rust crate `zime-core`: Portable Backup v1, custom phrases, clipboard sync protocol, constant-time auth FFI |
 | Desktop Rime asset baseline | [`shared/rime/`](shared/rime/) | Shared desktop Rime config and asset assembly script; Android Rime assets are the single source of truth |
 
 ### macOS features
 
-- Native input method service (`IMKServer` / `IMKInputController`) with its own data directory `~/Library/CyIME` (does not touch Squirrel's `~/Library/Rime`)
+- Native input method service (`IMKServer` / `IMKInputController`) with its own data directory `~/Library/ZIME` (does not touch Squirrel's `~/Library/Rime`)
 - rime-ice plus 7 Shuangpin schemas (Xiaohe, Ziranma, Microsoft, ABC, Jiajia, Sogou, Ziguang)
 - Caret-following floating candidate window: horizontal / vertical, glass / light / dark / system theme, mouse click and paging
 - Single-press Shift toggles Chinese / English (with a small mode toast); traditional output (OpenCC), Chinese punctuation, inline preedit
-- **Portable Backup v1**: JSON backup compatible with the Android CyIME (see [`docs/portable-backup.schema.json`](docs/portable-backup.schema.json))
-- **Custom phrases**: managed in Preferences, stored in `~/Library/CyIME/custom_phrase.txt`
+- **Portable Backup v1**: JSON backup compatible with the Android ZIME (see [`docs/portable-backup.schema.json`](docs/portable-backup.schema.json))
+- **Custom phrases**: managed in Preferences, stored in `~/Library/ZIME/custom_phrase.txt`
 - **LAN clipboard sync** (`protocol/clipboard-v1`): default port `18740`, Basic auth + SHA-256 + ETag, talks to the Android built-in sync plugin
 - **Offline voice input / screen OCR**: Apple Speech and Vision frameworks, fully on-device
 
@@ -43,7 +43,7 @@ A personal fork of [CyIME](https://github.com/Cyletix/CyIME). On top of the upst
 
 ## Android (inherited from upstream)
 
-Feature parity with upstream CyIME. Highlights:
+Feature parity with upstream ZIME. Highlights:
 
 - **Fully offline**: dictionaries, handwriting, speech and photo OCR all run on-device
 - **Many schemas**: Pinyin 26-key / 9-key / 14-key, six Shuangpin layouts plus custom ones, Wubi, stroke, Cangjie, Zhuyin; English, Japanese and Korean
@@ -60,16 +60,16 @@ app/                  Android app (Kotlin / Jetpack Compose + JNI)
   src/main/jni/       Native modules: librime family, boost, onnxruntime, handwriting, T9 …
   src/main/assets/    Rime schemas and dictionaries (single source of truth)
 platforms/macos/      macOS client (Swift Package)
-  Sources/CyIME/      Input method service, candidate window, preferences, multimodal HUDs
-  Sources/CyIMECore/  Rime engine wrapper, portable backup, clipboard sync server, OCR
+  Sources/ZIME/      Input method service, candidate window, preferences, multimodal HUDs
+  Sources/ZIMECore/  Rime engine wrapper, portable backup, clipboard sync server, OCR
   Sources/CLibrime/   librime C API shim
-  Sources/CCyimeCore/ Rust core FFI shim
-  Sources/CyIMESmokeTest/  End-to-end smoke tests
+  Sources/CZimeCore/ Rust core FFI shim
+  Sources/ZIMESmokeTest/  End-to-end smoke tests
   scripts/            Build and install scripts
 shared/
-  core/               Rust shared core (cyime-core, with unit tests)
+  core/               Rust shared core (zime-core, with unit tests)
   rime/               Desktop Rime config baseline and asset assembly script
-plugins/              Plugins (including the Android clipboard sync plugin cyime-windows-sync)
+plugins/              Plugins (including the Android clipboard sync plugin zime-windows-sync)
 scripts/ tools/ docs/ Release gates, dictionary/model tooling, design docs
 ```
 
@@ -87,11 +87,11 @@ Prerequisites:
 
 ```bash
 cd platforms/macos
-./scripts/build.sh release     # build and assemble build/CyIME.app
-./scripts/install.sh           # install to ~/Library/Input Methods/CyIME.app
+./scripts/build.sh release     # build and assemble build/ZIME.app
+./scripts/install.sh           # install to ~/Library/Input Methods/ZIME.app
 ```
 
-Then add CyIME under System Settings → Keyboard → Text Input → Input Sources.
+Then add ZIME under System Settings → Keyboard → Text Input → Input Sources.
 
 ### Android
 

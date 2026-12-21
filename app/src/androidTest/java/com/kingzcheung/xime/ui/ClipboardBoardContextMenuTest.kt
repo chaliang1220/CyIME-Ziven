@@ -68,7 +68,7 @@ class ClipboardBoardContextMenuTest {
             paint.color = android.graphics.Color.WHITE
             paint.textSize = 18f
             paint.isFakeBoldText = true
-            canvas.drawText("CyIME", 16f, 42f, paint)
+            canvas.drawText("ZIME", 16f, 42f, paint)
             canvas.drawText("IMAGE", 16f, 70f, paint)
             imageFile.outputStream().use { assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
         } finally {
@@ -83,7 +83,7 @@ class ClipboardBoardContextMenuTest {
         }
     }
 
-    // As in XIME and the earliest CyIME: the board dims, the record stays in place and the action
+    // As in XIME and the earliest ZIME: the board dims, the record stays in place and the action
     // card opens right beside it (placement across columns and widths: ClipboardAnchoredMenuTest).
     @Test fun textActionsOpenBesideThePressedRecord() {
         showBoard()

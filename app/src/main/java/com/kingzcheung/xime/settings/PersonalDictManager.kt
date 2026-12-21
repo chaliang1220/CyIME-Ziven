@@ -239,8 +239,8 @@ object PersonalDictManager {
                 rows.any { it.isNotBlank() && !it.startsWith('#') }
             } == true) {
             optionalPhrasePatch(customFile) {
-                applyCustomPhraseTranslator(rimeDir, schemaId, sharedName, "cyime_shared_phrase")
-                retargetCustomPhraseDict(customFile, sharedName, "cyime_shared_phrase")
+                applyCustomPhraseTranslator(rimeDir, schemaId, sharedName, "zime_shared_phrase")
+                retargetCustomPhraseDict(customFile, sharedName, "zime_shared_phrase")
             }
         }
         // Migrate our old table binding, never retarget a user's private table.
@@ -253,7 +253,7 @@ object PersonalDictManager {
     }
 
     /** recognizer 规则名，也是短语翻译器多认的那个标签（[applyCustomPhraseTranslator] 的 tags）。 */
-    internal const val PHRASE_DIGITS_TAG = "cyime_phrase_digits"
+    internal const val PHRASE_DIGITS_TAG = "zime_phrase_digits"
 
     private val digitPrefixCache = java.util.concurrent.ConcurrentHashMap<String, Set<String>>()
 
@@ -377,7 +377,7 @@ object PersonalDictManager {
         val phrase = """table_translator@custom_phrase"""
         val translator = Regex("""(?m)^  ["']?engine/translators/(?:@before 0+|\+|@next|@after last)["']?:[ \t]*""" +
             """(?:$phrase|\[[ \t]*$phrase[ \t]*\]|\r?\n    - $phrase)[ \t]*(?:\r?\n|$)""")
-        val defaults = """(?:dictionary: ""|user_dict: custom_phrase|db_class: stabledb|enable_completion: false|enable_sentence: false|initial_quality: 99|tags: \[abc, cyime_phrase_digits\])"""
+        val defaults = """(?:dictionary: ""|user_dict: custom_phrase|db_class: stabledb|enable_completion: false|enable_sentence: false|initial_quality: 99|tags: \[abc, zime_phrase_digits\])"""
         val block = Regex("""(?m)^  ["']?custom_phrase["']?:[ \t]*\r?\n(?:    $defaults[ \t]*(?:\r?\n|$))+""")
         val updated = block.replace(translator.replace(text, ""), "")
         if (updated != text) CellDictionaryStore.writeAtomic(customFile, updated)
@@ -426,7 +426,7 @@ object PersonalDictManager {
     }
 
     /**
-     * 我的短语「固定在第几位」按编码存（cyime_pins.txt）：一条短语编码在每个开着的键盘上实际打出的编码，
+     * 我的短语「固定在第几位」按编码存（zime_pins.txt）：一条短语编码在每个开着的键盘上实际打出的编码，
      * 和各键盘短语副本用同一套换算（九键数字、14 键合并码、双拼码），再加上原编码本身。
      */
     internal fun phraseTypedCodes(context: Context, code: String): List<String> {

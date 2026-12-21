@@ -1,13 +1,13 @@
 # 鸣谢
 
-CyIME-Ziven 基于 [Cyletix/CyIME](https://github.com/Cyletix/CyIME)，沿用其全部上游依赖与致谢；本页同时列出本 fork 新增的 macOS / Rust 部分所用组件。
+ZIME 基于 [Cyletix/CyIME](https://github.com/Cyletix/CyIME)，沿用其全部上游依赖与致谢；本页同时列出本 fork 新增的 macOS / Rust 部分所用组件。
 
 许可证全文和版权声明见 `app/src/main/assets/NOTICE.txt`、`app/src/main/assets/licenses/` 和各方案目录下的 NOTICE 文件；应用里在「设置 › 关于 › 鸣谢」和「开源许可证」。完整列表（含作者、用途和许可证）如下。
 
 | 项目 | 作者 | 用途 | 许可证 |
 | --- | --- | --- | --- |
 | [CyIME](https://github.com/Cyletix/CyIME) | Cyletix | 本 fork 的上游 | GPL-3.0 |
-| [Xime](https://github.com/ximeiorg/Xime) | Kingz Cheung | CyIME 基于 Xime 2.8.5 版本开发 | GPL-3.0 |
+| [Xime](https://github.com/ximeiorg/Xime) | Kingz Cheung | ZIME 的上游 CyIME 基于 Xime 2.8.5 版本开发 | GPL-3.0 |
 
 核心依赖：[librime](https://github.com/rime/librime)、[雾凇拼音](https://github.com/iDvel/rime-ice)、[sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx)、[SenseVoice](https://github.com/FunAudioLLM/SenseVoice)、[Paraformer](https://github.com/modelscope/FunASR)、[ochwpro](https://www.modelscope.cn/models/bikeand/ochwpro)、[PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR)、[ONNX Runtime](https://github.com/microsoft/onnxruntime)、[LCCC](https://github.com/thu-coai/CDial-GPT)。
 
@@ -59,7 +59,7 @@ CyIME-Ziven 基于 [Cyletix/CyIME](https://github.com/Cyletix/CyIME)，沿用其
 | [rime-wubi](https://github.com/kingzcheung/rime-wubi)（fork 自 [rime-wubi86-jidian](https://github.com/KyleBing/rime-wubi86-jidian)） | kingzcheung；KyleBing | 五笔 86 方案、手写的五笔反查 | Apache-2.0 |
 | [rime-wubi98](https://github.com/cz-archive/rime-wubi98) | cz-archive | 五笔 98（可下载） | GPL-3.0 |
 | [ChaiPUA 字体](https://github.com/tansongchen/input) | 谭淞宸（tansongchen） | 显示五笔字根等扩展区字符 | 未标明 |
-| [遍黑体 Plangothic](https://github.com/Fitzgerald-Porthmouth-Koenigsegg/Plangothic-Project) | Plangothic Project | 补字字体（改名 CyIME Han Ext）：手机字体没有的扩展区字（𰻝 biang 等）在候选里正常显示 | SIL OFL 1.1 |
+| [遍黑体 Plangothic](https://github.com/Fitzgerald-Porthmouth-Koenigsegg/Plangothic-Project) | Plangothic Project | 补字字体（改名 ZIME Han Ext）：手机字体没有的扩展区字（𰻝 biang 等）在候选里正常显示 | SIL OFL 1.1 |
 | [rime-stroke](https://github.com/rime/rime-stroke) | 四季的風、雪齋、Kunki Chou、宋天 | 笔画方案 | LGPL-3.0 |
 | [Cangjie5](https://github.com/Jackchows/Cangjie5) | Jackchows；倉頡之友·馬來西亞 | 仓颉五代码表 | MIT |
 | [rime-cangjie](https://github.com/rime/rime-cangjie)、[rime-bopomofo](https://github.com/rime/rime-bopomofo) | Rime | 仓颉、注音方案的写法参照 | LGPL-3.0 |
@@ -76,7 +76,7 @@ CyIME-Ziven 基于 [Cyletix/CyIME](https://github.com/Cyletix/CyIME)，沿用其
 | [CC-CEDICT](https://www.mdbg.net/chinese/dictionary?page=cc-cedict) | MDBG | 中→英释义 | CC BY-SA 4.0 |
 | [opus-mt-zh-en](https://huggingface.co/Helsinki-NLP/opus-mt-zh-en) | Helsinki-NLP | 常见短语的参考译文（电脑上离线生成） | CC BY 4.0 |
 
-### 语料（训练 CyIME 自己的模型）
+### 语料（训练 ZIME 自己的模型）
 
 | 语料 | 作者 | 用途 | 许可证 |
 | --- | --- | --- | --- |

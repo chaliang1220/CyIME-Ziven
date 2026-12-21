@@ -176,7 +176,7 @@ pub fn save_custom_phrases(user_dir: &Path, phrases: &[BackupPhrase]) -> Result<
         "# Rime table".to_string(),
         "# coding: utf-8".to_string(),
         "#@db_name\tcustom_phrase.txt".to_string(),
-        "# Managed by cyime-core (Rust)".to_string(),
+        "# Managed by zime-core (Rust)".to_string(),
         String::new(),
     ];
     let mut seen = HashSet::new();
@@ -291,7 +291,7 @@ pub fn import_backup_json(
     if merge_dictionaries {
         if let Some(personal) = &backup.personal {
             if !personal.dictionaries.is_empty() {
-                let dict_dir = user_dir.join("cyime_imported_dicts");
+                let dict_dir = user_dir.join("zime_imported_dicts");
                 if let Err(e) = fs::create_dir_all(&dict_dir) {
                     return ImportResultPayload {
                         ok: false,
@@ -342,7 +342,7 @@ mod tests {
 
     #[test]
     fn roundtrip_android_backup() {
-        let tmp = std::env::temp_dir().join(format!("cyime_rust_test_{}", std::process::id()));
+        let tmp = std::env::temp_dir().join(format!("zime_rust_test_{}", std::process::id()));
         let _ = fs::remove_dir_all(&tmp);
         fs::create_dir_all(&tmp).unwrap();
 
@@ -365,7 +365,7 @@ mod tests {
                 { "Code": "dz", "Text": "北京市海淀区", "Weight": 10 },
                 { "Code": "dz", "Text": "北京市海淀区", "Weight": 5 },
                 { "Code": "BAD!", "Text": "ignored" },
-                { "Code": "yx", "Text": "hello@cyime.dev" }
+                { "Code": "yx", "Text": "hello@zime.dev" }
             ]
         }"#;
 
@@ -391,7 +391,7 @@ mod tests {
 
     #[test]
     fn save_preserves_phrases_beyond_import_cap() {
-        let tmp = std::env::temp_dir().join(format!("cyime_rust_cap_test_{}", std::process::id()));
+        let tmp = std::env::temp_dir().join(format!("zime_rust_cap_test_{}", std::process::id()));
         let _ = fs::remove_dir_all(&tmp);
         fs::create_dir_all(&tmp).unwrap();
 
@@ -422,7 +422,7 @@ mod tests {
 
     #[test]
     fn tabs_in_phrase_text_are_stripped() {
-        let tmp = std::env::temp_dir().join(format!("cyime_rust_tab_test_{}", std::process::id()));
+        let tmp = std::env::temp_dir().join(format!("zime_rust_tab_test_{}", std::process::id()));
         let _ = fs::remove_dir_all(&tmp);
         fs::create_dir_all(&tmp).unwrap();
 

@@ -1,11 +1,11 @@
 using System.Net;
 using System.Text.Json;
-using CyIME.Settings;
+using ZIME.Settings;
 
 // No system clipboard, registry, firewall or saved credentials are used by this fixture.
 var clipboard = new MemoryClipboard();
 await using var server = new ClipboardServer(clipboard);
-await server.StartAsync(IPAddress.Loopback, 0, "cyime", "test-only-pairing-123456");
+await server.StartAsync(IPAddress.Loopback, 0, "zime", "test-only-pairing-123456");
 Console.WriteLine(server.Address);
 while (Console.ReadLine() is { } line)
 {
@@ -23,7 +23,7 @@ while (Console.ReadLine() is { } line)
     Console.WriteLine(JsonSerializer.Serialize(new { text = clipboard.Text, writes = clipboard.Writes }));
 }
 
-namespace CyIME.Settings
+namespace ZIME.Settings
 {
     internal sealed class MemoryClipboard : IClipboardPort
     {

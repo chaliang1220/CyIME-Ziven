@@ -26,9 +26,9 @@ SOURCE = f"https://raw.githubusercontent.com/unicode-org/cldr/{RELEASE}/common/a
 RIME_OPENCC = ROOT / "app/src/main/assets/rime_chinese/opencc"
 RIME_OPENCC_JA = RIME_OPENCC  # 和中文、英文单词方案的 opencc 表放一起，同一条路装进 Rime 用户目录
 RIME_JSON = """{
-  "name": "English words to emoji (CyIME, Unicode CLDR names)",
-  "segmentation": { "type": "mmseg", "dict": { "type": "text", "file": "cyime_emoji_en.txt" } },
-  "conversion_chain": [ { "dict": { "type": "text", "file": "cyime_emoji_en.txt" } } ]
+  "name": "English words to emoji (ZIME, Unicode CLDR names)",
+  "segmentation": { "type": "mmseg", "dict": { "type": "text", "file": "zime_emoji_en.txt" } },
+  "conversion_chain": [ { "dict": { "type": "text", "file": "zime_emoji_en.txt" } } ]
 }
 """
 LANGUAGES = ["en", "ko"]
@@ -111,7 +111,7 @@ def build(xml: str, rank: dict) -> dict:
 
 
 def write_rime_japanese(xml: str, rank: dict) -> None:
-    """日语（azooKey 候选，Rime simplifier@cyime_emoji_ja）：候选正好是表情的日语读名（ラーメン 🍜、すし 🍣、イヌ 🐕），
+    """日语（azooKey 候选，Rime simplifier@zime_emoji_ja）：候选正好是表情的日语读名（ラーメン 🍜、すし 🍣、イヌ 🐕），
     或读名是「词の顔」（お金の顔 🤑、牛の顔 🐮）才给。日语读名多是描述（盲導犬、救急車），只认关键词会乱出，同英文只认读名。
     一个字的词也算（火 🔥、目 👀）。"""
     names = {}
@@ -131,9 +131,9 @@ def write_rime_japanese(xml: str, rank: dict) -> None:
         if word not in table or name == word:
             table[word] = emoji
     lines = "".join(f"{w}\t{w} {e}\n" for w, e in sorted(table.items()))
-    (RIME_OPENCC_JA / "cyime_emoji_ja.txt").write_text(lines, encoding="utf-8")
-    (RIME_OPENCC_JA / "cyime_emoji_ja.json").write_text(RIME_JSON.replace("English words", "Japanese words")
-                                                       .replace("cyime_emoji_en.txt", "cyime_emoji_ja.txt"), encoding="utf-8")
+    (RIME_OPENCC_JA / "zime_emoji_ja.txt").write_text(lines, encoding="utf-8")
+    (RIME_OPENCC_JA / "zime_emoji_ja.json").write_text(RIME_JSON.replace("English words", "Japanese words")
+                                                       .replace("zime_emoji_en.txt", "zime_emoji_ja.txt"), encoding="utf-8")
     print("ja (rime)", len(table))
 
 
@@ -163,14 +163,14 @@ def main() -> None:
 
 
 def write_rime_english(table: dict) -> None:
-    """英文单词方案（Rime cyime_english）用同一份表：simplifier@emoji 的 opencc 表，「词<TAB>词 表情」。
+    """英文单词方案（Rime zime_english）用同一份表：simplifier@emoji 的 opencc 表，「词<TAB>词 表情」。
     方案的 lua 先按打的大小写改候选（Dog、DOG），所以三种写法都列上。位置和个数由引擎 emoji_limit 统一管（最多一个、最早第三）。"""
     lines = []
     for word, emoji in table.items():
         for form in dict.fromkeys([word, word[:1].upper() + word[1:], word.upper()]):
             lines.append(f"{form}\t{form} {emoji}\n")
-    (RIME_OPENCC / "cyime_emoji_en.txt").write_text("".join(lines), encoding="utf-8")
-    (RIME_OPENCC / "cyime_emoji_en.json").write_text(RIME_JSON, encoding="utf-8")
+    (RIME_OPENCC / "zime_emoji_en.txt").write_text("".join(lines), encoding="utf-8")
+    (RIME_OPENCC / "zime_emoji_en.json").write_text(RIME_JSON, encoding="utf-8")
 
 
 if __name__ == "__main__":

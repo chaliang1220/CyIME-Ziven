@@ -33,7 +33,7 @@ def load(cloud: pathlib.Path):
         except (OSError, ValueError) as e:
             print(f"跳过坏文件 {path}: {e}", file=sys.stderr)
             continue
-        if o.get("format") != "cyime-feedback" or not isinstance(o.get("id"), str):
+        if o.get("format") != "zime-feedback" or not isinstance(o.get("id"), str):
             continue
         if not ID_PATTERN.fullmatch(o["id"]):
             print(f"跳过编号不对的反馈 {path}: {o['id'][:20]!r}", file=sys.stderr)

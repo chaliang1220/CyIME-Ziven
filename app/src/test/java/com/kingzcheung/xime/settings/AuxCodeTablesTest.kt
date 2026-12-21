@@ -41,8 +41,8 @@ class AuxCodeTablesTest {
             val hao = if (code == SpellingPatches.AuxCode.SHOUYOU) "nv" else "nz"
             assertTrue(code.id, "好" to hao in rows)
         }
-        assertTrue("你" to "rp" in entries("cyime_aux_shouyou"))
-        assertTrue("你" to "rg" in entries("cyime_aux_shouyou_plus"))
-        assertTrue("我" to "pd" in entries("cyime_aux_flypy"))
+        assertTrue("你" to "rp" in entries("zime_aux_shouyou"))
+        assertTrue("你" to "rg" in entries("zime_aux_shouyou_plus"))
+        assertTrue("我" to "pd" in entries("zime_aux_flypy"))
     }
 }

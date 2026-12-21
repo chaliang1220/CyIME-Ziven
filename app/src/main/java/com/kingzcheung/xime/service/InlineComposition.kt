@@ -1,7 +1,7 @@
 package com.kingzcheung.xime.service
 
 /**
- * CyIME 写进输入框的组合区（拼音编码回显 / 语音临时文本）。Android 不能查询宿主的组合状态，
+ * ZIME 写进输入框的组合区（拼音编码回显 / 语音临时文本）。Android 不能查询宿主的组合状态，
  * 由写入点登记；拼音会同时记下文字，宿主重启输入后框架把组合区定格成普通文字时用来核对。
  */
 internal class InlineCompositionTracker {

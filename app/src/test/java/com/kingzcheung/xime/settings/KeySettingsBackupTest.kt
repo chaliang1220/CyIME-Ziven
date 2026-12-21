@@ -475,7 +475,7 @@ class KeySettingsBackupTest {
         QwertySwipeSymbols.save(app, false, mapOf("up.q" to "旧包应保留", "up.w" to "旧包被覆盖"))
         val legacyZip = buildZip(
             mapOf(
-                BackupManager.META_PREFIX + "manifest.json" to """{"app":"CyIME","format":2}""",
+                BackupManager.META_PREFIX + "manifest.json" to """{"app":"ZIME","format":2}""",
                 BackupManager.META_PREFIX + "settings.json" to """{"qwerty_symbols_zh_up.w":{"t":"s","v":"旧包值"}}""",
             )
         )

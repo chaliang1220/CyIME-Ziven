@@ -22,7 +22,7 @@ internal class DomainContinuations private constructor(
     }
 
     companion object {
-        const val ASSET = "rime_chinese/cyime_word_pairs.tsv"
+        const val ASSET = "rime_chinese/zime_word_pairs.tsv"
 
         fun read(reader: Reader): DomainContinuations {
             val rows = HashMap<String, MutableList<AssociationCandidate>>()

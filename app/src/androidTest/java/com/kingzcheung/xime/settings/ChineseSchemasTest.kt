@@ -32,7 +32,7 @@ class ChineseSchemasTest {
             ChineseSchemas.installAssets(context, rime)
             assertTrue(File(rime, "${QwjrtkLayout.ID}.schema.yaml").isFile)
             File(rime, "default.custom.yaml").delete()
-            // A fresh install offers 小鹤双拼 and 14 keys too (CyimeInputDefaults.firstDefaults), and 小鹤 on 14 keys
+            // A fresh install offers 小鹤双拼 and 14 keys too (ZimeInputDefaults.firstDefaults), and 小鹤 on 14 keys
             // with them (companion); the second read must not change it.
             val fresh = listOf("rime_ice", "double_pinyin_flypy", "t9_pinyin", "pinyin_14jian", "double_pinyin_flypy_14jian")
             assertEquals(fresh, SchemaManager.getEnabledSchemas(context))
@@ -53,7 +53,7 @@ class ChineseSchemasTest {
         assertEquals("个人双指", CustomKeyboardLayouts.find(QwjrtkLayout.ID)?.name)
         val old = listOf("my_custom", "japanese_kana")
         val updated = ChineseSchemas.addOnFirstUpgrade(context, old)
-        assertEquals(old + CyimeInputDefaults.recommended, updated)
+        assertEquals(old + ZimeInputDefaults.recommended, updated)
         assertFalse(updated.contains("wubi86"))
         assertFalse(updated.contains(QwjrtkLayout.ID))
         val disabledAgain = updated - "t9_pinyin"
@@ -95,15 +95,15 @@ class ChineseSchemasTest {
         val config = File(rime, "default.custom.yaml")
         config.writeText("patch:\n  schema_list:\n    - schema: pinyin_simp\n")
         val original = config.readText()
-        assertEquals(CyimeInputDefaults.recommended, SchemaManager.getEnabledSchemas(context))
+        assertEquals(ZimeInputDefaults.recommended, SchemaManager.getEnabledSchemas(context))
         assertEquals(original, config.readText())
         assertFalse(SettingsPreferences.isBuiltinSchemasMerged(context))
-        assertFalse(SettingsPreferences.getPrefsPublic(context).getBoolean("cyime_chinese_defaults_v1", false))
+        assertFalse(SettingsPreferences.getPrefsPublic(context).getBoolean("zime_chinese_defaults_v1", false))
         ChineseSchemas.installAssets(context, rime)
         File(rime, SchemaManager.ASSET_INSTALL_MARKER).delete()
         val available = SchemaManager.discoverSchemas(context).map { it.schemaId }
         assertTrue(available.containsAll(BuiltinLetterLayouts.ids))
-        assertEquals(CyimeInputDefaults.recommended, SchemaManager.getEnabledSchemas(context))
+        assertEquals(ZimeInputDefaults.recommended, SchemaManager.getEnabledSchemas(context))
         assertFalse(SchemaManager.getEnabledSchemas(context).any {
             it in JapaneseSchemas.ids || it == "pinyin_14jian" || it in BuiltinLetterLayouts.ids
         })

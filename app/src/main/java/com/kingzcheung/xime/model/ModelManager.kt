@@ -155,7 +155,7 @@ object ModelManager {
     fun unknownRuntimeFiles(context: Context, model: ModelInfo): List<String> =
         if (model.category == ModelCategory.CANDIDATE) CandidateModelAssets.unknownRuntimeFiles(context, model) else emptyList()
 
-    /** 用户在模型管理里确认删除认不出版本的同名文件；和安装互斥，CyIME 认得的文件不动。 */
+    /** 用户在模型管理里确认删除认不出版本的同名文件；和安装互斥，ZIME 认得的文件不动。 */
     fun deleteUnknownRuntimeFiles(context: Context, model: ModelInfo): Boolean {
         if (model.category != ModelCategory.CANDIDATE) return false
         val guard = installGuards.getOrPut(model.id) { ModelInstallGuard() }

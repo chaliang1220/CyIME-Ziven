@@ -26,7 +26,7 @@ int main(int argc, char** argv) {
       vocab.emplace(token, index++);
     }
     if (index != 21128 || vocab.at("[MASK]") != 103) throw std::runtime_error("Unexpected vocabulary");
-    Ort::Env env(ORT_LOGGING_LEVEL_ERROR, "CyIME-T9-ScoreProbe");
+    Ort::Env env(ORT_LOGGING_LEVEL_ERROR, "ZIME-T9-ScoreProbe");
     Ort::SessionOptions options;
     options.SetIntraOpNumThreads(1);
     options.SetInterOpNumThreads(1);

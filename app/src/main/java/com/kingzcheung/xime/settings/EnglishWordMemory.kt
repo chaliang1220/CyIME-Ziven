@@ -4,17 +4,17 @@ import java.io.File
 
 /**
  * English words the user typed by hand in Chinese 26-key input (letters committed with Enter, e.g. Obsidian),
- * kept as typed so lua/cyime_en_memory.lua offers them again even when no dictionary has them.
+ * kept as typed so lua/zime_en_memory.lua offers them again even when no dictionary has them.
  * One word per line in the Rime user directory, newest last; commits append, duplicates are compacted away.
  */
 object EnglishWordMemory {
-    const val FILE_NAME = "cyime_en_memory.txt"
+    const val FILE_NAME = "zime_en_memory.txt"
     /**
      * Dictionary English words the user long-press deleted in Chinese 26 keys (2026-11-13: 删不掉的英文首选). They
-     * have no learning record to forget, so lua/cyime_en_memory.lua puts them behind the first four candidates
+     * have no learning record to forget, so lua/zime_en_memory.lua puts them behind the first four candidates
      * instead; picking one again, or typing it with Enter, takes it off this list. Lowercase, one per line.
      */
-    const val DEMOTED_FILE_NAME = "cyime_en_demoted.txt"
+    const val DEMOTED_FILE_NAME = "zime_en_demoted.txt"
     private const val MAX_WORDS = 2000
     private val WORD = Regex("[A-Za-z]{2,40}")
     /** What the file holds: a word, or a word with the digits typed right after it (Abc123, 2026-11-25). */
@@ -78,7 +78,7 @@ object EnglishWordMemory {
      * Any keyboard, any mode (11-25 他：英文直出、九键、14 键里打的 Abc123 也要记住): called after one character that is not a
      * letter went into the document, [before] being the text before the caret with that character last. A digit extends
      * the word right before it (Abc1 -> Abc12, [rememberWithDigits]); a space or a mark ends the word before it, which is
-     * remembered when it has digits or a capital after its first letter (iPhone, CyIME, GPT4). Plain words (hello, The)
+     * remembered when it has digits or a capital after its first letter (iPhone, ZIME, GPT4). Plain words (hello, The)
      * are not: those are dictionary words or a capital at the start of a sentence.
      */
     @Synchronized

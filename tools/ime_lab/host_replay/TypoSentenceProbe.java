@@ -11,7 +11,7 @@ import java.util.List;
  * typo_bench.py, the output TSV, and the measured neighbour map (typo_bench.py neighbors). Each case is typed
  * key by key; a row records the per-key time, the first 10 candidates, the target's place (-1 when absent) and,
  * With a sixth argument --idle-omission, run the same idle correction used by the IME before reading the final list.
- * With a host build (CYIME_T9_WORK_COUNTERS), the per-key dictionary work (all counters but cache hits, summed).
+ * With a host build (ZIME_T9_WORK_COUNTERS), the per-key dictionary work (all counters but cache hits, summed).
  */
 public final class TypoSentenceProbe {
   public static void main(String[] args) throws Exception {

@@ -24,7 +24,7 @@ class LuaWindowsClipboardSyncTest {
             val request = http.requests.single()
             assertEquals("PUT", request.method)
             assertEquals("http://127.0.0.1:18740/api/clipboard", request.url)
-            assertEquals("Basic " + Base64.getEncoder().encodeToString("cyime:test-only-pairing-123456".toByteArray()), request.headers["Authorization"])
+            assertEquals("Basic " + Base64.getEncoder().encodeToString("zime:test-only-pairing-123456".toByteArray()), request.headers["Authorization"])
             val body = SimpleJson.decode(request.body!!.toString(Charsets.UTF_8)) as Map<*, *>
             assertEquals(text, body["text"])
             assertEquals(text.toByteArray().size.toLong(), (body["size"] as Number).toLong())

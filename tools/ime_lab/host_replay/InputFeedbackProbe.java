@@ -25,9 +25,9 @@ public final class InputFeedbackProbe {
         e.nativeSetOption("ascii_mode", false);
         e.nativeSetOption("emoji", false);
         e.nativeSetOption("traditionalization", false);
-        e.nativeSetOption("_cyime_datetime_off", true);
+        e.nativeSetOption("_zime_datetime_off", true);
         for (boolean mixed : new boolean[]{false, true}) {
-          e.nativeSetOption("cyime_mixed_input", mixed);
+          e.nativeSetOption("zime_mixed_input", mixed);
           for (String[] c : new String[][]{{"guangh", "广告"}, {"guangga", "广告"},
               {"woxianzaidazi", "我现在打字"}, {"shouxuan", "首选"}, {"sj", "睡觉"}, {"shuijiao", "睡觉"}}) {
             e.nativeT9ClearComposition(1); e.nativeSetInput(""); e.nativeT9FlushRimeInput();

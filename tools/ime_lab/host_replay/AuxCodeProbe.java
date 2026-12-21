@@ -47,7 +47,7 @@ public final class AuxCodeProbe {
         // 两个位置同时：wo men xu yao zai 的 xu 只许“须”、zai 只许“在”。
         two(e, dp ? "vegewftiwomfxuyczdtclyyixx" : "zhegewentiwomenxuyaozaitaolunyixia",
             dp ? 14 : 17, "须", 6, dp ? 18 : 23, "再", 8);
-        if (dp) auto(e, new File(args[1], "cyime_aux_flypy.dict.yaml"));
+        if (dp) auto(e, new File(args[1], "zime_aux_flypy.dict.yaml"));
       }
       System.out.println(failures == 0 ? "PROBE PASS" : "PROBE FAIL " + failures);
     } finally { e.nativeDestroy(); }
@@ -173,14 +173,14 @@ public final class AuxCodeProbe {
       }
     }
     // 中英混输 + 双拼句中直接辅助码：nifaxmlefuvumadebBughevsukhzyuhviuxmError -> 你发现了辅助码的Bug和中英混输会出现Error
-    e.nativeSetOption("cyime_mixed_input", true);
+    e.nativeSetOption("zime_mixed_input", true);
     e.nativeSetAuxAuto(bytes);
     T9MixedLearnProbe.type(e, "nifaxmlefuvumadebBughevsukhzyuhviuxmError");
     String[][] mixedRows = e.nativeInspectCandidates(6);
     System.out.println("mixed+auto -> " + T9MixedLearnProbe.head(mixedRows, 6) + " preedit=" + e.nativeGetComposition().getPreedit());
     check("你发现了辅助码的Bug和中英混输会出现Error".equals(top(e)),
         "mixed input + mid-sentence direct aux gives 你发现了辅助码的Bug和中英混输会出现Error (got " + top(e) + ")");
-    e.nativeSetOption("cyime_mixed_input", false);
+    e.nativeSetOption("zime_mixed_input", false);
     // 单码直接辅助可回删，继续输入完整双拼仍按原词读，不吞掉第二个音节。
     e.nativeSetAuxAuto(new byte[0]);
     T9MixedLearnProbe.type(e, "dvyi");
@@ -198,18 +198,18 @@ public final class AuxCodeProbe {
     check(!fullWord.isEmpty() && fullWord.equals(top(e)), "dvyi keeps its ordinary word " + fullWord);
     e.beginReplayKey();
     e.nativeProcessKey(0xff08, 0);
-    e.nativeSetOption("_cyime_incognito", true);
+    e.nativeSetOption("_zime_incognito", true);
     boolean picked = "对".equals(top(e)) && e.nativeSelectCandidateByGlobalIndex(0);
     String directCommit = e.nativeCommit();
-    e.nativeSetOption("_cyime_incognito", false);
+    e.nativeSetOption("_zime_incognito", false);
     check(picked && "对".equals(directCommit) && e.nativeGetInput().isEmpty(), "dvy commits 对 without a leftover y");
     // 选辅助码读法的候选：形码字母一起吃掉，不留尾巴（不记词）。
     T9MixedLearnProbe.type(e, "zdar");
     int pick = T9MixedLearnProbe.rank(e.nativeInspectCandidates(10), "再") - 1;
-    e.nativeSetOption("_cyime_incognito", true);
+    e.nativeSetOption("_zime_incognito", true);
     boolean selected = pick >= 0 && e.nativeSelectCandidateByGlobalIndex(pick);
     String committed = e.nativeCommit();
-    e.nativeSetOption("_cyime_incognito", false);
+    e.nativeSetOption("_zime_incognito", false);
     check(selected && "再".equals(committed) && e.nativeGetInput().isEmpty(),
         "picking it commits 再 and leaves no letters (committed=" + committed + ", left=" + e.nativeGetInput() + ")");
     // 不像形码（最后两码没有字）：和关着一样。

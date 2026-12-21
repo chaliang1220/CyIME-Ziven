@@ -1,5 +1,5 @@
 # =============================================
-# CyIME Lua 插件元数据（宿主用 YAML 解析）
+# ZIME Lua 插件元数据（宿主用 YAML 解析）
 # =============================================
 
 id: com.kingzcheung.xime.plugin.ai_rewrite
@@ -15,7 +15,7 @@ activation: multi
 
 entry: main.lua
 
-# 共用的 AI 接口模块 require("cyime_ai") 从这一版宿主起才有
+# 共用的 AI 接口模块 require("zime_ai") 从这一版宿主起才有
 minHostVersion: 1.16.12
 
 toolbarButtons:

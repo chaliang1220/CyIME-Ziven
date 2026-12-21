@@ -7,14 +7,14 @@
 #include <string>
 #include <vector>
 
-using cyime::emoji_limit::ExtraKind;
-using cyime::emoji_limit::ExtraPlacement;
-using cyime::emoji_limit::IsDatetimeType;
-using cyime::emoji_limit::IsEmoji;
-using cyime::emoji_limit::IsExpandedExtraType;
-using cyime::emoji_limit::IsGreekType;
-using cyime::emoji_limit::OverflowTypeFor;
-using cyime::emoji_limit::Placement;
+using zime::emoji_limit::ExtraKind;
+using zime::emoji_limit::ExtraPlacement;
+using zime::emoji_limit::IsDatetimeType;
+using zime::emoji_limit::IsEmoji;
+using zime::emoji_limit::IsExpandedExtraType;
+using zime::emoji_limit::IsGreekType;
+using zime::emoji_limit::OverflowTypeFor;
+using zime::emoji_limit::Placement;
 
 struct Item { std::string text; bool simplified; };
 struct TypedItem { std::string text; std::string type; };
@@ -170,7 +170,7 @@ int main() {
   // 事件 must stay 2nd; 22:12 goes 3rd; ⌚ goes 4th (never ahead of 事件); 22:12:56 is deferred & expanded-only.
   {
     auto out = ExtraMenu({
-        {"时间", "phrase"}, {"⌚", "simplified"}, {"22:12", "cyime_datetime"}, {"22:12:56", "cyime_datetime"},
+        {"时间", "phrase"}, {"⌚", "simplified"}, {"22:12", "zime_datetime"}, {"22:12:56", "zime_datetime"},
         {"事件", "phrase"}, {"实践", "phrase"}, {"失恋", "phrase"}, {"世间", "phrase"},
     });
     const auto got = JoinOut(out);
@@ -179,8 +179,8 @@ int main() {
   // ExtraPlacement: riqi with 3 date formats -> 日起 stays 2nd, only 1st format in bar, other 2 expanded-only.
   {
     auto out = ExtraMenu({
-        {"日期", "phrase"}, {"2026-12-18", "cyime_datetime"}, {"2026年12月18日", "cyime_datetime"},
-        {"12月18日 星期五", "cyime_datetime"}, {"日起", "phrase"}, {"日企", "phrase"},
+        {"日期", "phrase"}, {"2026-12-18", "zime_datetime"}, {"2026年12月18日", "zime_datetime"},
+        {"12月18日 星期五", "zime_datetime"}, {"日起", "phrase"}, {"日企", "phrase"},
         {"日妻", "phrase"}, {"日泣", "phrase"},
     });
     const auto got = JoinOut(out);
@@ -190,18 +190,18 @@ int main() {
   // ExtraPlacement: xingqi with 2 weekday formats -> 兴起 stays 2nd, 周五 expanded-only.
   {
     auto out = ExtraMenu({
-        {"星期", "phrase"}, {"星期五", "cyime_datetime"}, {"周五", "cyime_datetime"},
+        {"星期", "phrase"}, {"星期五", "zime_datetime"}, {"周五", "zime_datetime"},
         {"兴起", "phrase"}, {"星琪", "phrase"}, {"行期", "phrase"}, {"星旗", "phrase"},
     });
     const auto got = JoinOut(out);
     Expect(got == "星期 兴起 星期五 星琪 行期 周五[E] 星旗", ("xingqi: " + got).c_str());
   }
-  // ExtraPlacement: sj shortcut with duplicate datetime from both date_translator and cyime_datetime.
+  // ExtraPlacement: sj shortcut with duplicate datetime from both date_translator and zime_datetime.
   {
     auto out = ExtraMenu({
-        {"手机", "phrase"}, {"时间", "phrase"}, {"22:12", "cyime_datetime"}, {"22:12", "cyime_datetime"},
-        {"22:12:56", "cyime_datetime"}, {"世界", "phrase"}, {"司机", "phrase"},
-        {"22:12:56", "cyime_datetime"}, {"晚上 10:12", "cyime_datetime"}, {"10:12 PM", "cyime_datetime"},
+        {"手机", "phrase"}, {"时间", "phrase"}, {"22:12", "zime_datetime"}, {"22:12", "zime_datetime"},
+        {"22:12:56", "zime_datetime"}, {"世界", "phrase"}, {"司机", "phrase"},
+        {"22:12:56", "zime_datetime"}, {"晚上 10:12", "zime_datetime"}, {"10:12 PM", "zime_datetime"},
         {"设计", "phrase"},
     });
     const auto got = JoinOut(out);
@@ -211,9 +211,9 @@ int main() {
   // ExtraPlacement: pure shortcut (rqzh) with 0 ordinary words still emits 1st format in bar and rest expanded-only.
   {
     auto out = ExtraMenu({
-        {"二〇二六年十二月十八日", "cyime_datetime"},
-        {"二零二六年十二月十八日", "cyime_datetime"},
-        {"2026年12月18日", "cyime_datetime"},
+        {"二〇二六年十二月十八日", "zime_datetime"},
+        {"二零二六年十二月十八日", "zime_datetime"},
+        {"2026年12月18日", "zime_datetime"},
     });
     const auto got = JoinOut(out);
     Expect(got == "二〇二六年十二月十八日 二零二六年十二月十八日[E] 2026年12月18日[E]",
@@ -222,7 +222,7 @@ int main() {
   // ExtraPlacement: 1 ordinary word + datetime + emoji -> datetime kept, emoji still dropped (<2 ordinary words).
   {
     auto out = ExtraMenu({
-        {"时间", "phrase"}, {"⌚", "simplified"}, {"22:12", "cyime_datetime"}, {"22:12:56", "cyime_datetime"},
+        {"时间", "phrase"}, {"⌚", "simplified"}, {"22:12", "zime_datetime"}, {"22:12:56", "zime_datetime"},
     });
     const auto got = JoinOut(out);
     Expect(got == "时间 22:12 22:12:56[E]", ("single word: " + got).c_str());
@@ -239,7 +239,7 @@ int main() {
   // Helper type predicates.
   Expect(IsExpandedExtraType(OverflowTypeFor(ExtraKind::kDatetime)), "datetime extra type");
   Expect(IsExpandedExtraType(OverflowTypeFor(ExtraKind::kGreek)), "greek extra type");
-  Expect(!IsExpandedExtraType("cyime_datetime"), "primary datetime not expanded-only");
+  Expect(!IsExpandedExtraType("zime_datetime"), "primary datetime not expanded-only");
   Expect(!IsExpandedExtraType("phrase"), "phrase not expanded-only");
 
   if (failures) return 1;

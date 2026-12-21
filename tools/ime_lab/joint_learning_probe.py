@@ -28,9 +28,9 @@ def main():
     parser.add_argument("--t9-ngram", required=True, type=Path)
     parser.add_argument("--rime-ice-extra", type=Path)
     args = parser.parse_args()
-    os.environ["CYIME_T9_NGRAM"] = str(args.t9_ngram)
+    os.environ["ZIME_T9_NGRAM"] = str(args.t9_ngram)
     if args.rime_ice_extra:
-        os.environ["CYIME_RIME_ICE_EXTRA"] = str(args.rime_ice_extra)
+        os.environ["ZIME_RIME_ICE_EXTRA"] = str(args.rime_ice_extra)
     args.work.mkdir(parents=True, exist_ok=True)
     data = lr.prepare_android(args.work)
     os.add_dll_directory(str(args.dll))
@@ -48,7 +48,7 @@ def main():
     session = C.c_size_t(rime.RimeCreateSession())
     assert rime.RimeSelectSchema(session, b"rime_ice")
     rime.RimeSetOption(session, b"ascii_mode", False)
-    rime.RimeSetProperty(session, b"cyime_neighbors", lr.qwerty_neighbors().encode())
+    rime.RimeSetProperty(session, b"zime_neighbors", lr.qwerty_neighbors().encode())
 
     def top(text, n=5):
         rime.RimeClearComposition(session)

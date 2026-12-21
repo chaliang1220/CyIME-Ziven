@@ -139,7 +139,7 @@ class ScelDictionaryTest {
 
     /** Optional integration corpus: downloaded once from the public catalog, never fetched by tests. */
     @Test fun `downloaded official corpus converts with the production parser`() {
-        val configured = System.getenv("CYIME_SCEL_CORPUS")
+        val configured = System.getenv("ZIME_SCEL_CORPUS")
         val directory = if (configured.isNullOrBlank()) {
             sequenceOf(File(".codex-artifacts/sogou-validation"), File("../.codex-artifacts/sogou-validation"))
                 .firstOrNull { it.isDirectory }

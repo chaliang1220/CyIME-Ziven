@@ -32,7 +32,7 @@
 #include "t9_ngram_model.h"
 #include <jni.h>
 namespace rime {
-// cyime_rime/t9_cylm_sentence.h (in rime-static; that header needs cylm.h, not on this target's include path).
+// zime_rime/t9_cylm_sentence.h (in rime-static; that header needs cylm.h, not on this target's include path).
 int T9CylmForget(const std::string& text, int wait_ms);
 }
 #include <android/log.h>
@@ -80,14 +80,14 @@ extern void rime_require_module_lua();
 extern void rime_require_module_octagram();
 extern void rime_require_module_predict();
 extern void rime_require_module_t9();
-extern void rime_require_module_cyime_azookey();
+extern void rime_require_module_zime_azookey();
 
 static void declare_librime_module_dependencies() {
   rime_require_module_lua();
   rime_require_module_octagram();
   rime_require_module_predict();
   rime_require_module_t9();
-  rime_require_module_cyime_azookey();
+  rime_require_module_zime_azookey();
 }
 
 struct ProcessResult {
@@ -175,9 +175,9 @@ public:
         traits.min_log_level = 1;
         traits.app_name = "rime.kime";  // 只用来给 glog 日志文件起名（FileLogger、日志页按 rime.kime 认），不改
         // 方案里的 Lua 读得到（rime_api.get_distribution_code_name/version），万象的输入统计就显示「平台：…」：
-        // 以前是上游留下的 Xime / kime 1.0.0（11-26 他：「这个kime是什么? 我不是CyIME吗?」）。版本号由应用传进来。
-        traits.distribution_name = "CyIME";
-        traits.distribution_code_name = "CyIME";
+        // 以前是上游留下的 Xime / kime 1.0.0（11-26 他：「这个kime是什么? 我不是ZIME吗?」）。版本号由应用传进来。
+        traits.distribution_name = "ZIME";
+        traits.distribution_code_name = "ZIME";
         traits.distribution_version = distribution_version_.c_str();
 
         LOGI("Setting up Rime with shared_data_dir=%s, user_data_dir=%s, log_dir=%s", 
@@ -187,7 +187,7 @@ public:
         LOGI("Rime setup completed");
         
         rime->initialize(&traits);
-        cyime::InitializeCandidatePolicy(user_data_dir_, shared_data_dir_);
+        zime::InitializeCandidatePolicy(user_data_dir_, shared_data_dir_);
         LOGI("Rime initialize completed");
         initialized_ = true;
         
@@ -248,7 +248,7 @@ public:
     // A derived prism spelling constrains the selected key without changing
     // Context::input(), English capitals, Shift or the user's dictionary keys.
     bool processMarkedKey(int keycode, int mask) {
-        namespace exact = cyime::exact_letter;
+        namespace exact = zime::exact_letter;
         if (keycode < (exact::kFlag | 'a') || keycode > (exact::kFlag | 'z'))
             return rime->process_key(session_id_, keycode, mask);
         const char letter = static_cast<char>(keycode & ~exact::kFlag);
@@ -309,19 +309,19 @@ public:
     // Both the legacy key entry and the batched key/snapshot entry must request
     // annotations before decoding. UI visibility never changes engine output.
     void ensureCandidateComments() {
-        if (!rime->get_option(session_id_, "_cyime_candidate_comments")) {
-            rime->set_option(session_id_, "_cyime_candidate_comments", true);
+        if (!rime->get_option(session_id_, "_zime_candidate_comments")) {
+            rime->set_option(session_id_, "_zime_candidate_comments", true);
         }
         // Incognito is a transient option: a recreated session must regain it here too.
-        if ((rime->get_option(session_id_, "_cyime_incognito") != 0) != incognito_) {
-            rime->set_option(session_id_, "_cyime_incognito", incognito_ ? True : False);
+        if ((rime->get_option(session_id_, "_zime_incognito") != 0) != incognito_) {
+            rime->set_option(session_id_, "_zime_incognito", incognito_ ? True : False);
         }
         syncAuxAuto();  // 双拼辅助码自动识别的形码表：会话重建后补上（关着时只看一个空串）
     }
 
     void setIncognito(bool on) {
         incognito_ = on;
-        if (rime && session_id_) rime->set_option(session_id_, "_cyime_incognito", on ? True : False);
+        if (rime && session_id_) rime->set_option(session_id_, "_zime_incognito", on ? True : False);
     }
 
     ProcessResult readResult(bool processed) {
@@ -469,7 +469,7 @@ public:
         if (!rime || !session_id_) return {};
         auto session = rime::Service::instance().GetSession(static_cast<rime::SessionId>(session_id_));
         if (!session || !session->context()) return {};
-        const std::string& spec = session->context()->get_property("cyime_aux");
+        const std::string& spec = session->context()->get_property("zime_aux");
         const size_t first_end = spec.find('\n');
         return first_end == std::string::npos ? std::string() : spec.substr(first_end + 1);
     }
@@ -484,21 +484,21 @@ public:
         if (aux_session_ != session_id_ || !aux_connection_.connected()) {
             aux_connection_.disconnect();
             aux_connection_ = ctx->update_notifier().connect([](rime::Context* c) {
-                const std::string& current = c->get_property("cyime_aux");
+                const std::string& current = c->get_property("zime_aux");
                 if (current.empty()) return;
                 const std::string pruned = PruneAuxSpec(current, c->input());
-                if (pruned != current) c->set_property("cyime_aux", pruned);
+                if (pruned != current) c->set_property("zime_aux", pruned);
             });
             aux_session_ = session_id_;
         }
-        if (ctx->get_property("cyime_aux") == spec) return false;
-        ctx->set_property("cyime_aux", spec);
+        if (ctx->get_property("zime_aux") == spec) return false;
+        ctx->set_property("zime_aux", spec);
         if (ctx->input().empty()) return false;
         ctx->RefreshNonConfirmedComposition();
         return true;
     }
 
-    // 双拼辅助码自动识别（开关默认关）：形码表（“码\t字”每行）放进上下文属性 cyime_aux_auto，引擎把最后一两个字母
+    // 双拼辅助码自动识别（开关默认关）：形码表（“码\t字”每行）放进上下文属性 zime_aux_auto，引擎把最后一两个字母
     // 也当成前一个字的形码再出一组候选。表只传一次，会话重建后按键时自动补上；关掉传空串。
     void syncAuxAuto() {
         if (aux_auto_table_.empty() && !aux_auto_dirty_) return;
@@ -506,9 +506,9 @@ public:
         auto session = rime::Service::instance().GetSession(static_cast<rime::SessionId>(session_id_));
         if (!session || !session->context()) return;
         auto ctx = session->context();
-        const std::string& current = ctx->get_property("cyime_aux_auto");
+        const std::string& current = ctx->get_property("zime_aux_auto");
         if (current.size() != aux_auto_table_.size() || (aux_auto_dirty_ && current != aux_auto_table_))
-            ctx->set_property("cyime_aux_auto", aux_auto_table_);
+            ctx->set_property("zime_aux_auto", aux_auto_table_);
         aux_auto_dirty_ = false;
     }
 
@@ -559,7 +559,7 @@ public:
         if (ctx->caret_pos() != ctx->input().size()) return false;
         auto t9 = rime::T9ProcessorRequire();
         if (t9 && !t9->SaveSpeculation()) return false;
-        namespace exact = cyime::exact_letter;
+        namespace exact = zime::exact_letter;
         spec_undo_ = KeySpecUndo{session_id_, getCurrentSchema(), ctx->input(), ctx->composition(),
                                  ctx->get_property(exact::kProperty), t9};
         return true;
@@ -580,7 +580,7 @@ public:
             ctx->set_input(saved.input);
             ctx->set_composition(std::move(saved.composition));
         }
-        namespace exact = cyime::exact_letter;
+        namespace exact = zime::exact_letter;
         if (ctx->get_property(exact::kProperty) != saved.exact) ctx->set_property(exact::kProperty, saved.exact);
         return ctx->input() == saved.input;
     }
@@ -625,7 +625,7 @@ public:
         if (!segment.menu || segment.start != 0 || segment.end != ctx->input().size()) return {};
         auto candidate = segment.menu->GetCandidateAt(0);
         if (!candidate) return {};
-        if (composition.GetConfirmedPosition() != 0 && candidate->type() != "cyime_sentence_edit") return {};
+        if (composition.GetConfirmedPosition() != 0 && candidate->type() != "zime_sentence_edit") return {};
         auto phrase = rime::As<rime::Phrase>(rime::Candidate::GetGenuineCandidate(candidate));
         if (!phrase || !phrase->is_exact_match() || phrase->text() != candidate->text()) return {};
         const auto* t9 = rime::T9ProcessorRequire();
@@ -634,7 +634,7 @@ public:
                    phrase->language()->name() != dict->name() || candidate->comment().empty() ||
                    segment.selected_index != 0 || ctx->caret_pos() != ctx->input().size() ||
                    ctx->get_option("traditionalization") || ctx->get_option("ascii_mode") ||
-                   !ctx->get_property("cyime_aux").empty())) return {};
+                   !ctx->get_property("zime_aux").empty())) return {};
         const auto& text = phrase->text();
         size_t characters = 0;
         for (size_t i = 0; i < text.size();) {
@@ -672,11 +672,11 @@ public:
         auto session = rime::Service::instance().GetSession(static_cast<rime::SessionId>(session_id_));
         if (!session || !session->schema() || !session->context()) return {};
         auto* ctx = session->context();
-        if (ctx->get_option("_cyime_incognito") || ctx->composition().size() != 1) return {};
+        if (ctx->get_option("_zime_incognito") || ctx->composition().size() != 1) return {};
         const auto& segment = ctx->composition().back();
         if (!segment.menu || segment.start != 0 || segment.end != ctx->input().size()) return {};
         auto candidate = segment.menu->GetCandidateAt(0);
-        if (!candidate || candidate->type() != "cyime_sentence_edit") return {};
+        if (!candidate || candidate->type() != "zime_sentence_edit") return {};
         auto phrase = rime::As<rime::Phrase>(candidate);
         auto* component = rime::Dictionary::Require("dictionary");
         if (!phrase || !phrase->language() || !component) return {};
@@ -734,21 +734,21 @@ public:
         auto ctx = isolated->context();
         for (const auto& option : source->context()->options()) ctx->set_option(option.first, option.second);
         for (const auto& property : source->context()->properties()) ctx->set_property(property.first, property.second);
-        ctx->set_property("cyime_aux", "");  // 辅助码按主会话的输入位置记，隔离会话不用
-        ctx->set_property("cyime_aux_auto", "");
-        ctx->set_property(cyime::pinyin_selection::kProperty, "");
-        ctx->set_property(cyime::pinyin_selection::kAppliedProperty, "");
-        ctx->set_property(cyime::pinyin_selection::kAllowAbbreviationProperty, "1");
+        ctx->set_property("zime_aux", "");  // 辅助码按主会话的输入位置记，隔离会话不用
+        ctx->set_property("zime_aux_auto", "");
+        ctx->set_property(zime::pinyin_selection::kProperty, "");
+        ctx->set_property(zime::pinyin_selection::kAppliedProperty, "");
+        ctx->set_property(zime::pinyin_selection::kAllowAbbreviationProperty, "1");
         ctx->set_input(code);
         for (size_t i = 0; i + 2 < selections.size(); i += 3) {
-            if (!cyime::pinyin_selection::Select(ctx, isolated->schema(), isolated->engine(), code, schema,
+            if (!zime::pinyin_selection::Select(ctx, isolated->schema(), isolated->engine(), code, schema,
                     selections[i + 1], selections[i + 2], selections[i])) break;
         }
         if (ctx->composition().empty() || !ctx->composition().back().menu) return {};
         std::vector<std::string> result;
-        auto dictionary = cyime::pinyin_selection::OpenDictionary(isolated->schema());
+        auto dictionary = zime::pinyin_selection::OpenDictionary(isolated->schema());
         if (dictionary) {
-            auto options = cyime::pinyin_selection::Options(ctx, isolated->schema(), isolated->engine(), dictionary.get());
+            auto options = zime::pinyin_selection::Options(ctx, isolated->schema(), isolated->engine(), dictionary.get());
             // Prefer the original sentence's reading at the current rail position,
             // but only while the remaining input still matches its original span.
             const auto& composition = source->context()->composition();
@@ -830,12 +830,12 @@ public:
             const int end = selections[i + 2];
             if (end <= 0 || static_cast<size_t>(end) >= code.size()) continue;
             const auto prefix = code.substr(0, end);
-            ctx->set_property(cyime::pinyin_selection::kProperty, "");
-            ctx->set_property(cyime::pinyin_selection::kAppliedProperty, "");
+            ctx->set_property(zime::pinyin_selection::kProperty, "");
+            ctx->set_property(zime::pinyin_selection::kAppliedProperty, "");
             ctx->set_input(prefix);
             bool valid = true;
             for (size_t j = 0; j <= i; j += 3) {
-                if (!cyime::pinyin_selection::Select(ctx, isolated->schema(), isolated->engine(), prefix, schema,
+                if (!zime::pinyin_selection::Select(ctx, isolated->schema(), isolated->engine(), prefix, schema,
                         selections[j + 1], selections[j + 2], selections[j])) { valid = false; break; }
             }
             if (valid) appendCandidates(prefix);
@@ -907,7 +907,7 @@ public:
             auto entry = rime::New<rime::DictEntry>(original->entry());
             entry->text.replace(begin * 3, 3, replacement);
             entry->comment = segment.menu->GetCandidateAt(0)->comment();
-            auto revised = rime::New<rime::Phrase>(original->language(), "cyime_sentence_edit", 0, input.size(), entry);
+            auto revised = rime::New<rime::Phrase>(original->language(), "zime_sentence_edit", 0, input.size(), entry);
             revised->set_syllabifier(rime::New<SentenceEditSyllabifier>(original->spans()));
             auto menu = rime::New<rime::Menu>();
             menu->AddTranslation(rime::New<rime::UniqueTranslation>(revised));
@@ -931,7 +931,7 @@ public:
             for (size_t i = end + 1; i + 2 < snapshot.size(); ++i)
                 spans.AddVertex(start + std::stoul(snapshot[i + 2]) - finish);
             fillSentenceEditReading(source, original, entry, next, spans);
-            auto phrase = rime::New<rime::Phrase>(original->language(), "cyime_sentence_edit", 0, next.size(),
+            auto phrase = rime::New<rime::Phrase>(original->language(), "zime_sentence_edit", 0, next.size(),
                                                   rime::New<rime::DictEntry>(entry));
             phrase->set_syllabifier(rime::New<SentenceEditSyllabifier>(std::move(spans)));
             rime::Segment segment(0, next.size());
@@ -957,8 +957,8 @@ public:
         auto local = isolated->context();
         for (const auto& option : ctx->options()) local->set_option(option.first, option.second);
         for (const auto& property : ctx->properties()) local->set_property(property.first, property.second);
-        local->set_property("cyime_aux", "");  // 辅助码按主会话的输入位置记，隔离会话不用
-        local->set_property("cyime_aux_auto", "");
+        local->set_property("zime_aux", "");  // 辅助码按主会话的输入位置记，隔离会话不用
+        local->set_property("zime_aux_auto", "");
         if (lengths.empty() || lengths.size() % 2 != 0) return false;
         rime::DictEntry middle = original->entry();
         middle.text.clear();
@@ -967,21 +967,21 @@ public:
         rime::Spans localSpans;
         localSpans.AddVertex(0);
         size_t codeOffset = 0, textOffset = 0, localCharacters = 0, selectionOffset = 0;
-        local->set_property(cyime::pinyin_selection::kAllowAbbreviationProperty, "1");
+        local->set_property(zime::pinyin_selection::kAllowAbbreviationProperty, "1");
         for (size_t partIndex = 0; partIndex < lengths.size(); partIndex += 2) {
             const int codeLength = lengths[partIndex], chars = lengths[partIndex + 1];
             if (codeLength <= 0 || chars <= 0 || codeOffset + codeLength > code.size() ||
                 textOffset + static_cast<size_t>(chars) * 3 > replacement.size()) return false;
             const auto partCode = code.substr(codeOffset, codeLength);
             const auto partText = replacement.substr(textOffset, chars * 3);
-            local->set_property(cyime::pinyin_selection::kProperty, "");
-            local->set_property(cyime::pinyin_selection::kAppliedProperty, "");
+            local->set_property(zime::pinyin_selection::kProperty, "");
+            local->set_property(zime::pinyin_selection::kAppliedProperty, "");
             local->set_input(partCode);
             if (selectionOffset >= selections.size() || selections[selectionOffset] < 0) return false;
             const auto count = static_cast<size_t>(selections[selectionOffset++]);
             if (count > (selections.size() - selectionOffset) / 3) return false;
             for (size_t i = 0; i < count; ++i, selectionOffset += 3) {
-                if (!cyime::pinyin_selection::Select(local, isolated->schema(), isolated->engine(), partCode, schema,
+                if (!zime::pinyin_selection::Select(local, isolated->schema(), isolated->engine(), partCode, schema,
                         selections[selectionOffset + 1], selections[selectionOffset + 2], selections[selectionOffset])) return false;
             }
             if (local->composition().empty() || !local->composition().back().menu) return false;
@@ -1043,7 +1043,7 @@ public:
         for (size_t i = end + 1; i + 2 < snapshot.size(); ++i)
             spans.AddVertex(start + code.size() + std::stoul(snapshot[i + 2]) - finish);
         fillSentenceEditReading(source, original, entry, next, spans);
-        auto phrase = rime::New<rime::Phrase>(language, "cyime_sentence_edit", 0, next.size(), rime::New<rime::DictEntry>(entry));
+        auto phrase = rime::New<rime::Phrase>(language, "zime_sentence_edit", 0, next.size(), rime::New<rime::DictEntry>(entry));
         phrase->set_syllabifier(rime::New<SentenceEditSyllabifier>(std::move(spans)));
         rime::Segment segment(0, next.size());
         segment.status = rime::Segment::kSelected;
@@ -1110,9 +1110,9 @@ public:
     std::vector<std::string> pinyinSyllableOptions() {
         auto session = rime::Service::instance().GetSession(static_cast<rime::SessionId>(session_id_));
         if (!session || !session->context()) return {};
-        auto dictionary = cyime::pinyin_selection::OpenDictionary(session->schema());
+        auto dictionary = zime::pinyin_selection::OpenDictionary(session->schema());
         if (!dictionary) return {};
-        const auto options = cyime::pinyin_selection::Options(
+        const auto options = zime::pinyin_selection::Options(
             session->context(), session->schema(), session->engine(), dictionary.get());
         std::vector<std::string> result;
         result.reserve(options.size());
@@ -1128,20 +1128,20 @@ public:
                               int start, int end, int syllable) {
         if (start < 0 || end <= start || syllable < 0) return false;
         auto session = rime::Service::instance().GetSession(static_cast<rime::SessionId>(session_id_));
-        return session && cyime::pinyin_selection::Select(session->context(), session->schema(), session->engine(),
+        return session && zime::pinyin_selection::Select(session->context(), session->schema(), session->engine(),
             expectedInput, expectedSchema, static_cast<size_t>(start),
             static_cast<size_t>(end), static_cast<rime::SyllableId>(syllable), /* keep_fuzzy = */ true);
     }
 
     int pinyinSyllablesChosen() {
         auto session = rime::Service::instance().GetSession(static_cast<rime::SessionId>(session_id_));
-        return session ? static_cast<int>(cyime::pinyin_selection::ChosenCount(
+        return session ? static_cast<int>(zime::pinyin_selection::ChosenCount(
             session->context(), session->schema())) : 0;
     }
 
     bool undoPinyinSyllable(const std::string& expectedInput, const std::string& expectedSchema) {
         auto session = rime::Service::instance().GetSession(static_cast<rime::SessionId>(session_id_));
-        return session && cyime::pinyin_selection::Undo(session->context(), session->schema(),
+        return session && zime::pinyin_selection::Undo(session->context(), session->schema(),
             expectedInput, expectedSchema);
     }
 
@@ -1184,8 +1184,8 @@ public:
         auto ctx = isolated->context();
         for (const auto& option : original->options()) ctx->set_option(option.first, option.second);
         for (const auto& property : original->properties()) ctx->set_property(property.first, property.second);
-        ctx->set_property("cyime_aux", "");  // 辅助码按主会话的输入位置记，隔离会话不用
-        ctx->set_property("cyime_aux_auto", "");
+        ctx->set_property("zime_aux", "");  // 辅助码按主会话的输入位置记，隔离会话不用
+        ctx->set_property("zime_aux_auto", "");
         ctx->set_input(input);
         auto composition = original->composition();
         ctx->set_composition(std::move(composition));
@@ -1309,7 +1309,7 @@ public:
         if (!menu) return marks;
         for (size_t i = 0; i < count && offset + i < menu->candidate_count(); ++i) {
             auto cand = menu->GetCandidateAt(offset + i);
-            if (!cand || (cand->type() == "simplified" && cyime::emoji_limit::IsEmoji(cand->text()))) continue;
+            if (!cand || (cand->type() == "simplified" && zime::emoji_limit::IsEmoji(cand->text()))) continue;
             auto genuine = rime::Candidate::GetGenuineCandidate(cand);
             const rime::DictEntry* entry = nullptr;
             if (auto sentence = rime::As<rime::Sentence>(genuine)) {
@@ -1326,7 +1326,7 @@ public:
         return marks;
     }
 
-    // 同类多余的扩展候选（cyime_datetime_extra / cyime_greek_extra）：不占候选栏顶条，只在展开页显示。
+    // 同类多余的扩展候选（zime_datetime_extra / zime_greek_extra）：不占候选栏顶条，只在展开页显示。
     std::vector<bool> expandedOnlyMarks(size_t offset, size_t count) {
         std::vector<bool> marks(count, false);
         auto session = rime::Service::instance().GetSession(static_cast<rime::SessionId>(session_id_));
@@ -1335,7 +1335,7 @@ public:
         if (!menu) return marks;
         for (size_t i = 0; i < count && offset + i < menu->candidate_count(); ++i) {
             auto cand = menu->GetCandidateAt(offset + i);
-            marks[i] = cand && cyime::emoji_limit::IsExpandedExtraType(cand->type());
+            marks[i] = cand && zime::emoji_limit::IsExpandedExtraType(cand->type());
         }
         return marks;
     }
@@ -1378,7 +1378,7 @@ public:
             auto genuine = rime::Candidate::GetGenuineCandidate(displayed);
             if (auto phrase = rime::As<rime::Phrase>(genuine)) {
                 marks[i] = phrase->correction_marks();
-                if (displayed->type() == "cyime_omission") {
+                if (displayed->type() == "zime_omission") {
                     // Keep the corrected syllables highlighted without repeating the whole sentence.
                     std::istringstream syllables(marks[i]);
                     marks[i].clear();
@@ -1409,8 +1409,8 @@ public:
         if (rime->select_schema(id, schema.c_str())) {
             copyLiveOptions(id);
             rime->set_option(id, "ascii_mode", False);
-            rime->set_option(id, "_cyime_incognito", True);
-            rime->set_option(id, "_cyime_candidate_comments", True);
+            rime->set_option(id, "_zime_incognito", True);
+            rime->set_option(id, "_zime_candidate_comments", True);
             if (rime->simulate_key_sequence(id, code.c_str())) rows = inspectSession(id, limit);
         }
         rime->destroy_session(id);
@@ -1429,7 +1429,7 @@ public:
         if (rime->select_schema(id, schema.c_str())) {
             copyLiveOptions(id);
             rime->set_option(id, "ascii_mode", False);
-            rime->set_option(id, "_cyime_incognito", False);
+            rime->set_option(id, "_zime_incognito", False);
             if (rime->simulate_key_sequence(id, code.c_str())) {
                 std::string left = word;
                 for (int step = 0; !left.empty() && step < 32; ++step) {
@@ -1562,12 +1562,12 @@ public:
         }
         auto session = rime::Service::instance().GetSession(session_id_);
         bool policy = false;
-        if (session) session->schema()->config()->GetBool("cyime/candidate_policy", &policy);
+        if (session) session->schema()->config()->GetBool("zime/candidate_policy", &policy);
         if (policy && session->context() && !session->context()->composition().empty()) {
             auto* context = session->context();
             auto menu = context->composition().back().menu;
             auto candidate = menu ? menu->GetCandidateAt(static_cast<size_t>(index)) : nullptr;
-            if (!candidate || !cyime::HideCandidate(candidate->text())) return false;
+            if (!candidate || !zime::HideCandidate(candidate->text())) return false;
             // Persist first. Never report success on failed storage, and do not
             // erase unrelated learning entries when the action means "hide".
             context->RefreshNonConfirmedComposition();
@@ -1694,11 +1694,11 @@ public:
         const auto shown = seg.menu->GetCandidateAt(nativeIndex);
         if (!shown || shown->text().empty()) return 0;
         const std::string text = shown->text();
-        const std::string code = cyime::pins::ActiveCode(context);
-        const bool pinned = !code.empty() && cyime::pins::IsPinned(code, text);
+        const std::string code = zime::pins::ActiveCode(context);
+        const bool pinned = !code.empty() && zime::pins::IsPinned(code, text);
         const int result = forgetLearning(index, global);
         if (!pinned || result == 0) return result;
-        if (!cyime::pins::UnpinCode(code, text)) return 0;
+        if (!zime::pins::UnpinCode(code, text)) return 0;
         context->RefreshNonConfirmedComposition();
         return stillOffered(context, text) ? 1 : 3;
     }
@@ -1758,7 +1758,7 @@ public:
             // Fetch/Erase must see the previous commit, including a pending
             // write batch shared with the translator (as in unlearn above).
             userDictionary->CommitPendingTransaction();
-            forgotten = phrase ? cyime::learning::ForgetPhrase(*userDictionary, *dictionary, *phrase)
+            forgotten = phrase ? zime::learning::ForgetPhrase(*userDictionary, *dictionary, *phrase)
                                : userDictionary->Forget(rebuilt);
             // Committing a phrase also credits each of its words (records without commits of their own).
             // Those rank the words up and build the same sentence again in its place, so the forget looked
@@ -1770,7 +1770,7 @@ public:
                 const auto split = again && again->text() == text ?
                     rime::As<rime::Sentence>(rime::Candidate::GetGenuineCandidate(again)) : nullptr;
                 if (split && split->text() == phrase->text() && split->code() == phrase->code())
-                    cyime::learning::ForgetCredits(*userDictionary, *dictionary, *split);
+                    zime::learning::ForgetCredits(*userDictionary, *dictionary, *split);
             }
         }
         if (forgotten) {
@@ -1790,7 +1790,7 @@ public:
         return stillOffered(context, text) ? 1 : 3;
     }
 
-    // 候选来源的文件改了（cyime_en_memory.txt、cyime_en_demoted.txt）：同一个输入重新出候选。
+    // 候选来源的文件改了（zime_en_memory.txt、zime_en_demoted.txt）：同一个输入重新出候选。
     // set_input 同一串编码不会重翻（Segmentation::Reset 只丢变了的段，没变的段带着旧候选留着），要先清掉没确认的段。
     bool refreshComposition() {
         if (!rime || !session_id_) return false;
@@ -1805,9 +1805,9 @@ public:
         if (!rime || !session_id_ || text.empty()) return -1;
         auto session = rime::Service::instance().GetSession(static_cast<rime::SessionId>(session_id_));
         if (!session) return -1;
-        const auto code = cyime::pins::ActiveCode(session->context());
+        const auto code = zime::pins::ActiveCode(session->context());
         if (code.empty()) return -1;
-        return cyime::pins::IsPinned(code, text) ? 1 : 0;
+        return zime::pins::IsPinned(code, text) ? 1 : 0;
     }
 
     static std::string SessionSchemaId(rime::Session* session) {
@@ -1817,7 +1817,7 @@ public:
     bool setCandidatePinned(const std::string& text, bool pinned) {
         if (!rime || !session_id_ || text.empty()) return false;
         auto session = rime::Service::instance().GetSession(static_cast<rime::SessionId>(session_id_));
-        return session && cyime::pins::SetPinned(session->context(), text, pinned, SessionSchemaId(session.get()));
+        return session && zime::pins::SetPinned(session->context(), text, pinned, SessionSchemaId(session.get()));
     }
 
     // 长按卡片：{固定状态（-1 不能固定、0 没固定、1 已固定）, 固定在第几位（0 排第一）, 现在排第几（0 没找到）}。
@@ -1826,15 +1826,15 @@ public:
         if (state < 0) return {state, 0, 0};
         auto session = rime::Service::instance().GetSession(static_cast<rime::SessionId>(session_id_));
         if (!session) return {-1, 0, 0};
-        const auto code = cyime::pins::ActiveCode(session->context());
-        return {state, std::max(0, cyime::pins::PinnedPlace(code, text)), cyime::pins::MenuPlace(session->context(), text)};
+        const auto code = zime::pins::ActiveCode(session->context());
+        return {state, std::max(0, zime::pins::PinnedPlace(code, text)), zime::pins::MenuPlace(session->context(), text)};
     }
 
     // 长按「固定在第 N 位」：这个编码下锁在第 [place] 位，没固定的词照常学习、排在空出来的位置。
     bool setCandidatePinnedAt(const std::string& text, int place) {
         if (!rime || !session_id_ || text.empty()) return false;
         auto session = rime::Service::instance().GetSession(static_cast<rime::SessionId>(session_id_));
-        return session && cyime::pins::SetPinnedAt(session->context(), text, place, SessionSchemaId(session.get()));
+        return session && zime::pins::SetPinnedAt(session->context(), text, place, SessionSchemaId(session.get()));
     }
 
     // Whether `text` is still a candidate of the refreshed menu: a dictionary word stays, a self-made word is gone.
@@ -1876,9 +1876,9 @@ public:
         if (!rime || !session_id_) return false;
         auto session = rime::Service::instance().GetSession(session_id_);
         std::string schema;
-        return session && (session->schema()->config()->GetString("cyime_omission_schema", &schema) ||
-                           session->schema()->config()->GetString("cyime_edit_schema", &schema)) &&
-               cyime::RefineOmission(session->context());
+        return session && (session->schema()->config()->GetString("zime_omission_schema", &schema) ||
+                           session->schema()->config()->GetString("zime_edit_schema", &schema)) &&
+               zime::RefineOmission(session->context());
     }
 
     bool refineT9Sentences() {
@@ -2335,14 +2335,14 @@ public:
     void setNeighborMap(const char* value) {
         if (!rime || !session_id_) return;
         char existing[512] = {};
-        rime->get_property(session_id_, "cyime_neighbors", existing, sizeof(existing));
-        if (std::string(existing) != value) rime->set_property(session_id_, "cyime_neighbors", value);
+        rime->get_property(session_id_, "zime_neighbors", existing, sizeof(existing));
+        if (std::string(existing) != value) rime->set_property(session_id_, "zime_neighbors", value);
     }
 
     // 组词前已上屏的文字（"\x1e" + 文字），九键词组模型用作第一个词的上文；空串表示未知。
     void setT9LeftContext(const std::string& value) {
         if (!rime || !session_id_) return;
-        rime->set_property(session_id_, "cyime_left_context", value.c_str());
+        rime->set_property(session_id_, "zime_left_context", value.c_str());
     }
 
     Bool getOption(const char* option) {
@@ -3373,11 +3373,11 @@ Java_com_kingzcheung_xime_rime_RimeEngine_nativeLearnWord(JNIEnv* env, jobject, 
         ? JNI_TRUE : JNI_FALSE;
 }
 
-// 查词页「删除」：放进「删掉的候选」名单（cyime-hidden-candidates.txt，所有键盘都不再出），设置页能恢复。
+// 查词页「删除」：放进「删掉的候选」名单（zime-hidden-candidates.txt，所有键盘都不再出），设置页能恢复。
 JNIEXPORT jboolean JNICALL
 Java_com_kingzcheung_xime_rime_RimeEngine_nativeHideCandidateText(JNIEnv* env, jobject, jstring text) {
     if (!text) return JNI_FALSE;
-    return cyime::HideCandidate(CandidateUtf8(env, text)) ? JNI_TRUE : JNI_FALSE;
+    return zime::HideCandidate(CandidateUtf8(env, text)) ? JNI_TRUE : JNI_FALSE;
 }
 
 // 按候选列表全局索引选词（跨页，供展开页本地分页点选）
@@ -3455,19 +3455,19 @@ Java_com_kingzcheung_xime_rime_RimeEngine_nativeSetCandidatePinnedAt(JNIEnv* env
 JNIEXPORT jboolean JNICALL
 Java_com_kingzcheung_xime_rime_RimeEngine_nativePinCode(JNIEnv* env, jobject, jstring code, jstring text, jint place) {
     if (!code || !text) return JNI_FALSE;
-    return cyime::pins::PinCode(CandidateUtf8(env, code), CandidateUtf8(env, text), place) ? JNI_TRUE : JNI_FALSE;
+    return zime::pins::PinCode(CandidateUtf8(env, code), CandidateUtf8(env, text), place) ? JNI_TRUE : JNI_FALSE;
 }
 
 JNIEXPORT jboolean JNICALL
 Java_com_kingzcheung_xime_rime_RimeEngine_nativeUnpinCode(JNIEnv* env, jobject, jstring code, jstring text) {
     if (!code || !text) return JNI_FALSE;
-    return cyime::pins::UnpinCode(CandidateUtf8(env, code), CandidateUtf8(env, text)) ? JNI_TRUE : JNI_FALSE;
+    return zime::pins::UnpinCode(CandidateUtf8(env, code), CandidateUtf8(env, text)) ? JNI_TRUE : JNI_FALSE;
 }
 
 // 所有固定，一条一行："编码<TAB>词<TAB>第几位（0 排第一）<TAB>方案（旧固定为空）"。
 JNIEXPORT jobjectArray JNICALL
 Java_com_kingzcheung_xime_rime_RimeEngine_nativeListPins(JNIEnv* env, jobject) {
-    const auto pins = cyime::pins::All();
+    const auto pins = zime::pins::All();
     auto strings = env->FindClass("java/lang/String");
     auto result = env->NewObjectArray(pins.size(), strings, nullptr);
     for (size_t i = 0; i < pins.size(); ++i) {
@@ -3479,10 +3479,10 @@ Java_com_kingzcheung_xime_rime_RimeEngine_nativeListPins(JNIEnv* env, jobject) {
     return result;
 }
 
-// 旧版本 26 键长按“屏蔽”的候选（cyime-hidden-candidates.txt），只供设置页恢复。
+// 旧版本 26 键长按“屏蔽”的候选（zime-hidden-candidates.txt），只供设置页恢复。
 JNIEXPORT jobjectArray JNICALL
 Java_com_kingzcheung_xime_rime_RimeEngine_nativeGetHiddenCandidates(JNIEnv* env, jobject) {
-    const auto words = cyime::HiddenCandidates();
+    const auto words = zime::HiddenCandidates();
     auto strings = env->FindClass("java/lang/String");
     auto result = env->NewObjectArray(words.size(), strings, nullptr);
     for (size_t i = 0; i < words.size(); ++i) {
@@ -3496,7 +3496,7 @@ Java_com_kingzcheung_xime_rime_RimeEngine_nativeGetHiddenCandidates(JNIEnv* env,
 JNIEXPORT jboolean JNICALL
 Java_com_kingzcheung_xime_rime_RimeEngine_nativeRestoreHiddenCandidate(JNIEnv* env, jobject, jstring text) {
     if (!text) return JNI_FALSE;
-    return cyime::RestoreCandidate(CandidateUtf8(env, text)) ? JNI_TRUE : JNI_FALSE;
+    return zime::RestoreCandidate(CandidateUtf8(env, text)) ? JNI_TRUE : JNI_FALSE;
 }
 
 JNIEXPORT jboolean JNICALL
@@ -4403,7 +4403,7 @@ Java_com_kingzcheung_xime_settings_PortableUserDbBridge_merge(
         auto dir = CandidateUtf8(env, root);
         auto name = CandidateUtf8(env, local);
         if (env->ExceptionCheck() || dir.empty() || name.empty() || text.empty()) return JNI_FALSE;
-        return cyime::portable::Merge(dir, name, text) ? JNI_TRUE : JNI_FALSE;
+        return zime::portable::Merge(dir, name, text) ? JNI_TRUE : JNI_FALSE;
     } catch (...) { return JNI_FALSE; }
 }
 
@@ -4416,7 +4416,7 @@ Java_com_kingzcheung_xime_settings_PortableUserDbBridge_read(
         auto name = CandidateUtf8(env, local);
         auto target = CandidateUtf8(env, wire);
         if (env->ExceptionCheck() || dir.empty() || name.empty() || target.empty() || limit <= 0 ||
-            !cyime::portable::Read(dir, name, target, static_cast<size_t>(limit), &text)) return nullptr;
+            !zime::portable::Read(dir, name, target, static_cast<size_t>(limit), &text)) return nullptr;
         auto bytes = env->NewByteArray(static_cast<jsize>(text.size()));
         if (bytes) env->SetByteArrayRegion(bytes, 0, static_cast<jsize>(text.size()),
                                            reinterpret_cast<const jbyte*>(text.data()));

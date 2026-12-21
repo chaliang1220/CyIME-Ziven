@@ -9,7 +9,7 @@ statistics only) and the most frequent per particle are kept. Expectations follo
     (2026-10-19 user report: manmandi should give 慢慢地).
 
 Usage: python particle_phrases.py RIME_ICE_DIR CORPUS.txt OUTPUT.tsv [--skip 8000000] [--lines 4000000] [--per 150]
-Output: lexicon_regression fixture rows; run with CYIME_EXTRA_CASES=OUTPUT.tsv.
+Output: lexicon_regression fixture rows; run with ZIME_EXTRA_CASES=OUTPUT.tsv.
 """
 import argparse
 from collections import Counter

@@ -49,11 +49,11 @@ object SpellingPatches {
      * 顺序、多键要按键位找相邻字母，「邻键纠错」关着时引擎不拿键位，它们也不起作用（设置页灰掉）。
      */
     enum class Typo(val key: String, val title: String) {
-        /** 相邻两个字母打反（lnu → 论）：打字途中只看最后三个字母，停顿后整串再查一遍（cyime_letter_swap）。 */
+        /** 相邻两个字母打反（lnu → 论）：打字途中只看最后三个字母，停顿后整串再查一遍（zime_letter_swap）。 */
         TRANSPOSITION("typo_transposition_correction", "顺序纠错"),
         /** 多按一下同一个键或多碰旁边的键（zhonng → 中）。 */
         EXTRA("typo_extra_letter_correction", "多键纠错"),
-        /** 漏打一个字母：停顿后补漏键读法（cyime_omission），以及两字相接处重复字母只打一次（chengong → 成功）。 */
+        /** 漏打一个字母：停顿后补漏键读法（zime_omission），以及两字相接处重复字母只打一次（chengong → 成功）。 */
         OMISSION("typo_omission_correction", "漏键纠错"),
     }
 
@@ -67,8 +67,8 @@ object SpellingPatches {
 
     /** 设置页写好补丁后递增；输入法服务据此重新部署并切回当前方案。 */
     const val REVISION = "spelling_patches_revision"
-    private const val START = "# BEGIN CYIME SPELLING"
-    private const val END = "# END CYIME SPELLING"
+    private const val START = "# BEGIN ZIME SPELLING"
+    private const val END = "# END ZIME SPELLING"
     private fun YamlMap.node(key: String): YamlNode? = entries.entries.firstOrNull { it.key.content == key }?.value
 
     /**
@@ -165,10 +165,10 @@ object SpellingPatches {
     const val AUX_CODE_TRIGGER = "`"
 
     enum class AuxCode(val id: String, val title: String, val schemaId: String, val example: String) {
-        ZRM("zrm", "自然码辅助码", "cyime_aux_zrm", "取字头、字尾两个部件读音的声母，如“好”（女子）是 nz"),
-        FLYPY("flypy", "小鹤形码", "cyime_aux_flypy", "小鹤音形的形码，如“好”是 nz、“我”是 pd"),
-        SHOUYOU("shouyou", "首右辅助码 2.0", "cyime_aux_shouyou", "“你”是 rp，“好”是 nv"),
-        SHOUYOU_PLUS("shouyou_plus", "首右 Plus 辅助码", "cyime_aux_shouyou_plus", "“你”是 rg，“好”是 nz");
+        ZRM("zrm", "自然码辅助码", "zime_aux_zrm", "取字头、字尾两个部件读音的声母，如“好”（女子）是 nz"),
+        FLYPY("flypy", "小鹤形码", "zime_aux_flypy", "小鹤音形的形码，如“好”是 nz、“我”是 pd"),
+        SHOUYOU("shouyou", "首右辅助码 2.0", "zime_aux_shouyou", "“你”是 rp，“好”是 nv"),
+        SHOUYOU_PLUS("shouyou_plus", "首右 Plus 辅助码", "zime_aux_shouyou_plus", "“你”是 rg，“好”是 nz");
 
         companion object {
             fun of(id: String?): AuxCode? = entries.firstOrNull { it.id == id }
@@ -204,7 +204,7 @@ object SpellingPatches {
     internal fun otherFullPinyinSchemas(rimeDir: File, known: Set<String>): List<String> = rimeDir.listFiles().orEmpty()
         .mapNotNull { file -> file.name.removeSuffix(".schema.yaml").takeIf { file.isFile && file.name.endsWith(".schema.yaml") } }
         .filter { id ->
-            id !in known && !CyimeInputDefaults.isDependency(id) && DoublePinyinSchemes.importedLayoutBase(id) == null &&
+            id !in known && !ZimeInputDefaults.isDependency(id) && DoublePinyinSchemes.importedLayoutBase(id) == null &&
                 InputProfiles.describe(id).let {
                     it.language == InputLanguage.CHINESE && it.scheme == InputScheme.PINYIN && it.layout.kind != LayoutKind.T9
                 }
@@ -212,7 +212,7 @@ object SpellingPatches {
 
     /**
      * 双拼 26 键：小鹤和其他内置、自定义双拼。九键另外写模糊音，不打开邻键纠错。
-     * 小鹤方案构建时已带 enable_correction 和 cyime_neighbor_correction，其他双拼由它生成，同样带着；开关关着时键盘
+     * 小鹤方案构建时已带 enable_correction 和 zime_neighbor_correction，其他双拼由它生成，同样带着；开关关着时键盘
      * 只交出带 "~;" 的键位表（只纠拼不成音节的两个键），开着才整串纠错（KeyboardLayout）。
      */
     internal fun doublePinyinSchemas(context: Context): List<String> = (DoublePinyinScheme.ALL_BUILTINS.map { it.id } +
@@ -293,16 +293,16 @@ object SpellingPatches {
         }
         // 双拼：拼写规则先按全拼派生模糊音，再换成双拼编码（同雾凇双拼方案注释里的位置），所以两段写在同一个文件里。
         val particleRows by lazy {
-            runCatching { particlePhrases(File(rimeDir, "cyime_particle_shortcuts.yaml").readText()) }
+            runCatching { particlePhrases(File(rimeDir, "zime_particle_shortcuts.yaml").readText()) }
                 .getOrDefault(emptyList())
         }
         for (id in doublePinyinSchemas(context)) {
             changed = write(rimeDir, id) { schema ->
                 val scheme = DoublePinyinSchemes.find(id)
-                val shortcuts = if (scheme == null || scheme.ownLayout != null || schema().contains("cyime_particle_shortcuts:"))
+                val shortcuts = if (scheme == null || scheme.ownLayout != null || schema().contains("zime_particle_shortcuts:"))
                     emptyList() else particleLines(scheme, particleRows, abbreviation)
                 listOf(doublePinyinPart(schema, doublePinyinFuzzy, abbreviation, id) ?: return@write null,
-                    Part("cyime_particle_shortcuts", shortcuts),
+                    Part("zime_particle_shortcuts", shortcuts),
                     Part(CORRECTION, if (correction) listOf("\"$CORRECTION\": true") else emptyList()),
                     Part(PREEDIT_FORMAT, if (rawPreedit) rawPreeditLines(preeditFormatOf(schema()).orEmpty()) else emptyList()),
                     Part(SymbolShortcodes.KEY, SymbolShortcodes.lines(schema()))) +
@@ -356,7 +356,7 @@ object SpellingPatches {
     /**
      * 关掉的纠错写成补丁：只写方案里本来开着的键（雾凇和由它生成的字母排列、自建布局），14 键等没有这些键的方案不写，
      * 开着的不写（同以前，不触发重新部署）。停顿后的两个补查方案（漏键、打反）写成空名，引擎就不查。
-     * 14 键（11-20）的停顿纠错一个索引管漏键、多键、打反三种（方案里有 cyime_pause_correction），三个开关由键盘
+     * 14 键（11-20）的停顿纠错一个索引管漏键、多键、打反三种（方案里有 zime_pause_correction），三个开关由键盘
      * 按会话选项交给引擎各管各的，这里不写空名：否则关了漏键，多键、打反也一起没了。
      */
     internal fun typoParts(schema: String, enabled: Set<Typo>): List<Part> {
@@ -397,7 +397,7 @@ object SpellingPatches {
         if (digit == TypoStrength.DIGIT_DEFAULT || !hasKey(schema(), DIGIT_MARGIN)) emptyList() else listOf("\"$DIGIT_MARGIN\": ${digit.margin}")
 
     /**
-     * 14 键按权重让容错读音领先（translator/cyime_fuzzy_lead_margin，12-08）：开着「模糊音」时写成 0，照打的词照旧排第一
+     * 14 键按权重让容错读音领先（translator/zime_fuzzy_lead_margin，12-08）：开着「模糊音」时写成 0，照打的词照旧排第一
      * （11-05 n/l 开着时 ne 出了 了 不出 呢）。模糊音关着、方案里没有这个键时不写、不读方案文件。
      */
     internal fun fuzzyLeadLines(schema: () -> String, fuzzy: Set<Fuzzy>): List<String> =
@@ -410,18 +410,18 @@ object SpellingPatches {
     private const val SLIP_MARGIN = "t9/slip_correction_margin"
     private const val TAIL_MARGIN = "t9/tail_correction_margin"
     private const val DIGIT_MARGIN = "t9/digit_edit_margin"
-    private const val FUZZY_LEAD_MARGIN = "translator/cyime_fuzzy_lead_margin"
-    private const val TRANSPOSITION = "translator/cyime_transposition_correction"
-    private const val EXTRA = "translator/cyime_extra_letter_correction"
-    private const val DOUBLED = "translator/cyime_doubled_letter_correction"
-    private const val SWAP_SCHEMA = "cyime_edit_schema"
-    private const val OMISSION_SCHEMA = "cyime_omission_schema"
-    private const val PAUSE_CORRECTION = "cyime_pause_correction"
+    private const val FUZZY_LEAD_MARGIN = "translator/zime_fuzzy_lead_margin"
+    private const val TRANSPOSITION = "translator/zime_transposition_correction"
+    private const val EXTRA = "translator/zime_extra_letter_correction"
+    private const val DOUBLED = "translator/zime_doubled_letter_correction"
+    private const val SWAP_SCHEMA = "zime_edit_schema"
+    private const val OMISSION_SCHEMA = "zime_omission_schema"
+    private const val PAUSE_CORRECTION = "zime_pause_correction"
 
     private const val FILTERS = "engine/filters"
     private const val DEPENDENCIES = "schema/dependencies"
     /** 标记这个方案的辅助码开着、用的哪张表；输入法读它决定要不要把 ` 送进 Rime、Shift 键换不换成「辅」（RimeEngine.auxCodeActive）。 */
-    internal const val AUX_CODE_MARK = "cyime_aux_code/table"
+    internal const val AUX_CODE_MARK = "zime_aux_code/table"
     /** 雾凇双拼方案原有的辅码筛选：查部件拼音。辅助码开着时换成形码表。 */
     internal const val RADICAL_SEARCH = "lua_filter@*search@radical_pinyin"
 
@@ -465,11 +465,11 @@ object SpellingPatches {
         Part(COMMENT_FORMAT, if (glyphs) listOf("\"$COMMENT_FORMAT\":", "  - " + quote("xform/~//"),
             "  - " + quote(STROKE_GLYPH_XLIT)) else emptyList()),
     )
-    /** 原来的编码显示规则抄在这里：希腊字母（cyime_greek_letters.lua）按它把双拼键换回全拼再比对名字。 */
-    internal const val DOUBLE_PINYIN_READING = "cyime_double_pinyin_reading"
+    /** 原来的编码显示规则抄在这里：希腊字母（zime_greek_letters.lua）按它把双拼键换回全拼再比对名字。 */
+    internal const val DOUBLE_PINYIN_READING = "zime_double_pinyin_reading"
     private const val CORRECTION = "translator/enable_correction"
 
-    private const val NEIGHBOR_CORRECTION = "translator/cyime_neighbor_correction"
+    private const val NEIGHBOR_CORRECTION = "translator/zime_neighbor_correction"
 
     // 启用邻键表的能力，是否传入键位仍由键盘开关控制。write 会保留用户在托管区外指定的同名项。
     internal fun importedCorrectionParts(layout: LayoutKind, lead: TypoStrength.Lead): List<Part> =
@@ -534,7 +534,7 @@ object SpellingPatches {
         }
         if (rows.isEmpty()) return emptyList()
         val kind = if (abbreviation) "encoded" else "exact"
-        return listOf("cyime_particle_shortcuts:", "  selected_tail: true", "  double_pinyin_tails: true", "  $kind:") +
+        return listOf("zime_particle_shortcuts:", "  selected_tail: true", "  double_pinyin_tails: true", "  $kind:") +
             rows.map { "    - " + quote(it) }
     }
 

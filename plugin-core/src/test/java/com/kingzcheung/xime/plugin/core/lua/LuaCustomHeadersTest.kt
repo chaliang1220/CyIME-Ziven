@@ -77,8 +77,8 @@ class LuaCustomHeadersTest {
 
     @Test fun `三个插件都加上自定义请求头`() {
         for (name in plugins.keys) {
-            val headers = headersSent(name) { it.set("customHeaders", "X-Title: CyIME\r\nHTTP-Referer: https://example.com/app") }
-            assertEquals(name, "CyIME", headers["X-Title"])
+            val headers = headersSent(name) { it.set("customHeaders", "X-Title: ZIME\r\nHTTP-Referer: https://example.com/app") }
+            assertEquals(name, "ZIME", headers["X-Title"])
             assertEquals(name, "https://example.com/app", headers["HTTP-Referer"])
             assertEquals(name, "Bearer test-key-000000", headers["Authorization"])
             assertEquals(name, "application/json", headers["Content-Type"])
@@ -110,7 +110,7 @@ class LuaCustomHeadersTest {
             val headers = headersSent(name) {
                 it.set("provider", "https://spark-api-open.xf-yun.com/x2")
                 it.set("sparkPassword", "spark-password")
-                it.set("customHeaders", "X-Title: CyIME")
+                it.set("customHeaders", "X-Title: ZIME")
             }
             assertNull(name, headers["X-Title"])
         }
@@ -119,7 +119,7 @@ class LuaCustomHeadersTest {
     @Test fun `翻译栏边收边出的流式请求也带上`() {
         val store = InMemoryConfigStore()
         store.set("apiKey", "test-key-000000")
-        store.set("customHeaders", "X-Title: CyIME")
+        store.set("customHeaders", "X-Title: ZIME")
         val sse = RecordingSse()
         val runtime = LuaScriptRuntime("com.kingzcheung.xime.plugin.translate", File("../plugins/translate"), "main.lua", store,
             httpHostApi = RecordingHttp("Hello."), sseHostApi = sse)
@@ -136,6 +136,6 @@ class LuaCustomHeadersTest {
         adapter.getPanelState("")
         adapter.onPanelInput("你好，明天见")
         adapter.onPanelAction("generate")
-        assertEquals("CyIME", sse.headers.single()["X-Title"])
+        assertEquals("ZIME", sse.headers.single()["X-Title"])
     }
 }

@@ -67,17 +67,17 @@ class DoublePinyinSentenceTest {
     }
 
     @Test fun engineCountsDoublePinyinSyllablesByKeys() {
-        val rescore = File("src/main/jni/cyime_rime/t9_sentence_rescore.cc").readText()
+        val rescore = File("src/main/jni/zime_rime/t9_sentence_rescore.cc").readText()
         assertTrue(rescore.contains("groups = keys / keys_per_syllable;"))
-        val options = File("src/main/jni/cyime_rime/t9_script_options.cc").readText()
+        val options = File("src/main/jni/zime_rime/t9_script_options.cc").readText()
         assertTrue(options.contains("config->GetInt(\"t9/rescore_keys_per_syllable\", &keys_per_syllable);"))
         // 两份 librime 补丁必须相同（Gradle 先打 patches/ 那份，CMake 再打 jni/cmake 那份）。
         // 「短输入」双拼按键数算音节（全拼数元音段，双拼的键没有元音）。
         val short = "input_vowel_groups_ = (letters + keys - 1) / keys;"
-        for (path in listOf("src/main/jni/cmake/RimeDictionary.patch", "../patches/cyime-librime.patch"))
+        for (path in listOf("src/main/jni/cmake/RimeDictionary.patch", "../patches/zime-librime.patch"))
             assertEquals(path, 2, File(path).readText().split(short).size)
         val call = "t9_ngram_sentence_start_, t9_rescore_keys_per_syllable_, t9_rescore_rime_weight_, t9_tail_correction_margin_, t9_slip_correction_margin_,"
-        for (path in listOf("src/main/jni/cmake/RimeDictionary.patch", "../patches/cyime-librime.patch"))
+        for (path in listOf("src/main/jni/cmake/RimeDictionary.patch", "../patches/zime-librime.patch"))
             assertEquals(path, 2, File(path).readText().split(call).size)
     }
 }

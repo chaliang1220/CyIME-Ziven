@@ -27,14 +27,14 @@ import java.util.zip.GZIPOutputStream
  * - 用户词库原件只在读的时候导出到缓存，挑完马上删掉。
  * - 文件带一个本机随机生成的 `contributor`（不含账号或设备标识），作者合并时用它数「有几个人用这个词」：
  *   至少几个人都用的词才进词库，只有一个人用的名字不会进去。
- * - 上传和手写样本用同一个接收端（[HandwritingContribution.UPLOAD_URL]），靠 `X-CyIME-Format` 区分；
+ * - 上传和手写样本用同一个接收端（[HandwritingContribution.UPLOAD_URL]），靠 `X-ZIME-Format` 区分；
  *   接收端没建好时地址为空，页面上只有「分享」。
  */
 object DictContribution {
     const val UPLOAD_URL = HandwritingContribution.UPLOAD_URL
     const val MAX_UPLOAD_BYTES = 1L * 1024 * 1024
 
-    const val CONSENT_TEXT = "这些词只用于改进 CyIME 词库，整理出的词库会随 CyIME 公开发布。" +
+    const val CONSENT_TEXT = "这些词只用于改进 ZIME 词库，整理出的词库会随 ZIME 公开发布。" +
         "发送前可逐词取消。魔搭接收勾选的词、拼音、次数、方案、应用版本及独立随机编号；原始贡献按此用途处理，公开的是汇总后的词库。"
 
     private const val PREFS = "dict_contribute"
@@ -111,7 +111,7 @@ object DictContribution {
         dir.listFiles()?.forEach { it.delete() }
         val id = contributorId(context)
         val date = SimpleDateFormat("yyyyMMdd", Locale.ROOT).format(Date())
-        val file = File(dir, "cyime_dict_contribute_${id}_$date.txt")
+        val file = File(dir, "zime_dict_contribute_${id}_$date.txt")
         file.writeText(DictContributionRules.encode(words, id, schema, appVersion), Charsets.UTF_8)
         return file
     }
@@ -124,9 +124,9 @@ object DictContribution {
         val body = gzip(file.readBytes())
         check(body.size <= MAX_UPLOAD_BYTES) { "文件太大，请改用分享" }
         val request = Request.Builder().url(UPLOAD_URL)
-            .header("User-Agent", "CyIME/$appVersion")
-            .header("X-CyIME-Writer", contributorId(context))
-            .header("X-CyIME-Format", "${DictContributionRules.FORMAT}/${DictContributionRules.VERSION}")
+            .header("User-Agent", "ZIME/$appVersion")
+            .header("X-ZIME-Writer", contributorId(context))
+            .header("X-ZIME-Format", "${DictContributionRules.FORMAT}/${DictContributionRules.VERSION}")
             .post(body.toRequestBody("application/gzip".toMediaType()))
             .build()
         client.newCall(request).execute().use { response ->

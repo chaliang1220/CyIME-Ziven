@@ -1,4 +1,4 @@
-"""Type words on the visible CyIME keyboard at real typing speed for the key-latency probe.
+"""Type words on the visible ZIME keyboard at real typing speed for the key-latency probe.
 
 Usage:
   python tools/ime_lab/key_latency_drive.py --serial SERIAL --keys keys.json \
@@ -8,7 +8,7 @@ Replays one event script, so all touches come from a single process with fixed s
 (shell cannot write /dev/input on the Samsung tablet, and `adb shell input` costs ~250 ms
 per tap). keys.json maps each key label to its screen centre [x, y]; "delete" must be
 present: every word ends with a swipe down on delete (one-key clear). The real per-key
-interval is in the probe's `at=` values. Check that CyIME is focused on a test field
+interval is in the probe's `at=` values. Check that ZIME is focused on a test field
 before running; this script does not look at the screen.
 """
 import argparse
@@ -17,8 +17,8 @@ import os
 import subprocess
 import tempfile
 
-REMOTE = "/data/local/tmp/cyime-latency.txt"
-PLAYER = "/data/local/tmp/cyime-latency-inject.dex"
+REMOTE = "/data/local/tmp/zime-latency.txt"
+PLAYER = "/data/local/tmp/zime-latency-inject.dex"
 
 
 def pointer(down_ms, at_ms, action, x, y):

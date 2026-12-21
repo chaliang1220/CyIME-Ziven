@@ -37,7 +37,7 @@
 #include <t9_pinyin_map.h>
 #include <t9_sentence_scorer.h>
 
-namespace cyime {
+namespace zime {
 namespace {
 using namespace rime;
 // All access belongs to the serialized Rime engine, including initialization.
@@ -48,7 +48,7 @@ thread_local bool omission_inserted = false;
 // The refresh after a pause put a completion of the last syllable first (TailCompletion).
 thread_local bool completion_led = false;
 thread_local an<Candidate> pending_digit_edit;
-// How common English and mixed words are in Chinese text (cyime_english_weights.txt, built by prepareChineseDictionaries
+// How common English and mixed words are in Chinese text (zime_english_weights.txt, built by prepareChineseDictionaries
 // from word model and public corpus counts): lowercase text -> dictionary weight in ln units (ln count - ln 1e8, as
 // Dictionary's kS), and the weight from which a word counts as common (median of base.dict's two-character words).
 // Empty when the file is missing: everything then behaves as before 2026-12-04.
@@ -187,7 +187,7 @@ bool IsSingleSpellingEdit(const string& input, const string& pinyin, bool digits
     string adjacent;
     return expected.size() == input.size() && pos < input.size() &&
            input.compare(pos + 1, string::npos, expected, pos + 1, string::npos) == 0 &&
-           tap_grid->GetString("cyime_tap_neighbors/" + string(1, input[pos]), &adjacent) &&
+           tap_grid->GetString("zime_tap_neighbors/" + string(1, input[pos]), &adjacent) &&
            adjacent.find(expected[pos]) != string::npos;
   }
   if (digits && expected.size() == input.size() + 1)
@@ -210,7 +210,7 @@ int KeyEdit(size_t keys, size_t expected) {
 
 int TwoKeyEdit(const std::string& text, size_t keys) { return KeyEdit(keys, 2 * HanCharacters(text).size()); }
 
-// One key a letter (14 keys, cyime_pause_correction/letters): the slip kind from the reading's syllables spelt with the
+// One key a letter (14 keys, zime_pause_correction/letters): the slip kind from the reading's syllables spelt with the
 // merged keys (qw -> Q ..., l and m alone) against the keys typed. Exactly one key left out, one key pressed twice
 // (next to itself) or two neighbouring keys swapped; a reading spelt as typed is no slip (0). Counting letters alone
 // took every other reading of the same length for a swap (2026-11-20 PC check: 已经用得很失望了 for 已经用得很爽了).
@@ -268,7 +268,7 @@ class EditLookup : public Engine {
     if (component && schema_->config()->GetString("translator/prism", &prism) && prism == id &&
         schema_->config()->GetString("translator/dictionary", &dictionary_) && dictionary_ == active_dictionary) {
       translator_.reset(component->Create(Ticket(this, "translator")));
-      schema_->config()->GetString("cyime_tap_schema", &tap_schema_);
+      schema_->config()->GetString("zime_tap_schema", &tap_schema_);
     }
   }
 
@@ -305,9 +305,9 @@ struct PhraseContext {
   const T9NgramModel* model = nullptr;
   string left;
   double weight = 0;
-  // translator/cyime_fuzzy_lead_margin (14 keys, ln units; 0 = off): see FuzzyLeads.
+  // translator/zime_fuzzy_lead_margin (14 keys, ln units; 0 = off): see FuzzyLeads.
   double fuzzy_lead_margin = 0;
-  // Explicit auxiliary filter (cyime_aux) or double-pinyin direct auxiliary table (cyime_aux_auto) is active.
+  // Explicit auxiliary filter (zime_aux) or double-pinyin direct auxiliary table (zime_aux_auto) is active.
   bool explicit_aux = false;
   bool auto_aux = false;
   // A reading is chosen on the left rail (pinyin_selection::HasActiveSelection): words with Latin letters are dropped.
@@ -475,7 +475,7 @@ class PolicyTranslation : public Translation {
       if (exact != head_.end()) {
         // 2026-12-04 (他：「bug 都在 不过 前面 这种就不合理 但是 ok 这种中文也常用的应该在前面」): a guessed abbreviation at
         // least as common as the English word in Chinese text keeps its place (不过 for bug, 2.1M against 0.12M); a
-        // rarer one does not (偶看 for ok, 6256 against 0.19M). cyime_english_weights.txt; an English word it does not
+        // rarer one does not (偶看 for ok, 6256 against 0.19M). zime_english_weights.txt; an English word it does not
         // measure goes up past every guess as before.
         const double* english = EnglishWeight(input);
         auto insertion = exact;
@@ -484,7 +484,7 @@ class PolicyTranslation : public Translation {
           const auto phrase = As<Phrase>(Candidate::GetGenuineCandidate(*previous));
           if (SameWordOtherCase(*previous, input, end_)) { insertion = previous; continue; }
           // 2026-12-14 (emulator, ok 5th with and without 邻键纠错 since 1.16.11): the mixed words that only start with
-          // what was typed (OK啊 OK了 OK吗 …, completions from cyime_cn_en) came between OK and ok and stopped it, so the
+          // what was typed (OK啊 OK了 OK吗 …, completions from zime_cn_en) came between OK and ok and stopped it, so the
           // rule above never reached the guessed 偶看 欧卡. A completion is longer than what was typed; the word the keys
           // spell in full goes ahead of it (as a learned completion gives way to a word spelt in full, learned_spelling.h).
           if (phrase && phrase->type() == "completion") { insertion = previous; continue; }
@@ -500,7 +500,7 @@ class PolicyTranslation : public Translation {
     // whose code is the whole input (clo C罗, qbi Q币) is typed out in full, while 简拼 makes every key an initial too
     // and fills the menu with words read through initials (村落 c'lo, 铅笔 q'bi). As a whole English word above, it does
     // not lose to those guesses; Chinese words spelling every key in full (频段 for PC端's pcdt) keep their order.
-    // Double pinyin's mixed-word tables only (en_dicts/cn_en_<scheme>); 26 keys' cyime_cn_en is not changed.
+    // Double pinyin's mixed-word tables only (en_dicts/cn_en_<scheme>); 26 keys' zime_cn_en is not changed.
     if (!numeric && !input.empty()) {
       const auto mixed = std::find_if(head_.begin(), head_.end(), [&](const auto& c) { return MixedWord(c, end_); });
       if (mixed != head_.end()) {
@@ -520,7 +520,7 @@ class PolicyTranslation : public Translation {
     if (!input.empty() && input.find_first_not_of("0123456789' ") == std::string::npos) {
       const auto chinese = std::find_if(head_.begin(), head_.end(), [](const auto& c) {
         const auto p = As<Phrase>(Candidate::GetGenuineCandidate(c));
-        return !p || !p->language() || p->language()->name().rfind("user_cyime_cells_en", 0) != 0;
+        return !p || !p->language() || p->language()->name().rfind("user_zime_cells_en", 0) != 0;
       });
       if (chinese != head_.begin() && chinese != head_.end()) std::rotate(head_.begin(), chinese, chinese + 1);
     }
@@ -532,7 +532,7 @@ class PolicyTranslation : public Translation {
     // a fully spelled 傍 from 20th to 21st (nine-key replay gate, 2026-11-08). A learned one is left where its
     // learned quality puts it (first after one pick); 26 keys' English words (melt_eng) keep their rule above.
     // 2026-11-11「都按权重算」: mixed words (B站, 哆啦A梦, C罗) are no longer placed here. Typed in full they sat 6th,
-    // off the candidate bar; they now carry public-corpus weights on the Chinese scale (data/cyime_mixed_word_counts.tsv)
+    // off the candidate bar; they now carry public-corpus weights on the Chinese scale (data/zime_mixed_word_counts.tsv)
     // and stand where Rime's quality puts them. Only pure English words keep this rule.
     {
       constexpr size_t kSlot = 5;
@@ -542,7 +542,7 @@ class PolicyTranslation : public Translation {
             (p->type() != "table" && p->type() != "user_table")) return false;
         const auto& name = p->language()->name();
         *pull_only = false;
-        if (name != "cyime_t9_english" && name != "cyime_k14_english") return false;
+        if (name != "zime_t9_english" && name != "zime_k14_english") return false;
         // Four keys or more: shorter English words (go, the) stay after the Chinese ones. Mixed words: by weight.
         return c->end() - c->start() >= 4 && HanCharacters(p->text()).empty();
       };
@@ -605,13 +605,13 @@ class PolicyTranslation : public Translation {
         const auto p = As<Phrase>(Candidate::GetGenuineCandidate(c));
         if (!p || p->type() != "completion" || !p->language() || p->entry().commit_count > 0) return nullptr;
         const auto& name = p->language()->name();
-        return name == "cyime_cn_en" || name == "en_dicts/cn_en" ? p : nullptr;
+        return name == "zime_cn_en" || name == "en_dicts/cn_en" ? p : nullptr;
       };
       static const double kPartlyTyped = std::log(0.5);
       auto heavier_chinese = [&](const an<Candidate>& c, double weight) {
         if (c->start() != 0 || c->end() != end_ || mixed_completion(c)) return false;
         const auto p = As<Phrase>(Candidate::GetGenuineCandidate(c));
-        return p && p->language() && p->language()->name() != "cyime_cn_en" &&
+        return p && p->language() && p->language()->name() != "zime_cn_en" &&
                p->language()->name() != "en_dicts/cn_en" && !HanCharacters(p->text()).empty() && p->weight() > weight;
       };
       for (size_t i = 0; i < head_.size();) {
@@ -644,7 +644,7 @@ class PolicyTranslation : public Translation {
     // through initials (ld 老大, not 了; wyjyx 我研究一下, not 网易邮箱). A slip often leaves one letter read as an
     // initial, so a word with at least half of its letters fully spelled still counts as typed out. A single
     // syllable keeps its typed character: one slipped letter there is a different syllable (ga 尬, not 他; ao 奥, not 我;
-    // den 扽, not 人, though 的呢 read as de + n comes first here and only cyime_single_syllable moves it down).
+    // den 扽, not 人, though 的呢 read as de + n comes first here and only zime_single_syllable moves it down).
     if (!numeric && head_.size() >= 2) {
       auto corrections = [](const an<Phrase>& p) {
         const auto marks = p->correction_marks();
@@ -743,7 +743,7 @@ class PolicyTranslation : public Translation {
       for (size_t i = 2; i < std::min<size_t>(10, head_.size()); ++i) {
         const auto p = As<Phrase>(Candidate::GetGenuineCandidate(head_[i]));
         if (p && p->language() && head_[i]->start() == 0 && head_[i]->end() == end_ && p->type() != "completion" &&
-            (p->language()->name() == "cyime_cn_en" || p->language()->name() == "en_dicts/cn_en"))
+            (p->language()->name() == "zime_cn_en" || p->language()->name() == "en_dicts/cn_en"))
           kept.emplace_back(i, head_[i]);
       }
     }
@@ -752,7 +752,7 @@ class PolicyTranslation : public Translation {
       return p ? p->weight() : 0.0;
     };
     auto corrected = [&](const an<Candidate>& item) {
-      if (numeric || item->type() == "cyime_omission" || item->end() != end_) return false;
+      if (numeric || item->type() == "zime_omission" || item->end() != end_) return false;
       const auto p = As<Phrase>(Candidate::GetGenuineCandidate(item));
       return p && p->correction_marks().find('=') != std::string::npos;
     };
@@ -777,7 +777,7 @@ class PolicyTranslation : public Translation {
           alternatives->Next();
           if (!c || c->start() != 0 || c->end() != input.size() ||
               hidden.count(c->text()) || HanCharacters(c->text()).empty()) continue;
-          // Double pinyin (cyime_pause_correction): only a reading with one key left out, doubled or swapped, of a
+          // Double pinyin (zime_pause_correction): only a reading with one key left out, doubled or swapped, of a
           // kind whose switch is on, and only when the word model finds it more likely than the first candidate by
           // the scheme's margin. Two keys a syllable leave so many such readings that correctly typed clauses got
           // one too (22 of 670: 你到家了没 gained 你到家了吗我).
@@ -807,7 +807,7 @@ class PolicyTranslation : public Translation {
           if (std::any_of(original.begin(), original.begin() + std::min<size_t>(2, original.size()), same) ||
               std::any_of(original.begin(), first_five, offered) ||
               std::any_of(head_.begin() + 2, head_.begin() + std::min<size_t>(7, head_.size()), [&](const auto& item) {
-                return item->type() == "cyime_omission" && same(item);
+                return item->type() == "zime_omission" && same(item);
               })) continue;
           const double own = weight(c);
           auto old = std::find_if(head_.begin(), head_.end(), same);
@@ -828,7 +828,7 @@ class PolicyTranslation : public Translation {
               As<Sentence>(Candidate::GetGenuineCandidate(head_.front())) && head_.front()->end() == end_ &&
               !As<Sentence>(Candidate::GetGenuineCandidate(c)) && HanCharacters(c->text()).size() >= 2 &&
               TailCompletion(c, omission_dict, input, pause_letters != nullptr) && completion_leads(c, head_.front())) {
-            head_.insert(head_.begin(), New<ShadowCandidate>(c, "cyime_omission", c->text(), c->comment(), false));
+            head_.insert(head_.begin(), New<ShadowCandidate>(c, "zime_omission", c->text(), c->comment(), false));
             ++inserted;
             omission_inserted = true;
             completion_led = true;
@@ -836,10 +836,10 @@ class PolicyTranslation : public Translation {
           }
           size_t at = 2;
           while (at < std::min<size_t>(5 + inserted, head_.size()) &&
-                 (head_[at]->type() == "cyime_omission" || (corrected(head_[at]) && weight(head_[at]) >= own)))
+                 (head_[at]->type() == "zime_omission" || (corrected(head_[at]) && weight(head_[at]) >= own)))
             ++at;
           head_.insert(head_.begin() + std::min(at, head_.size()),
-                       New<ShadowCandidate>(c, "cyime_omission", c->text(), "纠错", false));
+                       New<ShadowCandidate>(c, "zime_omission", c->text(), "纠错", false));
           ++inserted;
           omission_inserted = true;
         }
@@ -860,10 +860,10 @@ class PolicyTranslation : public Translation {
         const double own = weight(edit);
         size_t at = 2;
         while (at < std::min<size_t>(5 + inserted, head_.size()) &&
-               (head_[at]->type() == "cyime_omission" || corrected(head_[at])) && weight(head_[at]) >= own)
+               (head_[at]->type() == "zime_omission" || corrected(head_[at])) && weight(head_[at]) >= own)
           ++at;
         head_.insert(head_.begin() + std::min(at, head_.size()), New<ShadowCandidate>(
-            edit, "cyime_spelling_edit", edit->text(), numeric ? edit->comment() : "纠错", false));
+            edit, "zime_spelling_edit", edit->text(), numeric ? edit->comment() : "纠错", false));
         omission_inserted = true;
       }
     }
@@ -884,7 +884,7 @@ class PolicyTranslation : public Translation {
         if (!best || p->weight() > best_weight) { best = i; best_weight = p->weight(); }
       }
       auto stays = [&](const an<Candidate>& item) {
-        if (item->type() == "cyime_omission" || item->type() == "cyime_spelling_edit")
+        if (item->type() == "zime_omission" || item->type() == "zime_spelling_edit")
           return weight(item) >= best_weight;
         const auto p = As<Phrase>(Candidate::GetGenuineCandidate(item));
         if (!p || HanCharacters(p->text()).empty()) return false;
@@ -907,7 +907,7 @@ class PolicyTranslation : public Translation {
     // Merged keys: the corrected reading never leads a reading of all the keys as typed (corrected dictionary words
     // outweighed typed sentences: 很容易 before 很同意 for GEBTOBGTU, 不要脸 before 不太乱); it follows the first one.
     // When nothing reads all the keys as typed it keeps its place. A word that is not Chinese counts only right
-    // behind it, where it stood first before the correction came in (CTUmE: CyIME, not 吃么).
+    // behind it, where it stood first before the correction came in (CTUmE: ZIME, not 吃么).
     if (merged_corrections_ && head_.size() >= 2) {
       auto is_corrected = [](const an<Candidate>& item) {
         const auto p = As<Phrase>(Candidate::GetGenuineCandidate(item));
@@ -935,11 +935,11 @@ class PolicyTranslation : public Translation {
   bool Next() override { current_.reset(); Advance(); return !exhausted(); }
   an<Candidate> Peek() override { return current_; }
  private:
-  // 14 keys: an English word not picked before (cyime_k14_english) gives the first place to the first Chinese candidate.
+  // 14 keys: an English word not picked before (zime_k14_english) gives the first place to the first Chinese candidate.
   void K14EnglishNotFirst() {
     if (head_.size() < 2) return;
     const auto top = As<Phrase>(Candidate::GetGenuineCandidate(head_.front()));
-    if (!top || !top->language() || top->language()->name() != "cyime_k14_english" || top->entry().commit_count > 0 ||
+    if (!top || !top->language() || top->language()->name() != "zime_k14_english" || top->entry().commit_count > 0 ||
         !HanCharacters(top->text()).empty()) return;
     const auto chinese = std::find_if(head_.begin() + 1, head_.end(), [](const an<Candidate>& c) {
       return !HanCharacters(c->text()).empty();
@@ -1037,10 +1037,10 @@ class PolicyTranslation : public Translation {
     }
   }
   // Double pinyin's mixed-word tables: since 2026-12-04 compiled dictionaries with a user dictionary
-  // (cyime_cn_en_flypy, cyime_cn_en_<scheme>), so a pick is remembered; before, read-only en_dicts/cn_en_<scheme>.
-  // 26 keys' own table is cyime_cn_en (no underscore after it).
+  // (zime_cn_en_flypy, zime_cn_en_<scheme>), so a pick is remembered; before, read-only en_dicts/cn_en_<scheme>.
+  // 26 keys' own table is zime_cn_en (no underscore after it).
   static bool DoublePinyinMixedTable(const string& name) {
-    return name.rfind("en_dicts/cn_en_", 0) == 0 || name.rfind("cyime_cn_en_", 0) == 0;
+    return name.rfind("en_dicts/cn_en_", 0) == 0 || name.rfind("zime_cn_en_", 0) == 0;
   }
   // A word of double pinyin's mixed-word tables (DoublePinyinMixedTable) with letters and Chinese, spelt by the
   // whole input.
@@ -1055,7 +1055,7 @@ class PolicyTranslation : public Translation {
     }
     return latin && other;
   }
-  // An English or mixed word that is not common in Chinese text (cyime_english_weights.txt), listed by a Chinese layout:
+  // An English or mixed word that is not common in Chinese text (zime_english_weights.txt), listed by a Chinese layout:
   // with 中英混输 off it is not offered (2026-12-04, 他：「中英混输就应该控制那些不常用的词 就不能打出来」; 群友：关了中英混输
   // 还联想英文). Common ones (ok, bug, B站) stay. Words the user picked before, custom phrases, imported word lists and
   // words the file does not measure are kept; so are the English words layout's own words (no Chinese table).
@@ -1063,13 +1063,13 @@ class PolicyTranslation : public Translation {
     const auto p = As<Phrase>(Candidate::GetGenuineCandidate(c));
     if (!p || As<Sentence>(p) || !p->language() || p->type() == "user_phrase" || p->entry().commit_count > 0) return false;
     const auto& name = p->language()->name();
-    if (name.find("custom_phrase") != std::string::npos || name.rfind("user_cyime_cells", 0) == 0) return false;
+    if (name.find("custom_phrase") != std::string::npos || name.rfind("user_zime_cells", 0) == 0) return false;
     const auto& text = p->text();
     if (std::none_of(text.begin(), text.end(), [](unsigned char ch) { return std::isalpha(ch); })) return false;
     // English of Chinese layouts: 26 keys' melt_eng, nine and 14 keys' tables, the mixed-word tables; elsewhere only
-    // words with Chinese characters in them (mixed words of the pinyin dictionary, B站 in cyime_mixed).
-    const bool english_table = name == "melt_eng" || name == "cyime_t9_english" || name == "cyime_k14_english" ||
-                               name == "cyime_cn_en" || DoublePinyinMixedTable(name);
+    // words with Chinese characters in them (mixed words of the pinyin dictionary, B站 in zime_mixed).
+    const bool english_table = name == "melt_eng" || name == "zime_t9_english" || name == "zime_k14_english" ||
+                               name == "zime_cn_en" || DoublePinyinMixedTable(name);
     if (!english_table && HanCharacters(text).empty()) return false;
     const double* weight = EnglishWeight(text);
     return weight && *weight < english_common;
@@ -1090,7 +1090,7 @@ class PolicyTranslation : public Translation {
         if (marks.find('=') != std::string::npos && !OneKeySubstitution(marks)) return nullptr;
       }
     }
-    // Merged keys (14 keys, translator/cyime_merged_key_neighbors): a key covers two letters, so nearly every word is
+    // Merged keys (14 keys, translator/zime_merged_key_neighbors): a key covers two letters, so nearly every word is
     // one neighbouring key away from what was typed, and corrected words filled the menu (yijinghao: 于静瑶, 偷井盖
     // before 已经; taidake: 还打嗝, 要发歌). Only the first [kMergedWholeCorrections] corrected readings of all the keys
     // stay (太大了 for 太大可, the word or the sentence the word model chose); corrected words for part of the keys are
@@ -1152,25 +1152,25 @@ std::map<Context*, CandidatePolicy*> spelling_policies;
 class CandidatePolicy : public Filter {
  public:
   explicit CandidatePolicy(const Ticket& ticket) : Filter(ticket), particles_(ticket) {
-    ticket.schema->config()->GetBool("cyime_particle_shortcuts/selected_tail", &selected_tail_);
-    engine_->schema()->config()->GetString("cyime_omission_schema", &omission_id_);
+    ticket.schema->config()->GetBool("zime_particle_shortcuts/selected_tail", &selected_tail_);
+    engine_->schema()->config()->GetString("zime_omission_schema", &omission_id_);
     // Full pinyin keeps its short-input guard when swapped-key correction is explicitly disabled.
     // Double pinyin and merged keys have no such setting and keep their two-key corrections.
     bool swap_enabled = false;
-    full_pinyin_ = ticket.schema->config()->GetBool("translator/cyime_transposition_correction", &swap_enabled) &&
+    full_pinyin_ = ticket.schema->config()->GetBool("translator/zime_transposition_correction", &swap_enabled) &&
                    (swap_enabled || ticket.schema->config()->IsMap("full_pinyin"));
-    // Double pinyin's mixed-word table (cn_en/dictionary: cyime_cn_en_<scheme>, before 12-04 cn_en/user_dict:
+    // Double pinyin's mixed-word table (cn_en/dictionary: zime_cn_en_<scheme>, before 12-04 cn_en/user_dict:
     // en_dicts/cn_en_<scheme>); see PolicyTranslation.
     {
       string mixed_dict, mixed_user_dict;
       const auto config = engine_->schema()->config();
-      mixed_table_ = (config->GetString("cn_en/dictionary", &mixed_dict) && mixed_dict.rfind("cyime_cn_en_", 0) == 0) ||
+      mixed_table_ = (config->GetString("cn_en/dictionary", &mixed_dict) && mixed_dict.rfind("zime_cn_en_", 0) == 0) ||
                      (config->GetString("cn_en/user_dict", &mixed_user_dict) &&
                       mixed_user_dict.rfind("en_dicts/cn_en_", 0) == 0);
     }
     // Merged keys (14 keys) correct neighbouring keys with a fixed key grid; see PolicyTranslation::Prepare.
     string merged_neighbors;
-    merged_corrections_ = engine_->schema()->config()->GetString("translator/cyime_merged_key_neighbors", &merged_neighbors) &&
+    merged_corrections_ = engine_->schema()->config()->GetString("translator/zime_merged_key_neighbors", &merged_neighbors) &&
                           !merged_neighbors.empty();
     // t9/model_sentences_on_pause: the sentences the word model builds (t9/model_sentences) cost as much as a whole
     // key, so the translator makes them only in the refresh after a pause; see RefineOmission.
@@ -1186,26 +1186,26 @@ class CandidatePolicy : public Filter {
                           has_kv);
     }
     // Registered for RefineOmission when there is anything to look up after a pause.
-    if (engine_->schema()->config()->GetString("cyime_edit_schema", &edit_id_) || !omission_id_.empty() ||
+    if (engine_->schema()->config()->GetString("zime_edit_schema", &edit_id_) || !omission_id_.empty() ||
         pause_sentences_)
       spelling_policies[engine_->context()] = this;
     engine_->schema()->config()->GetDouble("t9/correction_lead_bias", &correction_lead_bias_);
-    engine_->schema()->config()->GetDouble("translator/cyime_fuzzy_lead_margin", &fuzzy_lead_margin_);
-    // cyime_pause_correction (double pinyin, two keys a syllable): the pause prism (cyime_omission_schema) reads one
+    engine_->schema()->config()->GetDouble("translator/zime_fuzzy_lead_margin", &fuzzy_lead_margin_);
+    // zime_pause_correction (double pinyin, two keys a syllable): the pause prism (zime_omission_schema) reads one
     // key left out, pressed twice or swapped with its neighbour. margin is the word-model gate (ln units): such a
     // reading is offered only when its text is that much more likely than the first candidate's. max_keys is the
     // longest input looked up (the lookup grows with length). The keyboard's 漏键, 多键, 顺序 switches reach it as
     // session options, see PauseKinds.
-    pause_gate_ = engine_->schema()->config()->GetDouble("cyime_pause_correction/margin", &pause_margin_);
-    engine_->schema()->config()->GetInt("cyime_pause_correction/max_keys", &pause_max_keys_);
+    pause_gate_ = engine_->schema()->config()->GetDouble("zime_pause_correction/margin", &pause_margin_);
+    engine_->schema()->config()->GetInt("zime_pause_correction/max_keys", &pause_max_keys_);
     // letters (14 keys): one key a letter, so the slip kind is read from the letters of the reading's syllables.
-    engine_->schema()->config()->GetBool("cyime_pause_correction/letters", &pause_letters_);
+    engine_->schema()->config()->GetBool("zime_pause_correction/letters", &pause_letters_);
     // swap_margin (14 keys): the gate for a key pressed twice or two keys swapped; margin when not set.
-    if (!engine_->schema()->config()->GetDouble("cyime_pause_correction/swap_margin", &pause_swap_margin_))
+    if (!engine_->schema()->config()->GetDouble("zime_pause_correction/swap_margin", &pause_swap_margin_))
       pause_swap_margin_ = pause_margin_;
     // word_margin (14 keys): how much higher the dictionary weight (ln units) of a reading with a key left out must be
     // than that of a first candidate which is one word spelt as typed.
-    if (!engine_->schema()->config()->GetDouble("cyime_pause_correction/word_margin", &pause_word_margin_))
+    if (!engine_->schema()->config()->GetDouble("zime_pause_correction/word_margin", &pause_word_margin_))
       pause_word_margin_ = pause_margin_;
     if (pause_letters_) engine_->schema()->config()->GetBool("t9/ngram_sentence_start", &pause_sentence_start_);
     // t9/digit_edit_margin (nine keys): a reading with one digit edited is offered after a pause only when the
@@ -1243,9 +1243,9 @@ class CandidatePolicy : public Filter {
   int PauseKinds() const {
     if (!pause_gate_) return -1;
     const auto* context = engine_->context();
-    const int kinds = (context->get_option("_cyime_pause_omission_off") ? 0 : kEditOmission) |
-                      (context->get_option("_cyime_pause_extra_off") ? 0 : kEditExtra) |
-                      (context->get_option("_cyime_pause_swap_off") ? 0 : kEditSwap);
+    const int kinds = (context->get_option("_zime_pause_omission_off") ? 0 : kEditOmission) |
+                      (context->get_option("_zime_pause_extra_off") ? 0 : kEditExtra) |
+                      (context->get_option("_zime_pause_swap_off") ? 0 : kEditSwap);
     return kinds;
   }
   bool OmissionLookup(size_t keys) const {
@@ -1273,10 +1273,10 @@ class CandidatePolicy : public Filter {
   an<Translation> Apply(an<Translation> source, CandidateList*) override {
     const auto& input = engine_->context()->input();
     const bool numeric = !input.empty() && input.find_first_not_of("23456789' ") == std::string::npos;
-    const bool explicit_aux = !engine_->context()->get_property("cyime_aux").empty();
-    const bool auto_aux = !engine_->context()->get_property("cyime_aux_auto").empty();
+    const bool explicit_aux = !engine_->context()->get_property("zime_aux").empty();
+    const bool auto_aux = !engine_->context()->get_property("zime_aux_auto").empty();
     const bool idle = omission_context == engine_->context();
-    auto* edits = !explicit_aux && idle && !numeric && !engine_->context()->get_property("cyime_neighbors").empty() ?
+    auto* edits = !explicit_aux && idle && !numeric && !engine_->context()->get_property("zime_neighbors").empty() ?
         Edits() : nullptr;
     const auto& comp = engine_->context()->composition();
     const bool at_end = !comp.empty() && comp.back().HasTag("abc") && comp.back().end == input.size() &&
@@ -1318,8 +1318,8 @@ class CandidatePolicy : public Filter {
         }
         return Likely(edited, first, kind != kEditOmission ? pause_swap_margin_ : pause_margin_, start);
       };
-    // The pause prism is opened only after a pause, never while typing, and never while an explicit cyime_aux filter
-    // constrains the composition (the helper prism does not evaluate cyime_aux conditions).
+    // The pause prism is opened only after a pause, never while typing, and never while an explicit zime_aux filter
+    // constrains the composition (the helper prism does not evaluate zime_aux conditions).
     auto* omission = !explicit_aux && idle && OmissionLookup(input.size()) ? Omission() : nullptr;
     auto* letters = pause_letters_ ? dynamic_cast<Memory*>(omission) : nullptr;
     auto* omission_memory = dynamic_cast<Memory*>(omission);
@@ -1335,12 +1335,12 @@ class CandidatePolicy : public Filter {
       };
     PhraseContext context;
     if (whole && !numeric && phrase_context_weight_ > 0 && edit_model_ && !explicit_aux) {
-      context = {edit_model_.get(), engine_->context()->get_property("cyime_left_context"), phrase_context_weight_};
+      context = {edit_model_.get(), engine_->context()->get_property("zime_left_context"), phrase_context_weight_};
     }
     context.fuzzy_lead_margin = fuzzy_lead_margin_;
     context.explicit_aux = explicit_aux;
     context.auto_aux = auto_aux;
-    context.reading_chosen = cyime::pinyin_selection::HasActiveSelection(*engine_->context(), engine_->schema());
+    context.reading_chosen = zime::pinyin_selection::HasActiveSelection(*engine_->context(), engine_->schema());
     return New<PolicyTranslation>(source, input, numeric, omission,
                                   edits, idle && numeric ? pending_digit_edit : nullptr,
                                   whole || tail ? &particles_ : nullptr, tail ? comp.back().start : 0, short_letters,
@@ -1348,7 +1348,7 @@ class CandidatePolicy : public Filter {
                                   merged_corrections_, omission_memory ? omission_memory->dict() : nullptr,
                                   completion_leads, mixed_table_ && whole,
                                   // 中英混输 off: only English and mixed words common in Chinese text (UncommonEnglish).
-                                  !english_weights.empty() && !engine_->context()->get_option("cyime_mixed_input"),
+                                  !english_weights.empty() && !engine_->context()->get_option("zime_mixed_input"),
                                   context);
   }
  private:
@@ -1371,7 +1371,7 @@ class CandidatePolicy : public Filter {
   std::shared_ptr<const T9NgramModel> edit_model_;
   double phrase_context_weight_ = 0.0;
   double edit_margin_ = 0.0;
-  // cyime_pause_correction/margin is set: a double pinyin scheme, whose pause readings are gated and sorted by kind.
+  // zime_pause_correction/margin is set: a double pinyin scheme, whose pause readings are gated and sorted by kind.
   bool pause_gate_ = false;
   double pause_margin_ = 0.0;
   double pause_swap_margin_ = 0.0;
@@ -1383,7 +1383,7 @@ class CandidatePolicy : public Filter {
   bool merged_corrections_ = false;
   // How much more common than 2000 times (ln units, either sign) a corrected word must be to lead the word as typed.
   double correction_lead_bias_ = 0.0;
-  // translator/cyime_fuzzy_lead_margin (PhraseContext::fuzzy_lead_margin).
+  // translator/zime_fuzzy_lead_margin (PhraseContext::fuzzy_lead_margin).
   double fuzzy_lead_margin_ = 0.0;
   BasicParticleChoices particles_;
   bool selected_tail_ = false;
@@ -1429,9 +1429,9 @@ bool RefineOmission(rime::Context* context) {
     auto* edits = policy->second->Edits();
     auto first = original.menu->GetCandidateAt(0);
     // The keyboard's switches (邻键纠错, 顺序纠错, 漏键纠错) reach nine keys as session options, off when set.
-    const int kinds = (context->get_option("_cyime_digit_omission_off") ? 0 : kEditOmission) |
-                      (context->get_option("_cyime_digit_swap_off") ? 0 : kEditSwap) |
-                      (context->get_option("_cyime_digit_tap_off") ? 0 : kEditTap);
+    const int kinds = (context->get_option("_zime_digit_omission_off") ? 0 : kEditOmission) |
+                      (context->get_option("_zime_digit_swap_off") ? 0 : kEditSwap) |
+                      (context->get_option("_zime_digit_tap_off") ? 0 : kEditTap);
     if (edits && first && kinds)
       digit_edit = edits->Best(context->input(), true, Candidate::GetGenuineCandidate(first)->text(), kinds);
     if (digit_edit && (hidden.count(digit_edit->text()) || HanCharacters(digit_edit->text()).empty() ||
@@ -1487,7 +1487,7 @@ bool RefineOmission(rime::Context* context) {
     auto before = original.menu->GetCandidateAt(0);
     auto after = menu->GetCandidateAt(0);
     auto second = menu->GetCandidateAt(1);
-    keep = before && after && second && after->type() == "cyime_omission" && second->text() == before->text();
+    keep = before && after && second && after->type() == "zime_omission" && second->text() == before->text();
   }
   if (!keep && sentences) {
     auto before = original.menu->GetCandidateAt(0);
@@ -1520,12 +1520,12 @@ bool RefineOmission(rime::Context* context) {
 void InitializeCandidatePolicy(const std::string& user_dir, const std::string& shared_dir) {
   hidden.clear();
   std::string line;
-  hidden_path = user_dir + "/cyime-hidden-candidates.txt";
-  LoadEnglishWeights(shared_dir + "/cyime_english_weights.txt");
+  hidden_path = user_dir + "/zime-hidden-candidates.txt";
+  LoadEnglishWeights(shared_dir + "/zime_english_weights.txt");
   std::ifstream preferences(hidden_path);
   while (std::getline(preferences, line)) if (!line.empty()) hidden.insert(line);
-  Registry::instance().Register("cyime_candidate_policy", new Component<CandidatePolicy>());
-  cyime::RegisterMixedInput();
+  Registry::instance().Register("zime_candidate_policy", new Component<CandidatePolicy>());
+  zime::RegisterMixedInput();
   pins::Initialize(user_dir);
 }
 

@@ -18,7 +18,7 @@
 local plugin = {}
 
 -- 接口（服务商、密钥、地址、模型、请求头、出错提示）和翻译、AI 改写共用宿主内置的一份（1.16.12 起）
-local ai = require("cyime_ai")
+local ai = require("zime_ai")
 
 local KEY_PROMPT = "prompt"
 

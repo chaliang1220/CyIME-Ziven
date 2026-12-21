@@ -12,13 +12,13 @@ import com.kingzcheung.xime.rime.KeySpeculationMeter
 
 /**
  * 触摸到候选画完一帧的分段计时，默认关闭。
- * 打开：`adb shell setprop log.tag.CyIMELatency DEBUG`，再重新点进输入框；关闭：把该属性设回空或 INFO。
+ * 打开：`adb shell setprop log.tag.ZIMELatency DEBUG`，再重新点进输入框；关闭：把该属性设回空或 INFO。
  * 快速连按时多个按键同时在途：一次主线程应用的结果覆盖它之前已投递的按键，这些按键都以同一帧为终点。
  * 每次只记阶段耗时、布局、编码长度，不记按键、候选或输入框内容。
  * 终点是本帧交给显示合成（HWUI 帧完成），之后合成上屏通常再加 1～2 个刷新周期，这里不含。
  */
 internal object KeyLatencyProbe {
-    const val TAG = "CyIMELatency"
+    const val TAG = "ZIMELatency"
     @Volatile var enabled = false
         private set
 

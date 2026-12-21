@@ -1,5 +1,5 @@
 #pragma once
-// CyIME: when a learned phrase keeps the user dictionary's priority over a dictionary phrase of the same length
+// ZIME: when a learned phrase keeps the user dictionary's priority over a dictionary phrase of the same length
 // (ScriptTranslation::PrepareCandidate, RimeDictionary.patch). Header only, no Rime types, so the rule is unit tested
 // in t9_test (test/learned_spelling_test.cc) and the native P0 gate runs it.
 //
@@ -11,7 +11,7 @@
 // 92462 显存 样本 线程); this rule covers every path that does not spell the learned word out, on every layout.
 #include <cstddef>
 
-namespace cyime {
+namespace zime {
 
 // A phrase spells `length` keys in full when it is not a completion and every key is credited to a fully spelled
 // syllable (Rime's quality_len: a normal spelling adds its length; abbreviation, fuzzy spelling and completion add none).
@@ -26,4 +26,4 @@ inline bool LearnedPhraseYields(bool learned_predictive, double learned_quality_
          SpeltInFull(word_predictive, word_quality_len, length);
 }
 
-}  // namespace cyime
+}  // namespace zime

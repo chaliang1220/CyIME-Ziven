@@ -13,7 +13,7 @@ import kotlin.math.roundToInt
 internal object KeyboardRowFit {
     /**
      * 没有角标时按键行的高度占现在默认按键行高度的比例。
-     * 来源：微信输入法 26 键（无角标）竖屏按键区高 ÷ CyIME 默认按键区高，同一台设备、同一显示大小下截图量；
+     * 来源：微信输入法 26 键（无角标）竖屏按键区高 ÷ ZIME 默认按键区高，同一台设备、同一显示大小下截图量；
      * 量法和结果写在 /mnt/project-files/decided-1207/README.md。量到之前先用 0.88（键帽高宽比约 1.43 → 1.25）。
      */
     const val NO_HINT_ROW_FACTOR = 0.88f

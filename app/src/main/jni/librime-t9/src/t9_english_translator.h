@@ -1,5 +1,5 @@
-#ifndef CYIME_T9_ENGLISH_TRANSLATOR_H_
-#define CYIME_T9_ENGLISH_TRANSLATOR_H_
+#ifndef ZIME_T9_ENGLISH_TRANSLATOR_H_
+#define ZIME_T9_ENGLISH_TRANSLATOR_H_
 #ifndef T9_ALGO_ONLY_BUILD
 #include <rime/gear/table_translator.h>
 #include <rime/gear/poet.h>
@@ -33,7 +33,7 @@ class T9EnglishTranslator : public TableTranslator {
   // Quality of a short English word common in Chinese text, typed letter for letter (ok for OJ; t9_english_translator.cc,
   // CommonShortWord), when it is higher than the word's own; unset: off.
   double common_short_quality_ = -1e10;
-  // A stricter floor for those words than the common line, as a count in cyime_english_weights.txt (ok 192914,
+  // A stricter floor for those words than the common line, as a count in zime_english_weights.txt (ok 192914,
   // app 109098, you 84120); 0 keeps the common line alone.
   double common_short_min_count_ = 0;
 };

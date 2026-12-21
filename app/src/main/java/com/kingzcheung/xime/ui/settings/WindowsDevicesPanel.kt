@@ -47,7 +47,7 @@ fun WindowsDevicesPanel() {
     if (scanning) WindowsPairingScanner(onDismiss = { scanning = false }) { code ->
         scanning = false; error = null
         // 扫到的是网盘同步的同步码：交给下面的「跨网络同步」填好，用户再填自己的网盘账号。
-        if (code.startsWith("cyime://relay?")) com.kingzcheung.xime.clipboard.sync.ClipboardRelayChannel.scannedCode.value = code
+        if (code.startsWith("zime://relay?")) com.kingzcheung.xime.clipboard.sync.ClipboardRelayChannel.scannedCode.value = code
         else WindowsDevices.pairQr(code)
     }
     WindowsDevicesPanelContent(status, paired, devices, enabled, confirmation, error,

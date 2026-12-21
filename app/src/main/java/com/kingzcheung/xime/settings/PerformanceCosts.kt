@@ -441,7 +441,7 @@ object PerformanceCosts {
     data class Here(val batteryMah: Double?, val screenPixels: Long?)
 
     /**
-     * 每用 1 秒 CPU 约耗多少 mAh，两台都还没拔电实测时用：他手机 11-23 batterystats 一天 CyIME 记 149 mAh、
+     * 每用 1 秒 CPU 约耗多少 mAh，两台都还没拔电实测时用：他手机 11-23 batterystats 一天 ZIME 记 149 mAh、
      * 主进程加 :asr 共用 CPU 约 1,630 秒，约 0.09。电池页的百分比就是这样按 CPU 时间折算出来的，所以和他看到的对得上。
      */
     const val DEFAULT_MAH_PER_CPU_SEC = 0.09
@@ -655,7 +655,7 @@ object PerformanceCosts {
 
     /**
      * 「语音模型空闲后全部释放」选到“永不”时滑条下面的提醒（用户 11-03：设成永不要给足提醒，占多少、内存满了会怎样说清楚）。
-     * 内存数取实测表的 [Device.voiceResident]，没有就不写数。重新加载 1.9 秒是平板 11-03 实测 (Paraformer 流式，logcat CyIME-AsrTiming)。
+     * 内存数取实测表的 [Device.voiceResident]，没有就不写数。重新加载 1.9 秒是平板 11-03 实测 (Paraformer 流式，logcat ZIME-AsrTiming)。
      */
     fun voiceResidentWarning(source: Source?): String {
         val mb = source?.device?.voiceResident?.memoryMb?.takeIf { it >= 1 }

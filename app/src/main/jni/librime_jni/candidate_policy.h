@@ -4,7 +4,7 @@
 
 namespace rime { class Context; }
 
-namespace cyime {
+namespace zime {
 bool RefineOmission(rime::Context* context);
 // Called under the engine lock, before any schema/session is created.
 // user_dir: what the user hid or pinned. shared_dir: the deployed set in use (RimePaths.active).

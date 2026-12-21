@@ -14,9 +14,9 @@ class T9DoublePinyinOutputParityTest {
     private companion object {
         /** 九键全拼有、九键双拼故意不加的过滤器：它们按全拼的数字编码或全拼读音认输入，双拼的两键数字码对不上。 */
         val EXCEPTIONS = mapOf(
-            "lua_filter@*cyime_rare_order" to "生僻字排序跟 cyime_rare_chars 翻译器走，九键双拼没有这个翻译器（它按全拼数字码查表）",
-            "cyime_datetime" to "时间日期跟 t9_date_translator 走，快捷码按全拼数字码认（sj rq），九键双拼的码不同",
-            "lua_filter@*cyime_greek_letters" to "希腊字母名按全拼读音或全拼数字码比对，九键双拼的两键数字码对不上",
+            "lua_filter@*zime_rare_order" to "生僻字排序跟 zime_rare_chars 翻译器走，九键双拼没有这个翻译器（它按全拼数字码查表）",
+            "zime_datetime" to "时间日期跟 t9_date_translator 走，快捷码按全拼数字码认（sj rq），九键双拼的码不同",
+            "lua_filter@*zime_greek_letters" to "希腊字母名按全拼读音或全拼数字码比对，九键双拼的两键数字码对不上",
         )
     }
 
@@ -50,9 +50,9 @@ class T9DoublePinyinOutputParityTest {
             assertTrue(scheme.id, text.contains("  - name: emoji\n    reset: 0\n"))
             assertTrue(scheme.id, text.contains("  - name: traditionalization\n"))
             assertTrue(scheme.id, text.contains("\nemoji:\n  option_name: emoji\n  opencc_config: emoji.json\n"))
-            assertTrue(scheme.id, text.contains("\ncyime_chemistry:\n  option_name: cyime_chemical_formulas\n"))
-            assertTrue(scheme.id, text.contains("\ntraditionalize:\n  option_name: traditionalization\n  opencc_config: cyime_s2tw.json\n"))
-            assertTrue(scheme.id, text.contains("\ntraditionalize_user:\n  option_name: traditionalization\n  opencc_config: cyime_s2tw_user.json\n"))
+            assertTrue(scheme.id, text.contains("\nzime_chemistry:\n  option_name: zime_chemical_formulas\n"))
+            assertTrue(scheme.id, text.contains("\ntraditionalize:\n  option_name: traditionalization\n  opencc_config: zime_s2tw.json\n"))
+            assertTrue(scheme.id, text.contains("\ntraditionalize_user:\n  option_name: traditionalization\n  opencc_config: zime_s2tw_user.json\n"))
         }
     }
 }

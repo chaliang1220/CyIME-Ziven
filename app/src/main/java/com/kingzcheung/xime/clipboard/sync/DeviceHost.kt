@@ -53,8 +53,8 @@ import javax.security.auth.x500.X500Principal
 data class HostedDevice(val deviceId: String, val clientId: String, val name: String, val tokenHash: String)
 
 /**
- * Lets another CyIME phone or tablet pair with this device and sync clipboards directly,
- * without a computer. It speaks the same pairing v2 protocol as CyIME for Windows
+ * Lets another ZIME phone or tablet pair with this device and sync clipboards directly,
+ * without a computer. It speaks the same pairing v2 protocol as ZIME for Windows
  * (`/api/pair`, `/api/status`, `/api/clipboard`), so the other device uses its normal
  * computer-connection code and simply saves this device as one more peer.
  *
@@ -67,7 +67,7 @@ data class HostedDevice(val deviceId: String, val clientId: String, val name: St
  */
 object DeviceHost {
     private const val TAG = "DeviceHost"
-    private const val KEY_ALIAS = "cyime_device_host_tls"
+    private const val KEY_ALIAS = "zime_device_host_tls"
     private const val PREFERRED_PORT = 18741
     private const val OFFER_MS = 120_000L
     private const val MAX_DEVICES = 8
@@ -167,7 +167,7 @@ object DeviceHost {
         if (existing == null && _devices.value.size >= MAX_DEVICES) return null
         val token = token()
         val device = HostedDevice(existing?.deviceId ?: UUID.randomUUID().toString(), clientId,
-            name.filterNot { it.isISOControl() }.take(64).ifBlank { "CyIME 设备" }, hash(token))
+            name.filterNot { it.isISOControl() }.take(64).ifBlank { "ZIME 设备" }, hash(token))
         val updated = listOf(device) + _devices.value.filterNot { it.clientId == clientId }
         saveDevices(updated); _devices.value = updated
         token
@@ -290,7 +290,7 @@ object DeviceHost {
         val spec = KeyGenParameterSpec.Builder(KEY_ALIAS, KeyProperties.PURPOSE_SIGN)
             .setAlgorithmParameterSpec(java.security.spec.ECGenParameterSpec("secp256r1"))
             .setDigests(KeyProperties.DIGEST_SHA256, KeyProperties.DIGEST_NONE)
-            .setCertificateSubject(X500Principal("CN=CyIME Device"))
+            .setCertificateSubject(X500Principal("CN=ZIME Device"))
             .setCertificateSerialNumber(BigInteger(64, random).abs().add(BigInteger.ONE))
             .setCertificateNotBefore(Date(now - 86_400_000L))
             .setCertificateNotAfter(Date(now + 30L * 365 * 86_400_000L))
@@ -300,8 +300,8 @@ object DeviceHost {
 
     private fun register(port: Int) {
         val info = NsdServiceInfo().apply {
-            serviceName = "CyIME-" + serverId().replace("-", "")
-            serviceType = "_cyime-clip._tcp."
+            serviceName = "ZIME-" + serverId().replace("-", "")
+            serviceType = "_zime-clip._tcp."
             this.port = port
             setAttribute("v", "2"); setAttribute("id", serverId()); setAttribute("kind", "android")
             setAttribute("name", deviceName())
@@ -330,7 +330,7 @@ object DeviceHost {
             .put("endpoints", endpoints).put("certificate_sha256", fingerprint)
             .put("pairing_id", offer.pairingId).put("secret", offer.secret)
             .put("expires_at", System.currentTimeMillis() / 1000 + OFFER_MS / 1000)
-        val text = "cyime://pair?v=2&data=" + Base64.getUrlEncoder().withoutPadding().encodeToString(json.toString().toByteArray(Charsets.UTF_8))
+        val text = "zime://pair?v=2&data=" + Base64.getUrlEncoder().withoutPadding().encodeToString(json.toString().toByteArray(Charsets.UTF_8))
         _offer.value = text
         return text
     }
@@ -480,7 +480,7 @@ object DeviceHost {
                 val token = request.getString("token")
                 require(token.matches(Regex("[A-Za-z0-9_-]{43}")))
                 val peer = WindowsPeer(UUID.fromString(request.getString("id")).toString(),
-                    request.optString("name").filterNot { it.isISOControl() }.take(64).ifBlank { "CyIME 设备" },
+                    request.optString("name").filterNot { it.isISOControl() }.take(64).ifBlank { "ZIME 设备" },
                     WindowsPairingProtocol.localOrigin(request.getString("origin")),
                     WindowsPairingProtocol.fingerprint(request.getString("fingerprint")), token)
                 if (peer.id == serverId()) return Response(400)
@@ -517,7 +517,7 @@ object DeviceHost {
 
     private fun json(profile: ClipboardProfile, stamp: Long) = JSONObject().put("type", "text").put("text", profile.text)
         .put("hash", profile.hash).put("size", profile.size).put("has_data", false)
-        .put("data_name", JSONObject.NULL).put("source", "CyIME-Android").put("stamp", stamp)
+        .put("data_name", JSONObject.NULL).put("source", "ZIME-Android").put("stamp", stamp)
 
     /** 电脑轮询时剪贴板没换（复制时间只看描述，不算读取）就给上次的结果，不再读内容（用户 11-01 嫌读剪贴板太多）。 */
     @Volatile private var lastServed: Pair<Long, ClipboardProfile?>? = null
@@ -588,7 +588,7 @@ object DeviceHost {
             return Response(401)
         }
         val clientId = runCatching { UUID.fromString(request.getString("client_id")).toString() }.getOrNull() ?: return Response(400)
-        val name = request.optString("client_name").filterNot { it.isISOControl() }.take(64).ifBlank { "CyIME 设备" }
+        val name = request.optString("client_name").filterNot { it.isISOControl() }.take(64).ifBlank { "ZIME 设备" }
         val existing = _devices.value.firstOrNull { it.clientId == clientId }
         if (existing == null && _devices.value.size >= MAX_DEVICES) return Response(409)
         val token = token()

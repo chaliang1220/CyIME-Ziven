@@ -3,7 +3,7 @@ import {readFile,writeFile} from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {compile,root} from './compile.mjs';
-const dir=path.dirname(fileURLToPath(import.meta.url)), port=Number(process.env.CYIME_VISUAL_PORT||4319);
+const dir=path.dirname(fileURLToPath(import.meta.url)), port=Number(process.env.ZIME_VISUAL_PORT||4319);
 const mime={'.html':'text/html; charset=utf-8','.mjs':'text/javascript','.css':'text/css','.json':'application/json','.png':'image/png'};
 const files=new Set(['index.html','lab.css','lab.mjs','renderer.mjs','design.json','android-resources.json']);
 http.createServer(async(req,res)=>{
@@ -23,4 +23,4 @@ http.createServer(async(req,res)=>{
     const target=capture?path.join(root,'.codex-artifacts',`${capture[1]}.png`):path.join(dir,name);
     res.writeHead(200,{'Content-Type':mime[path.extname(target)]||'application/octet-stream','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}).end(await readFile(target));
   }catch(e){if(!res.headersSent)res.writeHead(400,{'Content-Type':'application/json'});res.end(JSON.stringify({error:e.message}));}
-}).listen(port,'127.0.0.1',()=>console.log(`CyIME Visual Lab: http://127.0.0.1:${port}`));
+}).listen(port,'127.0.0.1',()=>console.log(`ZIME Visual Lab: http://127.0.0.1:${port}`));

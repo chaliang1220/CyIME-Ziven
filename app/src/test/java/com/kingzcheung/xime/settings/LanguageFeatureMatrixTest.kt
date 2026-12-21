@@ -79,7 +79,7 @@ class LanguageFeatureMatrixTest {
                     TypoCorrection.corrections(typed, "abcdefghijklmnopqrstuvwxyz", completes, splits = true) { w -> rank[w]?.let { w to it } }
                 }
             } else {
-                val list = file("tools/wordlists/cyime-words-${row.language.id}-v1.txt")
+                val list = file("tools/wordlists/zime-words-${row.language.id}-v1.txt")
                 words = list.readLines().map { it.trim() }.filter { it.isNotEmpty() }
                 val lexicon = WordLexicon(words)
                 correct = { typed -> if (lexicon.complete(typed, 1).isNotEmpty()) emptyList() else lexicon.correct(typed, 2, TypoCorrection.QWERTY) }
@@ -180,10 +180,10 @@ class LanguageFeatureMatrixTest {
     /** 英文单词方案的表情：方案里接了 simplifier，和直接上屏用同一份 CLDR 表（打 dog 出 🐕；位置由引擎 emoji_limit 统一管）。 */
     @Test fun englishWordsSchemeHasEmoji() {
         if (!LanguageFeatures.decide(LanguageFeature.CANDIDATE_EMOJI, englishWordsRow).supported) return
-        val schema = file("src/main/assets/rime_chinese/cyime_english.schema.yaml").readText()
-        assertTrue("cyime_english 没接 simplifier@cyime_emoji_en", "    - simplifier@cyime_emoji_en\n" in schema)
-        assertTrue("cyime_emoji_en 要跟「候选里显示表情」的 emoji 选项", "\ncyime_emoji_en:\n  option_name: emoji\n  opencc_config: cyime_emoji_en.json\n" in schema)
-        val table = file("src/main/assets/rime_chinese/opencc/cyime_emoji_en.txt").readLines().toSet()
+        val schema = file("src/main/assets/rime_chinese/zime_english.schema.yaml").readText()
+        assertTrue("zime_english 没接 simplifier@zime_emoji_en", "    - simplifier@zime_emoji_en\n" in schema)
+        assertTrue("zime_emoji_en 要跟「候选里显示表情」的 emoji 选项", "\nzime_emoji_en:\n  option_name: emoji\n  opencc_config: zime_emoji_en.json\n" in schema)
+        val table = file("src/main/assets/rime_chinese/opencc/zime_emoji_en.txt").readLines().toSet()
         val direct = file("src/main/assets/emoji/emoji_candidates_en.tsv").readLines().map { it.split('\t') }.filter { it.size == 2 }
         for ((word, emoji) in direct) assertTrue("单词方案的表情表少了 $word", "$word\t$word $emoji" in table)
     }
@@ -194,10 +194,10 @@ class LanguageFeatureMatrixTest {
         if (!LanguageFeatures.decide(LanguageFeature.CANDIDATE_EMOJI, row).supported) return
         for (id in listOf("japanese", "japanese_kana")) {
             val schema = file("src/main/assets/rime_japanese/$id.schema.yaml").readText()
-            assertTrue("$id 没接 simplifier@cyime_emoji_ja", "    - simplifier@cyime_emoji_ja\n" in schema)
-            assertTrue("$id 的 cyime_emoji_ja 要跟 emoji 选项", "\ncyime_emoji_ja:\n  option_name: emoji\n  opencc_config: cyime_emoji_ja.json\n" in schema)
+            assertTrue("$id 没接 simplifier@zime_emoji_ja", "    - simplifier@zime_emoji_ja\n" in schema)
+            assertTrue("$id 的 zime_emoji_ja 要跟 emoji 选项", "\nzime_emoji_ja:\n  option_name: emoji\n  opencc_config: zime_emoji_ja.json\n" in schema)
         }
-        val table = file("src/main/assets/rime_chinese/opencc/cyime_emoji_ja.txt").readLines()
+        val table = file("src/main/assets/rime_chinese/opencc/zime_emoji_ja.txt").readLines()
         assertTrue("日语表情表太小（${table.size}）", table.size >= 500)
         assertTrue("ラーメン 要出 🍜", "ラーメン\tラーメン 🍜" in table)
     }
@@ -212,7 +212,7 @@ class LanguageFeatureMatrixTest {
                 val ranked = com.kingzcheung.xime.association.WordPickCounts.rerank(words, counts) { w -> TypoCorrection.rankCost(words.indexOf(w) * 20) }
                 assertEquals("${row.label}：选过 3 次的 theory 没排前面", "theory", ranked.first())
             } else {
-                val lines = file("tools/wordlists/cyime-words-${row.language.id}-v1.txt").readLines().filter { it.isNotBlank() }
+                val lines = file("tools/wordlists/zime-words-${row.language.id}-v1.txt").readLines().filter { it.isNotBlank() }
                 val lexicon = WordLexicon(lines)
                 // 用词表里最常用的、两字母开头能补出 10 个词的那个开头
                 val plain = lines.asSequence().map { it.lowercase().take(2) }.filter { it.length == 2 }

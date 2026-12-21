@@ -6,12 +6,12 @@ index 5242f6d5..b0660f19 100644
    double credibility = 0.0;
    string tips;
    bool is_correction = false;
-+  // CyIME: an edge read through a doubled letter typed once (chengong: cheng over chen).
-+  bool cyime_doubled = false;
-+  // CyIME: such an edge made by leaving out the second press of a key pressed twice (zhonng: zhong).
-+  bool cyime_extra = false;
-+  // CyIME: the initial reading of a final merged 14-key key, kept behind the full syllable.
-+  bool cyime_merged_tail = false;
++  // ZIME: an edge read through a doubled letter typed once (chengong: cheng over chen).
++  bool zime_doubled = false;
++  // ZIME: such an edge made by leaving out the second press of a key pressed twice (zhonng: zhong).
++  bool zime_extra = false;
++  // ZIME: the initial reading of a final merged 14-key key, kept behind the full syllable.
++  bool zime_merged_tail = false;
  
    // 疊加運算規則, 將運算規則產生的屬性應用到當前拼寫上
    void Compose(const SpellingProperties& delta);
@@ -31,7 +31,7 @@ index a5751781..3fe9cbd2 100644
  // 5. prism 以 dict/schema 校验和为指纹：重新部署词典后指纹变化，
  //    自动回退全量路径，不会拿旧图配新词典。
  
-+// CyIME: nine keys. When the end is reached through an initial alone (the first digit of a syllable, or after a
++// ZIME: nine keys. When the end is reached through an initial alone (the first digit of a syllable, or after a
 +// slip), nothing removed the initial readings of the digits before it: a long sentence looked every digit up as
 +// an initial again, that key cost many times an ordinary one, and the whole sentence could jump to another
 +// reading for that one key (2026-11-26: 最后我搞了俩月 turned into 最后一年了俩月 at each such key).
@@ -102,7 +102,7 @@ index a5751781..3fe9cbd2 100644
      std::string_view current_input(input.data() + begin_pos,
                                     input.length() - begin_pos);
      prism.CommonPrefixSearch(current_input, &matches);
-+    // CyIME: a doubled letter typed once where two syllables meet (chengong for cheng'gong, xianguan,
++    // ZIME: a doubled letter typed once where two syllables meet (chengong for cheng'gong, xianguan,
 +    // jinian for jin'nian) is a correction ending before the letter the next syllable starts with.
 +    set<std::pair<SyllableId, size_t>> doubled;
 +    set<std::pair<SyllableId, size_t>> extra;
@@ -120,7 +120,7 @@ index a5751781..3fe9cbd2 100644
 +        }
 +      }
 +    }
-+    // CyIME: one letter typed too many inside a syllable reads as that syllable spanning the extra
++    // ZIME: one letter typed too many inside a syllable reads as that syllable spanning the extra
 +    // letter, when the letter looks like an extra key press (zhonng: a key pressed twice; zhpng: o's
 +    // neighbour p touched with it). Spans the typed letters already spell are left alone.
 +    if (corrector_ && corrector_->CorrectsExtraLetters() && current_input.length() >= 3) {
@@ -171,7 +171,7 @@ index a5751781..3fe9cbd2 100644
        Corrections corrections;
 -      corrector_->ToleranceSearch(prism, string{current_input}, &corrections,
 -                                  5);
-+      // CyIME: far from the end of long input only where the typed letters stop reading in full (stray initial
++      // ZIME: far from the end of long input only where the typed letters stop reading in full (stray initial
 +      // correction, see MarkStrayInitials); elsewhere the extra search cost time on every key for nothing.
 +      // With neighbour correction off only a spot where the typed letters start no spelling is searched.
 +      if ((matches.empty() || !corrector_->CorrectsOnlyUnreadable()) &&
@@ -186,7 +186,7 @@ index a5751781..3fe9cbd2 100644
            }
          }
        }
-+      // CyIME: the final g left off (yianzhuan for 已安装, xiwan for 希望: 600 of the 1500 most common words end
++      // ZIME: the final g left off (yianzhuan for 已安装, xiwan for 希望: 600 of the 1500 most common words end
 +      // in ng). Where the letters up to the end of the input spell a syllable in -n and one more g spells another,
 +      // that syllable is a correction over the same letters, weighed like any correction. Only at the end of the
 +      // input: inside it the after-pause omission lookup still applies.
@@ -216,7 +216,7 @@ index a5751781..3fe9cbd2 100644
 +            const bool corrected = corrector_ && (exact_match_syllables.find(m.value) ==
 +                                                      exact_match_syllables.end() ||
 +                                                  doubled.count({m.value, m.length}));
-+            // CyIME: a slip is not read as an initial alone where the schema says so (注音, CorrectsIntoInitials).
++            // ZIME: a slip is not read as an initial alone where the schema says so (注音, CorrectsIntoInitials).
 +            if (corrected && props.type >= kAbbreviation && !corrector_->CorrectsIntoInitials()) {
 +              accessor.Next();
 +              continue;
@@ -224,8 +224,8 @@ index a5751781..3fe9cbd2 100644
 +            if (corrected) {
                props.is_correction = true;
                props.credibility = kCorrectionCredibility;
-+              props.cyime_doubled = doubled.count({m.value, m.length}) > 0;
-+              props.cyime_extra = extra.count({m.value, m.length}) > 0;
++              props.zime_doubled = doubled.count({m.value, m.length}) > 0;
++              props.zime_extra = extra.count({m.value, m.length}) > 0;
              }
              auto it = spellings.find(syllable_id);
              if (it == spellings.end()) {
@@ -236,13 +236,13 @@ index a5751781..3fe9cbd2 100644
 +              // abbreviation as a correction, though (aniu: an'niu, 按钮).
 +              if (it->second.type > kNormalSpelling) it->second = props;
 +            } else if (props.is_correction && !it->second.is_correction) {
-+              // CyIME (2026-11-29): the letters already read this syllable without a correction (shen as sheng
++              // ZIME (2026-11-29): the letters already read this syllable without a correction (shen as sheng
 +              // through en/eng 模糊音), and a corrected reading of the same letters (the final g added) must not make
 +              // that spelling look typed: its type stayed fuzzy only until the correction lowered it to normal, so
 +              // 女生 for nvshen, 不行 for buxin and 开放 for kaifan led as if typed. A correction over an
 +              // abbreviation is left as the abbreviation for the same reason.
 +            } else if (!props.is_correction && it->second.is_correction) {
-+              // CyIME (2026-11-29): the other way round, a typed reading found after a corrected one of the same
++              // ZIME (2026-11-29): the other way round, a typed reading found after a corrected one of the same
 +              // syllable replaces it. Kept as a correction, the typed sentence was marked 纠错 and charged as a slip
 +              // (biedianwoha: 别点我发 through h/f 模糊音 led, 别点我哈 came fourth).
 +              it->second = props;
@@ -270,7 +270,7 @@ index a5751781..3fe9cbd2 100644
 +    }
 +  }
    // fuzzy spellings are immune to invalidation by normal spellings
-+  // CyIME: one key alone keeps the words it starts as well as its own syllable: a single 3 on nine keys,
++  // ZIME: one key alone keeps the words it starts as well as its own syllable: a single 3 on nine keys,
 +  // and a single a, e or o on 26 keys (a gave only 啊 阿 吖 锕 腌 呵 嗄, then pages of English; 安 爱 按
 +  // were gone). They compete by weight with the abbreviation penalty, as on nine keys.
    SpellingType last_type =
@@ -279,7 +279,7 @@ index a5751781..3fe9cbd2 100644
 +          input.size() == 1 && ((input[0] >= '2' && input[0] <= '9') ||
 +                                (input[0] >= 'a' && input[0] <= 'z'))
 +              ? kAbbreviation : kFuzzySpelling);
-+  // CyIME: while the end is reached only through an initial, nothing here removed the initial readings of the
++  // ZIME: while the end is reached only through an initial, nothing here removed the initial readings of the
 +  // letters before it either. That is every key that starts a syllable (women m), and every key after a slip the
 +  // letters cannot be read across in full (shj): a long sentence then looked up w o m e n ... as initials again at
 +  // each such key and cost three times an ordinary key, more with every word. Letters inside a stretch that reads
@@ -353,7 +353,7 @@ index a5751781..3fe9cbd2 100644
 +             (j->first > 0 && j->first <= input.size() && input[j->first - 1] == '\'')) &&
 +            !input.empty() &&
 +            input.find_first_not_of("23456789\' ") == std::string::npos;
-+        // CyIME: likewise a final merged 14-key key (A for a/s) is also the initial of the syllable being
++        // ZIME: likewise a final merged 14-key key (A for a/s) is also the initial of the syllable being
 +        // typed: QOTEA keeps 我也是 next to 我也啊, as jius gives 就是 on 26 keys. Only merged keys are
 +        // capitals with abbreviated spellings, so 26-key input is unaffected.
 +        const bool merged_tail_abbreviation =
@@ -361,7 +361,7 @@ index a5751781..3fe9cbd2 100644
 +            input[j->first - 1] >= 'A' && input[j->first - 1] <= 'Z';
 +        const bool final_ne_abbreviation = k->first == final_ne && k->second.type == kAbbreviation &&
 +            j->first == farthest && static_cast<size_t>(i) + 1 == farthest;
-+        // CyIME: a mixed word's syllable typed whole (bzhan, agu for A股) is no initial: it stays when the
++        // ZIME: a mixed word's syllable typed whole (bzhan, agu for A股) is no initial: it stays when the
 +        // letters also read in full (a'gu), and its word competes by weight (IsWholeMixedSpan).
 +        auto whole_mixed = [&] {
 +          if (k->second.type != kAbbreviation) return false;
@@ -374,9 +374,9 @@ index a5751781..3fe9cbd2 100644
          } else {
 +          // The initial reading is kept only behind the full syllable: a word through it must be 20 times
 +          // as common to come first (ZGEBDEA stays 真的啊, QOTEA still offers 我也是).
-+          if (merged_tail_abbreviation && k->second.type > limit && !k->second.cyime_merged_tail) {
++          if (merged_tail_abbreviation && k->second.type > limit && !k->second.zime_merged_tail) {
 +            k->second.credibility += std::log(0.05);
-+            k->second.cyime_merged_tail = true;
++            k->second.zime_merged_tail = true;
 +          }
            if (k->second.type < edge_type)
              edge_type = k->second.type;
@@ -444,22 +444,22 @@ index a5751781..3fe9cbd2 100644
      }
    }
  
-+  // CyIME: a mixed word's syllable typed whole is typed in full, so it costs nothing, unlike an initial (b for 不).
-+  graph->cyime_mixed_starts.clear();
++  // ZIME: a mixed word's syllable typed whole is typed in full, so it costs nothing, unlike an initial (b for 不).
++  graph->zime_mixed_starts.clear();
 +  for (auto& from : graph->edges)
 +    for (auto& to : from.second) {
 +      if (!IsWholeMixedSpan(input, from.first, to.first)) continue;
 +      for (auto& s : to.second)
 +        if (s.second.type == kAbbreviation && !s.second.is_correction) {
 +          s.second.credibility = 0;
-+          s.second.cyime_whole_mixed = true;
-+          graph->cyime_mixed_starts.insert(from.first);
++          s.second.zime_whole_mixed = true;
++          graph->zime_mixed_starts.insert(from.first);
 +        }
 +    }
 +
-+  graph->cyime_stray_initials = false;
-+  graph->cyime_max_word_corrections = corrector_ ? corrector_->MaxWordCorrections() : -1;
-+  graph->cyime_corrected_word_min_syllables = corrector_ ? corrector_->CorrectedWordMinSyllables() : 0;
++  graph->zime_stray_initials = false;
++  graph->zime_max_word_corrections = corrector_ ? corrector_->MaxWordCorrections() : -1;
++  graph->zime_corrected_word_min_syllables = corrector_ ? corrector_->CorrectedWordMinSyllables() : 0;
 +  if (corrector_ && corrector_->CorrectsStrayInitials())
 +    MarkStrayInitials(input, graph, farthest);
 +
@@ -500,7 +500,7 @@ index a5751781..3fe9cbd2 100644
 +             (j->first > 0 && j->first <= input.size() && input[j->first - 1] == '\'')) &&
 +            !input.empty() &&
 +            input.find_first_not_of("23456789\' ") == std::string::npos;
-+        // CyIME: likewise a final merged 14-key key (A for a/s) is also the initial of the syllable being
++        // ZIME: likewise a final merged 14-key key (A for a/s) is also the initial of the syllable being
 +        // typed: QOTEA keeps 我也是 next to 我也啊, as jius gives 就是 on 26 keys. Only merged keys are
 +        // capitals with abbreviated spellings, so 26-key input is unaffected.
 +        const bool merged_tail_abbreviation =
@@ -511,9 +511,9 @@ index a5751781..3fe9cbd2 100644
          } else {
 +          // The initial reading is kept only behind the full syllable: a word through it must be 20 times
 +          // as common to come first (ZGEBDEA stays 真的啊, QOTEA still offers 我也是).
-+          if (merged_tail_abbreviation && k->second.type > last_type && !k->second.cyime_merged_tail) {
++          if (merged_tail_abbreviation && k->second.type > last_type && !k->second.zime_merged_tail) {
 +            k->second.credibility += std::log(0.05);
-+            k->second.cyime_merged_tail = true;
++            k->second.zime_merged_tail = true;
 +          }
            if (k->second.type < edge_type)
              edge_type = k->second.type;
@@ -533,7 +533,7 @@ index a5751781..3fe9cbd2 100644
    }
  }
  
-+// CyIME: whether the typed letters starting `input` read in full spellings (no abbreviation) for at least the
++// ZIME: whether the typed letters starting `input` read in full spellings (no abbreviation) for at least the
 +// next eight letters, the window a correction search would reach.
 +bool Syllabifier::ReadsInFull(Prism& prism, std::string_view input) {
 +  constexpr size_t kWindow = 8;
@@ -557,7 +557,7 @@ index a5751781..3fe9cbd2 100644
 +  return false;
 +}
 +
-+// CyIME: kewojuedezhebzhebg reads as 可我觉得这般这般供 only through initials standing alone between syllables
++// ZIME: kewojuedezhebzhebg reads as 可我觉得这般这般供 only through initials standing alone between syllables
 +// (zhe'b'zhe'b'g), while one neighbour-key correction per syllable reads it all in full (zhen'zheng, 真正). Full
 +// pinyin rarely leaves a lone initial before the last syllable, so when the typed letters cannot be read in full
 +// and corrections can, such an initial costs as much as a correction and the sentence is chosen by weight.
@@ -592,12 +592,12 @@ index a5751781..3fe9cbd2 100644
 +      for (auto& s : to.second)
 +        if (s.second.type == kAbbreviation && !s.second.is_correction) {
 +          s.second.credibility += kCorrectionCredibility;
-+          graph->cyime_stray_initials = true;
++          graph->zime_stray_initials = true;
 +        }
 +    }
 +}
 +
-+// CyIME: whether an abbreviation spelling over [start, end) is a mixed word's whole syllable (Bzhan for B站, Agu for
++// ZIME: whether an abbreviation spelling over [start, end) is a mixed word's whole syllable (Bzhan for B站, Agu for
 +// A股, ADgai for AD钙奶; the rime_ice speller spells such a syllable as its lowercase letters, an abbreviation, so
 +// that initials-only input keeps its graph: bzd, xgp). rime_ice's own abbreviations are one initial or zh/ch/sh,
 +// so an abbreviation over two or more lowercase letters other than those is a whole syllable. Nine-key digits and
@@ -636,8 +636,8 @@ index 1d7b77a7..a104dece 100644
    EdgeProperties() = default;
    // 切分歧義編碼段的起始位置
    set<size_t> ambiguous_source_positions;
-+  // CyIME: a mixed word's syllable typed whole (Syllabifier::IsWholeMixedSpan).
-+  bool cyime_whole_mixed = false;
++  // ZIME: a mixed word's syllable typed whole (Syllabifier::IsWholeMixedSpan).
++  bool zime_whole_mixed = false;
  };
  
  using SpellingMap = map<SyllableId, EdgeProperties>;
@@ -645,18 +645,18 @@ index 1d7b77a7..a104dece 100644
    VertexMap vertices;
    EdgeMap edges;
    SpellingIndices indices;
-+  // CyIME: the typed letters read only with a stray initial and corrections read them in full; those
++  // ZIME: the typed letters read only with a stray initial and corrections read them in full; those
 +  // initials then cost as much as a correction (Syllabifier::MarkStrayInitials).
-+  bool cyime_stray_initials = false;
-+  // CyIME: where a mixed word's syllable (Bzhan for B站, typed bzhan) starts; see Syllabifier::IsWholeMixedSpan.
-+  set<size_t> cyime_mixed_starts;
-+  // CyIME: the most corrected syllables a dictionary word may read through (-1 = no limit); nine keys allow one
++  bool zime_stray_initials = false;
++  // ZIME: where a mixed word's syllable (Bzhan for B站, typed bzhan) starts; see Syllabifier::IsWholeMixedSpan.
++  set<size_t> zime_mixed_starts;
++  // ZIME: the most corrected syllables a dictionary word may read through (-1 = no limit); nine keys allow one
 +  // (Corrector::MaxWordCorrections): every digit has two to four neighbours, and words read through several
 +  // corrected syllables multiplied the lookups of each key without one of them being what was meant.
-+  int cyime_max_word_corrections = -1;
-+  // CyIME: a word read through a corrected syllable has at least this many syllables (0 = any); nine keys take two:
++  int zime_max_word_corrections = -1;
++  // ZIME: a word read through a corrected syllable has at least this many syllables (0 = any); nine keys take two:
 +  // each corrected syllable brought dozens of single characters, and a slip is told from the typed reading by a word.
-+  int cyime_corrected_word_min_syllables = 0;
++  int zime_corrected_word_min_syllables = 0;
  };
  
  // ── T9（九键）增量音节图缓存 ──
@@ -695,7 +695,7 @@ index e5dfaf9c..35f26b04 100644
 +// Interactive Debug APKs must not format a log record for every dictionary
 +// edge. Keep CHECK/DCHECK and warning/error logs; enable this trace explicitly
 +// when diagnosing native lookup rather than on every user's key press.
-+#if defined(RIME_ENABLE_LOGGING) && !defined(CYIME_RIME_VERBOSE_TRACE)
++#if defined(RIME_ENABLE_LOGGING) && !defined(ZIME_RIME_VERBOSE_TRACE)
 +#undef DLOG
 +#define DLOG(severity) LOG_IF(severity, false)
 +#endif
@@ -722,12 +722,12 @@ index 85cac5ce..536f60ca 100644
      : Prism(file_path) {}
  
 +void NearSearchCorrector::RefreshNeighbors() {
-+  auto geometry = engine_->context()->get_property("cyime_neighbors");
++  auto geometry = engine_->context()->get_property("zime_neighbors");
 +  // A merged-key keyboard (14 keys: QETUOADGJZCB, l and m alone) has no measured letter layout; its keys sit in a
 +  // fixed grid, given by the schema. The keyboard's 邻键纠错 switch reaches it as a session option.
-+  // Nine keys (translator/cyime_merged_neighbor_option) correct only while their own switch sets that option.
++  // Nine keys (translator/zime_merged_neighbor_option) correct only while their own switch sets that option.
 +  if (geometry.empty() && !merged_neighbors_.empty() &&
-+      (merged_neighbor_option_.empty() ? !engine_->context()->get_option("_cyime_merged_neighbor_off")
++      (merged_neighbor_option_.empty() ? !engine_->context()->get_option("_zime_merged_neighbor_off")
 +                                        : engine_->context()->get_option(merged_neighbor_option_)))
 +    geometry = merged_neighbors_;
 +  if (geometry == geometry_) return;
@@ -779,7 +779,7 @@ index 85cac5ce..536f60ca 100644
 +  if (whole_key.empty())
      return;
  
-+  // CyIME supplies measured adjacency for the active layout. Missing geometry
++  // ZIME supplies measured adjacency for the active layout. Missing geometry
 +  // deliberately means no correction, never a fallback to a different keyboard.
 +  if (engine_) {
 +    RefreshNeighbors();
@@ -812,13 +812,13 @@ index 85cac5ce..536f60ca 100644
    };
  
    std::queue<record> queue;
-+  // CyIME: two neighbouring letters typed in swapped order (lnu for lun) cost one edit, as a
++  // ZIME: two neighbouring letters typed in swapped order (lnu for lun) cost one edit, as a
 +  // neighbour-key slip does, and rank after typed words like any correction.
 +  auto transpose = [&](size_t node, size_t point, size_t distance) {
 +    // Only the last letters typed: a swap shows up while typing it and is corrected then; earlier
 +    // syllables are not searched again on every key (each search adds spellings to the whole graph).
 +    if (!engine_ || !transpositions_ || point + 1 >= key.size() || key[point] == key[point + 1]) return;
-+    // (cyime_transposition_anywhere: at every syllable. A sentence is typed to its end before it is read, so a
++    // (zime_transposition_anywhere: at every syllable. A sentence is typed to its end before it is read, so a
 +    // swap in an earlier syllable stayed uncorrected: of 109 real messages typed with one swapped pair the
 +    // first choice was right for 60% of the swaps in the last syllable and 18% of the others.)
 +    if (!transpositions_anywhere_ && (far_from_end || point + 3 < key.size())) return;
@@ -876,35 +876,35 @@ index 85cac5ce..536f60ca 100644
  Corrector* CorrectorComponent::Create(const Ticket& ticket) noexcept {
 +  bool measured_neighbors = false;
 +  if (ticket.schema && ticket.engine &&
-+      ticket.schema->config()->GetBool(ticket.name_space + "/cyime_neighbor_correction", &measured_neighbors) && measured_neighbors) {
++      ticket.schema->config()->GetBool(ticket.name_space + "/zime_neighbor_correction", &measured_neighbors) && measured_neighbors) {
 +    bool doubled_letters = false;
-+    ticket.schema->config()->GetBool(ticket.name_space + "/cyime_doubled_letter_correction", &doubled_letters);
++    ticket.schema->config()->GetBool(ticket.name_space + "/zime_doubled_letter_correction", &doubled_letters);
 +    bool extra_letters = false;
-+    ticket.schema->config()->GetBool(ticket.name_space + "/cyime_extra_letter_correction", &extra_letters);
++    ticket.schema->config()->GetBool(ticket.name_space + "/zime_extra_letter_correction", &extra_letters);
 +    bool transpositions = false;
-+    ticket.schema->config()->GetBool(ticket.name_space + "/cyime_transposition_correction", &transpositions);
++    ticket.schema->config()->GetBool(ticket.name_space + "/zime_transposition_correction", &transpositions);
 +    bool stray_initials = false;
-+    ticket.schema->config()->GetBool(ticket.name_space + "/cyime_stray_initial_correction", &stray_initials);
++    ticket.schema->config()->GetBool(ticket.name_space + "/zime_stray_initial_correction", &stray_initials);
 +    bool final_g = false;
-+    ticket.schema->config()->GetBool(ticket.name_space + "/cyime_final_g_correction", &final_g);
++    ticket.schema->config()->GetBool(ticket.name_space + "/zime_final_g_correction", &final_g);
 +    string merged_neighbors;
-+    ticket.schema->config()->GetString(ticket.name_space + "/cyime_merged_key_neighbors", &merged_neighbors);
++    ticket.schema->config()->GetString(ticket.name_space + "/zime_merged_key_neighbors", &merged_neighbors);
 +    auto* corrector = new NearSearchCorrector(ticket.engine, doubled_letters, extra_letters, transpositions,
 +                                              stray_initials, final_g, merged_neighbors);
 +    bool anywhere = false;
-+    ticket.schema->config()->GetBool(ticket.name_space + "/cyime_transposition_anywhere", &anywhere);
++    ticket.schema->config()->GetBool(ticket.name_space + "/zime_transposition_anywhere", &anywhere);
 +    corrector->set_transpositions_anywhere(anywhere);
 +    bool initials_only = true;
-+    if (ticket.schema->config()->GetBool(ticket.name_space + "/cyime_correct_into_initials", &initials_only))
++    if (ticket.schema->config()->GetBool(ticket.name_space + "/zime_correct_into_initials", &initials_only))
 +      corrector->set_corrects_into_initials(initials_only);
 +    int most = -1;
-+    if (ticket.schema->config()->GetInt(ticket.name_space + "/cyime_max_word_corrections", &most))
++    if (ticket.schema->config()->GetInt(ticket.name_space + "/zime_max_word_corrections", &most))
 +      corrector->set_max_word_corrections(most);
 +    int least = 0;
-+    if (ticket.schema->config()->GetInt(ticket.name_space + "/cyime_corrected_word_min_syllables", &least))
++    if (ticket.schema->config()->GetInt(ticket.name_space + "/zime_corrected_word_min_syllables", &least))
 +      corrector->set_corrected_word_min_syllables(least);
 +    string on_option;
-+    if (ticket.schema->config()->GetString(ticket.name_space + "/cyime_merged_neighbor_option", &on_option))
++    if (ticket.schema->config()->GetString(ticket.name_space + "/zime_merged_neighbor_option", &on_option))
 +      corrector->set_merged_neighbor_option(on_option);
 +    return corrector;
 +  }
@@ -927,29 +927,29 @@ index f363419f..c99602e4 100644
                                          const string& key,
                                          corrector::Corrections* results,
                                          size_t tolerance) = 0;
-+  // CyIME: also read a doubled letter typed once at a syllable boundary (chengong) as a correction.
++  // ZIME: also read a doubled letter typed once at a syllable boundary (chengong) as a correction.
 +  virtual bool CorrectsDoubledLetters() const { return false; }
-+  // CyIME: also read one letter typed too many inside a syllable (zhonng) as a correction.
++  // ZIME: also read one letter typed too many inside a syllable (zhonng) as a correction.
 +  virtual bool CorrectsExtraLetters() const { return false; }
-+  // CyIME: when the typed letters read only with an initial standing alone between syllables (zheb as
++  // ZIME: when the typed letters read only with an initial standing alone between syllables (zheb as
 +  // zhe'b) and a correction reads them all in full (zhen), that initial counts as a slip.
 +  virtual bool CorrectsStrayInitials() const { return false; }
-+  // CyIME: also read letters that end the input on -n as the -ng syllable (yianzhuan: zhuang; xiwan: wang).
++  // ZIME: also read letters that end the input on -n as the -ng syllable (yianzhuan: zhuang; xiwan: wang).
 +  virtual bool CorrectsFinalG() const { return false; }
-+  // CyIME: whether `typed`, between `before` and `after`, looks like an extra key press: the
++  // ZIME: whether `typed`, between `before` and `after`, looks like an extra key press: the
 +  // same key pressed twice or a key next to one of its neighbours touched with it.
 +  virtual bool IsExtraKeyPress(char typed, char before, char after) { return false; }
-+  // CyIME: with neighbour correction switched off the keyboard still sends its layout, marked "~;": then only a
++  // ZIME: with neighbour correction switched off the keyboard still sends its layout, marked "~;": then only a
 +  // spot where the typed letters start no spelling at all is corrected (a slip in double pinyin, wp for wo, left
 +  // no candidate at all). Typed letters that read are never corrected in this mode.
 +  virtual bool CorrectsOnlyUnreadable() { return false; }
-+  // CyIME: whether a slip may be read as an initial alone (an abbreviated spelling). 注音 sets it false
-+  // (translator/cyime_correct_into_initials): ㄓㄔㄕㄖㄗㄘㄙ alone are whole syllables there and also the initials of
++  // ZIME: whether a slip may be read as an initial alone (an abbreviated spelling). 注音 sets it false
++  // (translator/zime_correct_into_initials): ㄓㄔㄕㄖㄗㄘㄙ alone are whole syllables there and also the initials of
 +  // every zh/ch/sh/r/z/c/s syllable, so each slip into one of them added all those readings, and two such keys
 +  // (ㄔㄘ, ㄔㄕ) cost 0.2 to 0.7 s on a desktop. Pinyin keeps them (a slip into a, e or o).
 +  virtual bool CorrectsIntoInitials() const { return true; }
-+  // CyIME: the most corrected syllables one dictionary word may read through (-1 = no limit), see
-+  // SyllableGraph::cyime_max_word_corrections.
++  // ZIME: the most corrected syllables one dictionary word may read through (-1 = no limit), see
++  // SyllableGraph::zime_max_word_corrections.
 +  virtual int MaxWordCorrections() const { return -1; }
 +  virtual int CorrectedWordMinSyllables() const { return 0; }
  };
@@ -972,21 +972,21 @@ index f363419f..c99602e4 100644
 +  bool CorrectsExtraLetters() const override { return extra_letters_; }
 +  bool CorrectsStrayInitials() const override { return stray_initials_; }
 +  bool CorrectsFinalG() const override { return final_g_; }
-+  // translator/cyime_correct_into_initials (default true).
++  // translator/zime_correct_into_initials (default true).
 +  void set_corrects_into_initials(bool initials) { corrects_into_initials_ = initials; }
 +  bool CorrectsIntoInitials() const override { return corrects_into_initials_; }
-+  // CyIME: translator/cyime_transposition_anywhere: swapped letters are looked for at every syllable of the
++  // ZIME: translator/zime_transposition_anywhere: swapped letters are looked for at every syllable of the
 +  // input, not only in its last three letters.
 +  void set_transpositions_anywhere(bool anywhere) { transpositions_anywhere_ = anywhere; }
 +  bool IsExtraKeyPress(char typed, char before, char after) override;
 +  bool CorrectsOnlyUnreadable() override;
-+  // translator/cyime_max_word_corrections.
++  // translator/zime_max_word_corrections.
 +  void set_max_word_corrections(int most) { max_word_corrections_ = most; }
 +  int MaxWordCorrections() const override { return max_word_corrections_; }
-+  // translator/cyime_corrected_word_min_syllables.
++  // translator/zime_corrected_word_min_syllables.
 +  void set_corrected_word_min_syllables(int least) { corrected_word_min_syllables_ = least; }
-+  // translator/cyime_merged_neighbor_option: a session option that must be on for merged_neighbors_ to apply (nine
-+  // keys: 九键打字时纠错, off unless set). Without it 14 keys follow 邻键纠错 (_cyime_merged_neighbor_off).
++  // translator/zime_merged_neighbor_option: a session option that must be on for merged_neighbors_ to apply (nine
++  // keys: 九键打字时纠错, off unless set). Without it 14 keys follow 邻键纠错 (_zime_merged_neighbor_off).
 +  void set_merged_neighbor_option(const string& option) { merged_neighbor_option_ = option; }
 +  int CorrectedWordMinSyllables() const override { return corrected_word_min_syllables_; }
    ~NearSearchCorrector() override = default;
@@ -1007,8 +1007,8 @@ index f363419f..c99602e4 100644
 +  int corrected_word_min_syllables_ = 0;
 +  string merged_neighbor_option_;
 +  void RefreshNeighbors();
-+  // CyIME: fixed key adjacency of a merged-key keyboard (14 keys, translator/cyime_merged_key_neighbors), used when
-+  // the keyboard sends no measured layout; the session option _cyime_merged_neighbor_off (邻键纠错 off) turns it off.
++  // ZIME: fixed key adjacency of a merged-key keyboard (14 keys, translator/zime_merged_key_neighbors), used when
++  // the keyboard sends no measured layout; the session option _zime_merged_neighbor_off (邻键纠错 off) turns it off.
 +  string merged_neighbors_;
 +  string geometry_;
 +  bool unreadable_only_ = false;
@@ -1033,7 +1033,7 @@ index 5996ee2c..062bd0eb 100644
    return true;
  }
  
-+// CyIME: one deployment checks every schema's dictionary, and most schemas share the same one (the 26-key,
++// ZIME: one deployment checks every schema's dictionary, and most schemas share the same one (the 26-key,
 +// double pinyin, 14-key and custom layouts all use rime_ice with ~46 MB of imported tables). Reading and
 +// hashing those files again for each schema, and again on every later deployment in the same process, was
 +// most of an unchanged deployment. Remember the result per file list, keyed by each file's size and
@@ -1094,7 +1094,7 @@ index 5996ee2c..062bd0eb 100644
 +  return checksum;
 +}
 +
-+// CyIME: checksum of a compiled schema without its __build_info block. That block only records the
++// ZIME: checksum of a compiled schema without its __build_info block. That block only records the
 +// source files' modification times; every schema includes default.yaml, so enabling or disabling one schema
 +// (which rewrites default.custom.yaml) re-stamps every compiled schema. Hashing the stamps made every prism
 +// (and corrector) rebuild on each schema list change although nothing they are built from had changed.
@@ -1142,9 +1142,9 @@ index 5996ee2c..062bd0eb 100644
 -      }
 -      if (!p.Apply(&script)) {
 -        script.clear();
-+      if (config.GetString("speller/cyime_algebra_by_part", &part_delimiter)) {
-+        // CyIME: spell each reading of a joined syllable (ri'fei) on its own.
-+        cyime::ApplyAlgebraByPart(p, syllabary, part_delimiter, &script);
++      if (config.GetString("speller/zime_algebra_by_part", &part_delimiter)) {
++        // ZIME: spell each reading of a joined syllable (ri'fei) on its own.
++        zime::ApplyAlgebraByPart(p, syllabary, part_delimiter, &script);
 +      } else {
 +        for (const auto& x : syllabary) {
 +          script.AddSyllable(x);
@@ -1176,7 +1176,7 @@ index 1dc47f8f..577c4ccf 100644
          credibility(cr),
          quality_len(q) {}
  
-+  // CyIME: takes the accessor's code instead of copying it; for accessors whose results are not read again.
++  // ZIME: takes the accessor's code instead of copying it; for accessors whose results are not read again.
 +  Chunk(Table* t, TableAccessor&& a, double cr, double q)
 +      : table(t),
 +        entries(a.entry()),
@@ -1297,7 +1297,7 @@ index 1dc47f8f..577c4ccf 100644
 +// The ends a long word's syllables past the index reach: the farthest, and when that one reads a corrected syllable,
 +// also the farthest typed one. Only the farthest was kept, so with 九键打字时纠错 on a word typed exactly (我发不了 over
 +// 9632285426) moved onto a longer corrected reading of its last syllable (54266) and was lost where it was typed.
-+// The corrected syllables of the whole word stay within SyllableGraph::cyime_max_word_corrections (最好的自己 read
++// The corrected syllables of the whole word stay within SyllableGraph::zime_max_word_corrections (最好的自己 read
 +// 好测 and 一次 each through a slip, and came before 最好测一次 typed exactly).
 +template <class Add>
 +void match_extra_code_ends(const TableAccessor& accessor,
@@ -1306,7 +1306,7 @@ index 1dc47f8f..577c4ccf 100644
 +                           bool predict_word,
 +                           bool credit_extra_spelling,
 +                           Add add) {
-+  const int max = syll_graph.cyime_max_word_corrections;
++  const int max = syll_graph.zime_max_word_corrections;
 +  const int left = max < 0 ? -1 : std::max(0, max - accessor.corrections());
 +  const CodeMatch match = match_extra_code(accessor.extra_code(), 0, syll_graph, current_pos, predict_word,
 +                                           credit_extra_spelling, left);
@@ -1616,7 +1616,7 @@ index 8a854007..cd8eb067 100644
 +  // weight order is kept within each group. Returns whether any entry does.
 +  bool PreferCodes(function<bool(const Code& code)> preferred);
    an<DictEntry> Peek();
-+  // CyIME: the best entry still to come among exact matches whose code satisfies `wanted`, without moving on
++  // ZIME: the best entry still to come among exact matches whose code satisfies `wanted`, without moving on
 +  // (a copy of the iterator shares its position, so it cannot be used to look ahead). Filters are not applied.
 +  an<DictEntry> PeekCode(const function<bool(const Code& code)>& wanted) const;
    bool Next();
@@ -1651,7 +1651,7 @@ index 8a854007..cd8eb067 100644
 +      size_t min_end_pos = 0,
 +      size_t sentence_beam_width = 0,
 +      bool credit_extra_spelling = false,
-+      // CyIME: leave out words ending at or before this position (0 = none); see Table::QueryMulti.
++      // ZIME: leave out words ending at or before this position (0 = none); see Table::QueryMulti.
 +      size_t skip_end = 0);
    // if predictive is true, do an expand search with limit,
    // otherwise do an exact match.
@@ -1665,7 +1665,7 @@ index 9a2eb3de..cf253009 100644
    LevelDbCursor(leveldb::DB* db) {
      leveldb::ReadOptions options;
 -    options.fill_cache = false;
-+    // CyIME: keep the blocks a lookup seeks in leveldb's block cache (its default 8 MB, which Fetch
++    // ZIME: keep the blocks a lookup seeks in leveldb's block cache (its default 8 MB, which Fetch
 +    // already fills). Without it every seek read and decompressed its block again: a third of the
 +    // per-key time with 100 thousand learned words.
      iterator = db->NewIterator(options);
@@ -1741,7 +1741,7 @@ index 204878dd..87386dbf 100644
  
   protected:
    marisa::Trie trie_;
-+  // CyIME: texts already read out of the trie, by id. Making the candidates of a key read the same few hundred
++  // ZIME: texts already read out of the trie, by id. Making the candidates of a key read the same few hundred
 +  // words out of the packed trie again on every key (a twentieth of the time of a key on a tablet, more on nine
 +  // keys). The trie of a loaded table never changes; a builder drops the texts when it is built again.
 +  void ForgetTexts();
@@ -1992,12 +1992,12 @@ index 1b38958e..2bb9daff 100644
      size_t current_pos;  // BFS 当前位置
      TableQuery query;
 +    double syllable_weight = 0.0;
-+    int corrections = 0;  // corrected syllables read so far (SyllableGraph::cyime_max_word_corrections)
++    int corrections = 0;  // corrected syllables read so far (SyllableGraph::zime_max_word_corrections)
    };
    std::queue<QueueItem> q;
 +  // Sentence decoding keeps the best dictionary-prefix hypotheses at each
 +  // (origin, input position, trie depth). Direct phrase lookup stays exhaustive.
-+  // Prefixes through a corrected syllable (cyime_max_word_corrections) keep a beam of their own: sharing one, they
++  // Prefixes through a corrected syllable (zime_max_word_corrections) keep a beam of their own: sharing one, they
 +  // pushed typed prefixes out and the typed word never reached the decoder (九键 963228542663: 我发不了 lost at the
 +  // eleventh key to corrected readings, and 我打不了呢 came first). Theirs holds kCorrectedPrefixBeam: with the full
 +  // width 九键打字时纠错 spent about a sixth more time a key, for few more slips read back.
@@ -2075,8 +2075,8 @@ index 1b38958e..2bb9daff 100644
        SyllableId syll_id = spellings.first;
        for (auto props : spellings.second) {
 -        size_t end_pos = props->end_pos;
-+        if (props->is_correction && syll_graph.cyime_max_word_corrections >= 0 &&
-+            item.corrections >= syll_graph.cyime_max_word_corrections)
++        if (props->is_correction && syll_graph.zime_max_word_corrections >= 0 &&
++            item.corrections >= syll_graph.zime_max_word_corrections)
 +          continue;
 +        size_t end_pos = props->end_pos; T9_WORK_COUNT(table_edges);
 +        T9ObservePosition(item.origin, end_pos);
@@ -2089,8 +2089,8 @@ index 1b38958e..2bb9daff 100644
              (is_normal_spelling ? 1.0 : 0.0) * (end_pos - current_pos);
 -        if (min_end_pos == 0 || end_pos >= min_end_pos) {
 +        const int corrections = item.corrections + (props->is_correction ? 1 : 0);
-+        const bool too_short = corrections > 0 && syll_graph.cyime_corrected_word_min_syllables > 0 &&
-+                               static_cast<int>(query.level()) + 1 < syll_graph.cyime_corrected_word_min_syllables;
++        const bool too_short = corrections > 0 && syll_graph.zime_corrected_word_min_syllables > 0 &&
++                               static_cast<int>(query.level()) + 1 < syll_graph.zime_corrected_word_min_syllables;
 +        if ((min_end_pos == 0 || end_pos >= min_end_pos) && end_pos > skip_end && !too_short) {
            TableAccessor accessor =
 -              query.Access(syll_id, next_credibility, delta_quality_len);
@@ -2142,7 +2142,7 @@ index 56d4eef1..4fa85592 100644
    RIME_DLL const table::Entry* entry() const;
    RIME_DLL const table::Code* extra_code() const;
    const Code& index_code() const { return index_code_; }
-+  // CyIME: the code built in place (the walk's path, and one more syllable when `last` is not negative), and
++  // ZIME: the code built in place (the walk's path, and one more syllable when `last` is not negative), and
 +  // given away to whoever keeps the entries: a walk made, copied and freed the same three numbers several times
 +  // for every bucket it found.
 +  void AssignIndexCode(const SyllableId* path, size_t depth, SyllableId last);
@@ -2152,8 +2152,8 @@ index 56d4eef1..4fa85592 100644
    double quality_len() const { return quality_len_; }
 +  size_t matching_code_size() const { return matching_code_size_ ? matching_code_size_ : index_code_.size(); }
 +  void set_matching_code_size(size_t size) { matching_code_size_ = size; }
-+  // CyIME: corrected syllables the indexed code reads (Table::QueryMulti), so the syllables past the index read no
-+  // more than SyllableGraph::cyime_max_word_corrections in all.
++  // ZIME: corrected syllables the indexed code reads (Table::QueryMulti), so the syllables past the index read no
++  // more than SyllableGraph::zime_max_word_corrections in all.
 +  int corrections() const { return corrections_; }
 +  void set_corrections(int corrections) { corrections_ = corrections; }
  
@@ -2180,7 +2180,7 @@ index 56d4eef1..4fa85592 100644
 +  // there is no child at or above this id. Does not change the query position.
 +  SyllableId LowerBoundSyllable(SyllableId id) const;
 +
-+  // CyIME: the child LowerBoundSyllable stopped at. The walk asked for the same syllable three times in a row
++  // ZIME: the child LowerBoundSyllable stopped at. The walk asked for the same syllable three times in a row
 +  // (is it there, its entries, step into it), each a search of the level in the table file: a twelfth of the
 +  // time of a key on a tablet (2026-11-27). Access and Advance below read the child found the first time; they
 +  // are for the level the child was found at, before the query moves.
@@ -2249,7 +2249,7 @@ index 56d4eef1..4fa85592 100644
 +                           size_t min_start_pos = 0,
 +                           bool complete_short_prefix = false,
 +                           size_t sentence_beam_width = 0,
-+                           // CyIME: entries ending at or before this position are not collected (0 = all).
++                           // ZIME: entries ending at or before this position are not collected (0 = all).
 +                           // Unlike min_end_pos this changes nothing else: the walk, its beam and the
 +                           // positions it reports stay as they are, and longer words are still found.
 +                           size_t skip_end = 0);
@@ -2339,7 +2339,7 @@ index 6740e993..c5b3b4d7 100644
    int commits = 0;
    double dee = 0.0;
    TickCount tick = 0;
-+  // CyIME (2026-12-14): long-run use, picks fading by e every kLongTicks commits (each pick 1, a word used inside a
++  // ZIME (2026-12-14): long-run use, picks fading by e every kLongTicks commits (each pick 1, a word used inside a
 +  // longer commit 0.1). -1: an entry written before this field, read as its commits. See LongEvidence().
 +  double lee = -1.0;
  
@@ -2385,7 +2385,7 @@ index 953c59cf..b5f354ba 100644
    vector<double> credibility;
    vector<double> quality_len;
    hash_map<int, DictEntryList> query_result;
-+  // CyIME: set when learned words weigh as the dictionary's word with their picks added (learned_evidence.h).
++  // ZIME: set when learned words weigh as the dictionary's word with their picks added (learned_evidence.h).
 +  UserDictionary* evidence = nullptr;
    an<DbAccessor> accessor;
    string key;
@@ -2469,15 +2469,15 @@ index 953c59cf..b5f354ba 100644
 +    return;
 +  double code_sum = 0.0;
 +  const double dictionary = SystemWeight(entry->code, entry->text, &code_sum);
-+  const double in_sentence = cyime::LearnedWeight(dictionary, entry->learned, evidence_prior_);
++  const double in_sentence = zime::LearnedWeight(dictionary, entry->learned, evidence_prior_);
 +  if (!std::isfinite(in_sentence))
 +    return;  // no pick left to count: the entry keeps what it had
 +  const double of_code = evidence_code_prior_ > 0
-+      ? cyime::LearnedCodeWeight(dictionary, entry->learned, code_sum, evidence_code_prior_, evidence_prior_)
++      ? zime::LearnedCodeWeight(dictionary, entry->learned, code_sum, evidence_code_prior_, evidence_prior_)
 +      : in_sentence;
 +  entry->user_weight = entry->weight;
 +  entry->evidence = entry->learned;
-+  entry->evidence_bonus = cyime::LearnedBonus(dictionary, in_sentence);
++  entry->evidence_bonus = zime::LearnedBonus(dictionary, in_sentence);
 +  entry->sentence_weight = in_sentence + credibility;
 +  entry->learned = 0.0;
 +  entry->weight = of_code + credibility;
@@ -2511,7 +2511,7 @@ index 953c59cf..b5f354ba 100644
      }
      BOOST_SCOPE_EXIT_END
 -    if (!TranslateCodeToString(state->code, &prefix))
-+    // CyIME: this ran for every syllable an initial or a corrected key stands for, at every start, on every key:
++    // ZIME: this ran for every syllable an initial or a corrected key stands for, at every start, on every key:
 +    // the code was spelt out again from its first syllable and looked up in the prefix set once per edge, a
 +    // tenth of the time of a key on a tablet (2026-11-26). The prefix is the parent's plus this syllable, it is
 +    // checked once for all the edges, and whether any entry starts with one syllable, or with two, is remembered
@@ -2565,7 +2565,7 @@ index 953c59cf..b5f354ba 100644
        BOOST_SCOPE_EXIT_END
        DLOG(INFO) << "edge: [" << current_pos << ", " << end_pos << ")";
 -      if (prefix != state->key) {  // 'a b c |d ' > 'a b c \tabracadabra'
-+      // CyIME: an abbreviated edge stands for dozens of syllables; seeking the database for each one
++      // ZIME: an abbreviated edge stands for dozens of syllables; seeking the database for each one
 +      // that no entry starts with made sentence making with a few thousand learned words several
 +      // times slower. Skipping them finds the same entries (checked above, once for the syllable).
 +      if ((known != kPrefixUnknown || i != 0) && prefix != state->key) {  // 'a b c |d ' > 'a b c \tabracadabra'
@@ -2929,7 +2929,7 @@ index 7886e494..28fa30dd 100644
    UserDictionary(const string& name, an<Db> db);
    virtual ~UserDictionary();
  
-+  // CyIME: lookups made one after another with nothing written in between (every start of one sentence graph)
++  // ZIME: lookups made one after another with nothing written in between (every start of one sentence graph)
 +  // share one revision check and one database cursor while a Batch is alive, instead of one of each per start.
 +  class Batch {
 +   public:
@@ -2940,7 +2940,7 @@ index 7886e494..28fa30dd 100644
 +  };
 +
    void Attach(const an<Table>& table, const an<Prism>& prism);
-+  // CyIME (learned_evidence.h): the dictionary's tables, where a learned word's own dictionary weight is read (packs
++  // ZIME (learned_evidence.h): the dictionary's tables, where a learned word's own dictionary weight is read (packs
 +  // included; without them the table given to Attach), and how many of the user's commits the dictionary's estimate
 +  // is worth. With a prior above 0, Lookup gives every learned word the dictionary's weight with its picks added
 +  // (DictEntry::weight, evidence, evidence_bonus) instead of the user dictionary's own formula.
@@ -2956,16 +2956,16 @@ index 7886e494..28fa30dd 100644
    bool UpdateEntry(const DictEntry& entry,
                     int commits,
                     const string& new_entry_prefix);
-+  // CyIME: takes back `commits` learned commits of `text` (any code), newest entries first, as if those commits had
++  // ZIME: takes back `commits` learned commits of `text` (any code), newest entries first, as if those commits had
 +  // not happened; an entry left with none is marked deleted (back to the dictionary's own rank). Returns the number
 +  // of commits taken back.
 +  int Unlearn(const string& text, int commits);
-+  // CyIME: forgets this entry's learning outright (the record is erased), so picking it again learns from the start;
++  // ZIME: forgets this entry's learning outright (the record is erased), so picking it again learns from the start;
 +  // Rime's own deletion keeps the count and weight, and a single pick brings all of it back. False without a record.
 +  bool Forget(const DictEntry& entry);
-+  // CyIME: writes the whole user dictionary as a text snapshot (Rime's own .userdb.txt format).
++  // ZIME: writes the whole user dictionary as a text snapshot (Rime's own .userdb.txt format).
 +  bool Export(const path& file) { return db_ && db_->Backup(file); }
-+  // CyIME: puts every entry back exactly as an Export snapshot has it (entries added since are erased);
++  // ZIME: puts every entry back exactly as an Export snapshot has it (entries added since are erased);
 +  // returns how many entries changed, -1 when the snapshot can't be read.
 +  int RestoreExact(const path& file);
    bool UpdateTickCount(TickCount increment);
@@ -3020,7 +3020,7 @@ index 2d09514a..ba4204f6 100644
  }
  
  bool DictEntry::operator<(const DictEntry& other) const {
-+  // CyIME: learned words by long-run use first (system entries all have 0, so their order is unchanged).
++  // ZIME: learned words by long-run use first (system entries all have 0, so their order is unchanged).
 +  if (learned != other.learned)
 +    return learned > other.learned;
    // Sort different entries sharing the same code by weight desc.
@@ -3034,14 +3034,14 @@ index c7753d94..93eb2707 100644
    int commit_count = 0;
    int remaining_code_length = 0;
    int matching_code_size = 0;
-+  // CyIME: the second dictionary word of its letters, enrolled for sentences because its weight is close to the
++  // ZIME: the second dictionary word of its letters, enrolled for sentences because its weight is close to the
 +  // first word's (ScriptTranslator::sentence_near_homophone_margin_).
 +  bool near_homophone = false;
-+  // CyIME (2026-12-14): a user dictionary word's long-run use at lookup (UserDbValue::LongEvidence); 0 for system
++  // ZIME (2026-12-14): a user dictionary word's long-run use at lookup (UserDbValue::LongEvidence); 0 for system
 +  // entries. One reading's learned words are ranked by it before weight, whose recent part let a few picks of 嘛
 +  // pass 344 of 吗.
 +  double learned = 0.0;
-+  // CyIME (2026-12-14, learned_evidence.h): with translator/learned_evidence_prior the picks of a user dictionary word
++  // ZIME (2026-12-14, learned_evidence.h): with translator/learned_evidence_prior the picks of a user dictionary word
 +  // are evidence added to the dictionary's own estimate and `weight` holds the sum, on the dictionary's scale.
 +  // `evidence` is that long-run use (`learned` is then 0: the weight alone orders the words) and `evidence_bonus` how
 +  // much it raised the word over the dictionary's weight (0 for system entries).
@@ -3073,7 +3073,7 @@ index 4a54f64c..5f9010e2 100644
  void ConcreteEngine::OnContextUpdate(Context* ctx) {
    if (!ctx)
      return;
-+  cyime::pinyin_selection::BeforeContextUpdate(ctx, schema());
++  zime::pinyin_selection::BeforeContextUpdate(ctx, schema());
    Compose(ctx);
  }
  
@@ -3081,7 +3081,7 @@ index 4a54f64c..5f9010e2 100644
  }
  
  void ConcreteEngine::OnSelect(Context* ctx) {
-+  cyime::pinyin_selection::BeforeCandidateSelection(ctx);
++  zime::pinyin_selection::BeforeCandidateSelection(ctx);
    Segment& seg(ctx->composition().back());
    seg.Close();
    if (seg.end == ctx->input().length()) {
@@ -3089,10 +3089,10 @@ index 4a54f64c..5f9010e2 100644
                                         "translator", translators_);
    CreateComponentsFromList<Filter>(this, config, "engine/filters", "filter",
                                     filters_);
-+  // CyIME: the words the user pinned for a code come first, after the
++  // ZIME: the words the user pinned for a code come first, after the
 +  // schema's own filters, in every schema (candidate_pins.cc).
-+  if (auto c_pins = Filter::Require("cyime_pins")) {
-+    an<Filter> pins(c_pins->Create(Ticket(this, "cyime_pins")));
++  if (auto c_pins = Filter::Require("zime_pins")) {
++    an<Filter> pins(c_pins->Create(Ticket(this, "zime_pins")));
 +    filters_.push_back(pins);
 +  }
    // create formatters
@@ -3107,7 +3107,7 @@ index 9da80fa9..cba0e7da 100644
        if (dict_)
          user_dict_->Attach(dict_->primary_table(), dict_->prism());
 +      if (dict_)
-+        user_dict_->AttachSystemTables(dict_->tables());  // CyIME: a learned word's dictionary weight (learned_evidence.h)
++        user_dict_->AttachSystemTables(dict_->tables());  // ZIME: a learned word's dictionary weight (learned_evidence.h)
      }
    }
  
@@ -3115,8 +3115,8 @@ index 9da80fa9..cba0e7da 100644
  void Memory::OnCommit(Context* ctx) {
    if (!user_dict_ || user_dict_->readonly())
      return;
-+  // CyIME incognito: keep using the dictionary but never learn from commits.
-+  if (ctx && ctx->get_option("_cyime_incognito"))
++  // ZIME incognito: keep using the dictionary but never learn from commits.
++  if (ctx && ctx->get_option("_zime_incognito"))
 +    return;
    StartSession();
    CommitEntry commit_entry(this);
@@ -3129,7 +3129,7 @@ index dc647cd3..013aaddb 100644
    size_t end_pos;
    double weight;
    size_t text_hash;  // for dedup
-+  // CyIME: the line goes through a second dictionary word (DictEntry::near_homophone).
++  // ZIME: the line goes through a second dictionary word (DictEntry::near_homophone).
 +  bool near_word = false;
  
    static const Line kEmpty;
@@ -3182,7 +3182,7 @@ index dc647cd3..013aaddb 100644
    size_t beam_width =
        max_sentences * 3;  // allow more possibilities during search
 -  using State = std::list<Line>;
-+  // CyIME: a beam keeps its lines in a deque (their addresses stay valid, as in the list used before) and, best
++  // ZIME: a beam keeps its lines in a deque (their addresses stay valid, as in the list used before) and, best
 +  // first, the weight and text hash of each in one array. Every new line asks a beam two things (is this text
 +  // here already, where does it go); both now read that array and not a chain of list nodes. Same lines, same
 +  // order, same sentences.
@@ -3202,15 +3202,15 @@ index dc647cd3..013aaddb 100644
    map<int, State> states;
 -  states[0].push_back(Line::kEmpty);
 +  states[0].Insert(states[0].order.end(), Line::kEmpty);
-+  // CyIME: lines through a second dictionary word (DictEntry::near_homophone) are searched in a beam of their own
++  // ZIME: lines through a second dictionary word (DictEntry::near_homophone) are searched in a beam of their own
 +  // and returned after the others, so they never take a place from a sentence that was made without them.
 +  map<int, State> near_states;
 +  const size_t near_beam_width = max_sentences;
 +  const size_t near_sentences = std::max<size_t>(1, max_sentences / 2);
-+  // CyIME: the best whole sentence through each line before the last word (sentence_other_prefixes_).
++  // ZIME: the best whole sentence through each line before the last word (sentence_other_prefixes_).
 +  map<const Line*, Line> best_by_prefix;
 +  const bool other_prefixes = sentence_other_prefixes_ > 0 && other_prefixes_enabled_;
-+  // CyIME: a new line is one line of the beam followed by one word of an edge. What it takes from each is made
++  // ZIME: a new line is one line of the beam followed by one word of an edge. What it takes from each is made
 +  // once for each and not again for every pair of them: the two words before (the grammar reads them; only a
 +  // grammar does) once for a line at this position, the word's share of the text hash and its position rules
 +  // (PositionAdjust) once for a word of this edge. Same weights, same hashes, same sentences.
@@ -3293,7 +3293,7 @@ index dc647cd3..013aaddb 100644
            }
 -          Line new_line{&source_line, entry.get(), end_pos, weight, new_hash};
 +
-+          // CyIME: a line no better than the last one of a full beam is dropped here. The two scans below
++          // ZIME: a line no better than the last one of a full beam is dropped here. The two scans below
 +          // would end the same way: it replaces no line of the same text, is inserted last and removed again.
 +          const size_t width = near_line ? near_beam_width : beam_width;
 +          auto& order = target_state.order;
@@ -3421,9 +3421,9 @@ index 459f31da..ba242aba 100644
  
  class Poet {
   public:
-+  // CyIME: first/last-word penalty, also used by the 26-key sentence rescoring.
++  // ZIME: first/last-word penalty, also used by the 26-key sentence rescoring.
 +  double PositionAdjust(const string& text, bool first, bool rear) const;
-+  // CyIME: the weight MakeSentences gives a sentence of this one word (t9/initials_choices compares whole words with
++  // ZIME: the weight MakeSentences gives a sentence of this one word (t9/initials_choices compares whole words with
 +  // sentences made of words).
 +  double WordWeight(const DictEntry& entry, const string& preceding_text) const;
    // Line "less", used to compare composed line of the same input range.
@@ -3433,7 +3433,7 @@ index 459f31da..ba242aba 100644
    const Language* language_;
    the<Grammar> grammar_;
    Compare compare_;
-+  // CyIME: a sentence-final particle (吧, 呗, 呢…; translator/sentence_position_final_only) is penalised
++  // ZIME: a sentence-final particle (吧, 呗, 呢…; translator/sentence_position_final_only) is penalised
 +  // as the first word of a composed sentence. Only first-ness is used: it never changes while the input
 +  // grows, so the incremental lattice stays valid.
 +  set<string> final_only_;
@@ -3442,7 +3442,7 @@ index 459f31da..ba242aba 100644
 +  // end as a non-final position before extending it, so this stays consistent with a full rerun.
 +  set<string> initial_only_;
 +  double position_penalty_ = 0.0;
-+  // CyIME: translator/sentence_other_prefixes. After its max_sentences best, MakeSentences adds up to this many
++  // ZIME: translator/sentence_other_prefixes. After its max_sentences best, MakeSentences adds up to this many
 +  // sentences whose words before the last differ from all of those: for each such prefix its best ending, heaviest
 +  // first (0: none, as upstream). The n-best alone is often one frequent word with different last characters
 +  // (yuyanguo: 语言过 语言国 语言果 语言锅 left 预言过 out of the four the word model chooses from). A limit per
@@ -3480,7 +3480,7 @@ index 99e45117..23aaa566 100644
  #include <rime/dict/dictionary.h>
  #include <rime/dict/user_dictionary.h>
  #include <rime/gear/poet.h>
-+// CyIME: decoder code in app/src/main/jni/cyime_rime; pinyin syllable choice in librime-t9.
++// ZIME: decoder code in app/src/main/jni/zime_rime; pinyin syllable choice in librime-t9.
 +#include <pinyin_syllable_selection.h>
 +#include <t9_cylm_sentence.h>
 +#include <t9_joint_decoder.h>
@@ -3501,7 +3501,7 @@ index 99e45117..23aaa566 100644
  
  // 增量命中/回退诊断日志直出 logcat（glog 未桥接 android log）
 -#if defined(__ANDROID__)
-+#if defined(__ANDROID__) && defined(CYIME_ENABLE_DIAGNOSTICS)
++#if defined(__ANDROID__) && defined(ZIME_ENABLE_DIAGNOSTICS)
  #include <android/log.h>
  #include <chrono>
  #define T9_INC_LOG(fmt, ...)                                         \
@@ -3520,7 +3520,7 @@ index 99e45117..23aaa566 100644
 -      if (syllabify_dfs(task, depth + 1, end_vertex_pos))
 -        return true;
 -      task->pop(task, depth);
-+  // CyIME: the typed reading first, corrections after. A syllable can be spelled both by the typed
++  // ZIME: the typed reading first, corrections after. A syllable can be spelled both by the typed
 +  // letters and, one letter longer, through an extra-letter correction; preferring the longer spelling
 +  // would read typed words as corrections and segment them wrongly.
 +  for (bool corrections : {false, true}) {
@@ -3569,13 +3569,13 @@ index 99e45117..23aaa566 100644
    string GetPreeditString(const Phrase& cand) const;
    string GetOriginalSpelling(const Phrase& cand) const;
 -  bool IsCorrection(const Code& code, size_t code_length) const;
-+  // CyIME 辅助码: where each syllable of the code ends when it is read from `from` to `to` (positions in this
++  // ZIME 辅助码: where each syllable of the code ends when it is read from `from` to `to` (positions in this
 +  // segment's input); empty when the code does not read that span.
 +  vector<size_t> SyllableEnds(const Code& code, size_t from, size_t to) const;
 +  bool IsCorrection(const Code& code, size_t code_length, size_t start = 0,
 +                    bool ignore_selected = false) const;
-+  // CyIME: whether the word's syllables pass a doubled-letter correction edge.
-+  // extra_too false: edges made by leaving out the second press of a doubled key (cyime_extra) do not count.
++  // ZIME: whether the word's syllables pass a doubled-letter correction edge.
++  // extra_too false: edges made by leaving out the second press of a doubled key (zime_extra) do not count.
 +  bool UsesDoubledLetter(const Code& code, size_t code_length, size_t start = 0, bool extra_too = true) const;
 +  // Whether a doubled-letter correction edge lies inside [start, end); spares the per-word search.
 +  bool HasDoubledLetterIn(size_t start, size_t end) const;
@@ -3617,26 +3617,26 @@ index 99e45117..23aaa566 100644
          max_sentences_(max_sentences),
          sentence_cutoff_threshold_(sentence_cutoff_threshold) {
 +    LoadT9Options(config, context);
-+    // CyIME: t9/correction_lead_bias (the keyboard's correction strength, ln units) is added to how much more likely
++    // ZIME: t9/correction_lead_bias (the keyboard's correction strength, ln units) is added to how much more likely
 +    // a corrected sentence must be before it leads the sentence of the typed letters (t9/tail_correction_margin,
-+    // t9/slip_correction_margin). Only on the scheme's own translator: a helper prism (cyime_omission, read after a
++    // t9/slip_correction_margin). Only on the scheme's own translator: a helper prism (zime_omission, read after a
 +    // pause) keeps the scheme's margins, or its first sentence turns into the typed reading and hides the slip.
 +    if (const double bias = translator->correction_lead_bias()) {
 +      if (t9_tail_correction_margin_ > 0) t9_tail_correction_margin_ = std::max(0.01, t9_tail_correction_margin_ + bias);
 +      if (t9_slip_correction_margin_ > 0) t9_slip_correction_margin_ = std::max(0.01, t9_slip_correction_margin_ + bias);
 +    }
 +    if (context && config && !config->GetBool("full_pinyin/offer_homophone_tails", &offer_homophone_tails_))
-+      config->GetBool("cyime_particle_shortcuts/double_pinyin_tails", &double_pinyin_tails_);
++      config->GetBool("zime_particle_shortcuts/double_pinyin_tails", &double_pinyin_tails_);
      set_exhausted(true);
    }
    bool Evaluate(Dictionary* dict, UserDictionary* user_dict);
    virtual bool Next();
    virtual an<Candidate> Peek();
-+  // CyIME 辅助码 (see CyimeAuxQuery): the conditions the keyboard set, kept only when one falls inside this segment.
-+  void SetAux(const an<CyimeAuxQuery>& aux);
++  // ZIME 辅助码 (see ZimeAuxQuery): the conditions the keyboard set, kept only when one falls inside this segment.
++  void SetAux(const an<ZimeAuxQuery>& aux);
  
   protected:
-+  an<CyimeAuxQuery> aux_;
++  an<ZimeAuxQuery> aux_;
 +  // Whether the word [from, to) (positions in this segment) meets every 辅助码 condition that falls on it.
 +  bool AuxAllows(size_t from, size_t to, const DictEntry& entry) const;
 +  bool AuxAllowsSentence(const Sentence& sentence) const;
@@ -3659,7 +3659,7 @@ index 99e45117..23aaa566 100644
 +    return {translator_, phrase_syllabifier, syllabifier_->input(), syllabifier_->syllable_graph(), start_,
 +            end_of_input_, enable_correction_, syllabifier_.get(), &T9IsCorrection};
 +  }
-+  // CyLM's best sentence takes the place of Rime's sentence (cyime_rime/t9_cylm_sentence.cc).
++  // CyLM's best sentence takes the place of Rime's sentence (zime_rime/t9_cylm_sentence.cc).
 +  void ApplyCylmSentence(Dictionary* dict) {
 +    // Under 辅助码 conditions CyLM's sentence is not made with them; keep it only when it meets every condition.
 +    if (!t9_cylm_ || sentences_.empty()) return;
@@ -3700,7 +3700,7 @@ index 99e45117..23aaa566 100644
    size_t start_;
    size_t end_of_input_;
 +  int input_vowel_groups_ = -1;  // counted on first use (ShortInput)
-+  // CyIME: input of at most translator/sentence_word_max_syllables syllables (vowel groups of the typed letters;
++  // ZIME: input of at most translator/sentence_word_max_syllables syllables (vowel groups of the typed letters;
 +  // double pinyin keys carry no vowels, there a syllable is t9/rescore_keys_per_syllable letters).
 +  bool ShortInput() {
 +    if (input_vowel_groups_ < 0) {
@@ -3735,15 +3735,15 @@ index 99e45117..23aaa566 100644
    deque<an<Sentence>> sentences_;
 +  vector<std::pair<double, an<Sentence>>> menu_runners_up_;
 +  an<Sentence> exact_sentence_;
-+  // CyIME: whether the letters have a fuzzy spelling (模糊音) anywhere; -1 until HasFuzzySpelling looks.
++  // ZIME: whether the letters have a fuzzy spelling (模糊音) anywhere; -1 until HasFuzzySpelling looks.
 +  mutable int fuzzy_spelling_ = -1;
 +  mutable int correction_spelling_ = -1;
-+  // CyIME (2026-12-02): the best sentence of the graph without corrected words, made by MakeTypedSentence /
++  // ZIME (2026-12-02): the best sentence of the graph without corrected words, made by MakeTypedSentence /
 +  // WithTypedSentences; reused for exact_sentence_ when no fuzzy spelling is involved (no second search).
 +  an<Sentence> typed_best_;
 +  an<Sentence> prefix_sentence_;
 +  bool prefer_selected_merged_word_ = false;
-+  // CyIME: the learned phrase of the whole input goes first, the first sentence follows it (Evaluate).
++  // ZIME: the learned phrase of the whole input goes first, the first sentence follows it (Evaluate).
 +  bool learned_first_ = false;
 +  bool initials_ranked_ = false;
 +  string initials_first_;
@@ -3773,7 +3773,7 @@ index 99e45117..23aaa566 100644
      config->GetInt(name_space_ + "/max_homophones", &max_homophones_);
 +    config->GetInt(name_space_ + "/sentence_char_homophones", &sentence_char_homophones_);
 +    config->GetInt(name_space_ + "/sentence_word_homophones", &sentence_word_homophones_);
-+    if (ticket.schema == engine_->schema()) config->GetDouble(name_space_ + "/sentence_near_homophone_margin", &sentence_near_homophone_margin_);  // not on a helper prism (cyime_omission): the reading as typed would join its sentences and hide the slip
++    if (ticket.schema == engine_->schema()) config->GetDouble(name_space_ + "/sentence_near_homophone_margin", &sentence_near_homophone_margin_);  // not on a helper prism (zime_omission): the reading as typed would join its sentences and hide the slip
 +    config->GetDouble("t9/learned_evidence_prior", &learned_evidence_prior_);
 +    config->GetDouble("t9/learned_evidence_share", &learned_evidence_share_);
 +    config->GetDouble("t9/learned_code_prior", &learned_code_prior_);
@@ -3787,7 +3787,7 @@ index 99e45117..23aaa566 100644
 +      config->GetDouble("t9/stray_correction_margin", &stray_correction_margin_);
 +      scheme_translator_ = true;
 +    }
-+    config->GetBool(name_space_ + "/cyime_extra_letter_sentences", &extra_letter_sentences_);
++    config->GetBool(name_space_ + "/zime_extra_letter_sentences", &extra_letter_sentences_);
 +    config->GetInt(name_space_ + "/sentence_word_max_syllables", &sentence_word_max_syllables_);
 +    config->GetInt(name_space_ + "/sentence_short_max_sentences", &sentence_short_max_sentences_);
      config->GetBool(name_space_ + "/incremental_compose",
@@ -3803,13 +3803,13 @@ index 99e45117..23aaa566 100644
 -    return nullptr;
 +      max_sentences_, sentence_cutoff_threshold_, engine_->schema()->config(),
 +      name_space_ == "translator" ? engine_->context() : nullptr, engine_->schema());
-+  // CyIME 辅助码: the keyboard writes its conditions to the context property cyime_aux (CyimeAuxQuery).
-+  an<CyimeAuxQuery> active_aux;
++  // ZIME 辅助码: the keyboard writes its conditions to the context property zime_aux (ZimeAuxQuery).
++  an<ZimeAuxQuery> active_aux;
 +  if (result) {
-+    const string& spec = engine_->context()->get_property("cyime_aux");
++    const string& spec = engine_->context()->get_property("zime_aux");
 +    if (spec != aux_spec_) {
 +      aux_spec_ = spec;
-+      aux_query_ = spec.empty() ? nullptr : CyimeAuxQuery::Parse(spec);
++      aux_query_ = spec.empty() ? nullptr : ZimeAuxQuery::Parse(spec);
 +    }
 +    if (aux_query_) {
 +      active_aux = aux_query_->For(engine_->context()->input());
@@ -3827,9 +3827,9 @@ index 99e45117..23aaa566 100644
 +  }
 +  // A shape letter need not itself be a valid initial. Try the auxiliary reading even
 +  // when the untrimmed input has no ordinary spelling (including sub-segments from mixed_input),
-+  // and even when an earlier syllable in the same sentence carries an explicit cyime_aux condition.
++  // and even when an earlier syllable in the same sentence carries an explicit zime_aux condition.
 +  if (name_space_ == "translator" && segment.end == segment.start + input.size()) {
-+    const string& table = engine_->context()->get_property("cyime_aux_auto");
++    const string& table = engine_->context()->get_property("zime_aux_auto");
 +    if (table.size() != auto_aux_spec_.size() || table != auto_aux_spec_) {
 +      auto_aux_spec_ = table;
 +      auto_aux_.clear();
@@ -3868,7 +3868,7 @@ index 99e45117..23aaa566 100644
 +  return max_w;
 +}
 +
-+// cyime_aux_auto (双拼辅助码自动识别): the keyboard's shape table, one line per code, "<code>\t<characters>" with codes
++// zime_aux_auto (双拼辅助码自动识别): the keyboard's shape table, one line per code, "<code>\t<characters>" with codes
 +// of one or two keys (a one-key code lists every character whose shape code starts with it). Set
 +// only for double pinyin with the switch on; empty otherwise, and then nothing here runs.
 +void ScriptTranslator::ParseAutoAuxTable(const string& table, hash_map<string, hash_set<uint32_t>>* out) {
@@ -3929,7 +3929,7 @@ index 99e45117..23aaa566 100644
 +// Supports single-char, multi-char (4+4 / 4+3 / 3+3 / 4+2 / 4+4+2), mid-sentence, and phrase-tail 词辅.
 +an<Translation> ScriptTranslator::WithAutoAux(an<Translation> plain, const string& input,
 +                                              const Segment& segment, bool enable_user_dict,
-+                                              an<CyimeAuxQuery> active_aux) {
++                                              an<ZimeAuxQuery> active_aux) {
 +  constexpr int kAutoAuxCandidates = 3;
 +  const size_t n = input.size();
 +  if (n < 3 || !dict_ || !dict_->prism()) return plain;
@@ -3954,7 +3954,7 @@ index 99e45117..23aaa566 100644
 +    // A custom pair tap and an explicit left swipe have the same raw letter. The
 +    // latter has an exact-letter mask, and uses a separate table row.
 +    const auto* ctx = engine_->context();
-+    exact = cyime::exact_letter::Segment(ctx->get_property(cyime::exact_letter::kProperty),
++    exact = zime::exact_letter::Segment(ctx->get_property(zime::exact_letter::kProperty),
 +                                         ctx->input(), segment.start, input);
 +  }
 +  auto code_at = [&](size_t pos, size_t len) {
@@ -3996,7 +3996,7 @@ index 99e45117..23aaa566 100644
 +    return false;
 +  };
 +
-+  cyime::double_pinyin_aux::Callbacks plan_cb;
++  zime::double_pinyin_aux::Callbacks plan_cb;
 +  plan_cb.valid_syllable = [&](size_t pos) { return !valid_syl(pos).empty(); };
 +  plan_cb.code_at = code_at;
 +  plan_cb.aux_fits = [&](size_t syl_pos, const string& lookup) {
@@ -4005,7 +4005,7 @@ index 99e45117..23aaa566 100644
 +  };
 +  plan_cb.explicit_end = [&](size_t raw_end_pos) { return explicit_ends.count(raw_end_pos) != 0; };
 +
-+  const auto planned = cyime::double_pinyin_aux::PlanDirectAux(input, plan_cb);
++  const auto planned = zime::double_pinyin_aux::PlanDirectAux(input, plan_cb);
 +  if (planned.plans.empty()) return plain;
 +
 +  const double dict_max_weight = AutoAuxTableMaxWeight();
@@ -4032,7 +4032,7 @@ index 99e45117..23aaa566 100644
 +    const double extra_len = plan.raw_end > plan.trimmed.size()
 +                                 ? static_cast<double>(plan.raw_end - plan.trimmed.size())
 +                                 : 0.0;
-+    auto query = New<CyimeAuxQuery>();
++    auto query = New<ZimeAuxQuery>();
 +    if (active_aux) {
 +      for (const auto& er : active_aux->rules) {
 +        if (er.first && segment.start == 0) {
@@ -4040,7 +4040,7 @@ index 99e45117..23aaa566 100644
 +        } else if (!er.first && er.offset > segment.start && er.offset <= segment.start + plan.raw_end) {
 +          const size_t loc = er.offset - segment.start;
 +          if (loc < plan.raw_to_trimmed.size() && plan.raw_to_trimmed[loc] != string::npos) {
-+            CyimeAuxQuery::Rule mapped;
++            ZimeAuxQuery::Rule mapped;
 +            mapped.offset = segment.start + plan.raw_to_trimmed[loc];
 +            mapped.chars = er.chars;
 +            query->rules.push_back(std::move(mapped));
@@ -4060,7 +4060,7 @@ index 99e45117..23aaa566 100644
 +        rules_ok = false;
 +        break;
 +      }
-+      CyimeAuxQuery::Rule rule;
++      ZimeAuxQuery::Rule rule;
 +      rule.offset = segment.start + r.trimmed_offset;
 +      rule.chars = it->second;
 +      query->rules.push_back(std::move(rule));
@@ -4167,7 +4167,7 @@ index 99e45117..23aaa566 100644
 +      const double raw_dict_weight =
 +          (sent && !sent->components().empty()) ? sent->components().front().weight : word->entry().weight;
 +      const bool learned = word->type() == "user_phrase" || word->entry().commit_count > 0;
-+      const bool keep_first = cyime::double_pinyin_aux::ShouldKeepPlainFirst(
++      const bool keep_first = zime::double_pinyin_aux::ShouldKeepPlainFirst(
 +          n, planned.pure_reaches_n, evaluated.front().all_two_key_multi, is_stitched_sentence, learned,
 +          raw_dict_weight, evaluated.front().best_entry_weight, kWordOverAuxChar);
 +      if (keep_first) {
@@ -4188,7 +4188,7 @@ index 99e45117..23aaa566 100644
 +// while guaranteeing ordinary full pinyin (whole input splits into syllables or code starts a syllable) never changes.
 +an<Translation> ScriptTranslator::WithFullPinyinAutoAux(an<Translation> plain, const string& input,
 +                                                        const Segment& segment, bool enable_user_dict,
-+                                                        an<CyimeAuxQuery> active_aux) {
++                                                        an<ZimeAuxQuery> active_aux) {
 +  constexpr int kAutoAuxCandidates = 3;
 +  const size_t n = input.size();
 +  Prism& prism = *dict_->prism();
@@ -4240,7 +4240,7 @@ index 99e45117..23aaa566 100644
 +  }
 +  auto explicit_end = [&](size_t raw_end_pos) { return explicit_ends.count(raw_end_pos) != 0; };
 +
-+  const auto plans = cyime::full_pinyin_aux::FindShapePlans(input, spelling, starts_syllable, aux_fits, explicit_end);
++  const auto plans = zime::full_pinyin_aux::FindShapePlans(input, spelling, starts_syllable, aux_fits, explicit_end);
 +  if (plans.empty()) return plain;
 +
 +  const double dict_max_weight = AutoAuxTableMaxWeight();
@@ -4258,7 +4258,7 @@ index 99e45117..23aaa566 100644
 +    const auto& plan = plans[idx];
 +    const size_t trimmed_end = segment.start + plan.trimmed.size();
 +    const double extra_len = n > plan.trimmed.size() ? static_cast<double>(n - plan.trimmed.size()) : 0.0;
-+    auto query = New<CyimeAuxQuery>();
++    auto query = New<ZimeAuxQuery>();
 +    if (active_aux) {
 +      for (const auto& er : active_aux->rules) {
 +        if (er.first && segment.start == 0) {
@@ -4266,7 +4266,7 @@ index 99e45117..23aaa566 100644
 +        } else if (!er.first && er.offset > segment.start && er.offset <= segment.start + n) {
 +          const size_t loc = er.offset - segment.start;
 +          if (loc < plan.raw_to_trimmed.size() && plan.raw_to_trimmed[loc] != string::npos) {
-+            CyimeAuxQuery::Rule mapped;
++            ZimeAuxQuery::Rule mapped;
 +            mapped.offset = segment.start + plan.raw_to_trimmed[loc];
 +            mapped.chars = er.chars;
 +            query->rules.push_back(std::move(mapped));
@@ -4285,7 +4285,7 @@ index 99e45117..23aaa566 100644
 +        rules_ok = false;
 +        break;
 +      }
-+      CyimeAuxQuery::Rule rule;
++      ZimeAuxQuery::Rule rule;
 +      rule.offset = segment.start + r.trimmed_offset;
 +      rule.chars = it->second;
 +      query->rules.push_back(std::move(rule));
@@ -4384,7 +4384,7 @@ index 99e45117..23aaa566 100644
      queue_.push_back(phrase);
    }
  
-+  // CyIME (2026-12-14): a pick by hand counts as one use, like taking the first candidate. Before, it also cut every
++  // ZIME (2026-12-14): a pick by hand counts as one use, like taking the first candidate. Before, it also cut every
 +  // other learned word of the reading to half its own recent weight (UserDictionary::PreferEntry, 10-27): two picks
 +  // of 嘛 undid 40 of 吗, picking 吗 back cut 妈 as well. One reading's learned words now go by long-run use
 +  // (UserDbValue::LongEvidence), so picking wrong once and picking back once weigh the same.
@@ -4451,7 +4451,7 @@ index 99e45117..23aaa566 100644
    }
 -  return (size_t)syllabifier_.BuildSyllableGraph(input_, prism,
 -                                                 &syllable_graph_, cache);
-+  const auto consumed = cyime::pinyin_selection::BuildGraph(
++  const auto consumed = zime::pinyin_selection::BuildGraph(
 +      syllabifier_, input_, prism, pinyin_context_, pinyin_schema_, start_,
 +      &syllable_graph_, cache, &pinyin_constrained_);
 +  if (pinyin_constrained_) {
@@ -4470,10 +4470,10 @@ index 99e45117..23aaa566 100644
 -                                     size_t code_length) const {
 +                                     size_t code_length, size_t start,
 +                                     bool ignore_selected) const {
-+  cyime::pinyin_selection::Lock selected;
++  zime::pinyin_selection::Lock selected;
 +  const size_t active = ignore_selected && pinyin_constrained_ && pinyin_context_ &&
-+      cyime::pinyin_selection::Decode(pinyin_context_->get_property(cyime::pinyin_selection::kProperty), &selected)
-+      ? cyime::pinyin_selection::ActiveSpans(selected, pinyin_context_->caret_pos()) : 0;
++      zime::pinyin_selection::Decode(pinyin_context_->get_property(zime::pinyin_selection::kProperty), &selected)
++      ? zime::pinyin_selection::ActiveSpans(selected, pinyin_context_->caret_pos()) : 0;
    vector<bool> path_attributes;
    path_attributes.reserve(8);
  
@@ -4513,7 +4513,7 @@ index 99e45117..23aaa566 100644
 +    for (const auto& from : syllable_graph_.edges)
 +      for (const auto& to : from.second)
 +        for (const auto& spelling : to.second)
-+          if (spelling.second.cyime_doubled || spelling.second.cyime_merged_tail) {
++          if (spelling.second.zime_doubled || spelling.second.zime_merged_tail) {
 +            doubled_edges_.emplace_back(from.first, to.first);
 +            break;
 +          }
@@ -4564,7 +4564,7 @@ index 99e45117..23aaa566 100644
 +
 +// Whether code[depth..] reads over the graph from pos to target without a corrected spelling and, unless
 +// [fuzzy_ok], without a fuzzy spelling. [plain] says which spellings count as typed even through a fuzzy rule.
-+// CyIME (2026-11-29): a corrected edge never counts as typed: tudouzi read 土豆汁 as tu + do + uzi (zhi through a
++// ZIME (2026-11-29): a corrected edge never counts as typed: tudouzi read 土豆汁 as tu + do + uzi (zhi through a
 +// correction) and so not as fuzzy, and it led 土豆子 with z/zh on.
 +static bool reads_without_fuzzy(const Code& code, size_t depth, const SyllableGraph& graph,
 +                                size_t pos, size_t target, const function<bool(SyllableId, size_t, size_t)>& plain,
@@ -4611,7 +4611,7 @@ index 99e45117..23aaa566 100644
 +         reads_without_fuzzy(code, 0, syllable_graph_, from, to, plain, true);
 +}
 +
-+// CyIME (2026-11-29): DictEntry::quality_len credits only the first three syllables of a word typed in letters, so
++// ZIME (2026-11-29): DictEntry::quality_len credits only the first three syllables of a word typed in letters, so
 +// a four-syllable word spelt out key by key (卫戊部队 for weiwubudui) did not count as typed in full and a corrected
 +// or fuzzy reading (为数不多) kept first place over it.
 +bool ScriptSyllabifier::SpeltInFull(const Phrase* phrase) {
@@ -4653,8 +4653,8 @@ index 99e45117..23aaa566 100644
 +            auto spelling = to->second.find(task->code[depth]);
 +            // Also the initial reading of a final merged 14-key key: kept out of sentences the same way.
 +            doubled = spelling != to->second.end() &&
-+                      ((spelling->second.cyime_doubled && (extra_too || !spelling->second.cyime_extra)) ||
-+                       spelling->second.cyime_merged_tail);
++                      ((spelling->second.zime_doubled && (extra_too || !spelling->second.zime_extra)) ||
++                       spelling->second.zime_merged_tail);
 +          }
 +        }
 +        path.push_back(doubled);
@@ -4703,7 +4703,7 @@ index 99e45117..23aaa566 100644
 +      return !syllabifier_->IsCorrection(code, consumed);
 +    });
 +  }
-+  // CyIME: whether the code reads the whole input with the final g added (Corrector::CorrectsFinalG; yianzhuan:
++  // ZIME: whether the code reads the whole input with the final g added (Corrector::CorrectsFinalG; yianzhuan:
 +  // yi an zhuang) and without any other correction.
 +  auto reads_final_g = [this, dict, consumed](const Code& code) {
 +    const string& typed = syllabifier_->input();
@@ -4762,7 +4762,7 @@ index 99e45117..23aaa566 100644
 +  // filtered word graph (MakeAuxSentences).
 +  if (t9_joint_ && !aux_) {
 +    {
-+      // cyime_rime/t9_joint_decoder.cc
++      // zime_rime/t9_joint_decoder.cc
 +      const an<PhraseSyllabifier> phrase_syllabifier = syllabifier_;
 +      T9DecodeJoint(T9Query(phrase_syllabifier), *this, &IsT9NumericInput, dict, user_dict, &sentences_);
 +    }
@@ -4770,7 +4770,7 @@ index 99e45117..23aaa566 100644
 +    return !CheckEmpty();
 +  }
  
-+  // CyIME: a whole-input phrase read through the initial of a final merged 14-key key (ZGUAGABGA: 猪上树)
++  // ZIME: a whole-input phrase read through the initial of a final merged 14-key key (ZGUAGABGA: 猪上树)
 +  // goes behind phrases of the typed syllables and does not stop sentence making (智商啊 stays first),
 +  // as a corrected one does.
 +  // With the word model such a word still goes first when far more likely (t9/merged_tail_word_margin: 都是, not 都啊).
@@ -4778,7 +4778,7 @@ index 99e45117..23aaa566 100644
 +  if (phrase_ && phrase_iter_ != phrase_->rend() && phrase_iter_->first == consumed &&
 +      !phrase_iter_->second.exhausted() && syllabifier_->HasDoubledLetterIn(0, consumed) &&
 +      syllabifier_->UsesDoubledLetter(phrase_iter_->second.Peek()->code, consumed)) {
-+    // A corrected word (14-key neighbour correction, translator/cyime_merged_key_neighbors) never leads this way:
++    // A corrected word (14-key neighbour correction, translator/zime_merged_key_neighbors) never leads this way:
 +    // the tail-word margin is small, and TUBGGAUBAOCUB read 永远都不能 through four corrected keys before 应该保存.
 +    const auto tail_word = phrase_iter_->second.Peek();
 +    if (!enable_correction_ || !syllabifier_->IsCorrection(tail_word->code, consumed))
@@ -4799,10 +4799,10 @@ index 99e45117..23aaa566 100644
    bool has_reliable_phrase =
        has_exact_match_phrase(phrase_, phrase_iter_, consumed) &&
        !is_correction_match(*phrase_iter_, consumed);
-+  // CyIME (2026-11-29): a whole-input word read only through a fuzzy spelling (模糊音: 不出京 for buchujin) does not
++  // ZIME (2026-11-29): a whole-input word read only through a fuzzy spelling (模糊音: 不出京 for buchujin) does not
 +  // stop sentence making when no word reads the letters as typed: the sentence of the typed letters (不出金) comes
 +  // first and the fuzzy word follows it, as a fuzzy word follows a typed one (candidate_policy). Only on the scheme's
-+  // own translator: on a helper prism (cyime_omission, read after a pause) every reading is a correction that does not
++  // own translator: on a helper prism (zime_omission, read after a pause) every reading is a correction that does not
 +  // count as one, so the whole word (haihi: 还是) lost to sentences of the typed letters and left the menu.
 +  if (has_reliable_phrase && translator_->scheme_translator()) {
 +    auto fuzzy = [&](const an<DictEntry>& entry) {
@@ -4819,7 +4819,7 @@ index 99e45117..23aaa566 100644
 +      }));
 +    }
 +  }
-+  // CyIME: the best dictionary word that reads the whole input with the final g added (yianzhuan: 已安装, see
++  // ZIME: the best dictionary word that reads the whole input with the final g added (yianzhuan: 已安装, see
 +  // Corrector::CorrectsFinalG) and no other correction. It follows the sentence of the typed letters (一按转) unless
 +  // the word model finds it far more likely (t9/final_g_word_margin, see below). Words through other corrections
 +  // are not compared: with neighbour-key readings 1753 of 68843 correctly typed phrases lost first place at
@@ -4846,14 +4846,14 @@ index 99e45117..23aaa566 100644
    // make sentences when there is no exact-matching phrase candidate
 -  if (has_at_least_two_syllables && !has_reliable_phrase &&
 -      !has_reliable_user_phrase) {
-+  // CyIME: input typed as initials only (wmjs) nearly always has a dictionary word with those initials, so no sentence
++  // ZIME: input typed as initials only (wmjs) nearly always has a dictionary word with those initials, so no sentence
 +  // was made and a combination the dictionary lacks (我们就是) could not appear. With t9/initials_choices the n-best
 +  // is made there too; whole words are part of it, and T9RescoreSentences orders it by the computed score.
 +  initials_ranked_ = false;
 +  initials_first_.clear();
 +  const bool initials_choice = t9_sentence_rescore_ && t9_initials_choices_ > 0 && t9_ngram_ &&
 +      !t9_rescore_keys_per_syllable_ && !has_reliable_user_phrase && T9InitialsOnly(syllabifier_->input());
-+  // CyIME (2026-11-26): a learned phrase that reads the whole input stopped sentence making, so once any sentence had
++  // ZIME (2026-11-26): a learned phrase that reads the whole input stopped sentence making, so once any sentence had
 +  // been committed for these letters, even by a slip, the sentence the word model prefers was not offered at all
 +  // (shimianfeidema after one commit of 石棉肺的吗: 是免费的吗 was gone, and fresh-dictionary replays never see it).
 +  // The sentences are made as without the learned phrase; the learned phrase keeps the first place and the first
@@ -4871,7 +4871,7 @@ index 99e45117..23aaa566 100644
    }
  
 +  const an<Sentence> rime_best = sentences_.empty() ? nullptr : sentences_.front();
-+  // CyIME: the sentences beyond translator/max_sentences (sentence_short_max_sentences, sentence_other_prefixes) are
++  // ZIME: the sentences beyond translator/max_sentences (sentence_short_max_sentences, sentence_other_prefixes) are
 +  // there for the choice among typed readings. A corrected one among them is dropped, so the rules that let a
 +  // correction lead see the same sentences as before (mianfe: 没看的, two neighbour keys, came in with the eight
 +  // and led 免费而; 免费 fell from 6th place to 26th).
@@ -4895,7 +4895,7 @@ index 99e45117..23aaa566 100644
 +  const bool lone_correction = translator_->doubled_letter_correction() && sentences_.size() == 1 &&
 +      enable_correction_ && syllabifier_->IsCorrection(sentences_.front()->code(), sentences_.front()->end() - start_);
 +  if (initials_choice && !sentences_.empty()) {
-+    // CyIME (t9/initials_choices): MakeSentences leaves whole-input words to the phrase list. The leading ones join
++    // ZIME (t9/initials_choices): MakeSentences leaves whole-input words to the phrase list. The leading ones join
 +    // the sentences as one-word sentences, weighed as the poet would, so both are ordered by one score.
 +    constexpr size_t kWholeWords = 24;
 +    const auto whole = dict->Lookup(syllable_graph, 0, &translator_->blacklist(), false, 0.0, 0,
@@ -4919,7 +4919,7 @@ index 99e45117..23aaa566 100644
 +      }
 +    }
 +  }
-+  // CyIME (t9/slip_whole_words, 14 keys): a key covers two letters, so a slip onto the next key still reads as a
++  // ZIME (t9/slip_whole_words, 14 keys): a key covers two letters, so a slip onto the next key still reads as a
 +  // sentence of the typed letters (TAUDAJE: 太大可) and the word meant is a corrected dictionary word (太大了) that
 +  // never enters the n-best, which holds typed sentences only. The best corrected word for all the keys joins the
 +  // sentences as a one-word sentence, and the slip rule (t9/slip_correction_margin) weighs it against the typed
@@ -4983,7 +4983,7 @@ index 99e45117..23aaa566 100644
 +      }
 +    }
 +  }
-+  // CyIME (t9/model_sentences): Rime's n-best above is made from the first dictionary word of every span
++  // ZIME (t9/model_sentences): Rime's n-best above is made from the first dictionary word of every span
 +  // (EnrollEntries) and ordered by dictionary weights alone, so the sentence the word model would choose is often not
 +  // in it (14 keys, JUABOABDEGAODUJETUZUJUTUAO: 键盘的高度课题组几条, never 键盘的高度可以自己调). The joint decoder
 +  // builds sentences with the word model; those typed out in full join the comparison as a list of their own, weighed
@@ -5116,7 +5116,7 @@ index 99e45117..23aaa566 100644
 +  }
 +  if (t9_sentence_rescore_ && (sentences_.size() > 1 || lone_correction || (initials_choice && !sentences_.empty()) ||
 +                              !model_built.empty())) {
-+    // cyime_rime/t9_sentence_rescore.cc
++    // zime_rime/t9_sentence_rescore.cc
 +    const an<PhraseSyllabifier> phrase_syllabifier = syllabifier_;
 +    T9RescoreSentences(T9Query(phrase_syllabifier), t9_ngram_.get(), t9_ngram_sentence_start_, t9_rescore_keys_per_syllable_, t9_rescore_rime_weight_, t9_tail_correction_margin_, t9_slip_correction_margin_, t9_initials_choices_,
 +                       initials_choice ? t9_initials_lead_margin_ : 0.0, initials_first_, t9_near_homophone_penalty_, poet_,
@@ -5135,14 +5135,14 @@ index 99e45117..23aaa566 100644
 +  // Input typed as initials only has its order from the computed score (t9/initials_choices).
 +  // Not with t9/slip_whole_words (14 keys), where a corrected sentence leads only by t9/slip_correction_margin, nor
 +  // where the rescoring already weighed the corrected sentence against the typed one (t9/stray_correction_margin).
-+  if (!initials_ranked_ && !t9_slip_whole_words_ && !stray_decided && syllable_graph.cyime_stray_initials && rime_best &&
++  if (!initials_ranked_ && !t9_slip_whole_words_ && !stray_decided && syllable_graph.zime_stray_initials && rime_best &&
 +      enable_correction_ && !sentences_.empty() &&
 +      !corrected(sentences_.front()) && corrected(rime_best)) {
 +    sentences_.erase(std::remove(sentences_.begin(), sentences_.end(), rime_best), sentences_.end());
 +    sentences_.push_front(rime_best);
 +  }
 +  if (merged_tail_word && t9_merged_tail_word_margin_ > 0) {
-+    // cyime_rime/t9_sentence_rescore.cc
++    // zime_rime/t9_sentence_rescore.cc
 +    const an<PhraseSyllabifier> phrase_syllabifier = syllabifier_;
 +    T9PreferMergedTailWord(T9Query(phrase_syllabifier), t9_ngram_.get(), t9_merged_tail_word_margin_,
 +                           merged_tail_word, &sentences_);
@@ -5157,14 +5157,14 @@ index 99e45117..23aaa566 100644
 +                           corrected(sentences_.front()) ? 1e-6 : t9_final_g_word_margin_, final_g_word, &sentences_);
 +  }
 +  ApplyCylmSentence(dict);
-+  // Homophones of a final single character (见了你吗 / 你妈) as further whole sentences, see cyime_rime/full_pinyin_tail.cc.
++  // Homophones of a final single character (见了你吗 / 你妈) as further whole sentences, see zime_rime/full_pinyin_tail.cc.
 +  // A dictionary word that reads the whole input, typed or through a correction (xiaozuou: 小周 behind 小组偶),
 +  // stays next to the first sentence; the tails are alternates of a sentence that stands alone.
 +  const size_t whole_sentences = sentences_.size();
 +  if ((offer_homophone_tails_ || double_pinyin_tails_) && !has_full_user_phrase &&
 +      !has_exact_match_phrase(phrase_, phrase_iter_, consumed))
 +    OfferFullPinyinTails(dict, syllabifier_->input(), syllabifier_, &sentences_, double_pinyin_tails_);
-+  // CyIME (t9/menu_sentences, t9/menu_prefixes; 2026-11-23). The menu held one whole sentence and then the dictionary
++  // ZIME (t9/menu_sentences, t9/menu_prefixes; 2026-11-23). The menu held one whole sentence and then the dictionary
 +  // words of the first letters, so with one character wrong the person picked the sentence word by word (你上课了嘛
 +  // for 你上课了吗: 你上, 课, 了吗). The typed sentences that lost follow the first one in the order of the computed
 +  // score (before the final-character homophones above), and the first sentence is also offered cut at its word
@@ -5246,7 +5246,7 @@ index 99e45117..23aaa566 100644
      candidate_source_ = kSentence;
      candidate_ = sentences_[0];
 +    if (initials_ranked_) {
-+      // CyIME (t9/initials_choices): these stand where the whole-input dictionary words stood, so they carry a whole
++      // ZIME (t9/initials_choices): these stand where the whole-input dictionary words stood, so they carry a whole
 +      // word's quality (a sentence has none, and English abbreviations led: ws WSL); a whole word is the same
 +      // "phrase" candidate the dictionary list gives.
 +      if (sentences_[0]->size() == 1)
@@ -5280,7 +5280,7 @@ index 99e45117..23aaa566 100644
              bool user_is_correction = syllabifier_->IsCorrection(
                  uter.Peek()->code, phrase_code_length);
              if (user_is_correction) {
-+              // CyIME: a learned correction never takes the first place from the typed letters' own
++              // ZIME: a learned correction never takes the first place from the typed letters' own
 +              // phrase (chengong after picking 成功 once: 陈宫 stays first, 成功 second).
 +              if (candidate_index_ == 0 &&
 +                  !syllabifier_->IsCorrection(iter.Peek()->code, phrase_code_length))
@@ -5289,13 +5289,13 @@ index 99e45117..23aaa566 100644
                // 兩者皆糾錯時, 用戶詞的動態權重有助達成 用戶糾錯 > 系統糾錯
                return uter.Peek()->weight >= iter.Peek()->weight;
              }
-+            // CyIME (2026-12-14, nine keys 9474: learned 一说 医生 read as yi sh came before 意思 一起): a learned
++            // ZIME (2026-12-14, nine keys 9474: learned 一说 医生 read as yi sh came before 意思 一起): a learned
 +            // phrase the keys do not spell in full gives way to a dictionary phrase they do (learned_spelling.h).
-+            if (cyime::LearnedPhraseYields(uter.Peek()->IsPredictiveMatch(), uter.Peek()->quality_len,
++            if (zime::LearnedPhraseYields(uter.Peek()->IsPredictiveMatch(), uter.Peek()->quality_len,
 +                                           iter.Peek()->IsPredictiveMatch(), iter.Peek()->quality_len,
 +                                           phrase_code_length))
 +              return false;
-+            // CyIME (learned_evidence.h): a learned word's weight is the dictionary's with its picks added, so the two
++            // ZIME (learned_evidence.h): a learned word's weight is the dictionary's with its picks added, so the two
 +            // lists are merged by weight like one list. Before, every learned word of these letters came before
 +            // every dictionary word, whatever either weighed (14 keys: 太高了 picked once led 太好了 for good).
 +            if (translator_->learned_evidence() && !iter.exhausted()) {
@@ -5345,7 +5345,7 @@ index 99e45117..23aaa566 100644
      for (auto& y : *query_result) {
        DictEntryList& homophones = entries_by_end_pos[y.first];
 -      while (homophones.size() < translator_->max_homophones() &&
-+      // CyIME (learned_evidence.h): the learned words of a span were enrolled first and counted against its places, so
++      // ZIME (learned_evidence.h): the learned words of a span were enrolled first and counted against its places, so
 +      // one picked word or character took the dictionary's own out of every sentence (的 是 了 with the weight of a
 +      // learned word; 650 chat sentences with his dictionary: 544 right -> 507). With t9/learned_evidence_prior the
 +      // dictionary's words take their places exactly as on a fresh install and the learned ones join them below.
@@ -5357,7 +5357,7 @@ index 99e45117..23aaa566 100644
 +      // More words per span for sentences of short input (see ScriptTranslator::sentence_word_homophones_).
 +      if (translator_->sentence_word_homophones() > static_cast<int>(limit) && ShortInput())
 +        limit = static_cast<size_t>(translator_->sentence_word_homophones());
-+      // CyIME: words read through a doubled letter typed once stay out of the sentence graph, so sentences
++      // ZIME: words read through a doubled letter typed once stay out of the sentence graph, so sentences
 +      // are made exactly as with that correction off: taking homophone places they pushed out 县 for xian
 +      // and xianguande became 先管的. They remain phrase candidates (chengong: 成功 second).
 +      const bool skip_doubled_words = syllabifier_->HasDoubledLetterIn(start, y.first);
@@ -5377,7 +5377,7 @@ index 99e45117..23aaa566 100644
 +      // before the system dictionary can offer an exact spelling at this span.
 +      size_t enrolled = 0;
 +      double first_weight = 0.0;
-+      // CyIME (2026-12-02): 打对的不被纠错挤掉。With correction on, corrected words came in the same order by weight
++      // ZIME (2026-12-02): 打对的不被纠错挤掉。With correction on, corrected words came in the same order by weight
 +      // and took places of the span: a common corrected word (看 for lan) pushed out the typed one (懒), and 你懒没办法
 +      // could not be made at all (1.15.110 gate: nine sentences typed right came out as homophones). The typed words
 +      // now get their places exactly as with correction off, and corrected words have up to as many places of their
@@ -5458,7 +5458,7 @@ index 99e45117..23aaa566 100644
 +        const size_t keep = std::max(limit + near_words, chars) + corrected_words;
 +        if (homophones.size() > keep) homophones.resize(keep);
 +      }
-+      // CyIME (2026-11-29): with fuzzy sounds on (模糊音), words read through them can take every place of a span, so
++      // ZIME (2026-11-29): with fuzzy sounds on (模糊音), words read through them can take every place of a span, so
 +      // the sentence of the letters as typed could never be made (risini: 你 力 理 里 for ri, no 日, and 你是你 led).
 +      // The most common word read as typed joins them (looking at most 64 words further).
 +      if (HasFuzzySpelling()) {
@@ -5478,10 +5478,10 @@ index 99e45117..23aaa566 100644
 +          }
 +        }
 +      }
-+      // CyIME: a mixed word typed whole (B站 for bzhan, C盘 for cpan) also gets a place in the sentence graph: with
++      // ZIME: a mixed word typed whole (B站 for bzhan, C盘 for cpan) also gets a place in the sentence graph: with
 +      // max_homophones places per span, 裁判 always took cpan and 我C盘红了 was never made. The most common mixed
 +      // word of the span is added; which sentence leads stays the weights' and the word model's choice.
-+      if (syllabifier_->syllable_graph().cyime_mixed_starts.count(start)) {
++      if (syllabifier_->syllable_graph().zime_mixed_starts.count(start)) {
 +        const auto latin = [](const string& text) {
 +          return std::any_of(text.begin(), text.end(),
 +                             [](char ch) { return (ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z'); });
@@ -5639,7 +5639,7 @@ index 99e45117..23aaa566 100644
 +  return correction_spelling_ > 0;
 +}
 +
-+// CyIME (2026-12-02): 打对的不被纠错挤掉。The sentence search is a beam (Poet: a few lines per position), and with
++// ZIME (2026-12-02): 打对的不被纠错挤掉。The sentence search is a beam (Poet: a few lines per position), and with
 +// neighbour-key correction on, corrected words compete for the same places. A typed sentence could then lose its
 +// place to a corrected one at some position, and the sentence that led was another typed reading, a homophone the
 +// search would not have chosen without correction (帮我跑个图 -> 帮我泡个图, 你懒没办法 -> 你蓝没办法: 1.15.110 gate,
@@ -5703,12 +5703,12 @@ index 99e45117..23aaa566 100644
 +  return merged;
 +}
 +
-+// CyIME (2026-11-30): the sentence of the letters as typed is searched for apart only when the best sentence reads
++// ZIME (2026-11-30): the sentence of the letters as typed is searched for apart only when the best sentence reads
 +// some word otherwise (a correction, a fuzzy spelling). When every word of the best sentence reads as typed, that
 +// sentence is in the typed graph and is its best too, so a second search finds it again: the work counters showed it
 +// cost one sentence search in ten at every refresh (九键/14 键 tolerance spellings make HasFuzzySpelling true often).
 +bool ScriptTranslation::NeedsExactSentence(const an<Sentence>& best) const {
-+  // Not on a helper prism (cyime_omission, read after a pause): its readings are the corrections it is asked for, and
++  // Not on a helper prism (zime_omission, read after a pause): its readings are the corrections it is asked for, and
 +  // a sentence of the letters as typed put in front of them hid the corrected sentence (buyonglexixie: 不用了谢谢).
 +  if (!best || !translator_->scheme_translator()) return false;
 +  const bool fuzzy_spellings = HasFuzzySpelling();
@@ -5729,7 +5729,7 @@ index 99e45117..23aaa566 100644
 +}
 +
 +an<Sentence> ScriptTranslation::MakeExactSentence(const WordGraph& graph) {
-+  // CyIME (2026-11-29): words read only through a fuzzy spelling (模糊音) are left out of this sentence too. With
++  // ZIME (2026-11-29): words read only through a fuzzy spelling (模糊音) are left out of this sentence too. With
 +  // fuzzy sounds on, each costs only ln 0.5 a syllable, so the sentence search often never made the sentence of the
 +  // letters as typed (biedianwoha: 别点我发 through h/f, the typed reading nowhere; risini: 你是你 through r/l/n), and
 +  // the typed reading could not lead. Checked only when the letters have a fuzzy spelling at all.
@@ -5795,11 +5795,11 @@ index 99e45117..23aaa566 100644
        sentence->Offset(start_);
        sentence->set_syllabifier(syllabifier_);
      }
-+    // CyIME (2026-12-02): typed readings as with correction off (MakeTypedSentence).
++    // ZIME (2026-12-02): typed readings as with correction off (MakeTypedSentence).
 +    if (auto typed = MakeTypedSentence(inc->graph, interpreted, preceding)) {
 +      if (!sentence || !syllabifier_->IsCorrection(sentence->code(), sentence->end() - start_)) sentence = typed;
 +    }
-+    // CyIME (2026-11-29): with fuzzy sounds on, the typed reading is made here too (MakeExactSentence); the
++    // ZIME (2026-11-29): with fuzzy sounds on, the typed reading is made here too (MakeExactSentence); the
 +    // incremental search kept only the best sentence, read through 模糊音 (risini: 你是你, not 日死你).
 +    if (HasFuzzySpelling() && NeedsExactSentence(sentence)) exact_sentence_ = MakeExactSentence(inc->graph);
 +    else if (typed_best_ && NeedsExactSentence(sentence)) exact_sentence_ = typed_best_;
@@ -5829,7 +5829,7 @@ index 99e45117..23aaa566 100644
      sentence->Offset(start_);
      sentence->set_syllabifier(syllabifier_);
    }
-+  // CyIME (2026-12-02): typed readings as with correction off (MakeTypedSentence).
++  // ZIME (2026-12-02): typed readings as with correction off (MakeTypedSentence).
 +  if (auto typed = MakeTypedSentence(*made_from, interpreted, preceding)) {
 +    if (!sentence || !syllabifier_->IsCorrection(sentence->code(), sentence->end() - start_)) sentence = typed;
 +  }
@@ -5874,9 +5874,9 @@ index 99e45117..23aaa566 100644
        sentence->Offset(start_);
        sentence->set_syllabifier(syllabifier_);
      }
-+    // CyIME (2026-12-02): typed readings as with correction off (WithTypedSentences).
++    // ZIME (2026-12-02): typed readings as with correction off (WithTypedSentences).
 +    sentences = WithTypedSentences(inc->graph, std::move(sentences), interpreted, preceding);
-+    // CyIME (2026-11-29): as in MakeSentence, the typed reading when fuzzy sounds are on (MakeExactSentence).
++    // ZIME (2026-11-29): as in MakeSentence, the typed reading when fuzzy sounds are on (MakeExactSentence).
 +    if (HasFuzzySpelling() && !sentences.empty() && NeedsExactSentence(sentences.front()))
 +      exact_sentence_ = MakeExactSentence(inc->graph);
 +    else if (typed_best_ && !sentences.empty() && NeedsExactSentence(sentences.front())) exact_sentence_ = typed_best_;
@@ -5899,7 +5899,7 @@ index 99e45117..23aaa566 100644
      sentence->Offset(start_);
      sentence->set_syllabifier(syllabifier_);
    }
-+  // CyIME (2026-12-02): typed readings as with correction off (WithTypedSentences).
++  // ZIME (2026-12-02): typed readings as with correction off (WithTypedSentences).
 +  sentences = WithTypedSentences(*t9_sentence_graph_, std::move(sentences), interpreted, preceding);
 +  if (!sentences.empty() && NeedsExactSentence(sentences.front()))
 +    exact_sentence_ = typed_best_ && !HasFuzzySpelling() ? typed_best_ : MakeExactSentence(*t9_sentence_graph_);
@@ -5914,7 +5914,7 @@ index 99e45117..23aaa566 100644
      for (const auto& x : syllable_graph.edges) {
        if (min_start != 0 && x.first < min_start)
          continue;
-+      // CyIME (2026-11-29): the span's start goes along, as in the full lookup below: corrections and fuzzy
++      // ZIME (2026-11-29): the span's start goes along, as in the full lookup below: corrections and fuzzy
 +      // readings are told by where the span begins (it was read from 0 for every span).
        EnrollEntries(inc->graph[x.first],
                      user_dict->Lookup(syllable_graph, x.first,
@@ -5933,7 +5933,7 @@ index 99e45117..23aaa566 100644
    }
  }
  
-+// CyIME 辅助码 (2026-12-01). The keyboard sets the context property cyime_aux, one condition per line:
++// ZIME 辅助码 (2026-12-01). The keyboard sets the context property zime_aux, one condition per line:
 +//   <offset>\t<characters>   the character whose syllable ends at input offset <offset> must be one of <characters>
 +//   ^\t<characters>          the first character of a word or sentence that starts this segment must be one of them
 +//   =\t<input>               the whole input when the conditions were set: a condition at <offset> holds only while
@@ -5942,8 +5942,8 @@ index 99e45117..23aaa566 100644
 +// The keyboard turns what was typed after 「辅」 (shape code, strokes, tone) into the set of characters that fit, so
 +// the engine needs no tables. Conditions are applied to phrase lists, to the word graph sentences are made from,
 +// and to every sentence before it is listed. Without the property nothing here runs.
-+an<CyimeAuxQuery> CyimeAuxQuery::Parse(const string& spec) {
-+  auto query = New<CyimeAuxQuery>();
++an<ZimeAuxQuery> ZimeAuxQuery::Parse(const string& spec) {
++  auto query = New<ZimeAuxQuery>();
 +  size_t at = 0;
 +  while (at < spec.size()) {
 +    size_t line_end = spec.find('\n', at);
@@ -5976,19 +5976,19 @@ index 99e45117..23aaa566 100644
 +  return query->rules.empty() ? nullptr : query;
 +}
 +
-+an<CyimeAuxQuery> CyimeAuxQuery::For(const string& current) {
++an<ZimeAuxQuery> ZimeAuxQuery::For(const string& current) {
 +  if (!has_input) return shared_from_this();
 +  size_t kept = 0;
 +  for (const auto& rule : rules) kept += Holds(rule, current);
 +  if (kept == rules.size()) return shared_from_this();
 +  if (kept == 0) return nullptr;
-+  auto query = New<CyimeAuxQuery>();
++  auto query = New<ZimeAuxQuery>();
 +  for (const auto& rule : rules)
 +    if (Holds(rule, current)) query->rules.push_back(rule);
 +  return query;
 +}
 +
-+bool CyimeAuxQuery::Holds(const Rule& rule, const string& current) const {
++bool ZimeAuxQuery::Holds(const Rule& rule, const string& current) const {
 +  if (!has_input) return true;
 +  if (rule.first) return current == input;
 +  return rule.offset <= input.size() && rule.offset <= current.size() &&
@@ -6005,7 +6005,7 @@ index 99e45117..23aaa566 100644
 +  return ends;
 +}
 +
-+void ScriptTranslation::SetAux(const an<CyimeAuxQuery>& aux) {
++void ScriptTranslation::SetAux(const an<ZimeAuxQuery>& aux) {
 +  aux_.reset();
 +  if (!aux) return;
 +  const size_t length = syllabifier_->input().size();
@@ -6201,10 +6201,10 @@ index 28e4f3bf..316ce5cb 100644
  // T9（九键）快速输入的增量 compose 缓存（每个 translator 实例一份）。
  // 仅对「单段起点 + 编码串严格追加 + 纪元/词典版本未变」的查询生效，
  // 其余情况自动回退全量路径；对全拼等多段输入不产生任何行为差异。
-+// CyIME 辅助码: conditions the keyboard put on single characters (context property cyime_aux, see
++// ZIME 辅助码: conditions the keyboard put on single characters (context property zime_aux, see
 +// script_translator.cc). first: the first character of a word or sentence starting the segment; otherwise the
 +// character whose syllable ends at input offset `offset`.
-+struct CyimeAuxQuery : std::enable_shared_from_this<CyimeAuxQuery> {
++struct ZimeAuxQuery : std::enable_shared_from_this<ZimeAuxQuery> {
 +  struct Rule {
 +    bool first = false;
 +    size_t offset = 0;
@@ -6213,9 +6213,9 @@ index 28e4f3bf..316ce5cb 100644
 +  vector<Rule> rules;
 +  string input;  // the "=" line: the input when the conditions were set
 +  bool has_input = false;
-+  static an<CyimeAuxQuery> Parse(const string& spec);
++  static an<ZimeAuxQuery> Parse(const string& spec);
 +  // The conditions that still hold for the current input (nullptr: none).
-+  an<CyimeAuxQuery> For(const string& current);
++  an<ZimeAuxQuery> For(const string& current);
 +  bool Holds(const Rule& rule, const string& current) const;
 +};
 +
@@ -6243,7 +6243,7 @@ index 28e4f3bf..316ce5cb 100644
                           public TranslatorOptions {
   public:
    ScriptTranslator(const Ticket& ticket);
-+  // CyIME: translator/cyime_doubled_letter_correction (off by default).
++  // ZIME: translator/zime_doubled_letter_correction (off by default).
 +  bool doubled_letter_correction() const;
  
    virtual an<Translation> Query(const string& input,
@@ -6263,10 +6263,10 @@ index 28e4f3bf..316ce5cb 100644
                           bool cacheable);
  
 +  const WordGraph* FindPrefixGraph(const string& input);
-+  // CyIME 辅助码: the last cyime_aux property read and its parsed conditions.
++  // ZIME 辅助码: the last zime_aux property read and its parsed conditions.
 +  string aux_spec_;
-+  an<CyimeAuxQuery> aux_query_;
-+  // CyIME 双拼辅助码自动识别: the last cyime_aux_auto property read and its shape table (code -> characters).
++  an<ZimeAuxQuery> aux_query_;
++  // ZIME 双拼辅助码自动识别: the last zime_aux_auto property read and its shape table (code -> characters).
 +  string auto_aux_spec_;
 +  hash_map<string, hash_set<uint32_t>> auto_aux_;
 +  const void* auto_aux_max_table_ = nullptr;
@@ -6275,10 +6275,10 @@ index 28e4f3bf..316ce5cb 100644
 +  double AutoAuxTableMaxWeight();
 +  static void ParseAutoAuxTable(const string& table, hash_map<string, hash_set<uint32_t>>* out);
 +  an<Translation> WithAutoAux(an<Translation> plain, const string& input, const Segment& segment,
-+                              bool enable_user_dict, an<CyimeAuxQuery> active_aux = nullptr);
-+  // CyIME 全拼直接辅助 (header "#qp"): complete full pinyin followed by a two-key shape code (xiaold).
++                              bool enable_user_dict, an<ZimeAuxQuery> active_aux = nullptr);
++  // ZIME 全拼直接辅助 (header "#qp"): complete full pinyin followed by a two-key shape code (xiaold).
 +  an<Translation> WithFullPinyinAutoAux(an<Translation> plain, const string& input, const Segment& segment,
-+                                        bool enable_user_dict, an<CyimeAuxQuery> active_aux);
++                                        bool enable_user_dict, an<ZimeAuxQuery> active_aux);
 +  void RememberPrefixGraph(const string& input, const WordGraph& graph);
 +
    bool ConcatenatePhrases(CommitEntry& commit_entry,
@@ -6292,23 +6292,23 @@ index 28e4f3bf..316ce5cb 100644
 +  int sentence_char_homophones() const { return sentence_char_homophones_; }
 +  int sentence_word_homophones() const { return sentence_word_homophones_; }
 +  double sentence_near_homophone_margin() const { return sentence_near_homophone_margin_; }
-+  // CyIME: t9/correction_lead_bias, see ScriptTranslation's constructor. 0 on a helper prism.
++  // ZIME: t9/correction_lead_bias, see ScriptTranslation's constructor. 0 on a helper prism.
 +  double correction_lead_bias() const { return correction_lead_bias_; }
-+  // CyIME: translator/cyime_extra_letter_sentences, see EnrollEntries.
++  // ZIME: translator/zime_extra_letter_sentences, see EnrollEntries.
 +  bool extra_letter_sentences() const { return extra_letter_sentences_; }
-+  // CyIME: t9/extra_corrections_pay_margin, see T9RescoreSentences (the choice among corrected sentences when the
++  // ZIME: t9/extra_corrections_pay_margin, see T9RescoreSentences (the choice among corrected sentences when the
 +  // typed letters hold stray initials). Off on a helper prism.
 +  bool extra_corrections_pay_margin() const { return extra_corrections_pay_margin_; }
-+  // CyIME (learned_evidence.h): t9/learned_evidence_prior > 0, a learned word weighs as the dictionary's word with its
++  // ZIME (learned_evidence.h): t9/learned_evidence_prior > 0, a learned word weighs as the dictionary's word with its
 +  // picks added and gets nothing else: no place of a dictionary word in the sentence graph, no place before every
 +  // dictionary word of the same letters.
 +  bool learned_evidence() const { return learned_evidence_prior_ > 0; }
 +  // t9/learned_evidence_share: the share of a learned word's bonus (DictEntry::evidence_bonus) the sentence choice
 +  // adds to the word model's own estimate of the word.
 +  double learned_evidence_share() const { return learned_evidence() ? learned_evidence_share_ : 0.0; }
-+  // CyIME: t9/stray_correction_margin, see T9RescoreSentences. Unset (and on a helper prism): -infinity.
++  // ZIME: t9/stray_correction_margin, see T9RescoreSentences. Unset (and on a helper prism): -infinity.
 +  double stray_correction_margin() const { return stray_correction_margin_; }
-+  // CyIME: the scheme's own translator, not a helper prism (cyime_omission, read after a pause, whose readings are
++  // ZIME: the scheme's own translator, not a helper prism (zime_omission, read after a pause, whose readings are
 +  // corrections): only it adds the sentences built with the word model (t9/model_sentences).
 +  bool scheme_translator() const { return scheme_translator_; }
 +  int sentence_word_max_syllables() const { return sentence_word_max_syllables_; }
@@ -6324,23 +6324,23 @@ index 28e4f3bf..316ce5cb 100644
  
   protected:
    int max_homophones_ = 1;
-+  // CyIME: single characters a composed sentence may choose from per syllable. max_homophones keeps
++  // ZIME: single characters a composed sentence may choose from per syllable. max_homophones keeps
 +  // only the top one (吧 for ba), so a later rule could never pick 把 at the start of a sentence; words
 +  // stay at max_homophones so abbreviations do not gain extra word choices.
 +  int sentence_char_homophones_ = 0;
-+  // CyIME: words a composed sentence may choose from per span of letters (sentence_word_homophones; 0 or 1: only
++  // ZIME: words a composed sentence may choose from per span of letters (sentence_word_homophones; 0 or 1: only
 +  // the top one, as max_homophones 1 did). With one word, liangkuaile could only be 两块 + 了: 凉快, the second word
 +  // read liang'kuai, never reached a sentence, whatever the word model thought of 凉快了. Used only for input of at
 +  // most sentence_word_max_syllables syllables (vowel groups of the typed letters; 0: any length): in long
 +  // sentences the second words gave the word model more ways to go wrong than right (2026-11-12, cloud engine,
 +  // 68843 short phrases: 2503 fixed, 227 changed; but 我用纸折成了一个纸船 became 我用指着成了一个只穿).
 +  int sentence_word_homophones_ = 0;
-+  // CyIME: a composed sentence may also choose the second dictionary word of a span of letters when its
++  // ZIME: a composed sentence may also choose the second dictionary word of a span of letters when its
 +  // dictionary weight is within this much (natural log) of the first word's (chong le: 冲了 49707, 充了 13049, so the
 +  // word model can decide between 冲了一百元 and 充了一百元). 0: off.
 +  double sentence_near_homophone_margin_ = 0.0;
 +  double correction_lead_bias_ = 0.0;
-+  // CyIME: words read by leaving out the second press of a key pressed twice (cyime_extra_letter_correction:
++  // ZIME: words read by leaving out the second press of a key pressed twice (zime_extra_letter_correction:
 +  // woomen, wozzheng) may join sentences, weighed like any correction. Off: they are only listed as words of
 +  // the whole input, and a sentence typed with one key pressed twice is never corrected (2026-11-17, cloud
 +  // engine, 81 real messages typed with one doubled key: no first choice right, the corrected sentence never
@@ -6354,7 +6354,7 @@ index 28e4f3bf..316ce5cb 100644
 +  double stray_correction_margin_ = -std::numeric_limits<double>::infinity();
 +  bool scheme_translator_ = false;
 +  int sentence_word_max_syllables_ = 0;
-+  // CyIME: sentences made for input of at most sentence_word_max_syllables syllables, where more than
++  // ZIME: sentences made for input of at most sentence_word_max_syllables syllables, where more than
 +  // max_sentences (0: the same). The word model chooses among the sentences Rime ranks best by dictionary weight;
 +  // of the short phrases it still got wrong with four, the right one was not among them 1469 times in 1555
 +  // (shazhushi: 杀猪是 刹住是 啥注释 啥主食, no 杀猪时). Long input keeps max_sentences: more cost 2 to 5% per key there.
@@ -6369,7 +6369,7 @@ index 28e4f3bf..316ce5cb 100644
 +  bool preserve_final_ne_ = false;
 +  bool prefer_sentence_prefix_ = false;
    bool incremental_enabled_ = true;
-+  // CyIME: FormatPreedit and Spell depend on their argument alone (the formatters are loaded once), and the
++  // ZIME: FormatPreedit and Spell depend on their argument alone (the formatters are loaded once), and the
 +  // candidates of a key repeat a few spans and readings many times over: every key formats the first 64
 +  // candidates, six regular expressions each. What was formatted before is looked up instead (2026-11-17, cloud
 +  // engine: the two took 9% of the instructions of a key).
@@ -6394,13 +6394,13 @@ index 09748afa..f5a659ca 100644
  
  namespace rime {
  
-+// CyIME: full width covers punctuation only. The punctuator still picks its
++// ZIME: full width covers punctuation only. The punctuator still picks its
 +// full_shape table, but committed words, raw letters, digits and spaces stay ASCII
-+// (GitHub is never committed as ＧｉｔＨｕｂ). Japanese turns cyime_full_shape_ascii
++// (GitHub is never committed as ＧｉｔＨｕｂ). Japanese turns zime_full_shape_ascii
 +// on for its full-width 英数.
 +static bool WidensAscii(Context* ctx) {
 +  return ctx->get_option("full_shape") &&
-+         ctx->get_option("cyime_full_shape_ascii");
++         ctx->get_option("zime_full_shape_ascii");
 +}
 +
  void ShapeFormatter::Format(string* text) {
@@ -6427,7 +6427,7 @@ index a2161c6..04bf856 100644
    }
    if (opencc_config_path.is_relative()) {
 -    path user_config_path = Service::instance().deployer().user_data_dir;
-+    // CyIME: only the deployed set in use (the shared data directory), never
++    // ZIME: only the deployed set in use (the shared data directory), never
 +    // the files being edited in the user data directory: an index compiled from
 +    // one version must not be read with the tables of another.
      path shared_config_path = Service::instance().deployer().shared_data_dir;
@@ -6484,7 +6484,7 @@ index 7fc0f272..0ec06237 100644
  
 +bool TranslatorOptions::candidate_comments() const {
 +  return comments_engine_ &&
-+         comments_engine_->context()->get_option("_cyime_candidate_comments");
++         comments_engine_->context()->get_option("_zime_candidate_comments");
 +}
 +
  bool TranslatorOptions::IsUserDictDisabledFor(const string& input) const {
@@ -6498,14 +6498,14 @@ index 6217e5a7..6aef36f2 100644
    virtual ~PhraseSyllabifier() = default;
  
    virtual Spans Syllabify(const Phrase* phrase) = 0;
-+  // CyIME: for a word reached through spelling correction, its syllables as
++  // ZIME: for a word reached through spelling correction, its syllables as
 +  // "typed=correct" (corrected) or "typed" (as typed), space separated; empty
 +  // when nothing was corrected.
 +  virtual string CorrectionMarks(const Phrase* phrase) { return string(); }
-+  // CyIME: whether the word can only be read through a fuzzy spelling (模糊音 fuzz/ rules: le for
++  // ZIME: whether the word can only be read through a fuzzy spelling (模糊音 fuzz/ rules: le for
 +  // typed ne); false when the typed letters also spell it.
 +  virtual bool UsesFuzzySpelling(const Phrase* phrase) { return false; }
-+  // CyIME: whether the typed letters spell every syllable of the word in full (no initial standing for a
++  // ZIME: whether the typed letters spell every syllable of the word in full (no initial standing for a
 +  // syllable, no correction, no fuzzy spelling, nothing completed), however many syllables it has.
 +  virtual bool SpeltInFull(const Phrase* phrase) { return false; }
  };

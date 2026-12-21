@@ -338,7 +338,7 @@ def render_html(report, snapshots):
     issues = sum(len(result["execution_issues"]) for result in report["passes"].values())
     status = f"覆盖验证通过；执行异常 {issues} 项。" if issues else "请求的各轮回放均已通过完整性验证。"
     shell = r'''<!doctype html><html lang="zh-CN"><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1"><title>CyIME 九键聊天逐键审阅</title>
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>ZIME 九键聊天逐键审阅</title>
 <style>body{font:15px/1.6 system-ui,sans-serif;margin:28px auto;padding:0 22px;max-width:1500px;color:#182536;background:#fafbfd}
 h1{font-size:26px}h2{font-size:20px;margin-top:28px}.notice{background:#edf3fb;padding:14px;border-left:4px solid #4075a8}
 table{border-collapse:collapse;width:100%;font-size:13px;background:white}th,td{text-align:left;vertical-align:top;padding:8px;border-bottom:1px solid #dbe1e8}
@@ -346,7 +346,7 @@ th{background:#edf1f6}td:nth-child(4){overflow-wrap:anywhere}.scroll{overflow:au
 select,input,button{font:inherit;padding:5px}input[type=search]{width:250px}.filters{position:sticky;top:0;background:#fafbfd;border-bottom:1px solid #dbe1e8;padding:10px 0;z-index:1}
 pre{white-space:pre-wrap;word-break:break-word;font-size:12px;max-height:450px;overflow:auto;background:#f3f5f8;padding:10px}
 .mismatch{color:#985316}.muted{color:#596879}summary,button{cursor:pointer}#count{padding:8px 0}a{color:#285f91}</style>
-<h1>CyIME 九键聊天逐键审阅</h1><p class="notice">__STATUS__ <strong>真机未验收。</strong><br>
+<h1>ZIME 九键聊天逐键审阅</h1><p class="notice">__STATUS__ <strong>真机未验收。</strong><br>
 “目标不一致”只表示当前首选不等于预期原文，不能据此判为“非正常语言”。本页保留每个按键和每个字的原始候选供人工审查。</p>
 <p>每个字的指标按该字完整拼音输入结束时的<strong>完整目标前缀</strong>精确匹配计算。中途未完成的拼音不评分；连续模式的等待后前缀只有片段末采样。</p>
 <details><summary>测试适用范围与限制</summary><ul>__LIMITATIONS__</ul></details>

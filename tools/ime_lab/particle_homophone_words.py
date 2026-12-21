@@ -18,7 +18,7 @@ Usage (Android, generated rime_ice):
   python particle_homophone_words.py --chars RIME_ICE/cn_dicts/8105.dict.yaml \\
       --keep RIME_ICE/cn_dicts/base.dict.yaml --check RIME_ICE/cn_dicts/ext.dict.yaml RIME_ICE/cn_dicts/tencent.dict.yaml \\
       --corpus CHAT.txt [SUBTITLES.txt ...] --list OUT.txt --report OUT.tsv
-The list is one word per line, in the format of app/data/cyime_removed_particle_homophones.txt.
+The list is one word per line, in the format of app/data/zime_removed_particle_homophones.txt.
 Dictionaries are Rime tables: text, code, weight; a table without a code column (tencent: text, weight) only
 supplies candidates.
 """

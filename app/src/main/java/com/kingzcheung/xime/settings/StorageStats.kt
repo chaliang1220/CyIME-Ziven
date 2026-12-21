@@ -50,11 +50,11 @@ object StorageStats {
 
     /**
      * 「导出快照与临时数据」只删这里写明的东西（外部私有目录 Android/data/<包名>/files/ 下）：开发用的词库快照、
-     * 触控统计（cyime-dev/），adb 推进来学/忘的词表（learn.tsv / unlearn.tsv）。
+     * 触控统计（zime-dev/），adb 推进来学/忘的词表（learn.tsv / unlearn.tsv）。
      * 以前反过来写「除了几个专类目录，别的全删」：本机实测代价表 perf-costs.json、以后新加的目录也会被递归删掉（12-13 P0 排查 R03）。
      * 没写在这里的一律不删；新加一种可清的临时文件，在这里加一行并在 StorageStatsTest 里加一条。
      */
-    internal val DEV_EXPORT_ENTRIES = setOf("cyime-dev", "learn.tsv", "unlearn.tsv")
+    internal val DEV_EXPORT_ENTRIES = setOf("zime-dev", "learn.tsv", "unlearn.tsv")
 
     /** 统计类目（只读信息；清除能力见 [clearCategory]）。 */
     data class Category(

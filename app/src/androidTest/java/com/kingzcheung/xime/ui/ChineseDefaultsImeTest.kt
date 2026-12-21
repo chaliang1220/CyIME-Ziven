@@ -39,12 +39,12 @@ class ChineseDefaultsImeTest {
         assertTrue(RimeConfigHelper.ensureDeployment(context))
         assertTrue(engine.ensureSession())
         val initiallyEnabled = SchemaManager.getEnabledSchemas(context)
-        assertTrue(initiallyEnabled.containsAll(CyimeInputDefaults.recommended))
+        assertTrue(initiallyEnabled.containsAll(ZimeInputDefaults.recommended))
         assertFalse(initiallyEnabled.any { it in com.kingzcheung.xime.settings.BuiltinLetterLayouts.ids })
         val discovered = SchemaManager.discoverSchemas(context).associateBy { it.schemaId }
         assertEquals("中文26键", discovered["rime_ice"]?.name)
         assertEquals("中文14键", discovered["pinyin_14jian"]?.name)
-        CyimeInputDefaults.recommended.forEach { assertTrue("$it 已编译", SchemaManager.isSchemaCompiled(context, it)) }
+        ZimeInputDefaults.recommended.forEach { assertTrue("$it 已编译", SchemaManager.isSchemaCompiled(context, it)) }
         shell("ime enable ${context.packageName}/com.kingzcheung.xime.service.XimeInputMethodService")
         shell("ime set ${context.packageName}/com.kingzcheung.xime.service.XimeInputMethodService")
         rule.setContent { AndroidView(factory = { EditText(it).also { editor = it; it.hint = "全新安装中文输入验证" } }, modifier = Modifier.fillMaxWidth().height(120.dp)) }

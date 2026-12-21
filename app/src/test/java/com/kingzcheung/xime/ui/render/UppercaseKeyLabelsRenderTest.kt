@@ -56,7 +56,7 @@ import java.io.File
  * 「字母键显示大写」（10-31 反馈：喜欢单纯大写的键，嫌小写加上下角标太杂）。
  * 每张图：列是 默认小写 / 显示大写，行是 中文、英文、英文 Shift（14 键是 中文、中文 Shift）。
  * 每个主题 × 深浅 × 玻璃，角标开 / 两个角标开关都关（干净键盘）各一张。
- * 只在设了 CYIME_RENDER_OUT 时出图；CYIME_RENDER_THEMES 只画其中几个主题。
+ * 只在设了 ZIME_RENDER_OUT 时出图；ZIME_RENDER_THEMES 只画其中几个主题。
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], application = android.app.Application::class, qualifiers = "w1000dp-h1200dp-mdpi")
@@ -85,9 +85,9 @@ class UppercaseKeyLabelsRenderTest {
     @Test fun renderGlass() = render(glass = true)
 
     private fun render(glass: Boolean) {
-        val out = System.getenv("CYIME_RENDER_OUT")
+        val out = System.getenv("ZIME_RENDER_OUT")
         assumeTrue(!out.isNullOrEmpty())
-        val only = System.getenv("CYIME_RENDER_THEMES")?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }
+        val only = System.getenv("ZIME_RENDER_THEMES")?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }
         val app = ApplicationProvider.getApplicationContext<Application>()
         KeysConfigHelper.loadConfig(app); KeyboardThemes.reload(app)
         KeysConfigHelper.applyLetterLayouts()

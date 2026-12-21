@@ -76,7 +76,7 @@ object AssociationService {
     }
     
     /**
-     * 英文单词方案（Rime cyime_english，字母先进组字区）用：打的字母不是词时的改正词，和直接上屏英文同一段纠错
+     * 英文单词方案（Rime zime_english，字母先进组字区）用：打的字母不是词时的改正词，和直接上屏英文同一段纠错
      * （[TypoCorrection]：这块键盘的实测键距 + 前一个词 + 拆连写词）。不是词、没开「拼错时给正确的词」、词表没读好时为空。
      * [previousWord] 只在有前后词表时才读。
      */
@@ -137,7 +137,7 @@ object AssociationService {
         if (bigramsRequested.compareAndSet(false, true)) Thread({
             runCatching { com.kingzcheung.xime.glide.GlideLexicon.bigrams(context) }
                 .onFailure { Log.w(TAG, "English bigrams could not load", it) }
-        }, "cyime-en-bigrams").apply { isDaemon = true }.start()
+        }, "zime-en-bigrams").apply { isDaemon = true }.start()
         return null
     }
 

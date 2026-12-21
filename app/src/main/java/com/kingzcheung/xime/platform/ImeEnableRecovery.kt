@@ -15,7 +15,7 @@ import com.kingzcheung.xime.R
 import com.kingzcheung.xime.settings.SettingsPreferences
 import com.kingzcheung.xime.ui.i18n.UiToast
 import com.kingzcheung.xime.ui.settings.imeStatusReport
-import com.kingzcheung.xime.ui.settings.isCyimeEnabled
+import com.kingzcheung.xime.ui.settings.isZimeEnabled
 import com.kingzcheung.xime.ui.theme.IconAppearance
 import com.kingzcheung.xime.ui.theme.LauncherIcons
 import com.kingzcheung.xime.util.FileLogger
@@ -47,7 +47,7 @@ internal object ImeEnableRecovery {
 
     /** 检查当前启用状态，若从已启用掉为未启用则记录日志，并刷新上次已知状态。 */
     fun recordAndCheck(context: Context) {
-        val enabled = runCatching { isCyimeEnabled(context) }.getOrNull() ?: return
+        val enabled = runCatching { isZimeEnabled(context) }.getOrNull() ?: return
         val prefs = SettingsPreferences.getPrefsPublic(context)
         val wasEnabled = prefs.getBoolean(PREF_LAST_KNOWN_ENABLED, false)
         if (wasUnexpectedlyDisabled(wasEnabled, enabled)) {
@@ -69,7 +69,7 @@ internal object ImeEnableRecovery {
         val builder = ShortcutInfo.Builder(context, SHORTCUT_ID)
             .setShortLabel(label)
             .setLongLabel(label)
-            .setIcon(Icon.createWithResource(context, R.drawable.cyime_launcher_bare_facet))
+            .setIcon(Icon.createWithResource(context, R.drawable.zime_launcher_bare_facet))
             .setIntent(buildRestoreIntent(context.packageName))
         if (targetActivity != null) builder.setActivity(targetActivity)
         val shortcut = builder.build()
@@ -84,9 +84,9 @@ internal object ImeEnableRecovery {
     fun handleRestoreShortcut(activity: Activity, intent: Intent?): Boolean {
         if (intent?.action != ACTION_RESTORE_KEYBOARD) return false
         recordAndCheck(activity)
-        val enabled = runCatching { isCyimeEnabled(activity) }.getOrDefault(false)
+        val enabled = runCatching { isZimeEnabled(activity) }.getOrDefault(false)
         if (!enabled) {
-            UiToast.makeText(activity, "请在系统设置中重新勾选 CyIME", Toast.LENGTH_LONG).show()
+            UiToast.makeText(activity, "请在系统设置中重新勾选 ZIME", Toast.LENGTH_LONG).show()
             runCatching {
                 activity.startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
             }.onFailure { FileLogger.w(TAG, "open input method settings failed", it) }

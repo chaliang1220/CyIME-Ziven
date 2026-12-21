@@ -1,6 +1,6 @@
 // Link with the host replay's rime-static and dependencies (or compile with
 // librime_jni/candidate_pins.cc, librime/src/rime/gear/uniquifier.cc, menu.cc, translation.cc).
-// Verifies that cyime_pins (EmojiLimitTranslation, SentenceBlockTranslation, PinTranslation)
+// Verifies that zime_pins (EmojiLimitTranslation, SentenceBlockTranslation, PinTranslation)
 // appended after uniquifier never causes the last candidate (or buffered candidates) to repeat.
 #include "../candidate_pins.h"
 #include <cstdio>
@@ -75,7 +75,7 @@ MenuResult RunWithPins(const std::vector<std::pair<std::string, std::string>>& i
   menu.AddTranslation(fifo);
   Uniquifier uniq(Ticket{});
   menu.AddFilter(&uniq);
-  auto* comp = Filter::Require("cyime_pins");
+  auto* comp = Filter::Require("zime_pins");
   the<Filter> pins(comp->Create(Ticket{}));
   menu.AddFilter(pins.get());
   LookaheadFilter lookahead(extra_lookahead);
@@ -93,10 +93,10 @@ MenuResult RunWithPins(const std::vector<std::pair<std::string, std::string>>& i
 }  // namespace
 
 int main() {
-  const auto dir = std::filesystem::temp_directory_path() / "cyime_uniquifier_pins_test";
+  const auto dir = std::filesystem::temp_directory_path() / "zime_uniquifier_pins_test";
   std::filesystem::remove_all(dir);
   std::filesystem::create_directories(dir);
-  cyime::pins::Initialize(dir.string());
+  zime::pins::Initialize(dir.string());
 
   // Regression: ik -> 溃 澡 溃 澡 previously produced 溃 澡 澡 because EmojiLimitTranslation
   // called source_->Next() before Menu::Prepare pushed 澡 into Menu::candidates_.
@@ -163,10 +163,10 @@ int main() {
     Expect(Join(r.texts) == "溃 澡 丙", "lookahead filter dedup -> got: " + Join(r.texts));
   }
   // Datetime + emoji + overflow extras after uniquifier: ordinary 2nd word stays 2nd, 1st datetime 3rd,
-  // 1st emoji 4th, 2nd datetime deferred past 4 ordinary words and tagged cyime_datetime_extra.
+  // 1st emoji 4th, 2nd datetime deferred past 4 ordinary words and tagged zime_datetime_extra.
   {
-    auto r = RunWithPins({{"时间", "phrase"}, {"⌚", "simplified"}, {"22:12", "cyime_datetime"},
-                          {"22:12:56", "cyime_datetime"}, {"事件", "phrase"}, {"事件", "phrase"},
+    auto r = RunWithPins({{"时间", "phrase"}, {"⌚", "simplified"}, {"22:12", "zime_datetime"},
+                          {"22:12:56", "zime_datetime"}, {"事件", "phrase"}, {"事件", "phrase"},
                           {"实践", "phrase"}, {"失恋", "phrase"}, {"世间", "phrase"}});
     Expect(Join(r.texts) == "时间 事件 22:12 ⌚ 实践 失恋 22:12:56 世间",
            "shijian datetime+emoji+dedup -> got: " + Join(r.texts));

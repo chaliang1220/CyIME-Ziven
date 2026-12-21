@@ -40,8 +40,8 @@ public final class DeployedSetProbe {
       if (!new File(shared, "build/" + schema + ".schema.yaml").isFile()) throw new Exception("not compiled: " + schema);
       if (!e.nativeSwitchSchema(schema) || !schema.equals(e.nativeGetCurrentSchema())) throw new Exception("cannot select " + schema);
       boolean nine = schema.equals("t9_pinyin") || schema.endsWith("_t9");
-      String[] inputs = nine ? DIGITS : schema.startsWith("cyime_") ? STROKES : PINYIN;
-      for (String option : new String[] {"", "traditionalization", "cyime_mixed_input", "cyime_symbol_names", "cyime_chemical_formulas"}) {
+      String[] inputs = nine ? DIGITS : schema.startsWith("zime_") ? STROKES : PINYIN;
+      for (String option : new String[] {"", "traditionalization", "zime_mixed_input", "zime_symbol_names", "zime_chemical_formulas"}) {
         e.nativeSetOption("ascii_mode", false);
         if (!option.isEmpty()) e.nativeSetOption(option, true);
         for (String input : inputs) {

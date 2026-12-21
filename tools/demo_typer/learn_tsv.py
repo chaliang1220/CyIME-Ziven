@@ -1,4 +1,4 @@
-"""Words the demo script types, with their pinyin, for CyIME's dev op `learn` (learn.tsv: 词<TAB>拼 音<TAB>次数).
+"""Words the demo script types, with their pinyin, for ZIME's dev op `learn` (learn.tsv: 词<TAB>拼 音<TAB>次数).
 
 Each plain Chinese token in demo.yaml (full pinyin, typed then committed with space) is matched against the
 segment's text in order: the next run of hanzi whose toneless pinyin spells the token is the word it must

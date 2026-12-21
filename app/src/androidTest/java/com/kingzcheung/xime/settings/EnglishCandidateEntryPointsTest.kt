@@ -26,7 +26,7 @@ class EnglishCandidateEntryPointsTest {
             for (schema in layouts.distinct()) {
                 // Optional disabled resources are verified at the source boundary without enabling them.
                 val source = File(SchemaManager.getRimeDir(context), "$schema.schema.yaml").readText()
-                assertTrue("$schema must actually install the English policy", source.contains("- cyime_candidate_policy"))
+                assertTrue("$schema must actually install the English policy", source.contains("- zime_candidate_policy"))
                 if (schema !in engine.getAvailableSchemas()) continue
                 engine.clearComposition()
                 assertTrue(engine.switchSchema(schema))

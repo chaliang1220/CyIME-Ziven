@@ -23,7 +23,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * 已删除（永久屏蔽）的字词列表：包含查词页「删除」写入的全部键盘隐藏列表（cyime-hidden）与旧版九键屏蔽列表（t9-suppressed）。
+ * 已删除（永久屏蔽）的字词列表：包含查词页「删除」写入的全部键盘隐藏列表（zime-hidden）与旧版九键屏蔽列表（t9-suppressed）。
  * 支持搜索与一键放回恢复。
  */
 @Composable

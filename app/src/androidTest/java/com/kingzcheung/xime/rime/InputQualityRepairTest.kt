@@ -94,10 +94,10 @@ class InputQualityRepairTest {
             for ((code, accepted) in listOf("65" to setOf("OK", "ok"), "77" to setOf("QQ", "qq"))) {
                 val rows = query("t9_pinyin", code)
                 if (rows.take(20).none { it[0] in accepted }) failures += "$code: missing English $accepted"
-                if (code == "77" && rows.any { it[2] == "cyime_datetime" }) failures += "77 must not trigger date"
+                if (code == "77" && rows.any { it[2] == "zime_datetime" }) failures += "77 must not trigger date"
             }
-            // The date filter's candidates are typed cyime_datetime (datetime_filter.cc), not date.
-            if (query("t9_pinyin", "7474").none { it[2] == "cyime_datetime" }) failures += "7474 missing date"
+            // The date filter's candidates are typed zime_datetime (datetime_filter.cc), not date.
+            if (query("t9_pinyin", "7474").none { it[2] == "zime_datetime" }) failures += "7474 missing date"
             for (code in listOf("ddzm", "d'd'z'm", "wbzd", "njsm")) {
                 val rows = query("rime_ice", code)
                 // Completions (到底怎么了 for ddzm, type completion) are offered as longer words on purpose; what may not

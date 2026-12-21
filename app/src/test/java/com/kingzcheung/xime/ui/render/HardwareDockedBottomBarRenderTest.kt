@@ -147,7 +147,7 @@ class HardwareDockedBottomBarRenderTest {
         }
         rule.waitForIdle()
 
-        val outDir = System.getenv("CYIME_RENDER_OUT")?.takeIf { it.isNotBlank() }?.let(::File)?.apply { mkdirs() }
+        val outDir = System.getenv("ZIME_RENDER_OUT")?.takeIf { it.isNotBlank() }?.let(::File)?.apply { mkdirs() }
         fun shot(name: String) {
             val dir = outDir ?: return
             val root = rule.activity.window.decorView
@@ -238,7 +238,7 @@ class HardwareDockedBottomBarRenderTest {
         }
         rule.waitForIdle()
 
-        val outDir = System.getenv("CYIME_RENDER_OUT")?.takeIf { it.isNotBlank() }?.let(::File)?.apply { mkdirs() }
+        val outDir = System.getenv("ZIME_RENDER_OUT")?.takeIf { it.isNotBlank() }?.let(::File)?.apply { mkdirs() }
         fun shot(name: String) {
             val dir = outDir ?: return
             val root = rule.activity.window.decorView

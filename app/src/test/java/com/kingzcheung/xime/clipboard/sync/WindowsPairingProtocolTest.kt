@@ -7,7 +7,7 @@ import org.junit.Test
 
 class WindowsPairingProtocolTest {
     // Shared network-order fixture with Windows PairingTests; these are dummy values, not credentials.
-    private val compact = "cyime://pair?v=2&c=AgHAqAECSTQAESIzRFVmd4iZqrvM3e7_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8RIjNEVWZ3iJmqu8zd7v8AAAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8AAAAAdzWUAA"
+    private val compact = "zime://pair?v=2&c=AgHAqAECSTQAESIzRFVmd4iZqrvM3e7_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8RIjNEVWZ3iJmqu8zd7v8AAAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8AAAAAdzWUAA"
 
     @Test fun compactWindowsCodeAndLegacyJsonPreserveFullIdentityAndSecret() {
         val data = WindowsPairingProtocol.offer(compact)
@@ -17,7 +17,7 @@ class WindowsPairingProtocolTest {
         assertEquals("000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f", data.getString("certificate_sha256"))
         assertEquals("AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8", data.getString("secret"))
         assertEquals(2_000_000_000L, data.getLong("expires_at"))
-        val legacy = "cyime://pair?v=2&data=" + java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(data.toString().toByteArray())
+        val legacy = "zime://pair?v=2&data=" + java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(data.toString().toByteArray())
         assertEquals(data.getString("secret"), WindowsPairingProtocol.offer(legacy).getString("secret"))
         for (invalid in listOf(compact.dropLast(4), compact + "AA", compact.replace("AgH", "AgA"), "https://example.org", compact + "&redirect=x")) {
             assertTrue(runCatching { WindowsPairingProtocol.offer(invalid) }.isFailure)
@@ -26,7 +26,7 @@ class WindowsPairingProtocolTest {
 
     @Test fun scannerReadsCompactAndLegacyCodesAtPreviewSizesAndRotation() {
         val json = WindowsPairingProtocol.offer(compact)
-        val legacy = "cyime://pair?v=2&data=" + java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(json.toString().toByteArray())
+        val legacy = "zime://pair?v=2&data=" + java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(json.toString().toByteArray())
         for (uri in listOf(compact, legacy)) for (size in listOf(240, 360, 720)) {
             val matrix = com.google.zxing.qrcode.QRCodeWriter().encode(uri, com.google.zxing.BarcodeFormat.QR_CODE, size, size)
             for (rotated in listOf(false, true)) {

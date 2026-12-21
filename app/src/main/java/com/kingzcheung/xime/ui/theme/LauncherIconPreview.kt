@@ -14,17 +14,17 @@ import com.kingzcheung.xime.R
 
 internal fun launcherIconResource(style: VisualStyle, framed: Boolean): Int = if (framed) {
     when (style) {
-        VisualStyle.NEON -> R.mipmap.cyime_launcher_neon
-        VisualStyle.GLASS -> R.mipmap.cyime_launcher_glass
-        VisualStyle.FROST -> R.mipmap.cyime_launcher_frost
-        else -> R.mipmap.cyime_launcher_facet
+        VisualStyle.NEON -> R.mipmap.zime_launcher_neon
+        VisualStyle.GLASS -> R.mipmap.zime_launcher_glass
+        VisualStyle.FROST -> R.mipmap.zime_launcher_frost
+        else -> R.mipmap.zime_launcher_facet
     }
 } else {
     when (style) {
-        VisualStyle.NEON -> R.drawable.cyime_launcher_bare_neon
-        VisualStyle.GLASS -> R.drawable.cyime_launcher_bare_glass
-        VisualStyle.FROST -> R.drawable.cyime_launcher_bare_frost
-        else -> R.drawable.cyime_launcher_bare_facet
+        VisualStyle.NEON -> R.drawable.zime_launcher_bare_neon
+        VisualStyle.GLASS -> R.drawable.zime_launcher_bare_glass
+        VisualStyle.FROST -> R.drawable.zime_launcher_bare_frost
+        else -> R.drawable.zime_launcher_bare_facet
     }
 }
 
@@ -46,15 +46,15 @@ internal fun LauncherIconPreview(style: VisualStyle, framed: Boolean, modifier: 
 
 /** 「跟随主题色」时的桌面图标（带底板），[color] 是 [ThemeIconColors.forTheme] 的配色名。 */
 internal fun themeLauncherIconResource(color: String): Int = when (color) {
-    "softblue" -> R.mipmap.cyime_launcher_theme_softblue
-    "sakura" -> R.mipmap.cyime_launcher_theme_sakura
-    "sunset" -> R.mipmap.cyime_launcher_theme_sunset
-    "aurora" -> R.mipmap.cyime_launcher_theme_aurora
-    "mint" -> R.mipmap.cyime_launcher_theme_mint
-    "cream" -> R.mipmap.cyime_launcher_theme_cream
-    "desert" -> R.mipmap.cyime_launcher_theme_desert
-    "mono" -> R.mipmap.cyime_launcher_theme_mono
-    else -> R.mipmap.cyime_launcher_theme_lavender
+    "softblue" -> R.mipmap.zime_launcher_theme_softblue
+    "sakura" -> R.mipmap.zime_launcher_theme_sakura
+    "sunset" -> R.mipmap.zime_launcher_theme_sunset
+    "aurora" -> R.mipmap.zime_launcher_theme_aurora
+    "mint" -> R.mipmap.zime_launcher_theme_mint
+    "cream" -> R.mipmap.zime_launcher_theme_cream
+    "desert" -> R.mipmap.zime_launcher_theme_desert
+    "mono" -> R.mipmap.zime_launcher_theme_mono
+    else -> R.mipmap.zime_launcher_theme_lavender
 }
 
 /** 设置页预览「跟随主题色」的桌面图标：画的是当前键盘主题对应的那个图标资源。 */

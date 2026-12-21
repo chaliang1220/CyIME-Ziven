@@ -8,7 +8,7 @@ public final class TimestampShortcutProbe {
     boolean nine = schema.equals("t9_pinyin");
     LayoutSyncProbe.select(engine, schema);
     LayoutSyncProbe.clear(engine, nine);
-    engine.nativeSetOption("_cyime_datetime_off", !enabled);
+    engine.nativeSetOption("_zime_datetime_off", !enabled);
     LayoutSyncProbe.type(engine, code);
     String[][] rows = engine.nativeInspectCandidates(100);
     long now = System.currentTimeMillis() / 1000;

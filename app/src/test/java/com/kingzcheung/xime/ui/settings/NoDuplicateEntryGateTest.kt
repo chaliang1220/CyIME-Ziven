@@ -13,7 +13,7 @@ import java.io.File
  * - 换了新实现、旧的界面函数没删（主代码里没人调用）；
  * - 工具栏按钮编号、名字重复，或两个按钮共用一个图标；
  * - 物理键盘工具栏上的表情、剪贴板、语音、手写、设置不从工具栏按钮表来（自己写名字、图标）；
- * - 插件里又写一份连 AI 接口的代码（宿主内置 cyime_ai.lua 一份）；
+ * - 插件里又写一份连 AI 接口的代码（宿主内置 zime_ai.lua 一份）；
  * - 插件的工具栏按钮和内置按钮、别的插件同名。
  *
  * 确实该这样的写进 [SettingsDuplicateAllow] 并写理由；例外表对不上了也失败。只读源码，不编译界面。
@@ -95,17 +95,17 @@ class NoDuplicateEntryGateTest {
     }
 
     /**
-     * 连 AI 接口的代码只有宿主内置的一份（plugin-core 资源 builtin/cyime_ai.lua，插件里 require("cyime_ai")）：
+     * 连 AI 接口的代码只有宿主内置的一份（plugin-core 资源 builtin/zime_ai.lua，插件里 require("zime_ai")）：
      * 插件自己再写请求地址、出错提示、temperature 重试、请求头这些，就又成了两套（12-14 翻译、AI 改写、AI 回复各抄一份）。
      */
     @Test fun pluginsUseTheOneAiConnection() {
-        val shared = File("../plugin-core/src/main/resources/com/kingzcheung/xime/plugin/core/builtin/cyime_ai.lua")
+        val shared = File("../plugin-core/src/main/resources/com/kingzcheung/xime/plugin/core/builtin/zime_ai.lua")
         assertTrue("没找到宿主内置的 AI 接口模块：${shared.path}", shared.isFile)
         // 这几样只该在宿主那份里（providerKey、translate 这类名字插件可以包一层自己的，不算）
         val hostOnly = setOf("chat", "chatParts", "contentOf", "endpoint", "serverMessage", "httpErrorText",
             "rejectsTemperature", "withCustomHeaders", "translateMessages", "userMessage", "detectLang")
         val provided = Regex("""(?m)^function M\.(\w+)""").findAll(shared.readText()).map { it.groupValues[1] }.toSet()
-        assertTrue("cyime_ai.lua 里少了：${hostOnly - provided}", provided.containsAll(hostOnly))
+        assertTrue("zime_ai.lua 里少了：${hostOnly - provided}", provided.containsAll(hostOnly))
         val copies = pluginDir.walkTopDown().filter { it.isFile && it.extension == "lua" }.flatMap { file ->
             val code = DuplicateEntryScanner.luaCodeOnly(file.readText())
             val defined = Regex("""(?m)^\s*(?:local\s+)?function\s+(?:\w+\.)?(\w+)\s*\(""").findAll(code)
@@ -113,6 +113,6 @@ class NoDuplicateEntryGateTest {
             val endpoint = if ("/chat/completions" in code) sequenceOf("${file.parentFile.name}/${file.name} 自己拼了 /chat/completions 请求") else emptySequence()
             defined + endpoint
         }.toList()
-        assertTrue("插件里又有一份 AI 接口代码，改用 require(\"cyime_ai\")：$copies", copies.isEmpty())
+        assertTrue("插件里又有一份 AI 接口代码，改用 require(\"zime_ai\")：$copies", copies.isEmpty())
     }
 }

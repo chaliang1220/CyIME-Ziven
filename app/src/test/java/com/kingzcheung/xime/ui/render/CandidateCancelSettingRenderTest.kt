@@ -42,7 +42,7 @@ import java.io.File
 
 /**
  * 「显示 ‹ 取消键」（原名「候选栏取消按钮」）默认打开（用户 10-31），手动关过的不变；关掉后「关联想用 ⊗」照样能开（11-24）。
- * [renderLegend] 只在设置了 CYIME_RENDER_OUT=<目录> 时出图：开、关各一张，玻璃、不透明各一张，
+ * [renderLegend] 只在设置了 ZIME_RENDER_OUT=<目录> 时出图：开、关各一张，玻璃、不透明各一张，
  * 每张横排浅色、深色、纯白、纯黑四个主题，手机大小的候选词页。
  */
 @RunWith(AndroidJUnit4::class)
@@ -115,7 +115,7 @@ class CandidateCancelSettingRenderTest {
     }
 
     @Test fun renderLegend() {
-        val out = System.getenv("CYIME_RENDER_OUT")
+        val out = System.getenv("ZIME_RENDER_OUT")
         assumeTrue(!out.isNullOrEmpty())
         KeyboardThemes.initFromConfig(context)
         com.kingzcheung.xime.ui.keyboard.AppFonts.initialize(context)

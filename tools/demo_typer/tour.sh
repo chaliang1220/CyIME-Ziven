@@ -1,9 +1,9 @@
-# Feature tour for the demo video on the SM-X800 (portrait, CyIME docked full width, Obsidian demo note
+# Feature tour for the demo video on the SM-X800 (portrait, ZIME docked full width, Obsidian demo note
 # in front): every toolbar panel, the menu toggles, settings search and a few colour themes, ending on
 # the theme it started with. Plain `input tap` is fast enough at this pace. Coordinates: layouts/sm-x800.json
 # and screenshots of 1.14.148. Run it inside scripts/guarded-device-run.py so every setting comes back.
 set -e
-S=${SERIAL:-${CYIME_TABLET_SERIAL:?set SERIAL or CYIME_TABLET_SERIAL}}
+S=${SERIAL:-${ZIME_TABLET_SERIAL:?set SERIAL or ZIME_TABLET_SERIAL}}
 a() { adb -s "$S" shell "$@"; }
 tap() { a input tap "$1" "$2"; sleep "${3:-1.2}"; }
 typed() { for k in "$@"; do a input tap $k; done; }
@@ -24,7 +24,7 @@ tap 448 2484 2.0; tap 448 2484 1.5
 tap 1016 2484 1.2; tap 1016 2484 1.2
 # Settings: search for 主题, open 主题与外观, try three palettes, look at each on the keyboard.
 tap 448 2274 2.5
-front com.cyletix.cyime
+front com.ziven.zime
 tap 880 300 1.5
 typed "246 2457" "1009 2296" "1134 2135" "791 2135" "1306 2135"; sleep 0.6; tap 850 2612 2.0
 tap 300 480 2.0

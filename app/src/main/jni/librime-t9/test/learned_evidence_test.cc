@@ -8,11 +8,11 @@
 #include <string>
 #include "learned_evidence.h"
 
-using cyime::LearnedBonus;
-using cyime::LearnedCodeWeight;
-using cyime::LearnedKeysScore;
-using cyime::LearnedTextBonus;
-using cyime::LearnedWeight;
+using zime::LearnedBonus;
+using zime::LearnedCodeWeight;
+using zime::LearnedKeysScore;
+using zime::LearnedTextBonus;
+using zime::LearnedWeight;
 
 namespace {
 // What the schemes set (SchemesTurnItOn checks the number).
@@ -147,7 +147,7 @@ TEST(LearnedEvidence, AFewPicksDoNotPassAClearlyMoreUsualWord) {
             LearnedCodeWeight(rare_weight, 17.0, code_sum, kCodePrior, kPrior));
 }
 
-#ifdef CYIME_RIME_PATCH
+#ifdef ZIME_RIME_PATCH
 namespace {
 std::string ReadAll(const std::string& path) {
   std::ifstream in(path);
@@ -160,11 +160,11 @@ std::string ReadAll(const std::string& path) {
 // The rule is only worth its test while Rime weighs learned words with it and gives them nothing else, in both copies
 // of the patch: no place taken from a dictionary word in the sentence graph, no place before every dictionary word.
 TEST(LearnedEvidence, RimePatchUsesTheRule) {
-  for (const char* path : {CYIME_RIME_PATCH, CYIME_RIME_PATCH_TWIN}) {
+  for (const char* path : {ZIME_RIME_PATCH, ZIME_RIME_PATCH_TWIN}) {
     const std::string patch = ReadAll(path);
     ASSERT_FALSE(patch.empty()) << path;
-    EXPECT_NE(patch.find("cyime::LearnedWeight("), std::string::npos) << path;
-    EXPECT_NE(patch.find("cyime::LearnedCodeWeight("), std::string::npos) << path;
+    EXPECT_NE(patch.find("zime::LearnedWeight("), std::string::npos) << path;
+    EXPECT_NE(patch.find("zime::LearnedCodeWeight("), std::string::npos) << path;
     EXPECT_NE(patch.find("if (join_learned) learned_words.swap(homophones);"), std::string::npos)
         << path << ": learned words are counted against the dictionary's places in the sentence graph again";
     EXPECT_NE(patch.find("if (user_exact == word_exact)"), std::string::npos)
@@ -174,18 +174,18 @@ TEST(LearnedEvidence, RimePatchUsesTheRule) {
 
 // The sentence scorers add the picks as a bonus and keep no sentence from the sentence model for a learned word.
 TEST(LearnedEvidence, SentenceScorersUseTheRule) {
-  const std::string jni = std::string(CYIME_RIME_PATCH).substr(0, std::string(CYIME_RIME_PATCH).rfind("/cmake/"));
-  const std::string rescore = ReadAll(jni + "/cyime_rime/t9_sentence_rescore.cc");
+  const std::string jni = std::string(ZIME_RIME_PATCH).substr(0, std::string(ZIME_RIME_PATCH).rfind("/cmake/"));
+  const std::string rescore = ReadAll(jni + "/zime_rime/t9_sentence_rescore.cc");
   ASSERT_FALSE(rescore.empty());
   EXPECT_NE(rescore.find("learned_share * learned_bonus(sentence)"), std::string::npos);
   EXPECT_NE(rescore.find("(learned_out && w.commit_count > 0)"), std::string::npos);
-  const std::string joint = ReadAll(jni + "/cyime_rime/t9_joint_decoder.cc");
+  const std::string joint = ReadAll(jni + "/zime_rime/t9_joint_decoder.cc");
   ASSERT_FALSE(joint.empty());
-  EXPECT_NE(joint.find("o.t9_learned_evidence_share_ * cyime::LearnedTextBonus("), std::string::npos);
-  EXPECT_NE(rescore.find("cyime::LearnedTextBonus("), std::string::npos);
+  EXPECT_NE(joint.find("o.t9_learned_evidence_share_ * zime::LearnedTextBonus("), std::string::npos);
+  EXPECT_NE(rescore.find("zime::LearnedTextBonus("), std::string::npos);
   // Nine keys: picks of the whole input are counted among the lines of the keys, and the rule that held a word
   // picked once behind a frequent one is off with it.
-  EXPECT_NE(joint.find("cyime::LearnedKeysScore(ranked.first, picks, keys_sum, o.t9_learned_code_prior_)"),
+  EXPECT_NE(joint.find("zime::LearnedKeysScore(ranked.first, picks, keys_sum, o.t9_learned_code_prior_)"),
             std::string::npos);
   EXPECT_NE(joint.find("if (!evidence_of_keys && start == 0 && learned_whole.count(total)"), std::string::npos);
   EXPECT_NE(joint.find("(!evidence && part->entry->commit_count > 0)"), std::string::npos);
@@ -197,7 +197,7 @@ TEST(LearnedEvidence, SentenceScorersUseTheRule) {
 // Every Chinese pinyin scheme that learns turns the rule on (a scheme without the setting falls back to the old
 // weights silently).
 TEST(LearnedEvidence, SchemesTurnItOn) {
-  const std::string jni = std::string(CYIME_RIME_PATCH).substr(0, std::string(CYIME_RIME_PATCH).rfind("/cmake/"));
+  const std::string jni = std::string(ZIME_RIME_PATCH).substr(0, std::string(ZIME_RIME_PATCH).rfind("/cmake/"));
   const std::string root = jni + "/../../../..";
   for (const char* file : {"/app/src/main/assets/rime_chinese/pinyin_14jian.schema.yaml",
                            "/app/src/main/assets/rime_chinese/double_pinyin_flypy_14jian.schema.yaml",

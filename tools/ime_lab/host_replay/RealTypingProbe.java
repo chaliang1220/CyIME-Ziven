@@ -11,7 +11,7 @@ import java.util.Random;
  * Simulated real typist for 26-key full pinyin (2026-10-31, real_typing_bench.py). Not a ranking query: it plays
  * what a person does and counts how often they have to stop.
  *
- * PROBE_OPTIONS (environment, optional): comma separated session switches, e.g. cyime_mixed_input=1.
+ * PROBE_OPTIONS (environment, optional): comma separated session switches, e.g. zime_mixed_input=1.
  * PROBE_SCHEMA (environment, optional): schema to type in, default rime_ice (e.g. double_pinyin_flypy, t9_pinyin).
  *
  * type  LIB USER CASES OUT NEIGHBORS
@@ -57,7 +57,7 @@ public final class RealTypingProbe {
     if (!e.nativeCreateSession()) throw new Exception("session unavailable");
     if (!e.nativeSwitchSchema(schema)) throw new Exception("schema unavailable: " + schema);
     e.nativeSetOption("ascii_mode", false);
-    // PROBE_OPTIONS=name=1,other=0 sets session switches the app sets from its settings (cyime_mixed_input).
+    // PROBE_OPTIONS=name=1,other=0 sets session switches the app sets from its settings (zime_mixed_input).
     String options = System.getenv("PROBE_OPTIONS");
     if (options != null && !options.isEmpty())
       for (String o : options.split(",")) {

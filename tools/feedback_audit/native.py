@@ -24,7 +24,7 @@ def check_stroke(out, library, baseline):
     shutil.copyfile(ROOT / "app/build/generated/stroke-assets/rime_chinese/stroke.dict.yaml", data / "stroke.dict.yaml")
     shutil.copyfile(assets / "stroke.schema.yaml", data / "stroke.schema.yaml")
     (data / "lua").mkdir()
-    for path in (assets / "lua").glob("cyime_stroke_*.lua"):
+    for path in (assets / "lua").glob("zime_stroke_*.lua"):
         shutil.copyfile(path, data / "lua" / path.name)
     a, b = "phnphnphhz", "hszhshzs"
     wild = "ph*phnphhz"
@@ -32,7 +32,7 @@ def check_stroke(out, library, baseline):
                 a+"'hszh*hzs": "笔画", "****": None}
     short = "phn'hsz"
     cases = [dict(id=code, input=code) for code in [*expected, short]]
-    os.environ["CYIME_REPORT_TOP"] = "60"
+    os.environ["ZIME_REPORT_TOP"] = "60"
     candidates, _, _, _ = run(library, data, [("stroke", None, cases, None)])
     failures = [code for code, word in expected.items() if next(iter(candidates[code]), None) != word]
     return dict(candidates=candidates, failures=failures, abbreviated_has_target="笔画" in candidates[short])

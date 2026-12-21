@@ -119,7 +119,7 @@ class GlideContributeTest {
         }
         assertEquals(1, sent.size)
         assertEquals("world", JSONObject(sent.single()).getString("target"))
-        System.getenv("CYIME_RENDER_OUT")?.let { dir ->
+        System.getenv("ZIME_RENDER_OUT")?.let { dir ->
             val view = rule.activity.window.decorView
             val image = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
             rule.runOnIdle { view.draw(Canvas(image)) }

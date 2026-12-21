@@ -314,7 +314,7 @@ class KeyboardBottomEdgeRenderTest {
         // 固定的两档不受键盘量到的下限限制：一直能调到底（键盘那边到 0 为止）。
         rule.runOnIdle { SettingsPreferences.setKeyboardBottomLoweringLimitDp(app, 0) }
         down.assertIsEnabled()
-        if (System.getenv("CYIME_RENDER_OUT") != null) {
+        if (System.getenv("ZIME_RENDER_OUT") != null) {
             rule.mainClock.advanceTimeBy(3_000)
             rule.waitForIdle()
             save("bottom-recovery-settings")
@@ -751,7 +751,7 @@ class KeyboardBottomEdgeRenderTest {
     }
 
     private fun save(name: String, tag: String? = null) {
-        val dir = System.getenv("CYIME_RENDER_OUT") ?: return
+        val dir = System.getenv("ZIME_RENDER_OUT") ?: return
         val bitmap = captureWindow()
         val visible = tag?.let {
             val r = rule.onNodeWithTag(it).fetchSemanticsNode().boundsInWindow

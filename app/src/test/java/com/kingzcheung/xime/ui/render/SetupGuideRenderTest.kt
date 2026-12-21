@@ -62,7 +62,7 @@ import java.io.File
 
 /**
  * 「按设备推荐配置」：左为完整版新装、手机性能强、移动数据（有可删的、要下载的、用流量开关），
- * 右为点了“按推荐设置”之后。浅色、深色各一张。只在设置了 CYIME_RENDER_OUT 时出图。
+ * 右为点了“按推荐设置”之后。浅色、深色各一张。只在设置了 ZIME_RENDER_OUT 时出图。
  * 另有总会跑的检查：选项卡够大、选中的那张标成已选中、点另一张后选中跟着换（用户 10-30：选了哪个一目了然），
  * 出图时再存一张选中切换到一半的画面，看过渡是否放慢到看得清。
  */
@@ -169,7 +169,7 @@ class SetupGuideRenderTest {
         rule.onNodeWithTag("setup-memory-saver:true").performClick()
         rule.waitForIdle()
         rule.onNodeWithTag("setup-memory-saver:true").assertIsSelected()
-        val out = System.getenv("CYIME_RENDER_OUT")
+        val out = System.getenv("ZIME_RENDER_OUT")
         if (!out.isNullOrEmpty()) { File(out).mkdirs(); shot(out, "memory-saver") }
         rule.onNodeWithTag("setup-memory-saver:false").performScrollTo().performClick()
         rule.waitForIdle()
@@ -231,7 +231,7 @@ class SetupGuideRenderTest {
     }
 
     @Test fun renderSetupGuide() {
-        val out = System.getenv("CYIME_RENDER_OUT")
+        val out = System.getenv("ZIME_RENDER_OUT")
         assumeTrue(!out.isNullOrEmpty())
         val context = ApplicationProvider.getApplicationContext<Context>()
         KeyboardThemes.initFromConfig(context)
@@ -302,7 +302,7 @@ class SetupGuideRenderTest {
         rule.onNodeWithTag("setup-more-space:CURSOR").assertIsNotSelected()
         rule.onNodeWithTag("setup-more-apply").performScrollTo().assertTextEquals("完成")
         rule.onNodeWithTag("setup-more-open:clipboard_sync").assertExists()
-        val out = System.getenv("CYIME_RENDER_OUT")
+        val out = System.getenv("ZIME_RENDER_OUT")
         if (!out.isNullOrEmpty()) { File(out).mkdirs(); shot(out, "more") }
     }
 
@@ -367,7 +367,7 @@ class SetupGuideRenderTest {
     }
 
     @Test fun renderSetupMore() {
-        val out = System.getenv("CYIME_RENDER_OUT")
+        val out = System.getenv("ZIME_RENDER_OUT")
         assumeTrue(!out.isNullOrEmpty())
         val context = ApplicationProvider.getApplicationContext<Context>()
         KeyboardThemes.initFromConfig(context)

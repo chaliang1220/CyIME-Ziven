@@ -5,8 +5,8 @@
 #include <string>
 #include "learned_spelling.h"
 
-using cyime::LearnedPhraseYields;
-using cyime::SpeltInFull;
+using zime::LearnedPhraseYields;
+using zime::SpeltInFull;
 
 // 9474 on nine keys: 意思 yi si spells all four keys; 一说 yi sh(uo) credits only yi.
 TEST(LearnedSpelling, AbbreviatedLearnedYieldsToFullWord) {
@@ -33,10 +33,10 @@ TEST(LearnedSpelling, SpeltInFull) {
   EXPECT_FALSE(SpeltInFull(true, 4.0, 4));
 }
 
-#ifdef CYIME_RIME_PATCH
+#ifdef ZIME_RIME_PATCH
 // The rule is only worth its test while the user-phrase priority in Rime calls it, in both copies of the patch.
 TEST(LearnedSpelling, RimePatchUsesTheRule) {
-  for (const char* path : {CYIME_RIME_PATCH, CYIME_RIME_PATCH_TWIN}) {
+  for (const char* path : {ZIME_RIME_PATCH, ZIME_RIME_PATCH_TWIN}) {
     std::ifstream in(path);
     ASSERT_TRUE(in.good()) << path;
     std::stringstream text;
@@ -44,7 +44,7 @@ TEST(LearnedSpelling, RimePatchUsesTheRule) {
     const std::string patch = text.str();
     const auto tie = patch.find("bool user_is_correction = syllabifier_->IsCorrection(");
     ASSERT_NE(tie, std::string::npos) << path;
-    const auto use = patch.find("cyime::LearnedPhraseYields(", tie);
+    const auto use = patch.find("zime::LearnedPhraseYields(", tie);
     EXPECT_NE(use, std::string::npos) << path << ": ScriptTranslation::PrepareCandidate no longer applies LearnedPhraseYields";
     EXPECT_LT(use, patch.find("kNumExactMatchOnTop", tie)) << path;
   }

@@ -39,7 +39,7 @@ data class TrainingMiss(val prompt: TrainingPrompt, val misses: Int, val streak:
  * （参考读取器：tools/handwriting_training/read_samples.py）。
  *
  * ```
- * {"format":"cyime-handwriting-training","version":1,"id":"…",
+ * {"format":"zime-handwriting-training","version":1,"id":"…",
  *  "prompt_id":"kana:あ","type":"kana","label":"あ","latex":null,"source":"builtin",
  *  "canvas":{"w":1080.0,"h":1400.0,"density":2.75},
  *  "strokes":[{"tool":"touch","points":[[x,y,t],…]},…],
@@ -49,7 +49,7 @@ data class TrainingMiss(val prompt: TrainingPrompt, val misses: Int, val streak:
  * 做过识别检查的样本另有 `"recognized":["这","返",…]`（内置模型前几个候选）和 `"matched":true/false`。
  */
 object TrainingSampleCodec {
-    const val FORMAT = "cyime-handwriting-training"
+    const val FORMAT = "zime-handwriting-training"
     const val VERSION = 1
 
     fun encode(sample: TrainingSample, appVersion: String, device: String, writer: String? = null): String {
@@ -317,7 +317,7 @@ class TrainingSampleStore(private val context: Context, private val name: String
         if (!samplesFile.exists() || samplesFile.length() == 0L) return null
         val exportDir = File(context.filesDir, "exports").apply { mkdirs() }
         val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
-        val prefix = if (name == "handwriting_training") "cyime_handwriting_training" else "cyime_$name"
+        val prefix = if (name == "handwriting_training") "zime_handwriting_training" else "zime_$name"
         return File(exportDir, "${prefix}_$stamp.jsonl").also { export ->
             if (licensedShare && name == HandwritingContribution.STORE_NAME) {
                 check(HandwritingContribution.consented(context))

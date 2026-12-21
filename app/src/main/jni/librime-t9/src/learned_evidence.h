@@ -1,5 +1,5 @@
 #pragma once
-// CyIME (2026-12-14, P0 "学了以后越打越差"): what a learned word weighs.
+// ZIME (2026-12-14, P0 "学了以后越打越差"): what a learned word weighs.
 //
 // Before, a learned word had a weight of its own (librime's formula_p: commit share plus a recency term) that was
 // never on the dictionary's scale, and three rules stood in for the comparison the two scales could not make: a
@@ -60,7 +60,7 @@
 #include <cmath>
 #include <limits>
 
-namespace cyime {
+namespace zime {
 
 // A dictionary weight this low or lower stands for "the dictionary does not know the word" when a bonus is taken
 // (ln 1e-6, a count of 100 in 1e8: the level under which t9_sentence_rescore.cc does not trust a dictionary word).
@@ -116,4 +116,4 @@ inline double LearnedKeysScore(double score, double evidence, double keys_sum, d
   return std::max(score, picked) + std::log1p(std::exp(-std::fabs(score - picked)));
 }
 
-}  // namespace cyime
+}  // namespace zime

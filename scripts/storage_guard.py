@@ -1,4 +1,4 @@
-"""Read-only disk preflight for CyIME builds and host replays. Sizes are GiB."""
+"""Read-only disk preflight for ZIME builds and host replays. Sizes are GiB."""
 import os
 from pathlib import Path
 import shutil

@@ -8,8 +8,8 @@ import org.json.JSONObject
 /** 统一中文词库；标准 Rime ID 不变，现有市场版本和个人补丁优先。 */
 object ChineseSchemas {
     val ids = listOf("t9_pinyin", "rime_ice", "pinyin_14jian", "double_pinyin_flypy", "double_pinyin_flypy_14jian") + BuiltinLetterLayouts.ids
-    private const val ADDED = "cyime_chinese_defaults_v1"
-    private const val DOUBLE_PINYIN_ADDED = "cyime_double_pinyin_defaults_v1"
+    private const val ADDED = "zime_chinese_defaults_v1"
+    private const val DOUBLE_PINYIN_ADDED = "zime_double_pinyin_defaults_v1"
 
     /** Only known, unedited predecessor bytes may migrate; personal/market ownership wins above. */
     internal fun isPreviousMergedBuiltin(path: String, bytes: ByteArray): Boolean {
@@ -26,7 +26,7 @@ object ChineseSchemas {
     private const val MAX_MIGRATION_FILE_BYTES = 256 * 1024L
 
     /** 中文里英文词、中英混合词有多常用（构建时生成，candidate_policy.cc 读），2026-12-04。 */
-    internal const val ENGLISH_WEIGHTS = "cyime_english_weights.txt"
+    internal const val ENGLISH_WEIGHTS = "zime_english_weights.txt"
     private val GENERATED_DATA = setOf(ENGLISH_WEIGHTS)
 
     /** 大词库只补缺失文件；启动时不解压、更不读入内存比较已有词库。 */
@@ -142,19 +142,19 @@ object ChineseSchemas {
 
     /**
      * 内置双拼升级时补进方案栏一次；之后在双拼方案页隐藏仍有效。新装的人接着会在「按设备推荐配置」里被问用哪种双拼，
-     * 只打开选中的那一种，这里不先全补（见 [CyimeInputDefaults.addsDoublePinyinToBar]）。
+     * 只打开选中的那一种，这里不先全补（见 [ZimeInputDefaults.addsDoublePinyinToBar]）。
      */
     private fun addDoublePinyinDefaults(context: Context, enabled: List<String>): List<String> {
         val prefs = SettingsPreferences.getPrefsPublic(context)
         if (prefs.getBoolean(DOUBLE_PINYIN_ADDED, false) || !prefs.getBoolean(ADDED, false)) return enabled
         val guideWillAsk = !com.kingzcheung.xime.BuildConfig.ELDER && !com.kingzcheung.xime.model.SetupGuide.isShown(context)
-        if (!CyimeInputDefaults.addsDoublePinyinToBar(isFreshInstall(context), guideWillAsk)) {
+        if (!ZimeInputDefaults.addsDoublePinyinToBar(isFreshInstall(context), guideWillAsk)) {
             prefs.edit().putBoolean(DOUBLE_PINYIN_ADDED, true).apply()
             return enabled
         }
         val available = SchemaManager.getRimeDir(context).listFiles().orEmpty()
             .filter { it.name.endsWith(".schema.yaml") }.map { it.name.removeSuffix(".schema.yaml") }.toSet()
-        val updated = CyimeInputDefaults.withDoublePinyin(enabled, available) ?: return enabled
+        val updated = ZimeInputDefaults.withDoublePinyin(enabled, available) ?: return enabled
         if (updated != enabled) SchemaManager.setEnabledSchemas(context, updated)
         prefs.edit().putBoolean(DOUBLE_PINYIN_ADDED, true).apply()
         return updated
@@ -164,22 +164,22 @@ object ChineseSchemas {
         val prefs = SettingsPreferences.getPrefsPublic(context)
         val available = SchemaManager.getRimeDir(context).listFiles().orEmpty()
             .filter { it.name.endsWith(".schema.yaml") }.map { it.name.removeSuffix(".schema.yaml") }.toSet()
-        val normalized = CyimeInputDefaults.restoreStoredCompanionParents(
-            CyimeInputDefaults.canonicalIds(enabled, available), available)
+        val normalized = ZimeInputDefaults.restoreStoredCompanionParents(
+            ZimeInputDefaults.canonicalIds(enabled, available), available)
         // An early UI read must not consume the migration before bundled files are installed.
-        if (!available.containsAll(CyimeInputDefaults.recommended)) return normalized
+        if (!available.containsAll(ZimeInputDefaults.recommended)) return normalized
         if (prefs.getBoolean(ADDED, false)) {
             // Persist canonical IDs too: a stale custom.yaml patch otherwise overrides default.yaml at deploy time.
-            val repaired = CyimeInputDefaults.withCompanions(
-                normalized.ifEmpty { CyimeInputDefaults.recommended.filter { it in available } }, available)
+            val repaired = ZimeInputDefaults.withCompanions(
+                normalized.ifEmpty { ZimeInputDefaults.recommended.filter { it in available } }, available)
             if (repaired != enabled) SchemaManager.setEnabledSchemas(context, repaired)
             return repaired
         }
-        val updated = CyimeInputDefaults.withCompanions((normalized +
-            CyimeInputDefaults.firstDefaults(isFreshInstall(context)).filter { it in available }).distinct(), available)
+        val updated = ZimeInputDefaults.withCompanions((normalized +
+            ZimeInputDefaults.firstDefaults(isFreshInstall(context)).filter { it in available }).distinct(), available)
         if (updated != enabled) SchemaManager.setEnabledSchemas(context, updated)
         val current = SettingsPreferences.getCurrentSchema(context)
-        val selected = CyimeInputDefaults.canonicalIds(listOf(current), available).firstOrNull()
+        val selected = ZimeInputDefaults.canonicalIds(listOf(current), available).firstOrNull()
         if (selected == null || selected !in updated) SettingsPreferences.setCurrentSchema(context, updated.firstOrNull() ?: "t9_pinyin")
         else if (selected != current) SettingsPreferences.setCurrentSchema(context, selected)
         prefs.edit().putBoolean(ADDED, true).apply()

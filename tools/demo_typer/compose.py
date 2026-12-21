@@ -97,7 +97,7 @@ def main():
     plan = yaml.safe_load(open(args.script, encoding="utf-8"))
     segments = plan["segments"]
     with tempfile.TemporaryDirectory() as tmp:
-        parts = [card(tmp, "open", [("CyIME", 110, True), ("做世界上最好用的开源输入法", 52, False),
+        parts = [card(tmp, "open", [("ZIME", 110, True), ("做世界上最好用的开源输入法", 52, False),
                                     ("全程键盘实打 · 无剪辑替换文字", 34, False)], 4)]
         for n, seg in enumerate(segments, 1):
             name = f"{n:02d}-{seg['name'].replace(' ', '')}"

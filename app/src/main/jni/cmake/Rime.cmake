@@ -2,12 +2,12 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-# Lua's Android fseeko guard comes from patches/cyime-lua-android.patch (Gradle applyCyimeSourcePatches).
-include("${CMAKE_CURRENT_LIST_DIR}/CyimePatches.cmake")
+# Lua's Android fseeko guard comes from patches/zime-lua-android.patch (Gradle applyZimeSourcePatches).
+include("${CMAKE_CURRENT_LIST_DIR}/ZimePatches.cmake")
 # Nine-key whole-word grammar scoring and host replay counters; the plugin copy below picks it up.
-cyime_apply_patch("${CMAKE_SOURCE_DIR}/librime-octagram" "${CMAKE_CURRENT_LIST_DIR}/OctagramT9.patch")
+zime_apply_patch("${CMAKE_SOURCE_DIR}/librime-octagram" "${CMAKE_CURRENT_LIST_DIR}/OctagramT9.patch")
 
-set(RIME_PLUGINS librime-octagram librime-predict librime-t9 cyime_azookey)
+set(RIME_PLUGINS librime-octagram librime-predict librime-t9 zime_azookey)
 
 foreach(plugin ${RIME_PLUGINS})
   file(COPY "${CMAKE_SOURCE_DIR}/${plugin}/"
@@ -15,9 +15,9 @@ foreach(plugin ${RIME_PLUGINS})
 endforeach()
 
 # Lua filters let go of the translation they filter at once, lighter collector pacing; applied before the copy below.
-cyime_apply_patch("${CMAKE_SOURCE_DIR}/librime-lua" "${CMAKE_CURRENT_LIST_DIR}/LuaCollector.patch")
+zime_apply_patch("${CMAKE_SOURCE_DIR}/librime-lua" "${CMAKE_CURRENT_LIST_DIR}/LuaCollector.patch")
 # Scripts, their OpenCC tables and reverse dictionaries come only from the deployed set in use (RimePaths.active).
-cyime_apply_patch("${CMAKE_SOURCE_DIR}/librime-lua" "${CMAKE_CURRENT_LIST_DIR}/LuaDeployedSet.patch")
+zime_apply_patch("${CMAKE_SOURCE_DIR}/librime-lua" "${CMAKE_CURRENT_LIST_DIR}/LuaDeployedSet.patch")
 file(COPY "${CMAKE_SOURCE_DIR}/librime-lua/"
      DESTINATION "${CMAKE_SOURCE_DIR}/librime/plugins/lua")
 
@@ -28,15 +28,15 @@ endif()
 
 option(BUILD_TEST "" OFF)
 option(BUILD_STATIC "" ON)
-option(CYIME_RIME_VERBOSE_TRACE "Trace every native dictionary lookup (slow)" OFF)
-if(CYIME_RIME_VERBOSE_TRACE)
-  add_compile_definitions(CYIME_RIME_VERBOSE_TRACE=1)
+option(ZIME_RIME_VERBOSE_TRACE "Trace every native dictionary lookup (slow)" OFF)
+if(ZIME_RIME_VERBOSE_TRACE)
+  add_compile_definitions(ZIME_RIME_VERBOSE_TRACE=1)
 endif()
 include("${CMAKE_CURRENT_LIST_DIR}/T9WorkCounters.cmake")
-# Every CyIME change to librime; the same file as patches/cyime-librime.patch, which Gradle applies first.
-cyime_apply_patch("${CMAKE_SOURCE_DIR}/librime" "${CMAKE_CURRENT_LIST_DIR}/RimeDictionary.patch")
+# Every ZIME change to librime; the same file as patches/zime-librime.patch, which Gradle applies first.
+zime_apply_patch("${CMAKE_SOURCE_DIR}/librime" "${CMAKE_CURRENT_LIST_DIR}/RimeDictionary.patch")
 add_subdirectory(librime)
-include("${CMAKE_CURRENT_LIST_DIR}/CyimeRimeSources.cmake")
+include("${CMAKE_CURRENT_LIST_DIR}/ZimeRimeSources.cmake")
 target_compile_options(
   rime-static PRIVATE "-ffile-prefix-map=${CMAKE_SOURCE_DIR}=." "-Wno-error=deprecated-declarations")
 

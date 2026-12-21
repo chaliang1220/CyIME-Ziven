@@ -76,7 +76,7 @@ class ClipboardPanelSettingsTest {
         assertEquals(4, prefs.getInt(CLIPBOARD_LIST_PREVIEW_LINES_KEY, 1))
         assertFalse(prefs.getBoolean(CLIPBOARD_CLOSE_AFTER_PASTE_KEY, true))
         assertFalse(prefs.getBoolean(CLIPBOARD_SHOW_IN_BAR_KEY, true))
-        System.getenv("CYIME_RENDER_OUT")?.takeIf { it.isNotEmpty() }?.let { out ->
+        System.getenv("ZIME_RENDER_OUT")?.takeIf { it.isNotEmpty() }?.let { out ->
             rule.onNodeWithTag("clipboard-live-preview").performScrollTo()
             rule.waitForIdle()
             val root = rule.activity.window.decorView

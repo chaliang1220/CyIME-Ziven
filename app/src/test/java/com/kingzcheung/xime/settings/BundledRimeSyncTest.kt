@@ -31,7 +31,7 @@ class BundledRimeSyncTest {
         File(target, "a.schema.yaml").writeText("old")
         val list = manifest("one", "a.schema.yaml") + manifest("two", "b.dict.yaml")
         try { BundledRimeSync.install(target, backups, list) { if (it.endsWith("b.dict.yaml")) error("interruption") else "one".byteInputStream() }; fail() } catch (_: IllegalStateException) { }
-        assertFalse(File(target, ".cyime-bundled-revision").exists())
+        assertFalse(File(target, ".zime-bundled-revision").exists())
         assertTrue(BundledRimeSync.install(target, backups, list) { if (it.endsWith("b.dict.yaml")) "two".byteInputStream() else error("already updated") })
         assertEquals("old", backups.walkTopDown().single { it.isFile }.readText())
     }
@@ -82,13 +82,13 @@ class BundledRimeSyncTest {
     @Test fun retiredJaroomajiDictionariesAreRemovedUnlessEdited() {
         val target = folder.newFolder("rime"); val backups = folder.newFolder("backup")
         val names = listOf("jaroomaji.schema.yaml", "jaroomaji.mozc.dict.yaml", "jaroomaji.dict.yaml",
-            "jaroomaji.user.dict.yaml", "cyime_japanese_particles.dict.yaml", "lua/cyime_japanese_completion.lua", "other.dict.yaml")
+            "jaroomaji.user.dict.yaml", "zime_japanese_particles.dict.yaml", "lua/zime_japanese_completion.lua", "other.dict.yaml")
         BundledRimeSync.install(target, backups, names.joinToString("") { manifest(it, it) }) { it.substringAfter('/').byteInputStream() }
         File(target, "jaroomaji.user.dict.yaml").writeText("my words")
         BundledRimeSync.install(target, backups, manifest("azooKey schema", "jaroomaji.schema.yaml")) { "azooKey schema".byteInputStream() }
         assertEquals("azooKey schema", File(target, "jaroomaji.schema.yaml").readText())
-        listOf("jaroomaji.mozc.dict.yaml", "jaroomaji.dict.yaml", "cyime_japanese_particles.dict.yaml",
-            "lua/cyime_japanese_completion.lua").forEach { assertFalse(it, File(target, it).exists()) }
+        listOf("jaroomaji.mozc.dict.yaml", "jaroomaji.dict.yaml", "zime_japanese_particles.dict.yaml",
+            "lua/zime_japanese_completion.lua").forEach { assertFalse(it, File(target, it).exists()) }
         assertEquals("my words", File(target, "jaroomaji.user.dict.yaml").readText())
         assertEquals("other.dict.yaml", File(target, "other.dict.yaml").readText())
     }

@@ -27,7 +27,7 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 DEFAULT_FIXTURE = HERE / "fixtures/daily_chat_20261003.json"
 PASSES = ["digits:continuous", "digits:paused"]
-REMOTE_PATTERN = re.compile(r"/data/local/tmp/cyime-chat-audit-\d{8}T\d{6}-[0-9a-f]{8}\Z")
+REMOTE_PATTERN = re.compile(r"/data/local/tmp/zime-chat-audit-\d{8}T\d{6}-[0-9a-f]{8}\Z")
 ABI_DIRECTORIES = {"arm64-v8a": "arm64", "armeabi-v7a": "arm", "x86_64": "x86_64", "x86": "x86"}
 
 
@@ -348,7 +348,7 @@ def run_replay(args):
         (output / "input-fixture.json").write_bytes(fixture_bytes)
         save(output / "fixture.json", fixture)
     command = Commands(adb, output / "commands.log")
-    remote = "/data/local/tmp/cyime-chat-audit-" + datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S") + "-" + uuid.uuid4().hex[:8]
+    remote = "/data/local/tmp/zime-chat-audit-" + datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S") + "-" + uuid.uuid4().hex[:8]
     for name, default in (("variant", "digits"), ("schema", "t9_pinyin"), ("schema_patch", ""), ("cpus", "")):
         if not hasattr(args, name):
             setattr(args, name, default)
@@ -389,7 +389,7 @@ def run_replay(args):
         command.adb_run("push", str(output / "fixture.json"), remote + "/fixture.json")
         print(f"Replaying {len(fixture['cases'])} cases on {command.serial}; immediate + paused", flush=True)
         command.shell("env", "CLASSPATH=" + remote + "/replay.dex", "LD_LIBRARY_PATH=" + remote + "/lib", *taskset,
-                      "app_process", "/system/bin", "com.cyime.audit.ChatReplay", "--apk", remote + "/base.apk",
+                      "app_process", "/system/bin", "com.zime.audit.ChatReplay", "--apk", remote + "/base.apk",
                       "--lib-dir", remote + "/lib", "--root", remote + "/run", "--corpus", remote + "/fixture.json",
                       "--output", remote + "/replay.jsonl", "--modes", ",".join(protocol["modes"]),
                       "--key-delay-ms", args.key_delay_ms, "--variant", args.variant, "--schema", args.schema,
@@ -472,7 +472,7 @@ def main(argv=None):
     run.add_argument("--output", type=Path)
     run.add_argument("--apk", type=Path, help="Existing monolithic APK; loaded without installing it")
     run.add_argument("--library-dir", type=Path, help="Optional existing native-library build for the device ABI; no compilation or APK install")
-    run.add_argument("--package", default="com.cyletix.cyime")
+    run.add_argument("--package", default="com.ziven.zime")
     run.add_argument("--serial")
     run.add_argument("--sdk", type=Path)
     run.add_argument("--adb", type=Path)

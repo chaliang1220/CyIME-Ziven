@@ -11,8 +11,8 @@ internal data class PortableUserDb(val name: String, val snapshot: String) {
     companion object {
         // Same code systems as the desktop Android ZIP importer. Multiple pinyin layouts share one DB.
         private val phoneNames = mapOf(
-            "cyime" to "rime_ice", "wubi86" to "wubi86",
-            "cyime_cangjie" to "cyime_cangjie", "cyime_quick" to "cyime_quick",
+            "zime" to "rime_ice", "wubi86" to "wubi86",
+            "zime_cangjie" to "zime_cangjie", "zime_quick" to "zime_quick",
         )
         private val validName = Regex("[A-Za-z0-9][A-Za-z0-9_.-]{0,63}")
         private val value = Regex("""c=(-?[0-9]+)(?: d=([0-9.eE+\-]+) t=([0-9]+)(?: l=([0-9.eE+\-]+))?)?""")
@@ -29,7 +29,7 @@ internal data class PortableUserDb(val name: String, val snapshot: String) {
                 require(validName.matches(name) && ".userdb" !in name && seen.add(name.lowercase()) &&
                     snapshot.startsWith("# Rime user dictionary") && '\u0000' !in snapshot && '\u001a' !in snapshot) { INVALID }
                 val supported = target(name) != null
-                if (name == "rime_ice") require(seen.add("cyime")) { INVALID }
+                if (name == "rime_ice") require(seen.add("zime")) { INVALID }
                 var named = false
                 var typed = false
                 var tick = false

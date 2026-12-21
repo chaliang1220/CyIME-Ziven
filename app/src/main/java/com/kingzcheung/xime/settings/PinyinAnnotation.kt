@@ -83,7 +83,7 @@ object PinyinAnnotation {
 
             // 大字表没有字频。仅用读音唯一的中文生僻字，不猜多音字，不读取其他语言的表。
             override fun rareReadings(missing: Set<String>): Map<String, String> {
-                val table = File(rimeDir, "cyime_rare.txt")
+                val table = File(rimeDir, "zime_rare.txt")
                 if (!table.isFile) return emptyMap()
                 val codes = HashMap<String, String>()
                 table.forEachLine { line ->

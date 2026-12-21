@@ -7,7 +7,7 @@ taken after --skip so they never overlap the part of the corpus used to estimate
 scoring only.
 
 Usage: python pattern_phrases.py CORPUS.txt OUT_DIR [--skip 8000000] [--lines 8000000] [--per 100]
-Writes OUT_DIR/patterns.tsv (lexicon_regression rows, 26-key full pinyin, run with CYIME_EXTRA_CASES),
+Writes OUT_DIR/patterns.tsv (lexicon_regression rows, 26-key full pinyin, run with ZIME_EXTRA_CASES),
 OUT_DIR/patterns.txt + patterns.pinyin.txt (t9_replay prepare input) and OUT_DIR/patterns.groups.tsv
 (line number -> pattern id, for scoring the nine-key replay).
 """

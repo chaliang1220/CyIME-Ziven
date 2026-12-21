@@ -183,7 +183,7 @@ class KeyColorRolesTest {
         return count
     }
     private fun save(name: String, bitmap: Bitmap) {
-        val folder = File(app.getExternalFilesDir(null), "cyime").apply { mkdirs() }
+        val folder = File(app.getExternalFilesDir(null), "zime").apply { mkdirs() }
         File(folder, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 }

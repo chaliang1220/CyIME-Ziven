@@ -2,7 +2,7 @@
 # Replay fixtures with the same engine twice: n-gram model present (new) and absent (old).
 # Usage: ab_runs.sh OUT_DIR name=fixture.json [name=fixture.json ...]   (run inside WSL)
 set -u
-REPO=/mnt/d/GitHub/CyIME
+REPO=/mnt/d/GitHub/ZIME
 MODEL_DIR=$REPO/app/build/generated/t9-ngram
 PARKED=$REPO/app/build/generated/t9-ngram.parked
 JAR=/mnt/c/Users/<user>/.gradle/caches/modules-2/files-2.1/org.json/json/20240303/ebb88e8fb5122b7506d5cf1d69f1ccdb790d22a/json-20240303.jar

@@ -248,7 +248,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
     }
 
     /**
-     * 键盘收起后让键盘界面彻底停下（用户 11-23：电池页 CyIME 大多算在后台）。
+     * 键盘收起后让键盘界面彻底停下（用户 11-23：电池页 ZIME 大多算在后台）。
      *
      * 系统收起输入法只是把窗口藏起来，输入法自己的视图仍算可见、Compose 的帧钟也一直走（生命周期从不到 STOP），
      * 收起期间任何动画、计时器改的状态都会照样重组、重画，只是画了没人看见。他手机上：键盘收起亮屏 4 小时 54 分
@@ -497,7 +497,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
     /**
      * 键盘开着按电源键熄屏，系统不走 onWindowHidden，键盘一直算「显示」（平板 12-14 实测）。剪贴板同步找电脑、
      * 连不上时重试和寻找附近电脑、相册新截图监听都只看「键盘显示」，熄屏后会接着跑。熄屏时按收起处理，亮屏
-     * 且键盘还开着时按弹出处理（亮屏后的第一次报到本来就会拉一次最新）。手机 12-14 装前 CyIME 的 CPU 耗电有
+     * 且键盘还开着时按弹出处理（亮屏后的第一次报到本来就会拉一次最新）。手机 12-14 装前 ZIME 的 CPU 耗电有
      * 36% 在熄屏时。
      */
     private val screenStateReceiver = object : android.content.BroadcastReceiver() {
@@ -514,7 +514,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
     }
     /** onStartInput 留下、等 onStartInputView 再做的引擎准备（键盘收着换应用时不做）。 */
     private var pendingEditorPreparation: PendingEditorPreparation? = null
-    /** 游戏直通生效中：键盘不显示，实体按键不经过 CyIME（见 [HardwareGamePassthrough]）。
+    /** 游戏直通生效中：键盘不显示，实体按键不经过 ZIME（见 [HardwareGamePassthrough]）。
      *  先判实体键盘和开关再查包名（#783），没接实体键盘时不调用 PackageManager.getApplicationInfo，避免系统报频繁读取应用列表。 */
     private val hardwareGamePassthrough: Boolean get() {
         if (gameShowExplicit) return false
@@ -530,7 +530,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
     private var hardwareLastNotedPackage: String? = null
     /**
      * 游戏直通开着时应用显式要键盘（showSoftInput 带 SHOW_EXPLICIT，如启动器自己的「调用输入法」键，#157）：
-     * 这一次照常显示键盘、按键照常经过 CyIME；键盘收起或离开输入框后恢复直通。点输入框的普通请求仍不弹。
+     * 这一次照常显示键盘、按键照常经过 ZIME；键盘收起或离开输入框后恢复直通。点输入框的普通请求仍不弹。
      */
     private var gameShowExplicit = false
     /** 非输入框（TYPE_NULL / 无 EditorInfo）在未显式请求弹出输入法时不弹悬浮条、不拦实体键盘按键；应用主动带 SHOW_EXPLICIT 请求时照常输入。 */
@@ -1217,12 +1217,12 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         when {
             result.typed -> Unit
             result.copied -> voiceRecognitionHandler.showVoiceNotice(
-                "${result.computer ?: "电脑"} 上当前不是 CyIME 输入框，已放到电脑剪贴板，按 Ctrl+V 粘贴")
+                "${result.computer ?: "电脑"} 上当前不是 ZIME 输入框，已放到电脑剪贴板，按 Ctrl+V 粘贴")
             else -> {
                 // 没发出去的话不能丢：放到手机剪贴板。
                 runCatching {
                     (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager)
-                        .setPrimaryClip(android.content.ClipData.newPlainText("CyIME", text))
+                        .setPrimaryClip(android.content.ClipData.newPlainText("ZIME", text))
                 }
                 voiceRecognitionHandler.showVoiceNotice("没发到电脑：${result.error ?: "连不上电脑"}。这句已复制到手机剪贴板")
             }
@@ -1970,7 +1970,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
                 com.kingzcheung.xime.security.InstallIntegrity.check(this@XimeInputMethodService)
             }
             if (integrity == com.kingzcheung.xime.security.InstallIntegrity.Result.FOREIGN) {
-                Toast.makeText(this@XimeInputMethodService, "CyIME 不是官方安装包，可能被人改过，请从官方下载页重装", Toast.LENGTH_LONG).show()
+                Toast.makeText(this@XimeInputMethodService, "ZIME 不是官方安装包，可能被人改过，请从官方下载页重装", Toast.LENGTH_LONG).show()
             }
         }
         FileLogger.init(this)
@@ -3535,7 +3535,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
                             if (hardwareBlank) androidx.compose.runtime.LaunchedEffect(cand.engineRevision, hardwareWindow) {
                                 kotlinx.coroutines.delay(800)
                                 val display = window.window?.decorView?.display
-                                android.util.Log.w("CyIME-HW", "hardware-blank input=${cand.inputText.length} " +
+                                android.util.Log.w("ZIME-HW", "hardware-blank input=${cand.inputText.length} " +
                                     "candidates=${cand.candidates.size} windowStart=$hardwareWindow rev=${cand.engineRevision} " +
                                     "pending=$pendingPrediction docked=$bottomDocked pos=$position " +
                                     "viewport=${maxWidth.value}x${maxHeight.value}dp display=${display?.displayId}:${display?.name}")
@@ -4890,7 +4890,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
     private val hardwareCandidateNavigationKeys = mutableSetOf<Int>()
     /** Shift 加数字或空格已用来选候选（上屏英文）的键，松开时一并吞掉。 */
     private val glossShiftKeys = mutableSetOf<Int>()
-    /** 由 CyIME 自己粘图的 Ctrl+V：抬起也收下，不再交给应用。 */
+    /** 由 ZIME 自己粘图的 Ctrl+V：抬起也收下，不再交给应用。 */
     private val imagePasteKeys = mutableSetOf<Int>()
     /** 实体键盘 Ctrl+回车、Shift+回车按下时已处理，抬起也不再交给应用。 */
     private val ctrlEnterKeys = mutableSetOf<Int>()
@@ -7407,7 +7407,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
 
     /**
      * 宿主在拼音组合中重启输入（setText、改 inputType 等）时，框架已把编码定格成普通文字。
-     * 仍是同一个输入框、且光标处的文字正好拼回 CyIME 刚写的编码时把它删掉；对不上就不碰任何文字。
+     * 仍是同一个输入框、且光标处的文字正好拼回 ZIME 刚写的编码时把它删掉；对不上就不碰任何文字。
      */
     private fun removeDetachedComposition(text: String, attribute: EditorInfo?, restarting: Boolean, sameField: Boolean) {
         val ic = currentInputConnection
@@ -8350,7 +8350,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
             if (!isPaste) noteTypoCommit(text, source)
         }
         // 英文记忆（11-25 他：英文直出、九键、14 键里打的 Abc123 也要记住）：一个不是字母的字上屏后看它前面的词，
-        // 带数字或中间有大写的记进 cyime_en_memory.txt，雾凇 26 键、英文单词方案里打开头就补全。
+        // 带数字或中间有大写的记进 zime_en_memory.txt，雾凇 26 键、英文单词方案里打开头就补全。
         if (!isPaste && delivered.length == 1 && !delivered[0].isLetter() && !com.kingzcheung.xime.settings.IncognitoState.active)
             runCatching { connection.getTextBeforeCursor(64, 0)?.toString() }.getOrNull()
                 ?.takeIf { it.endsWith(delivered) }

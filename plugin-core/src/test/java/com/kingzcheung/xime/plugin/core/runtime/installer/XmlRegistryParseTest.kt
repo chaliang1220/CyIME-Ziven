@@ -20,7 +20,7 @@ import org.junit.Test
 class XmlRegistryParseTest {
     @Test
     fun `Windows foreground polling survives registry reload and old registry stays opt in`() {
-        val json = """{"clipboardSync":{"protocols":["cyime-windows-v1"],"foregroundPollIntervalMs":2000,"maxTextBytes":65536}}"""
+        val json = """{"clipboardSync":{"protocols":["zime-windows-v1"],"foregroundPollIntervalMs":2000,"maxTextBytes":65536}}"""
         val caps = XmlManager.parsePluginsXmlContent(registryXml(json)).single().capabilities!!
         assertEquals(2_000L, caps.clipboardSync!!.foregroundPollIntervalMs)
         assertEquals(65_536, caps.clipboardSync!!.maxTextBytes)

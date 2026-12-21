@@ -13,7 +13,7 @@ import xml.etree.ElementTree as ET
 ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT / "app/data"
 ASSETS = ROOT / "app/src/main/assets"
-OUTPUT = ASSETS / "rime_chinese/cyime_word_pairs.tsv"
+OUTPUT = ASSETS / "rime_chinese/zime_word_pairs.tsv"
 KEYS = str.maketrans("abcdefghijklmnopqrstuvwxyz", "22233344455566677778889999")
 TERM = re.compile("[一-鿿]{4,8}")
 
@@ -66,7 +66,7 @@ def extract(labels, lines):
 
 def generate():
     pairs = sorted(extract(*corpus()))
-    return "# cyime-word-pairs-v1  left / right / joint lines / prefix lines / full T9 digits\n" + "".join(
+    return "# zime-word-pairs-v1  left / right / joint lines / prefix lines / full T9 digits\n" + "".join(
         "\t".join(map(str, row)) + "\n" for row in pairs)
 
 

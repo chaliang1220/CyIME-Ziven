@@ -44,7 +44,7 @@ class RimeFileImportTest {
         rule.waitUntil(10_000) { rule.onAllNodesWithText("方案导入结果").fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithText("words.dict.yaml", substring = true).assertIsDisplayed()
         rule.onNodeWithText("stroke.schema.yaml", substring = true).assertIsDisplayed()
-        System.getenv("CYIME_RENDER_OUT")?.let { dir ->
+        System.getenv("ZIME_RENDER_OUT")?.let { dir ->
             val view = ShadowDialog.getLatestDialog().window!!.decorView
             val image = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
             rule.runOnIdle { view.draw(Canvas(image)) }

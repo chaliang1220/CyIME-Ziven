@@ -11,15 +11,15 @@
 #include <t9_lookup_trace.h>
 #include <string>
 
-#if !defined(CYIME_T9_WORK_COUNTERS)
-#error "The host replay adapter requires -DCYIME_T9_WORK_COUNTERS=ON"
+#if !defined(ZIME_T9_WORK_COUNTERS)
+#error "The host replay adapter requires -DZIME_T9_WORK_COUNTERS=ON"
 #endif
 
 namespace {
 const char* const kWorkCounterNames[] = {
-#define CYIME_T9_WORK_NAME(name) #name,
-    CYIME_T9_WORK_COUNTER_LIST(CYIME_T9_WORK_NAME)
-#undef CYIME_T9_WORK_NAME
+#define ZIME_T9_WORK_NAME(name) #name,
+    ZIME_T9_WORK_COUNTER_LIST(ZIME_T9_WORK_NAME)
+#undef ZIME_T9_WORK_NAME
 };
 static_assert(sizeof(kWorkCounterNames) / sizeof(kWorkCounterNames[0]) == rime::kT9WorkCounterCount,
               "work counter names");

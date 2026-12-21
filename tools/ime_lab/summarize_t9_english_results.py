@@ -20,7 +20,7 @@ adb = Path(os.environ["LOCALAPPDATA"]) / "Android/Sdk/platform-tools/adb.exe"
 OUT.mkdir(parents=True, exist_ok=True)
 
 def pull_private(name):
-    data = (OUT / name).read_bytes() if args.offline else subprocess.check_output([str(adb), "-s", args.serial, "exec-out", "run-as", "com.cyletix.cyime", "cat", f"files/ime-lab/{name}"])
+    data = (OUT / name).read_bytes() if args.offline else subprocess.check_output([str(adb), "-s", args.serial, "exec-out", "run-as", "com.ziven.zime", "cat", f"files/ime-lab/{name}"])
     (OUT / name).write_bytes(data)
     return [json.loads(line) for line in data.decode().splitlines()]
 
@@ -29,7 +29,7 @@ after = pull_private("t9-english-after.jsonl")
 pull_private("t9-reported-results.jsonl")
 for name in ("t9-long-english-final.json", "t9-long-english-final-candidates.json", "t9-long-queue.json", "t9-english-ime.png"):
     if not args.offline:
-        subprocess.run([str(adb), "-s", args.serial, "pull", f"/sdcard/Android/data/com.cyletix.cyime/files/{name}", str(OUT / name)], check=True, capture_output=True)
+        subprocess.run([str(adb), "-s", args.serial, "pull", f"/sdcard/Android/data/com.ziven.zime/files/{name}", str(OUT / name)], check=True, capture_output=True)
 
 logs = {"integration": "t9-english-final-integration.log", "native": "t9-english-native-tests.log"}
 for name in logs.values():
@@ -42,10 +42,10 @@ assert "[  PASSED  ] 343 tests." in (OUT / logs["native"]).read_text(encoding="u
 def entries(text):
     return [row.split("\t") for row in text.split("...\n", 1)[1].splitlines() if "\t" in row]
 
-old_apk = ROOT / "app/build/outputs/t9-fix/CyIME-T9-delete-fix-20261002-debug-x86_64.apk"
+old_apk = ROOT / "app/build/outputs/t9-fix/ZIME-T9-delete-fix-20261002-debug-x86_64.apk"
 with zipfile.ZipFile(old_apk) as archive:
-    old_entries = entries(archive.read("assets/rime_ice/cyime_t9_english.dict.yaml").decode())
-new_entries = entries((ROOT / "app/build/generated/chinese-assets/rime_ice/cyime_t9_english.dict.yaml").read_text(encoding="utf-8"))
+    old_entries = entries(archive.read("assets/rime_ice/zime_t9_english.dict.yaml").decode())
+new_entries = entries((ROOT / "app/build/generated/chinese-assets/rime_ice/zime_t9_english.dict.yaml").read_text(encoding="utf-8"))
 old_keys = {tuple(row[:2]) for row in old_entries}
 new_keys = {tuple(row[:2]) for row in new_entries}
 assert not old_keys - new_keys
@@ -55,12 +55,12 @@ assert all(row["rank"] > 0 for row in after)
 
 apks = []
 for abi in ("arm64-v8a", "x86_64"):
-    apk = ROOT / f"app/build/outputs/t9-fix/CyIME-T9-english-fix-20261002-debug-{abi}.apk"
+    apk = ROOT / f"app/build/outputs/t9-fix/ZIME-T9-english-fix-20261002-debug-{abi}.apk"
     with apk.open("rb") as source:
         digest = hashlib.file_digest(source, "sha256").hexdigest()
     with zipfile.ZipFile(apk) as archive:
         assert {name.split("/")[1] for name in archive.namelist() if name.startswith("lib/")} == {abi}
-        assert entries(archive.read("assets/rime_ice/cyime_t9_english.dict.yaml").decode()) == new_entries
+        assert entries(archive.read("assets/rime_ice/zime_t9_english.dict.yaml").decode()) == new_entries
     apks.append(dict(abi=abi, path=str(apk), bytes=apk.stat().st_size, sha256=digest))
 
 samples = json.loads((OUT / "t9-long-english-final.json").read_text())

@@ -59,9 +59,9 @@ private suspend fun uploadPractice(context: Context, samples: List<String>) {
         samples.forEach { out.appendLine(HandwritingContribution.licensedSample(it)) }
     }
     val request = Request.Builder().url(HandwritingContribution.UPLOAD_URL)
-        .header("User-Agent", "CyIME/${com.kingzcheung.xime.BuildConfig.VERSION_NAME}")
-        .header("X-CyIME-Writer", HandwritingContribution.writerId(context))
-        .header("X-CyIME-Format", "cyime-glide-practice/1")
+        .header("User-Agent", "ZIME/${com.kingzcheung.xime.BuildConfig.VERSION_NAME}")
+        .header("X-ZIME-Writer", HandwritingContribution.writerId(context))
+        .header("X-ZIME-Format", "zime-glide-practice/1")
         .post(bytes.toByteArray().toRequestBody("application/gzip".toMediaType())).build()
     suspendCancellableCoroutine<Unit> { result ->
         val call = practiceClient.newCall(request)

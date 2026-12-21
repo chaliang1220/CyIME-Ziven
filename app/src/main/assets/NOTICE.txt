@@ -1,9 +1,10 @@
-NOTICE for CyIME
+NOTICE for ZIME
 
+ZIME is a personal fork of CyIME (https://github.com/Cyletix/CyIME).
 CyIME is an Android input method forked from Xime, maintained and developed by Cyletix.
-CyIME source: https://github.com/Cyletix/CyIME
+Upstream CyIME: https://github.com/Cyletix/CyIME
 Upstream Xime by Kor1 (kingzcheung) and contributors: https://github.com/ximeiorg/Xime
-The application is licensed under GNU GPL version 3; see licenses/CyIME-GPL-3.0.txt.
+The application is licensed under GNU GPL version 3; see licenses/ZIME-GPL-3.0.txt.
 Original copyright and third-party license notices are retained.
 
 This application uses third-party libraries and code:
@@ -98,7 +99,7 @@ Changes: only word and word-pair counts were kept and turned into scores; no sen
 Korean word list
 ================================================================================
 
-cyime-words-ko-v1.txt is the completion word list of the Korean letter-by-letter keyboard (one word per line,
+zime-words-ko-v1.txt is the completion word list of the Korean letter-by-letter keyboard (one word per line,
 most frequent first). It is an optional market download, not part of the APK, built by tools/wordlists/build_words.py:
 - Word frequencies: Hermit Dave, FrequencyWords (content/2018/ko/ko_50k.txt, from OpenSubtitles 2018),
   commit 525f9b560de45753a5ea01069454e72e9aa541c6. Code MIT; word lists CC-BY-SA-4.0.
@@ -116,9 +117,9 @@ https://github.com/mozillazg/pinyin-data
 Its data comes from the Unicode Unihan database (Unicode License) and other sources
 listed in that repository.
 
-rime_ice/cyime_standard_readings.txt (readings of the 8105 characters of the Table of
+rime_ice/zime_standard_readings.txt (readings of the 8105 characters of the Table of
 General Standard Chinese Characters that the bundled character table lacks) is generated
-at build time from app/data/cyime_standard_chars.tsv, which
+at build time from app/data/zime_standard_chars.tsv, which
 tools/dictionaries/standard_chars/build_standard_chars.py builds from pinyin-data by
 mozillazg, revision 9d05c9e29cb6a7e5c79f2f5279f5c1014246a19a (kMandarin_8105.txt and
 kTGHZ2013.txt), MIT License, Copyright (c) 2016 mozillazg. kTGHZ2013 comes from the
@@ -130,14 +131,14 @@ tools/emoji/build_emoji_words.py from the Unicode CLDR Chinese emoji annotations
 Copyright (c) 1991-2026 Unicode, Inc., Unicode License v3:
 https://www.unicode.org/license.txt
 The emoji panel is checked against Unicode emoji-test.txt 18.0 (same license).
-Emoji shown after candidate words (rime_ice/opencc/cyime_emoji.txt, emoji/emoji_candidates_*.tsv,
-rime_chinese/opencc/cyime_emoji_en.txt and cyime_emoji_ja.txt) are only those at or above the median of
+Emoji shown after candidate words (rime_ice/opencc/zime_emoji.txt, emoji/emoji_candidates_*.tsv,
+rime_chinese/opencc/zime_emoji_en.txt and zime_emoji_ja.txt) are only those at or above the median of
 the Unicode Emoji Frequency ranking (https://www.unicode.org/emoji/frequency.html,
 app/data/emoji_frequency_unicode.tsv; same license).
 app/src/main/assets/emoji/emoji_candidates_<language>.tsv (en, ko)
 are built by tools/emoji/build_emoji_candidates.py from the Unicode CLDR emoji annotations
 of those languages (release-49, common/annotations/<language>.xml, same license).
-app/src/main/assets/rime_chinese/opencc/cyime_emoji_en.txt and cyime_emoji_ja.txt (candidate emoji of the
+app/src/main/assets/rime_chinese/opencc/zime_emoji_en.txt and zime_emoji_ja.txt (candidate emoji of the
 English words scheme and the Japanese schemes) are built by the same script from the CLDR English and Japanese
 annotations (release-49, common/annotations/en.xml and ja.xml, same license).
 

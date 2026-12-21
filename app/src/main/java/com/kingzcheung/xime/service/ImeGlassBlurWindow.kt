@@ -146,7 +146,7 @@ internal class ImeGlassBlurWindow(
         }
         if (!visible) {
             // 12-13 平板实测：每次收起都拆掉、弹出再新建这块窗口（Dialog、DecorView、画面队列全来一遍），
-            // 30 分钟切 120 次应用，每次切换 CyIME 约 145 ms CPU，另外每次多出约 1.6 MB 大对象垃圾。
+            // 30 分钟切 120 次应用，每次切换 ZIME 约 145 ms CPU，另外每次多出约 1.6 MB 大对象垃圾。
             // 只藏不拆：同一个输入法窗口下次弹出接着用；输入法窗口换了、被拆了（下面的 detach 监听）才真拆。
             park()
             return
@@ -309,7 +309,7 @@ internal class ImeGlassBlurWindow(
                 WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING
             layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
             setFitInsetsTypes(0)
-            setTitle("CyIME keyboard blur: $role")
+            setTitle("ZIME keyboard blur: $role")
         }
         window.decorView.setPadding(0, 0, 0, 0)
         window.decorView.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS

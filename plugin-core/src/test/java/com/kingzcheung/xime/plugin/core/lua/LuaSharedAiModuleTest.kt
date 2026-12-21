@@ -13,7 +13,7 @@ import java.io.File
 import java.util.Locale
 
 /**
- * 翻译只有一套在线实现（宿主内置 require("cyime_ai")，12-14 查重复实现）：
+ * 翻译只有一套在线实现（宿主内置 require("zime_ai")，12-14 查重复实现）：
  * 翻译栏和 AI 改写的「翻译」（剪贴板长按「翻译」也走它）对同一句发出的请求一模一样；
  * 插件 libs/ 里放个同名文件也盖不掉宿主这份。
  */
@@ -48,7 +48,7 @@ class LuaSharedAiModuleTest {
         set("apiKey", "test-key-000000")
         set("baseUrl", "https://api.example.com/v1/")
         set("model", "m1")
-        set("customHeaders", "X-Title: CyIME")
+        set("customHeaders", "X-Title: ZIME")
     }
 
     private fun runtime(id: String, dir: String, store: PluginConfigStore, http: HttpHostApi): LuaScriptRuntime {
@@ -84,10 +84,10 @@ class LuaSharedAiModuleTest {
     fun `插件自己带的同名模块盖不掉宿主那份`() {
         val dir = kotlin.io.path.createTempDirectory("lua-shadow").toFile()
         File(dir, "libs").mkdirs()
-        File(dir, "libs/cyime_ai.lua").writeText("return { fake = true }")
+        File(dir, "libs/zime_ai.lua").writeText("return { fake = true }")
         File(dir, "main.lua").writeText(
             """
-            local ai = require("cyime_ai")
+            local ai = require("zime_ai")
             local plugin = {}
             function plugin.which() return ai.fake and "plugin" or ai.SPARK end
             return plugin
@@ -103,7 +103,7 @@ class LuaSharedAiModuleTest {
         val dir = kotlin.io.path.createTempDirectory("lua-detect").toFile()
         File(dir, "main.lua").writeText(
             """
-            local ai = require("cyime_ai")
+            local ai = require("zime_ai")
             local plugin = {}
             function plugin.detect(s) return ai.detectLang(s) end
             return plugin

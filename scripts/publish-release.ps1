@@ -42,12 +42,12 @@ try {
         (git ls-files --others --exclude-standard -- @sourcePaths)) {
         throw 'Release blocked: source changed since validation. Commit and rebuild.'
     }
-    foreach ($source in @(@('app/src/main/jni/librime', 'cyime-librime.patch'),
-        @('app/src/main/jni/librime-lua-deps', 'cyime-lua-android.patch'),
-        @('app/src/main/assets/rime', 'cyime-rime-schema.patch'))) {
+    foreach ($source in @(@('app/src/main/jni/librime', 'zime-librime.patch'),
+        @('app/src/main/jni/librime-lua-deps', 'zime-lua-android.patch'),
+        @('app/src/main/assets/rime', 'zime-rime-schema.patch'))) {
         & git -C $source[0] apply --reverse --check (Join-Path $root "patches/$($source[1])")
         if ($LASTEXITCODE) { throw "Release blocked: source patch does not match $($source[0])" }
     }
-    & gh release create $ReleaseTag @assets --target $commit --title "CyIME $ReleaseTag" --notes-file $NotesFile --latest
+    & gh release create $ReleaseTag @assets --target $commit --title "ZIME $ReleaseTag" --notes-file $NotesFile --latest
     if ($LASTEXITCODE) { throw 'GitHub release failed.' }
 } finally { Pop-Location }

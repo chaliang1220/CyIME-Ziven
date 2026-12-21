@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 /** Run against a disposable user directory with the files exported by PersonalDictManagerTest
- * (CYIME_PHRASE_PROBE_DIR). Arguments: host library directory, disposable user directory. */
+ * (ZIME_PHRASE_PROBE_DIR). Arguments: host library directory, disposable user directory. */
 public final class SharedShortcutProbe {
   private static final String[][] CASES = {
       {"oof", "❤️", "🟠", "🟡", "🟢"}, {"oog", "----------------", "/"},

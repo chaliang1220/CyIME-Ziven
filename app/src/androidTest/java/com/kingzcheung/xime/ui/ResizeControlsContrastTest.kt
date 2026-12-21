@@ -301,7 +301,7 @@ class ResizeControlsContrastTest {
         rule.onNodeWithTag("resize-contrast-root").captureToImage().asAndroidBitmap())
 
     private fun saveBitmap(name: String, bitmap: Bitmap) {
-        val directory = File(app.getExternalFilesDir(null), "cyime").apply { mkdirs() }
+        val directory = File(app.getExternalFilesDir(null), "zime").apply { mkdirs() }
         File(directory, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 }

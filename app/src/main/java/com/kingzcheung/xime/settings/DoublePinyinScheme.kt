@@ -157,8 +157,8 @@ data class DoublePinyinScheme(
             .replaceFirst(Regex("(?m)^  schema_id: .*$"), "  schema_id: $id\n  language: zh\n  input_scheme: double_pinyin")
             .replaceFirst(Regex("(?m)^  name: .*$"), Regex.escapeReplacement("  name: ${org.json.JSONObject.quote(name)}"))
             .replaceFirst(Regex("(?m)^  description: \\|\\n(?:    .*\\n)*"),
-                if (ownLayout == null) "  description: |\n    CyIME 双拼方案（由键位表生成），词库、符号与按键排列和小鹤双拼相同。\n"
-                else "  description: |\n    CyIME 双拼方案（由键位表生成），自带键盘；词库、符号和小鹤双拼相同。\n")
+                if (ownLayout == null) "  description: |\n    ZIME 双拼方案（由键位表生成），词库、符号与按键排列和小鹤双拼相同。\n"
+                else "  description: |\n    ZIME 双拼方案（由键位表生成），自带键盘；词库、符号和小鹤双拼相同。\n")
         check(schemaBlock.contains("  schema_id: $id\n")) { "小鹤双拼方案缺少 schema_id" }
         text = text.replaceRange(header.range, schemaBlock)
         text = replaceList(text, "speller", "algebra", algebra() + separatorRules())
@@ -175,7 +175,7 @@ data class DoublePinyinScheme(
         text = text.replace("user_dict: en_dicts/cn_en_flypy", "user_dict: en_dicts/${cnEnName(id)}")
         // 12-04 起混合词表是带用户词典的编译词典（选过的记住，[cnEnDict]）：词典名和依赖都指向本方案的那份。
         text = text.replace(FLYPY_CN_EN_DICT, cnEnDictName(id))
-        // 停一下后的纠错索引按本方案的键位另有一份（[pauseSchema]），依赖和 cyime_omission_schema 都指过去。
+        // 停一下后的纠错索引按本方案的键位另有一份（[pauseSchema]），依赖和 zime_omission_schema 都指过去。
         text = text.replace(pauseId(FLYPY.id), pauseId(id))
         // uU 部件拆字的索引同样按本方案的键位另有一份（[radicalSchema]）。
         text = text.replace(radicalId(FLYPY.id), radicalId(id))
@@ -187,7 +187,7 @@ data class DoublePinyinScheme(
     /**
      * uU 部件拆字的索引（#593，12-14）：部件读音按本方案的双拼编（暃 = 日 + 非，小鹤 uUrifw）。以前拆字只有部件拆字方案
      * 自己的全拼索引，双拼方案里 uU 后只认全拼。词典仍是 radical_pinyin；部件读音是 ri'fei 这样用 ' 连起来的一整串，
-     * [BY_PART] 让引擎把拼写规则用在 ' 隔开的每个音节上，再拼成整串（jni/cyime_rime/algebra_by_part.cc）。
+     * [BY_PART] 让引擎把拼写规则用在 ' 隔开的每个音节上，再拼成整串（jni/zime_rime/algebra_by_part.cc）。
      * 不能把规则改写成作用在整串上：5.9 万个整串逐条试 66 条规则，电脑上每个方案也要约 4 秒；
      * 平板开着 6 个双拼方案，更新后在后台编译了 3 分多钟，编译期间键盘不能打字（12-14）。
      * 内置小鹤双拼打包时生成同样一份，用部件拆字方案自带的小鹤规则（tasks-chinese.gradle.kts）。
@@ -204,7 +204,7 @@ data class DoublePinyinScheme(
 
     /**
      * 停一下后的纠错索引（11-16）：本方案每个两键编码再读成少打一个键、同一个键多按一下、两个键打反的样子，只在停顿后查，
-     * 引擎按词模型的门槛决定给不给（candidate_policy.cc 的 cyime_pause_correction）。内置小鹤双拼打包时生成同样的一份
+     * 引擎按词模型的门槛决定给不给（candidate_policy.cc 的 zime_pause_correction）。内置小鹤双拼打包时生成同样的一份
      * （tasks-chinese.gradle.kts）。带分号的编码（微软双拼的 ing）不派生，输入里有分号时停顿后也不查。
      */
     fun pauseSchema(): String {
@@ -233,7 +233,7 @@ data class DoublePinyinScheme(
         val laiLe = listOfNotNull(code("lai"), code("le")).takeIf { it.size == 2 }?.joinToString("")
             ?.takeIf { keys -> keys.all { it in 'a'..'z' } }
             ?.map { key -> t9Digits().first { key in it.first }.second }?.joinToString("")
-        val particleChoice = laiLe?.let { "cyime_particle_shortcuts:\n  exact: [\"$it 来了\"]" }.orEmpty()
+        val particleChoice = laiLe?.let { "zime_particle_shortcuts:\n  exact: [\"$it 来了\"]" }.orEmpty()
         return """
             |$GENERATED_MARK$t9
             |$particleChoice
@@ -244,9 +244,9 @@ data class DoublePinyinScheme(
             |  name: ${org.json.JSONObject.quote(name + "九键")}
             |  version: "1"
             |  description: |
-            |    CyIME 双拼方案（由键位表生成）的九键版本：每个字按它的两个双拼键所在的数字键输入。
+            |    ZIME 双拼方案（由键位表生成）的九键版本：每个字按它的两个双拼键所在的数字键输入。
             |  dependencies:
-            |    - cyime_t9_english
+            |    - zime_t9_english
             |    - melt_eng
             |
             |switches:
@@ -287,11 +287,11 @@ data class DoublePinyinScheme(
             |    - table_translator@melt_eng
             |    - t9_english_translator@t9_english
             |  filters:
-            |    - cyime_candidate_policy
+            |    - zime_candidate_policy
             |    - t9_filter
             |    - simplifier@emoji
-            |    - simplifier@cyime_symbols
-            |    - simplifier@cyime_chemistry
+            |    - simplifier@zime_symbols
+            |    - simplifier@zime_chemistry
             |    - simplifier@traditionalize
             |    - simplifier@traditionalize_user
             |    - uniquifier
@@ -317,7 +317,7 @@ data class DoublePinyinScheme(
             |  double_pinyin: true
             |  isDisplayOriginalPreedit: false
             |
-            |cyime:
+            |zime:
             |  candidate_policy: true
             |
             |# 候选里的表情、符号名、化学式、繁体输出：和九键全拼（t9_pinyin.schema.yaml）同一组过滤器和表，
@@ -327,25 +327,25 @@ data class DoublePinyinScheme(
             |  opencc_config: emoji.json
             |  inherit_comment: false
             |
-            |cyime_symbols:
-            |  option_name: cyime_symbol_names
-            |  opencc_config: cyime_symbols.json
+            |zime_symbols:
+            |  option_name: zime_symbol_names
+            |  opencc_config: zime_symbols.json
             |  inherit_comment: false
             |
-            |cyime_chemistry:
-            |  option_name: cyime_chemical_formulas
-            |  opencc_config: cyime_chemistry.json
+            |zime_chemistry:
+            |  option_name: zime_chemical_formulas
+            |  opencc_config: zime_chemistry.json
             |  inherit_comment: false
             |
             |traditionalize:
             |  option_name: traditionalization
-            |  opencc_config: cyime_s2tw.json
+            |  opencc_config: zime_s2tw.json
             |  tips: none
             |  excluded_types: [user_table]
             |
             |traditionalize_user:
             |  option_name: traditionalization
-            |  opencc_config: cyime_s2tw_user.json
+            |  opencc_config: zime_s2tw_user.json
             |  tips: none
             |  excluded_types: [simplified]
             |
@@ -375,7 +375,7 @@ data class DoublePinyinScheme(
             |    - xform/.*//
             |
             |t9_english:
-            |  dictionary: cyime_t9_english
+            |  dictionary: zime_t9_english
             |  enable_completion: false
             |  enable_sentence: false
             |  enable_user_dict: true
@@ -399,7 +399,7 @@ data class DoublePinyinScheme(
             .replaceFirst(Regex("(?m)^  schema_id: .*$"), "  schema_id: $k14")
             .replaceFirst(Regex("(?m)^  name: .*$"), Regex.escapeReplacement("  name: ${org.json.JSONObject.quote(name)}"))
             .replaceFirst(Regex("(?m)^  description: \\|\\n(?:    .*\\n)*"),
-                "  description: |\n    CyIME 双拼方案（由键位表生成）的 14 键版本，词库和按键排列与 14 键小鹤双拼相同。\n")
+                "  description: |\n    ZIME 双拼方案（由键位表生成）的 14 键版本，词库和按键排列与 14 键小鹤双拼相同。\n")
         check(schemaBlock.contains("  schema_id: $k14\n")) { "14 键小鹤双拼方案缺少 schema_id" }
         text = text.replaceRange(header.range, schemaBlock)
         // 每个字的两位各自可以换成合并键；词库里的单个大写字母音节与合并键的大写编码同形，14 键用不到，先删掉。
@@ -424,7 +424,7 @@ data class DoublePinyinScheme(
         val schemaBlock = header.value
             .replaceFirst(Regex("(?m)^  schema_id: .*$"), "  schema_id: $layoutVariantId")
             .replaceFirst(Regex("(?m)^  description: \\|\\n(?:    .*\\n)*"), Regex.escapeReplacement(
-                "  description: |\n    CyIME 双拼方案（由键位表生成）在自建布局「$layoutName」上的版本，词库与 26 键双拼相同。\n"))
+                "  description: |\n    ZIME 双拼方案（由键位表生成）在自建布局「$layoutName」上的版本，词库与 26 键双拼相同。\n"))
         check(schemaBlock.contains("  schema_id: $layoutVariantId\n")) { "双拼方案缺少 schema_id" }
         text = text.replaceRange(header.range, schemaBlock)
         // 原有规则一字不动，合并键的派生接在最后（作用在已经换好的双拼编码上）。
@@ -434,19 +434,19 @@ data class DoublePinyinScheme(
         val algebra = Regex("(?m)^  algebra:[^\\n]*\\n(?:    [^\\n]*\\n)*").find(speller.value) ?: error("双拼方案缺少 algebra")
         val appended = speller.value.replaceRange(algebra.range, algebra.value + merged.joinToString("") { "    - \"$it\"\n" })
         text = text.replaceRange(speller.range, appended.replaceFirst("speller:",
-            "speller:\n  cyime_exact_letters: \"${exact.aliases}\""))
+            "speller:\n  zime_exact_letters: \"${exact.aliases}\""))
         val translator = Regex("(?ms)^translator:\\n.*?(?=^[a-zA-Z_][a-zA-Z_0-9]*:|\\z)").find(text) ?: error("双拼方案缺少 translator 段")
         val prism = Regex("(?m)^  prism: \\S+.*$")
         check(prism.containsMatchIn(translator.value)) { "双拼方案缺少 prism" }
         val translatorBlock = translator.value
-            .replace(Regex("(?m)^  (enable_correction|cyime_neighbor_correction|spelling_hints|always_show_comments):.*\\n"), "")
+            .replace(Regex("(?m)^  (enable_correction|zime_neighbor_correction|spelling_hints|always_show_comments):.*\\n"), "")
             .replace(Regex("(?m)^  preedit_format:[^\\n]*\\n(?:    [^\\n]*\\n)*"), "  preedit_format: []\n")
             .replaceFirst(prism, "  prism: $layoutVariantId\n  spelling_hints: 8\n  always_show_comments: true")
         text = text.replaceRange(translator.range, translatorBlock)
         // 停顿后的纠错和邻键纠错一样不开：合并键上一个键是几个字母，少一个键、两键打反的读法太多。
         text = text.replace(Regex("(?m)^    - ${Regex.escape(PAUSE_PREFIX)}\\S+[ \\t]*\\n"), "")
-            .replace(Regex("(?m)^cyime_omission_schema:.*\\n"), "")
-            .replace(Regex("(?m)^cyime_pause_correction:[ \\t]*\\n(?:  .*\\n)*"), "")
+            .replace(Regex("(?m)^zime_omission_schema:.*\\n"), "")
+            .replace(Regex("(?m)^zime_pause_correction:[ \\t]*\\n(?:  .*\\n)*"), "")
         return "$GENERATED_MARK$layoutVariantId\n$text"
     }
 
@@ -480,7 +480,7 @@ data class DoublePinyinScheme(
     }.joinToString("\n")
 
     /**
-     * 小鹤双拼的混合词词典（打包时生成的 cyime_cn_en_flypy.dict.yaml：词、小鹤码、权重）转成本方案的一份，
+     * 小鹤双拼的混合词词典（打包时生成的 zime_cn_en_flypy.dict.yaml：词、小鹤码、权重）转成本方案的一份，
      * 词典名 [cnEnDictName]；本方案的键位编不出的词丢掉（同 [cnEnTable]）。
      */
     fun cnEnDict(flypyDict: String): String {
@@ -497,9 +497,9 @@ data class DoublePinyinScheme(
         }.joinToString("\n")
     }
 
-    /** 混合词词典的编译依赖方案（不是输入方式），同打包时的 cyime_cn_en_flypy.schema.yaml。 */
+    /** 混合词词典的编译依赖方案（不是输入方式），同打包时的 zime_cn_en_flypy.schema.yaml。 */
     fun cnEnDictSchema(): String = cnEnDictName(id).let { name ->
-        "# CyIME 双拼方案生成：$name\n" +
+        "# ZIME 双拼方案生成：$name\n" +
             "schema:\n  schema_id: $name\n  name: 双拼中英混合词依赖\n  version: \"1\"\n" +
             "engine:\n  processors: [speller, selector, express_editor]\n  segmentors: [abc_segmentor]\n" +
             "  translators: [table_translator]\n" +
@@ -531,7 +531,7 @@ data class DoublePinyinScheme(
     }
 
     companion object {
-        const val GENERATED_MARK = "# CyIME 双拼方案生成："
+        const val GENERATED_MARK = "# ZIME 双拼方案生成："
         const val SHOUDAO_ID = "double_pinyin_shoudao"
         const val CUSTOM_PREFIX = "custom_shuangpin_"
         const val ZIRANMA_ID = "double_pinyin_ziranma"
@@ -559,19 +559,19 @@ data class DoublePinyinScheme(
         private fun String.lowerCircled() = map { LOWER_CIRCLED[it - 'a'] }.joinToString("")
         fun cnEnName(id: String) = "cn_en_$id"
         /** 打包时生成的小鹤双拼混合词词典（带用户词典，选过的记住；12-04 以前是只读的 en_dicts/cn_en_flypy）。 */
-        const val FLYPY_CN_EN_DICT = "cyime_cn_en_flypy"
-        /** 各方案混合词词典名的前缀；这些是编译依赖，不是输入方式（CyimeInputDefaults.isDependency）。 */
-        const val CN_EN_DICT_PREFIX = "cyime_cn_en_"
+        const val FLYPY_CN_EN_DICT = "zime_cn_en_flypy"
+        /** 各方案混合词词典名的前缀；这些是编译依赖，不是输入方式（ZimeInputDefaults.isDependency）。 */
+        const val CN_EN_DICT_PREFIX = "zime_cn_en_"
         fun cnEnDictName(id: String) = CN_EN_DICT_PREFIX + id
         /** 停一下后的纠错索引（[pauseSchema]）：每个 26 键双拼方案一个，名字是这个前缀加方案 id。不是输入方式。 */
-        const val PAUSE_PREFIX = "cyime_pause_"
+        const val PAUSE_PREFIX = "zime_pause_"
         fun pauseId(id: String) = PAUSE_PREFIX + id
         /** uU 部件拆字的索引（[radicalSchema]）：每个 26 键双拼方案一个，名字是这个前缀加方案 id。不是输入方式。 */
-        const val RADICAL_PREFIX = "cyime_radical_"
+        const val RADICAL_PREFIX = "zime_radical_"
         fun radicalId(id: String) = RADICAL_PREFIX + id
 
-        /** speller 里的一行：拼写规则按 ' 隔开的单个音节算。只有 CyIME 的引擎认得。 */
-        private const val BY_PART = "  cyime_algebra_by_part: \"'\"\n"
+        /** speller 里的一行：拼写规则按 ' 隔开的单个音节算。只有 ZIME 的引擎认得。 */
+        private const val BY_PART = "  zime_algebra_by_part: \"'\"\n"
         /** 两键编码的另外五种读法：只留第一键、只留第二键、第一键多按一下、第二键多按一下、两键打反。 */
         private val PAUSE_RULES = listOf("\$1", "\$2", "\$1\$1\$2", "\$1\$2\$2", "\$2\$1").map { "fuzz/^([a-z])([a-z])\$/$it/" }
         const val T9_SUFFIX = "_t9"
@@ -604,7 +604,7 @@ data class DoublePinyinScheme(
             return buildString {
                 append("$GENERATED_MARK$variantId\n")
                 append("schema:\n  schema_id: $variantId\n  name: $name\n  language: zh\n  input_scheme: ${scheme.id}\n")
-                append("  description: |\n    导入方案在自建布局「${layoutName.replace('\n', ' ')}」上的版本（由 CyIME 生成），词库与原方案相同。\n")
+                append("  description: |\n    导入方案在自建布局「${layoutName.replace('\n', ' ')}」上的版本（由 ZIME 生成），词库与原方案相同。\n")
                 append("__include: $baseId.schema:/\n")
                 append("__patch:\n")
                 append("  - schema/schema_id: $variantId\n")
@@ -615,7 +615,7 @@ data class DoublePinyinScheme(
                     append("    translator/preedit_format: []\n")
                 }
                 // 没有这一项时原生层把左滑当普通字母送（rime_jni.cc processMarkedKey），不查精确码。
-                if (exactSwipe) append("    speller/cyime_exact_letters: \"${exact.aliases}\"\n")
+                if (exactSwipe) append("    speller/zime_exact_letters: \"${exact.aliases}\"\n")
                 if (derives.isNotEmpty()) {
                     append("    speller/algebra/+:\n")
                     derives.forEach { append("      - \"$it\"\n") }
@@ -750,7 +750,7 @@ data class DoublePinyinScheme(
 
         /**
          * 自带键盘的内置双拼（乱序十七）：和 [BUILTINS] 一样随应用生成、在双拼方案页列出，但不算进默认补进方案栏的
-         * 那几种（[CyimeInputDefaults.doublePinyin]），也不在设置向导里问，用的人自己在双拼方案页打开。
+         * 那几种（[ZimeInputDefaults.doublePinyin]），也不在设置向导里问，用的人自己在双拼方案页打开。
          */
         val OWN_LAYOUT_BUILTINS = listOf(LXSQ17)
         val ALL_BUILTINS = BUILTINS + OWN_LAYOUT_BUILTINS

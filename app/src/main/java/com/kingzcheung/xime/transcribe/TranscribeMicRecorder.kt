@@ -86,7 +86,7 @@ internal object TranscribeMicRecorder {
                 runCatching { record.stop() }
                 runCatching { record.release() }
             }
-        }, "CyIME-TranscribeMic").apply {
+        }, "ZIME-TranscribeMic").apply {
             isDaemon = true
             start()
         }

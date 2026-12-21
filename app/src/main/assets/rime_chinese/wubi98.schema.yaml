@@ -1,7 +1,7 @@
 schema:
   schema_id: wubi98
   name: "五笔98"
-  version: "24.05.29-cyime1"
+  version: "24.05.29-zime1"
   author:
     - 發明人 王永民
     - 修改者 yanhuacuo <https://github.com/yanhuacuo/98wubi>
@@ -21,7 +21,7 @@ engine:
     - ascii_composer
     - recognizer
     - key_binder
-    - lua_processor@*cyime_unique_commit  # 四码唯一自动上屏只看码表字词，表情等派生候选不算（12-14）
+    - lua_processor@*zime_unique_commit  # 四码唯一自动上屏只看码表字词，表情等派生候选不算（12-14）
     - speller
     - punctuator
     - selector
@@ -41,12 +41,12 @@ engine:
   filters:
     # 设置 › 中文输入 › 中文输出 的几项（时间日期、表情、符号名、化学式、繁体输出）五笔也要生效（12-14：设置写什么就做到什么，
     # 同笔画、仓颉、九键）。表按简体词查，放在转繁体之前。
-    # 日文汉字、韩文汉字、粤语字（设置 › 中文输入，默认关）：五笔码表里也有（沢 伝 佢 …约 700 个），关着时不出，同仓颉、笔画，见 lua/cyime_char_lists.lua。
-    - lua_filter@*cyime_char_lists
-    - cyime_datetime
+    # 日文汉字、韩文汉字、粤语字（设置 › 中文输入，默认关）：五笔码表里也有（沢 伝 佢 …约 700 个），关着时不出，同仓颉、笔画，见 lua/zime_char_lists.lua。
+    - lua_filter@*zime_char_lists
+    - zime_datetime
     - simplifier@emoji
-    - simplifier@cyime_symbols
-    - simplifier@cyime_chemistry
+    - simplifier@zime_symbols
+    - simplifier@zime_chemistry
     - simplifier@traditionalize
     - simplifier@traditionalize_user
     - uniquifier
@@ -89,25 +89,25 @@ emoji:
   opencc_config: emoji.json
   inherit_comment: false
 
-cyime_symbols:
-  option_name: cyime_symbol_names
-  opencc_config: cyime_symbols.json
+zime_symbols:
+  option_name: zime_symbol_names
+  opencc_config: zime_symbols.json
   inherit_comment: false
 
-cyime_chemistry:
-  option_name: cyime_chemical_formulas
-  opencc_config: cyime_chemistry.json
+zime_chemistry:
+  option_name: zime_chemical_formulas
+  opencc_config: zime_chemistry.json
   inherit_comment: false
 
 traditionalize:
   option_name: traditionalization
-  opencc_config: cyime_s2tw.json
+  opencc_config: zime_s2tw.json
   tips: none
   excluded_types: [user_table]
 
 traditionalize_user:
   option_name: traditionalization
-  opencc_config: cyime_s2tw_user.json
+  opencc_config: zime_s2tw_user.json
   tips: none
   excluded_types: [simplified]
 

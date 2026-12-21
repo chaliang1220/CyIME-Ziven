@@ -1,10 +1,10 @@
 #pragma once
 // 删掉的现算整句不再排第一（2026-12-12「实体键盘错长句删不掉」）。引擎现拼的整句（rime::Sentence，两个词以上）不在词库、
 // 也没有学习记录，「忘记」什么都删不掉，同一串编码再打还是它排第一。用户删它时安卓端把「编码<TAB>整句」记进 Rime 用户目录的
-// cyime_sentence_block.txt（SentenceBlockList.kt，只有它写），这里只读：同一串编码下这条整句若排在前 kKeep 位，挪到第 kKeep
+// zime_sentence_block.txt（SentenceBlockList.kt，只有它写），这里只读：同一串编码下这条整句若排在前 kKeep 位，挪到第 kKeep
 // 个别的候选后面（不够就放最后），不删，用户仍能手选；手选上屏一次安卓端就把这一行去掉。词库词、用户词、固定的词不动。
-// 编码是候选盖住的那段输入去掉 ' 和空格（和 cyime_pins 一样，九键就是数字）。
-// Shared by CyIME Android (app/src/main/jni/librime_jni) and CyIME Windows (third_party/cyime-engine/policy); keep both
+// 编码是候选盖住的那段输入去掉 ' 和空格（和 zime_pins 一样，九键就是数字）。
+// Shared by ZIME Android (app/src/main/jni/librime_jni) and CyIME Windows (third_party/zime-engine/policy); keep both
 // copies identical. No librime types here, so the rules can be tested without the engine (test/sentence_block_test.cc).
 #include <cstddef>
 #include <filesystem>
@@ -16,7 +16,7 @@
 #include <string>
 #include <vector>
 
-namespace cyime::sentence_block {
+namespace zime::sentence_block {
 
 // A blocked sentence goes after this many other candidates (it shows at place kKeep + 1 at the earliest).
 constexpr std::size_t kKeep = 6;
@@ -62,9 +62,9 @@ inline std::vector<std::size_t> Demote(const std::vector<bool>& blocked) {
 }
 
 // The file's name in the Rime user directory, the same name SentenceBlockList.FILE_NAME writes.
-constexpr char kFileName[] = "cyime_sentence_block.txt";
+constexpr char kFileName[] = "zime_sentence_block.txt";
 
-// <user_dir>/cyime_sentence_block.txt; user_dir is the Rime user directory the engine was started with
+// <user_dir>/zime_sentence_block.txt; user_dir is the Rime user directory the engine was started with
 // (RimeEngine.userDataDir, the directory SentenceBlockList.kt is given).
 inline std::filesystem::path FilePath(const std::string& user_dir) {
   return std::filesystem::u8path(user_dir) / kFileName;
@@ -113,4 +113,4 @@ class BlockFile {
   bool loaded_ = false;
   std::map<std::string, std::set<std::string>> blocked_;
 };
-}  // namespace cyime::sentence_block
+}  // namespace zime::sentence_block

@@ -1,7 +1,7 @@
-"""Summarize CyIME key-to-frame latency probe lines (logcat tag CyIMELatency).
+"""Summarize ZIME key-to-frame latency probe lines (logcat tag ZIMELatency).
 
 Usage: python tools/ime_lab/key_latency_report.py <logcat.txt> [--json out.json]
-Lines are produced only when `adb shell setprop log.tag.CyIMELatency DEBUG` is set.
+Lines are produced only when `adb shell setprop log.tag.ZIMELatency DEBUG` is set.
 Groups by layout and composition length: short = 1-3, mid = 4-7, long = 8+.
 Durations are microseconds in the log; the report prints milliseconds. at/downAt are ms.
 total starts at the settling event, downTotal at this key's own down, submitTotal at submission.
@@ -18,7 +18,7 @@ STAGES = ["dispatch", "main", "queue", "bg", "engine", "bgcpu", "handoff", "appl
           "vsyncwait", "recompose", "layoutdraw", "render", "gpu", "total", "downTotal", "submitTotal"]
 # Counts, not microseconds: page faults on the input thread during the background stage.
 FAULTS = ["minflt", "majflt"]
-LINE = re.compile(r"CyIMELatency.*?(layout=\S+.*)$")
+LINE = re.compile(r"ZIMELatency.*?(layout=\S+.*)$")
 
 
 def bucket(length):
@@ -144,8 +144,8 @@ def main():
         parser.error(f"cannot read latency capture: {error}")
     if not rows:
         if smoke:
-            parser.error("no CyIMELatency key samples in smoke capture")
-        sys.exit("no CyIMELatency lines")
+            parser.error("no ZIMELatency key samples in smoke capture")
+        sys.exit("no ZIMELatency lines")
     summary = summarize(rows)
     stamp_key = "downAt" if all("downAt" in r for r in rows) else "at"
     stamps = sorted(r[stamp_key] for r in rows if r[stamp_key])

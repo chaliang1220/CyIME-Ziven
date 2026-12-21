@@ -74,15 +74,15 @@ class PersonalLearningDataTest {
         assertEquals("看看", merged.continuations.first().text)
         PersonalLearningData.decode(merged.encodeForEditing())
     }
-    @Test fun otherCyimeFilesAreReportedAsNotLearningFiles() {
+    @Test fun otherZimeFilesAreReportedAsNotLearningFiles() {
         for (text in listOf(
             """{"items":[{"text":"你好","time":1}]}""",
-            """{"format":"cyime.dictionary.v1","entries":[]}""",
-            """{"format":"cyime-personal-learning","version":1,"trigrams":[]}"""
+            """{"format":"zime.dictionary.v1","entries":[]}""",
+            """{"format":"zime-personal-learning","version":1,"trigrams":[]}"""
         )) {
             try { PersonalLearningData.decode(text); fail(text) } catch (_: NotLearningFileException) { }
         }
-        try { PersonalLearningData.decode("""{"format":"cyime-personal-learning","version":2,"bigrams":[],"trigrams":[]}"""); fail() }
+        try { PersonalLearningData.decode("""{"format":"zime-personal-learning","version":2,"bigrams":[],"trigrams":[]}"""); fail() }
         catch (error: IllegalArgumentException) { assertFalse(error is NotLearningFileException) }
     }
     @Test fun malformedOrDuplicateImportsAreRejectedBeforeReplacement() {

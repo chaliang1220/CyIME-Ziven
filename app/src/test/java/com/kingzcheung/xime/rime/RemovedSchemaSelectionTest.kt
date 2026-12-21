@@ -11,12 +11,12 @@ import org.junit.Test
  * 原因是停用的方案 build 里的编译文件还在，输入法只看「编译过」就照样选它；布局栏只列启用的方案。
  */
 class RemovedSchemaSelectionTest {
-    private val enabled = listOf("rime_ice", "t9_pinyin", "cyime_k14_english", "japanese")
+    private val enabled = listOf("rime_ice", "t9_pinyin", "zime_k14_english", "japanese")
 
     @Test
     fun `停用的当前方案换到同语言还开着的方案`() {
         assertEquals("rime_ice", RimeConfigHelper.replacementForDisabled("double_pinyin_flypy", enabled, handwriting = false))
-        assertEquals("japanese", RimeConfigHelper.replacementForDisabled("double_pinyin_flypy", listOf("cyime_k14_english", "japanese"),
+        assertEquals("japanese", RimeConfigHelper.replacementForDisabled("double_pinyin_flypy", listOf("zime_k14_english", "japanese"),
             handwriting = false))
     }
 

@@ -14,7 +14,7 @@ import javax.crypto.spec.SecretKeySpec
 import javax.xml.parsers.DocumentBuilderFactory
 
 // 跨网络剪贴板中转 v1（和 Windows 的 protocol/clipboard-relay-v1.md 同一个格式，用户 11-26 选定只经自己的网盘 WebDAV）。
-// 每台设备只写自己那一个加密文件 CyIME-Sync/<组>/clip/<设备>.cyr，读别人的；网盘只看到密文。
+// 每台设备只写自己那一个加密文件 ZIME-Sync/<组>/clip/<设备>.cyr，读别人的；网盘只看到密文。
 // 局域网直连照旧优先，这是同一条内容的第二条路，两条都到时按序号（ClipboardClock）只写一次。
 
 /** 中转里的一条（.cyr 解开后的明文）。 */
@@ -90,10 +90,10 @@ object RelayEnvelope {
     }
 }
 
-/** 同步码：cyime://relay?v=1&g=<组>&k=<密钥 base64url>&u=<WebDAV 地址>。它就是钥匙。 */
+/** 同步码：zime://relay?v=1&g=<组>&k=<密钥 base64url>&u=<WebDAV 地址>。它就是钥匙。 */
 class RelayCode(val groupId: String, val key: ByteArray, val url: String) {
     override fun toString(): String =
-        "cyime://relay?v=1&g=$groupId&k=${Base64.getUrlEncoder().withoutPadding().encodeToString(key)}&u=${escape(url)}"
+        "zime://relay?v=1&g=$groupId&k=${Base64.getUrlEncoder().withoutPadding().encodeToString(key)}&u=${escape(url)}"
 
     companion object {
         /** 和 .NET Uri.EscapeDataString 一样：只留 RFC 3986 的不保留字符，空格写成 %20（不是 +）。 */
@@ -122,7 +122,7 @@ class RelayCode(val groupId: String, val key: ByteArray, val url: String) {
         /** 不是同步码、版本不对或不完整时抛 [IllegalArgumentException]，消息可以直接给用户看。 */
         fun parse(text: String): RelayCode {
             val trimmed = text.trim()
-            if (!trimmed.startsWith("cyime://relay?")) throw IllegalArgumentException("这不是 CyIME 的同步码。")
+            if (!trimmed.startsWith("zime://relay?")) throw IllegalArgumentException("这不是 ZIME 的同步码。")
             val query = trimmed.substringAfter('?').split('&').mapNotNull { part ->
                 part.split('=', limit = 2).takeIf { it.size == 2 }?.let { it[0] to unescape(it[1]) }
             }.groupBy({ it.first }, { it.second }).mapValues { it.value.first() }
@@ -141,7 +141,7 @@ data class RelayEntry(val deviceId: String, val version: String, val length: Lon
 
 /** 中转要用的几个 WebDAV 操作。 */
 interface RelayStore {
-    /** 逐级建 CyIME-Sync/<组>/clip/；已存在不算错。 */
+    /** 逐级建 ZIME-Sync/<组>/clip/；已存在不算错。 */
     suspend fun ensureFolder()
     suspend fun put(deviceId: String, file: ByteArray)
     /** 文件夹还没有时是空列表。 */

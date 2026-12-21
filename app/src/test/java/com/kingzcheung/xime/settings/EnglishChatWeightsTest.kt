@@ -8,8 +8,8 @@ import kotlin.math.exp
 
 /**
  * 用户 12-04：「应该区分常用中英文 比如bug都在 不过 前面 这种就不合理 但是ok这种中文也常用的应该在前面」
- * 「中英混输就应该控制那些不常用的词 就不能打出来」。data/cyime_english_chat_ml.tsv 是英文词在中文里出现得多不多
- * （词模型里只在挨着中文时计数），生成 cyime_english_weights.txt；常用 = 不低于 base.dict 两字词的中位权重（约 1130）。
+ * 「中英混输就应该控制那些不常用的词 就不能打出来」。data/zime_english_chat_ml.tsv 是英文词在中文里出现得多不多
+ * （词模型里只在挨着中文时计数），生成 zime_english_weights.txt；常用 = 不低于 base.dict 两字词的中位权重（约 1130）。
  */
 class EnglishChatWeightsTest {
     private fun repoFile(rel: String): File {
@@ -23,7 +23,7 @@ class EnglishChatWeightsTest {
     }
 
     private val weights: Map<String, Double> by lazy {
-        val lines = repoFile("data/cyime_english_chat_ml.tsv").readLines()
+        val lines = repoFile("data/zime_english_chat_ml.tsv").readLines()
         val scale = lines.first { it.startsWith("#! zh_scale\t") }.substringAfter('\t').toDouble()
         lines.filter { it.isNotBlank() && !it.startsWith("#") }.associate { line ->
             val (word, ml) = line.split('\t')
@@ -42,6 +42,6 @@ class EnglishChatWeightsTest {
 
     @Test fun `keys are lowercase and the file name matches the engine`() {
         assertTrue(weights.keys.all { it == it.lowercase() })
-        assertEquals("cyime_english_weights.txt", ChineseSchemas.ENGLISH_WEIGHTS)
+        assertEquals("zime_english_weights.txt", ChineseSchemas.ENGLISH_WEIGHTS)
     }
 }

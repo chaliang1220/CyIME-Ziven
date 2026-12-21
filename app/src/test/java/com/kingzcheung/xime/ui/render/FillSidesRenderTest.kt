@@ -67,7 +67,7 @@ import kotlin.math.roundToInt
  * 卡片和两侧同色（玻璃、半透明不能叠两层），卡片和两侧相接处没有圆角台阶，整条外角照顶部圆角设置圆。
  * 「旧」列按改前的画法画（两侧那层铺满整宽、卡片照常圆角），只出图对照、打印差值，不参与判定。
  * 宿主是一块均匀的灰（Robolectric 没有系统模糊，玻璃只看色调那层）。
- * 设了 CYIME_RENDER_OUT=<目录> 时另出对照图 fill-sides.png（主题 × 玻璃 × 新旧，下面一排是卡片四种位置）。
+ * 设了 ZIME_RENDER_OUT=<目录> 时另出对照图 fill-sides.png（主题 × 玻璃 × 新旧，下面一排是卡片四种位置）。
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], application = android.app.Application::class, qualifiers = "w1300dp-h2000dp-mdpi")
@@ -123,7 +123,7 @@ class FillSidesRenderTest {
             }
         }
         rule.waitForIdle()
-        val out = System.getenv("CYIME_RENDER_OUT")
+        val out = System.getenv("ZIME_RENDER_OUT")
         // 图片主题在后台解码，多等一会儿。
         Thread.sleep(1500)
         rule.waitForIdle()

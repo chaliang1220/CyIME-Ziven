@@ -24,7 +24,7 @@ import kotlin.coroutines.resume
 
 /**
  * Native discovery and credentials; transport uses the existing clipboard session scheduler.
- * Several computers (or other CyIME devices) can be saved. A copy is pushed to all of them, and
+ * Several computers (or other ZIME devices) can be saved. A copy is pushed to all of them, and
  * each of them pushes to this device (it registers itself with them), so nothing polls: devices
  * only check in once after the screen comes on or the network changes (用户 11-02 选的做法 A).
  * The one shown as connected is the active one; an older computer that cannot push still gets
@@ -183,7 +183,7 @@ object WindowsDevices {
                             reconnect.trySend(Unit)
                         }
                     }
-                    // Other CyIME phones/tablets pair only by scanning their QR code.
+                    // Other ZIME phones/tablets pair only by scanning their QR code.
                     if (kind == "android") return@runCatching
                     val pin = attr("fp").ifEmpty { known?.fingerprint.orEmpty() }
                     val peer = WindowsPeer(id, attr("name").filterNot { it.isISOControl() }.take(64), origin, WindowsPairingProtocol.fingerprint(pin))
@@ -201,12 +201,12 @@ object WindowsDevices {
             override fun onStopDiscoveryFailed(type: String, code: Int) {}
             override fun onServiceFound(info: NsdServiceInfo) { queue.trySend(info) }
             override fun onServiceLost(info: NsdServiceInfo) {
-                val id = info.serviceName.removePrefix("CyIME-").replace("-", "")
+                val id = info.serviceName.removePrefix("ZIME-").replace("-", "")
                 scope.launch { if(epoch == generation) _nearby.value = _nearby.value.filterNot { it.id.replace("-", "") == id } }
             }
         }
         listener = discovery
-        try { nsd.discoverServices("_cyime-clip._tcp.", NsdManager.PROTOCOL_DNS_SD, discovery) }
+        try { nsd.discoverServices("_zime-clip._tcp.", NsdManager.PROTOCOL_DNS_SD, discovery) }
         catch (_: Exception) { discoveryFailed("无法开始发现，正在重试；请检查局域网连接"); return }
     }
 
@@ -255,7 +255,7 @@ object WindowsDevices {
                         }
                     }
                 } else if (_nearby.value.isEmpty() && !isPairing) {
-                    _status.value = "正在寻找附近电脑 · 请在 Windows CyIME 开启手机互联，并连接同一 Wi-Fi"
+                    _status.value = "正在寻找附近电脑 · 请在 Windows ZIME 开启手机互联，并连接同一 Wi-Fi"
                 }
                 if (failures > CHECK_RETRIES.size) failures = 0 // Gave up: wait for the next event.
             }

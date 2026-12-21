@@ -31,7 +31,7 @@ class ChineseSchemeDefaultsMigrationTest {
     @Before fun installSchemas() {
         rime.mkdirs()
         (listOf("rime_ice", "t9_pinyin", merged, flypy14, "wubi86", "my_scheme") +
-            CyimeInputDefaults.doublePinyin).forEach { rime.resolve("$it.schema.yaml").writeText("schema: {schema_id: $it}") }
+            ZimeInputDefaults.doublePinyin).forEach { rime.resolve("$it.schema.yaml").writeText("schema: {schema_id: $it}") }
     }
 
     @Test fun missingListOffersFlypyOnBothLayouts() = assertFreshChoices()
@@ -60,7 +60,7 @@ class ChineseSchemeDefaultsMigrationTest {
         val installed = loaded.allSchemas.map { it.schemaId }.toSet()
         val profiles = InputModes.ordered(app, loaded.allSchemas.filter { it.schemaId in loaded.enabledSchemas }.map { it.toSchemaInfo() })
         assertTrue(flypy14 in installed)
-        assertFalse(CyimeInputDefaults.hasIndependentToggle(flypy14, installed))
+        assertFalse(ZimeInputDefaults.hasIndependentToggle(flypy14, installed))
         val result = InputProfileSelection.switchLayout(profiles, profiles.first { it.schemaId == flypy }, InputLayout.MERGED14.id)
         assertEquals(flypy14, result?.entry?.schemaId)
     }
@@ -69,7 +69,7 @@ class ChineseSchemeDefaultsMigrationTest {
         val ids = SchemaManager.getEnabledSchemas(app)
         // 新装：小鹤和 14 键默认打开；其余 5 种双拼留给「按设备推荐配置」里问了再开（10-31 走查，不先全列进方案栏）。
         assertTrue(ids.toString(), ids.containsAll(listOf(flypy, merged, flypy14)))
-        assertTrue(ids.toString(), ids.none { it in CyimeInputDefaults.doublePinyin && it != flypy })
+        assertTrue(ids.toString(), ids.none { it in ZimeInputDefaults.doublePinyin && it != flypy })
         val choices = ids.map { SchemaInfo(it, it, "", "", "") }
         val base = choices.first { it.schemaId == flypy }
         assertEquals(flypy14, InputProfileSelection.switchLayout(choices, base, InputLayout.MERGED14.id)?.entry?.schemaId)

@@ -58,7 +58,7 @@ class PortableBackupTest {
         assertEquals(listOf(cell), result.cells)
     }
 
-    private val snapshot = PortableUserDb("cyime", "# Rime user dictionary\n#@/db_name\tcyime.userdb\n" +
+    private val snapshot = PortableUserDb("zime", "# Rime user dictionary\n#@/db_name\tzime.userdb\n" +
         "#@/db_type\tuserdb\n#@/tick\t18\ndong jing \t东京\tc=13 d=1 t=18\n")
     private val shared = buildJsonObject {
         put("Theme", "light")
@@ -84,7 +84,7 @@ class PortableBackupTest {
         assertFalse(personalOnly.hasDisplay)
         assertTrue(personalOnly.hasPersonal)
         assertFalse(plan.select(true, true, false).hasPersonal)
-        assertThrows(IllegalArgumentException::class.java) { PortableBackup.decode(text.replace("cyime.userdb", "wubi86.userdb")) }
+        assertThrows(IllegalArgumentException::class.java) { PortableBackup.decode(text.replace("zime.userdb", "wubi86.userdb")) }
     }
 
     @Test fun onlyExplicitCompatiblePreferencesCanComeFromOtherDevices() {
@@ -120,11 +120,11 @@ class PortableBackupTest {
     }
 
     @Test fun exchangeRealDesktopFilesWhenAnOutputDirectoryIsProvided() {
-        val output = System.getenv("CYIME_RENDER_OUT")?.takeIf { it.isNotBlank() } ?: return
+        val output = System.getenv("ZIME_RENDER_OUT")?.takeIf { it.isNotBlank() } ?: return
         val directory = File(output)
         check(directory.isDirectory || directory.mkdirs())
         val native = File(directory, "native.userdb.txt")
-        val live = if (native.isFile) PortableUserDb("cyime", native.readText()) else snapshot
+        val live = if (native.isFile) PortableUserDb("zime", native.readText()) else snapshot
         val text = PortableBackup.encode(typing, listOf(phrase), learning, listOf(cell), listOf(live), shared)
         assertEquals(live, PortableBackup.decode(text).databases.single())
         File(directory, "android.json").writeText(text)
@@ -159,8 +159,8 @@ class PortableBackupTest {
     @Test fun userDbSnapshotsWithLongEvidenceFieldRoundTripAndRejectInvalidValues() {
         // #1156：1.16.12 起 UserDbValue::Pack() 输出可选的 l=<lee> 长期证据字段，导出和导入必须接受。
         val withLongEvidence = PortableUserDb(
-            "cyime",
-            "# Rime user dictionary\n#@/db_name\tcyime.userdb\n#@/db_type\tuserdb\n#@/tick\t42\n" +
+            "zime",
+            "# Rime user dictionary\n#@/db_name\tzime.userdb\n#@/db_type\tuserdb\n#@/tick\t42\n" +
                 "ni hao \t你好\tc=3 d=1.5 t=42 l=2.75\n" +
                 "ce shi \t测试\tc=1 d=0.5 t=40 l=0\n" +
                 "ke xue \t科学\tc=2 d=1.2e-05 t=41 l=1.5e-06\n" +
@@ -173,8 +173,8 @@ class PortableBackupTest {
         // 负数或非有限 l= 仍必须拒绝。
         for (bad in listOf("c=1 d=1 t=1 l=-0.5", "c=1 d=1 t=1 l=NaN", "c=1 d=1 t=1 l=inf")) {
             val broken = PortableUserDb(
-                "cyime",
-                "# Rime user dictionary\n#@/db_name\tcyime.userdb\n#@/db_type\tuserdb\n#@/tick\t1\nni \t你\t$bad\n",
+                "zime",
+                "# Rime user dictionary\n#@/db_name\tzime.userdb\n#@/db_type\tuserdb\n#@/tick\t1\nni \t你\t$bad\n",
             )
             assertThrows(bad, IllegalArgumentException::class.java) { PortableUserDb.validate(listOf(broken)) }
         }

@@ -43,7 +43,7 @@ class VerificationCodeSmsReceiver : BroadcastReceiver() {
     }
 
     companion object {
-        const val CLIP_LABEL = "cyime_verification_code"
+        const val CLIP_LABEL = "zime_verification_code"
         private const val TAG = "VerificationCodeSms"
     }
 }

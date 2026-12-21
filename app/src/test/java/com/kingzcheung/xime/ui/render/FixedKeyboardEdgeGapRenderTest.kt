@@ -93,7 +93,7 @@ class FixedKeyboardEdgeGapRenderTest {
                 assertEquals(44f, keys.height, 0.01f)
             }
         }
-        System.getenv("CYIME_RENDER_OUT")?.let { dir ->
+        System.getenv("ZIME_RENDER_OUT")?.let { dir ->
             val root = rule.activity.window.decorView
             val bitmap = android.graphics.Bitmap.createBitmap(root.width, root.height, android.graphics.Bitmap.Config.ARGB_8888)
             rule.runOnIdle { root.draw(android.graphics.Canvas(bitmap)) }

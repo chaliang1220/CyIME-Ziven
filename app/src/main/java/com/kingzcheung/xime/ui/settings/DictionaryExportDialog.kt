@@ -40,7 +40,7 @@ internal fun DictionaryExportDialog(
     onExport: (source: String?, name: String, format: DictionaryExport.Format) -> Unit,
 ) {
     var source by rememberSaveable { mutableStateOf<String?>(null) }
-    var format by rememberSaveable { mutableStateOf(DictionaryExport.Format.CYIME) }
+    var format by rememberSaveable { mutableStateOf(DictionaryExport.Format.ZIME) }
     AlertDialog(onDismissRequest = onDismiss, title = { Text("导出词库") }, text = {
         Column(Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState()).testTag("dictionary-export-dialog"),
             verticalArrangement = Arrangement.spacedBy(2.dp)) {

@@ -27,14 +27,14 @@ must be on `LD_LIBRARY_PATH` if its dependencies are not resolved automatically.
 Example device command, after pushing the dex JAR and corpus:
 
 ```sh
-CLASSPATH=/data/local/tmp/cyime-chat-audit-20261003/replay.jar \
+CLASSPATH=/data/local/tmp/zime-chat-audit-20261003/replay.jar \
 LD_LIBRARY_PATH=/data/app/APP_PATH/lib/arm64 \
-app_process /system/bin com.cyime.audit.ChatReplay \
+app_process /system/bin com.zime.audit.ChatReplay \
   --apk /data/app/APP_PATH/base.apk \
   --lib-dir /data/app/APP_PATH/lib/arm64 \
-  --root /data/local/tmp/cyime-chat-audit-20261003 \
-  --corpus /data/local/tmp/cyime-chat-audit-20261003/corpus.json \
-  --output /data/local/tmp/cyime-chat-audit-20261003/replay.jsonl
+  --root /data/local/tmp/zime-chat-audit-20261003 \
+  --corpus /data/local/tmp/zime-chat-audit-20261003/corpus.json \
+  --output /data/local/tmp/zime-chat-audit-20261003/replay.jsonl
 ```
 
 The corpus is an array, or an object with `cases` or `clauses` containing:
@@ -58,7 +58,7 @@ bundled manifest's source-to-destination mapping and verifies each manifest hash
 and byte count. It copies the app's `default.custom.yaml`, restricts deployment
 to `t9_pinyin`, applies the production JNI schema patches, and deploys the fresh
 resources. It never reads application data or copies a user dictionary. The
-dedicated root must start with `/data/local/tmp/cyime-chat-audit-`. An existing
+dedicated root must start with `/data/local/tmp/zime-chat-audit-`. An existing
 `user` directory is rejected unless `--reuse` explicitly reuses this runner's
 marked resources. Output files are never overwritten. Normal regression runs
 must use a fresh root. `--reuse` is for deliberate ablations and diagnostics;

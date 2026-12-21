@@ -64,7 +64,7 @@ class KeyFeedbackRenderTest {
             val view = rule.activity.window.decorView
             val image = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
             rule.runOnIdle { view.draw(android.graphics.Canvas(image)) }
-            System.getenv("CYIME_RENDER_OUT")?.let {
+            System.getenv("ZIME_RENDER_OUT")?.let {
                 File(it).mkdirs()
                 File(it, "feedback-$name.png").outputStream().use { stream ->
                     image.compress(Bitmap.CompressFormat.PNG, 100, stream)

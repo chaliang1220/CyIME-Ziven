@@ -27,7 +27,7 @@ object EnglishWordRecognizer {
         else emptyList()
 
     /**
-     * 中文手写里的中英混写兜底（如在中文键盘/输入框直接写 `spen`、`English`、`CyIME`）：
+     * 中文手写里的中英混写兜底（如在中文键盘/输入框直接写 `spen`、`English`、`ZIME`）：
      * 仅在中文结果明显低置信、碎裂成多段或横向扁长连笔时触发，绝不干扰正常中文汉字识别。
      */
     internal fun maybeRescueMixedChinese(

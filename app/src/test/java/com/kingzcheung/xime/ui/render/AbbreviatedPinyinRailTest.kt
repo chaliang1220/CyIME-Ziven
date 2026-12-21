@@ -294,7 +294,7 @@ class AbbreviatedPinyinRailTest {
     }
 
     private fun save(name: String) {
-        val out = System.getenv("CYIME_RENDER_OUT") ?: return
+        val out = System.getenv("ZIME_RENDER_OUT") ?: return
         val root = rule.activity.window.decorView
         val bounds = rule.onNodeWithTag("keyboard", true).fetchSemanticsNode().boundsInWindow
         val bitmap = Bitmap.createBitmap(bounds.width.toInt(), bounds.height.toInt(), Bitmap.Config.ARGB_8888)

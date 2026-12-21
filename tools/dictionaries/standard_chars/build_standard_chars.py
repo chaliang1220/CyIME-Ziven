@@ -1,4 +1,4 @@
-"""生成《通用规范汉字表》（2013）8105 字和每个字的规范读音：app/data/cyime_standard_chars.tsv。
+"""生成《通用规范汉字表》（2013）8105 字和每个字的规范读音：app/data/zime_standard_chars.tsv。
 
     uv run python tools/dictionaries/standard_chars/build_standard_chars.py
 
@@ -17,7 +17,7 @@ import unicodedata
 import urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parents[3]
-OUT = ROOT / "app/data/cyime_standard_chars.tsv"
+OUT = ROOT / "app/data/zime_standard_chars.tsv"
 REVISION = "9d05c9e29cb6a7e5c79f2f5279f5c1014246a19a"
 SOURCE = f"https://raw.githubusercontent.com/mozillazg/pinyin-data/{REVISION}/"
 LINE = re.compile(r"^U\+([0-9A-F]+): ([^#]+)#")

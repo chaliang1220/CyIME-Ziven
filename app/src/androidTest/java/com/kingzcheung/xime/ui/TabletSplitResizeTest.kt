@@ -273,7 +273,7 @@ class TabletSplitResizeTest {
         return results.single()
     }
     private fun save(name: String, tag: String) {
-        val folder = File(app.getExternalFilesDir(null), "cyime").apply { mkdirs() }
+        val folder = File(app.getExternalFilesDir(null), "zime").apply { mkdirs() }
         File(folder, "$name.png").outputStream().use {
             rule.onNodeWithTag(tag, useUnmergedTree = true).captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it)
         }

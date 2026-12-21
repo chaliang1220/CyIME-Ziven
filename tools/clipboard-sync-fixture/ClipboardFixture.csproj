@@ -4,11 +4,11 @@
     <TargetFramework>net9.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <CyimeWindowsRoot Condition="'$(CyimeWindowsRoot)' == ''">$(MSBuildThisFileDirectory)..\..\..\CyIME-Windows</CyimeWindowsRoot>
+    <ZimeWindowsRoot Condition="'$(ZimeWindowsRoot)' == ''">$(MSBuildThisFileDirectory)..\..\..\CyIME-Windows</ZimeWindowsRoot>
   </PropertyGroup>
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <!-- Local verification only. Link the real server; do not copy or distribute Windows sources. -->
-    <Compile Include="$(CyimeWindowsRoot)\settings\CyIME.Settings\ClipboardServer.cs" Link="ClipboardServer.cs" />
+    <Compile Include="$(ZimeWindowsRoot)\settings\ZIME.Settings\ClipboardServer.cs" Link="ClipboardServer.cs" />
   </ItemGroup>
 </Project>

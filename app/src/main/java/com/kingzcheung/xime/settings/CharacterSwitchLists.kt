@@ -9,9 +9,9 @@ import com.kingzcheung.xime.ui.keyboard.KeyboardInputPreferences
  */
 object CharacterSwitchLists {
     private val FILES = listOf(
-        KeyboardInputPreferences.JAPANESE_KANJI_KEY to "rime_ice/cyime_japanese.txt",
-        KeyboardInputPreferences.KOREAN_HANJA_KEY to "rime_ice/cyime_korean.txt",
-        KeyboardInputPreferences.CANTONESE_CHARACTERS_KEY to "rime_ice/cyime_cantonese.txt",
+        KeyboardInputPreferences.JAPANESE_KANJI_KEY to "rime_ice/zime_japanese.txt",
+        KeyboardInputPreferences.KOREAN_HANJA_KEY to "rime_ice/zime_korean.txt",
+        KeyboardInputPreferences.CANTONESE_CHARACTERS_KEY to "rime_ice/zime_cantonese.txt",
     )
 
     @Volatile

@@ -1,6 +1,6 @@
 """How often each English word of rime-ice's en_dicts is written inside Chinese text, on the Chinese dictionary's scale.
 
-Writes app/data/cyime_english_chat_ml.tsv (2026-12-04, 他：「应该区分常用中英文 比如 bug 都在 不过 前面 这种就不合理
+Writes app/data/zime_english_chat_ml.tsv (2026-12-04, 他：「应该区分常用中英文 比如 bug 都在 不过 前面 这种就不合理
 但是 ok 这种中文也常用的应该在前面」「中英混输就应该控制那些不常用的词 就不能打出来」).
 
 Source: the full word model of the public 1.15.109 full APK (assets t9_ngram.lm, v10d). Its training text counted an
@@ -13,9 +13,9 @@ probability. Words the model never saw are left out.
 
 zh_scale: median of ln(rime-ice base.dict weight) − ML over the base.dict words whose ML is above −14 (22.74 for v10d);
 exp(ML + zh_scale) is then a weight on the Chinese dictionary's scale, comparable with base.dict and with
-data/cyime_mixed_word_counts.tsv.
+data/zime_mixed_word_counts.tsv.
 
-Usage: uv run python tools/ime_lab/english_chat_ml.py MODEL EN_DICT... > app/data/cyime_english_chat_ml.tsv
+Usage: uv run python tools/ime_lab/english_chat_ml.py MODEL EN_DICT... > app/data/zime_english_chat_ml.tsv
 """
 import math
 import re

@@ -100,7 +100,7 @@ def build(root, out):
     tables = defaultdict(list)
     for col, (table, *_rest) in COLUMNS.items():
         tables[table].append(col)
-    lines = ["# CyIME 选词评估总表", "",
+    lines = ["# ZIME 选词评估总表", "",
              "每格是 **加权分** / 首选率（%）。加权分：正确答案排第 1 位 1 分，第 2 位 0.5，第 3 位 0.25，第 4 位 0.125，"
              "之后 0 分。每列最高的加权分加粗。格子里的 ⚠ 表示题数与该列标准不同，不能直接比；空格 = 没测。"
              "† = 只登记了汇总数字，逐题文件不在本机。「环境」写明在哪测、模型和词库（base 词频 md5）：只有环境一致的两行之间的差别才全是该行改动带来的。", "",

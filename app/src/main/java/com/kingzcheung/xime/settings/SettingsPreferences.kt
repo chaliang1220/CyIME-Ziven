@@ -1021,7 +1021,7 @@ object SettingsPreferences {
         getPrefs(context).edit().putBoolean(KEY_VERBOSE_LOGGING, enabled).apply()
     }
 
-    /** 启动广告彩蛋（「关于 CyIME」）：开着时每次打开设置先放一页假广告。默认关。 */
+    /** 启动广告彩蛋（「关于 ZIME」）：开着时每次打开设置先放一页假广告。默认关。 */
     fun isLaunchAdEggEnabled(context: Context): Boolean {
         return getPrefs(context).getBoolean(KEY_LAUNCH_AD_EGG, false)
     }
@@ -1167,12 +1167,12 @@ object SettingsPreferences {
     /** 新安装使用配置中的默认配色；保留已有主题选择及原迁移标记。 */
     fun applyForkThemeDefaults(context: Context) {
         val prefs = getPrefs(context)
-        if (prefs.getBoolean("cyime_soft_blue_v1", false)) return
+        if (prefs.getBoolean("zime_soft_blue_v1", false)) return
         val theme = prefs.getString(KEY_KEYBOARD_THEME, null)
         prefs.edit().apply {
             if (theme.isNullOrBlank()) putString(KEY_KEYBOARD_THEME, defaultKeyboardTheme)
             if (!prefs.contains(KEY_DARK_MODE)) putInt(KEY_DARK_MODE, defaultDarkMode)
-            putBoolean("cyime_soft_blue_v1", true)
+            putBoolean("zime_soft_blue_v1", true)
         }.apply()
     }
 
@@ -1193,7 +1193,7 @@ object SettingsPreferences {
         return stored
     }
 
-    const val KEY_VISUAL_STYLE = "cyime_visual_style"
+    const val KEY_VISUAL_STYLE = "zime_visual_style"
 
     /** 选过「流光玻璃」「毛玻璃」的按「原有外观」读（[com.kingzcheung.xime.ui.theme.VisualStyle.offered]）；存的值不改。 */
     fun getVisualStyle(context: Context) = com.kingzcheung.xime.ui.theme.VisualStyle.forKeyboard(
@@ -1203,7 +1203,7 @@ object SettingsPreferences {
         com.kingzcheung.xime.ui.theme.IconAppearance.setKeyboardStyle(context, style)
     }
 
-    const val KEY_KEY_SHAPE = "cyime_key_shape"
+    const val KEY_KEY_SHAPE = "zime_key_shape"
 
     fun getKeyShape(context: Context) = com.kingzcheung.xime.ui.theme.KeyShape.fromId(
         getPrefs(context).getString(KEY_KEY_SHAPE, null))

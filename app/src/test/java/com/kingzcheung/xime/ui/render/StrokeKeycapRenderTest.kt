@@ -34,7 +34,7 @@ class StrokeKeycapRenderTest {
     @get:Rule val rule = createAndroidComposeRule<androidx.activity.ComponentActivity>()
 
     @Test fun renderStrokeKeycaps() {
-        val out = System.getenv("CYIME_RENDER_OUT")
+        val out = System.getenv("ZIME_RENDER_OUT")
         org.junit.Assume.assumeTrue(!out.isNullOrEmpty())
         AppFonts.initialize(rule.activity.application)
         KeysConfigHelper.loadConfig(rule.activity.application)

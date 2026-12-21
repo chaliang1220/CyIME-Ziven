@@ -12,7 +12,7 @@ import java.util.List;
  *   all  — the nine-key flick letter joins the code and fixes that position instead of clearing it; custom
  *          phrases reach nine keys (digits) and 14 keys (pair capitals) through the copies the app writes;
  *          then the 14-key ranking list below.
- *   rank — only the 14-key ranking list and whether a removed candidate (cyime-hidden-candidates.txt) still
+ *   rank — only the 14-key ranking list and whether a removed candidate (zime-hidden-candidates.txt) still
  *          shows, to compare a schema before and after a filter change.
  * The phrase files are written the way PersonalDictManager.ensureSchemaPackInner writes them.
  */
@@ -35,7 +35,7 @@ public final class LayoutSyncProbe {
     String mode = args.length > 2 ? args[2] : "all";
     if (mode.equals("all")) writePhrases(user);
     // A candidate removed by long-press on 26 keys; 14 keys must not offer it either.
-    write(new File(user, "cyime-hidden-candidates.txt"), HIDDEN + "\n");
+    write(new File(user, "zime-hidden-candidates.txt"), HIDDEN + "\n");
     RimeEngine e = new RimeEngine();
     e.nativeInitialize(user.getPath(), user.getPath());
     try {

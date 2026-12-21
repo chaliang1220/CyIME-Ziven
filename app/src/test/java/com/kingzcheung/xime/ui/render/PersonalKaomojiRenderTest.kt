@@ -223,7 +223,7 @@ class PersonalKaomojiRenderTest {
     }
 
     private fun capture(name: String) {
-        val dir = System.getenv("CYIME_RENDER_OUT")?.takeIf { it.isNotBlank() } ?: return
+        val dir = System.getenv("ZIME_RENDER_OUT")?.takeIf { it.isNotBlank() } ?: return
         rule.waitForIdle()
         ShadowLooper.idleMainLooper()
         val root = rule.activity.window.decorView

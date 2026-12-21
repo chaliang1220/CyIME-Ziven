@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CyIME one-command delivery. Python 3.10+, standard library only.
+"""ZIME one-command delivery. Python 3.10+, standard library only.
 Default: prepare -> build/reuse Release -> verify -> adb install -r -> verify.
 --publish: publish the selected edition; --both explicitly requests both editions.
 No automatic commits, pushes, version edits, clean, force checkout or uninstall.
@@ -17,8 +17,8 @@ import subprocess
 import sys
 import tempfile
 
-PACKAGE = "com.cyletix.cyime"
-POLICY = "cyime-auto-delivery-v2"
+PACKAGE = "com.ziven.zime"
+POLICY = "zime-auto-delivery-v2"
 # Match the existing scripts, including native-only changes. Never use file mtimes.
 SOURCE_PATHS = ["app/src/main", "app/build.gradle.kts", "app/build-logic",
                 "app/proguard-rules.pro", "plugin-core", "plugins", "patches",
@@ -50,7 +50,7 @@ def source_input(name: str) -> bool:
 
 def integration_root(entry: Path) -> Path:
     runner = Runner(entry)
-    configured = runner.run(["git", "config", "--local", "--get", "cyime.integrationRoot"], check=False)
+    configured = runner.run(["git", "config", "--local", "--get", "zime.integrationRoot"], check=False)
     if not configured:
         return entry.resolve()
     target = Path(configured).resolve()
@@ -266,7 +266,7 @@ class Delivery:
         return self.r.run(["git", *args])
 
     def stage(self, name):
-        print(f"\n[{name}] CyIME {self.version} / {self.code}", flush=True)
+        print(f"\n[{name}] ZIME {self.version} / {self.code}", flush=True)
         self.state.pop("error", None)
         self.state["stage"] = name
         write_json(self.state_path, self.state)
@@ -282,7 +282,7 @@ class Delivery:
     def preflight(self):
         self.stage("CHECK")
         if not (self.root / "scripts/build-apk.ps1").is_file():
-            raise DeliveryError("Run this from the CyIME integration repository; scripts/build-apk.ps1 is missing.")
+            raise DeliveryError("Run this from the ZIME integration repository; scripts/build-apk.ps1 is missing.")
         if not (self.root / "app/keystore.properties").is_file():
             raise DeliveryError("Release signing configuration app/keystore.properties is missing. No debug-key fallback.")
         self.ps = shutil.which("powershell.exe") or shutil.which("pwsh.exe") or ""
@@ -328,7 +328,7 @@ class Delivery:
             ' "-Dorg.gradle.java.installations.paths=' + java.as_posix() + '"')
         if os.name == "nt" and "-Djdk.net.unixdomain.tmpdir=" not in self.r.env["JAVA_TOOL_OPTIONS"]:
             # Java's Unix-domain IPC fails on this Windows Gradle setup; use its TCP fallback.
-            ipc = Path.home()/".gradle/cyime-unixdomain-disabled"
+            ipc = Path.home()/".gradle/zime-unixdomain-disabled"
             self.r.env["JAVA_TOOL_OPTIONS"] += " -Djdk.net.unixdomain.tmpdir=" + str(ipc).replace('\\', '/')
         if not getattr(self.o, "build_only", False):
             check_adb_compatibility(self.r, self.adb)
@@ -356,7 +356,7 @@ class Delivery:
     def check_publication(self):
         # Existing native source already bounds Ninja; do not pretend Gradle workers also bound C++.
         cmake = (self.root / "app/src/main/jni/CMakeLists.txt").read_text(encoding="utf-8-sig")
-        if "cyime_compile=2 cyime_link=1" not in cmake:
+        if "zime_compile=2 zime_link=1" not in cmake:
             raise DeliveryError("Native compiler/linker job limits differ from the audited project; refusing an unbounded build.")
         if self.o.publish:
             if not shutil.which("gh"):
@@ -595,7 +595,7 @@ class Delivery:
         if match:
             return match[1].lower()
         # Toybox may be unavailable on unusual OEM firmware. Verify via a read-only pull.
-        with tempfile.TemporaryDirectory(prefix="cyime-installed-") as directory:
+        with tempfile.TemporaryDirectory(prefix="zime-installed-") as directory:
             local = Path(directory) / "base.apk"
             self.r.run([self.adb, "-s", self.serial, "pull", base, str(local)], timeout=300)
             return digest(local)
@@ -645,16 +645,16 @@ class Delivery:
         remote_digest = item.get("digest") or ""
         if remote_digest.startswith("sha256:"):
             return remote_digest[7:].lower() == artifact["sha256"]
-        with tempfile.TemporaryDirectory(prefix="cyime-release-") as directory:
+        with tempfile.TemporaryDirectory(prefix="zime-release-") as directory:
             self.r.run(["gh", "release", "download", self.version, "--repo", self.repo,
                         "--pattern", Path(artifact["path"]).name, "--dir", directory], timeout=600)
             return digest(Path(directory) / Path(artifact["path"]).name) == artifact["sha256"]
 
     def publication_gate(self, editions):
         self.require_committed_sources()
-        for subdir, patch in (("app/src/main/jni/librime", "cyime-librime.patch"),
-                              ("app/src/main/jni/librime-lua-deps", "cyime-lua-android.patch"),
-                              ("app/src/main/assets/rime", "cyime-rime-schema.patch")):
+        for subdir, patch in (("app/src/main/jni/librime", "zime-librime.patch"),
+                              ("app/src/main/jni/librime-lua-deps", "zime-lua-android.patch"),
+                              ("app/src/main/assets/rime", "zime-rime-schema.patch")):
             self.r.run(["git", "-C", str(self.root / subdir), "apply", "--reverse", "--check",
                         str(self.root / "patches" / patch)])
         for edition in editions:
@@ -670,7 +670,7 @@ class Delivery:
     def require_p0_gate(self, artifacts):
         """发版前 P0 门禁（scripts/p0_gate.py）：同一提交跑过且全过，要发的每个安装包都在测试设备上冒烟过。没有跳过开关。"""
         import importlib.util
-        spec = importlib.util.spec_from_file_location("cyime_p0_gate", Path(__file__).with_name("p0_gate.py"))
+        spec = importlib.util.spec_from_file_location("zime_p0_gate", Path(__file__).with_name("p0_gate.py"))
         gate = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(gate)
         try:
@@ -696,12 +696,12 @@ class Delivery:
             notes = self.root / f"docs/{self.version}.md"
             if not notes.is_file():
                 notes = self.work / "release-notes.md"
-                title = f"# CyIME {self.version}\n\nSource: `{self.commit}`\n\n"
+                title = f"# ZIME {self.version}\n\nSource: `{self.commit}`\n\n"
                 history = self.git("log", "-20", "--format=- %s")
                 notes.write_text(title + "Recent commits (not a test/acceptance claim):\n\n" + history + "\n", encoding="utf-8")
             # Create a draft first. Publish only after all requested assets match.
             self.r.run(["gh", "release", "create", self.version, "--repo", self.repo,
-                        "--target", self.commit, "--title", f"CyIME {self.version}",
+                        "--target", self.commit, "--title", f"ZIME {self.version}",
                         "--notes-file", str(notes), "--draft"], timeout=180)
             info = self.release_info()
             if info is None:
@@ -807,14 +807,14 @@ def main():
         print(f"STOP: {exc}", file=sys.stderr)
         return 1
     if not (root / "app/build.gradle.kts").exists():
-        print("ERROR: Save this file as <CyIME>/scripts/auto-deliver.py", file=sys.stderr)
+        print("ERROR: Save this file as <ZIME>/scripts/auto-deliver.py", file=sys.stderr)
         return 1
     runner = Runner(root)
     try:
         common = Path(runner.run(["git", "rev-parse", "--git-common-dir"]))
         if not common.is_absolute():
             common = root / common
-        with delivery_lock(common / "cyime-auto-delivery.lock"):
+        with delivery_lock(common / "zime-auto-delivery.lock"):
             delivery = Delivery(root, o, runner)
             try:
                 delivery.execute()

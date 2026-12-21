@@ -145,7 +145,7 @@ def main():
         raise SystemExit("the device has dictionary changes not applied yet; nothing was run")
     print("before:", json.dumps(original, ensure_ascii=False), flush=True)
     results, words = {}, {}
-    bench.adb(args.serial, "shell", "setprop", "log.tag.CyIMELatency", "DEBUG")
+    bench.adb(args.serial, "shell", "setprop", "log.tag.ZIMELatency", "DEBUG")
     try:
         for label, ids in [("none", [])] + sets + [("none_end", [])]:
             state = cell_set(args.serial, ids, english=False)
@@ -161,7 +161,7 @@ def main():
             if sorted(after["applied"]) != sorted(original["applied"]) or set(after["installed"]) != set(original["installed"]):
                 print("!!! DICTIONARIES NOT RESTORED:", json.dumps(after, ensure_ascii=False), file=sys.stderr)
         finally:
-            bench.adb(args.serial, "shell", "setprop", "log.tag.CyIMELatency", "''", check=False)
+            bench.adb(args.serial, "shell", "setprop", "log.tag.ZIMELatency", "''", check=False)
             with open(os.path.join(args.out, "raw.json"), "w", encoding="utf-8") as out:
                 json.dump(results, out, ensure_ascii=False, indent=2)
 

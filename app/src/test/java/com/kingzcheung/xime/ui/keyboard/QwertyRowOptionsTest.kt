@@ -82,7 +82,7 @@ class QwertyRowOptionsTest {
             assertTrue(id, syllableSplitActive(true, ascii = false, profile = InputProfiles.describe(id)))
         // 英文状态、注音、仓颉、日文没有拼音音节：反例，开关开着也不加。
         assertFalse(syllableSplitActive(true, ascii = true, profile = pinyin))
-        for (id in listOf("cyime_zhuyin", "cyime_cangjie", "japanese"))
+        for (id in listOf("zime_zhuyin", "zime_cangjie", "japanese"))
             assertFalse(id, syllableSplitActive(true, ascii = false, profile = InputProfiles.describe(id)))
     }
 

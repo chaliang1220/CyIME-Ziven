@@ -107,7 +107,7 @@ internal object VolcengineSpeechApi {
 
     /** 第一帧的请求参数：16 kHz 单声道 16 位 PCM；加标点、数字转阿拉伯数字。不传语种，中英混说交给接口自己认。 */
     fun requestJson(webSocketUrl: String? = null): JSONObject = JSONObject()
-        .put("user", JSONObject().put("uid", "cyime"))
+        .put("user", JSONObject().put("uid", "zime"))
         .put("audio", JSONObject().put("format", "pcm").put("codec", "raw").put("rate", SAMPLE_RATE)
             .put("bits", 16).put("channel", 1))
         .put("request", JSONObject().put("model_name", "bigmodel").put("enable_itn", true)

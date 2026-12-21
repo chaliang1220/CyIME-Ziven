@@ -92,7 +92,7 @@ class GlassCandidateCoverageTest {
             fun red(y: Int) = android.graphics.Color.red(bitmap.getPixel(x, card.top.toInt() + y))
             assertTrue("$label host ${red(-2)}", red(-2) == 255)
             assertTrue("$label candidate ${red(2)} expected $expected", abs(red(2) - expected) <= 2)
-            System.getenv("CYIME_RENDER_OUT")?.let { out ->
+            System.getenv("ZIME_RENDER_OUT")?.let { out ->
                 val b = rule.onNodeWithTag("sample").fetchSemanticsNode().boundsInWindow
                 File(out, "glass-$label.png").outputStream().use {
                     Bitmap.createBitmap(bitmap, b.left.toInt(), b.top.toInt(), b.width.toInt(), b.height.toInt())

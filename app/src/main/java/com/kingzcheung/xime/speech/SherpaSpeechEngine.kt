@@ -79,7 +79,7 @@ internal class SherpaSpeechEngine(context: Context, val selection: AsrModelManag
                     OptimizedEncoder.reject(context, dir.name)
                     OnlineRecognizer(config = OnlineRecognizerConfig(modelConfig = model(original), enableEndpoint = false))
                 }
-                android.util.Log.i("CyIME-AsrTiming", "streaming ${first.id} loaded in ${(System.nanoTime() - loadingAt) / 1_000_000} ms " +
+                android.util.Log.i("ZIME-AsrTiming", "streaming ${first.id} loaded in ${(System.nanoTime() - loadingAt) / 1_000_000} ms " +
                     "optimized=${optimized != null && OptimizedEncoder.path(context, dir, first.encoderFile) != null}")
             }
             // With X-ASR finalizing whole sentences, SenseVoice loads only if something still asks for it.
@@ -219,7 +219,7 @@ internal class SherpaSpeechEngine(context: Context, val selection: AsrModelManag
         val loadingAt = System.nanoTime()
         val xasr = selection.finalizerDir
         if (xasr != null) finalizer = createXasr(xasr) else if (ctcSenseVoice) ctc() else refiner()
-        android.util.Log.i("CyIME-AsrTiming", "second pass ${if (xasr != null) "X-ASR" else "SenseVoice"} loaded in background in " +
+        android.util.Log.i("ZIME-AsrTiming", "second pass ${if (xasr != null) "X-ASR" else "SenseVoice"} loaded in background in " +
             "${(System.nanoTime() - loadingAt) / 1_000_000} ms")
     }
     override fun releaseRefinement(): Boolean {
@@ -286,7 +286,7 @@ internal class SherpaSpeechEngine(context: Context, val selection: AsrModelManag
         val scorer = CtcScorer(frames, SenseVoiceCtc.BLANK)
         val decision = EvidenceFusion.fuse(fusionModel, first, second, model, SpeechPlanner.ACOUSTIC_SCORER,
             samples / 16000.0) { text -> sv.encodeText(text)?.let(scorer::logLikelihood) }
-        android.util.Log.i("CyIME-AsrFusion", "regions=${decision.regions} keptFirst=${decision.keptFirst} " +
+        android.util.Log.i("ZIME-AsrFusion", "regions=${decision.regions} keptFirst=${decision.keptFirst} " +
             "frames=${frames.size} ms=${(System.nanoTime() - startedAt) / 1_000_000}")
         return decision.text
     }

@@ -10,7 +10,7 @@ import java.io.File
  * 只有这里写这个文件；跟用户词一起进备份（BackupManager），撤销删除时整份放回（RimeEngine.ForgetSnapshot）。
  */
 object SentenceBlockList {
-    const val FILE_NAME = "cyime_sentence_block.txt"
+    const val FILE_NAME = "zime_sentence_block.txt"
     internal const val MAX_LINES = 2000
     private const val MAX_CODE = 64
     private const val MAX_TEXT = 256

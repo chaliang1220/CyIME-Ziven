@@ -18,13 +18,13 @@ std::string Utf8(JNIEnv* env, jstring s) {
 }  // namespace
 
 extern "C" {
-JNIEXPORT jlong JNICALL Java_im_cyime_cylm_CylmNative_open(JNIEnv* env, jclass, jstring lexicon, jstring model,
+JNIEXPORT jlong JNICALL Java_im_zime_cylm_CylmNative_open(JNIEnv* env, jclass, jstring lexicon, jstring model,
                                                             jstring model2, jstring params) {
   auto l = Utf8(env, lexicon), m = Utf8(env, model), m2 = Utf8(env, model2), p = Utf8(env, params);
   return reinterpret_cast<jlong>(cylm_open(l.c_str(), m.c_str(), m2.empty() ? nullptr : m2.c_str(), p.c_str()));
 }
 
-JNIEXPORT jlong JNICALL Java_im_cyime_cylm_CylmNative_open2(JNIEnv* env, jclass, jstring lexicon, jstring model,
+JNIEXPORT jlong JNICALL Java_im_zime_cylm_CylmNative_open2(JNIEnv* env, jclass, jstring lexicon, jstring model,
                                                              jstring model2, jstring reranker, jstring vocab, jstring params) {
   auto l = Utf8(env, lexicon), m = Utf8(env, model), m2 = Utf8(env, model2), r = Utf8(env, reranker), v = Utf8(env, vocab),
        p = Utf8(env, params);
@@ -33,7 +33,7 @@ JNIEXPORT jlong JNICALL Java_im_cyime_cylm_CylmNative_open2(JNIEnv* env, jclass,
 }
 
 // Like decode, but each element is "text\u001fpinyin\u001fspans" (see cylm_decode2 in cylm.h).
-JNIEXPORT jobjectArray JNICALL Java_im_cyime_cylm_CylmNative_decode2(JNIEnv* env, jclass, jlong session, jstring keys,
+JNIEXPORT jobjectArray JNICALL Java_im_zime_cylm_CylmNative_decode2(JNIEnv* env, jclass, jlong session, jstring keys,
                                                                      jint mode, jstring context) {
   auto k = Utf8(env, keys), c = Utf8(env, context);
   std::vector<char> buf(32768);
@@ -50,11 +50,11 @@ JNIEXPORT jobjectArray JNICALL Java_im_cyime_cylm_CylmNative_decode2(JNIEnv* env
   return out;
 }
 
-JNIEXPORT jlong JNICALL Java_im_cyime_cylm_CylmNative_session(JNIEnv*, jclass, jlong model) {
+JNIEXPORT jlong JNICALL Java_im_zime_cylm_CylmNative_session(JNIEnv*, jclass, jlong model) {
   return reinterpret_cast<jlong>(cylm_session(reinterpret_cast<CylmModel*>(model)));
 }
 
-JNIEXPORT jobjectArray JNICALL Java_im_cyime_cylm_CylmNative_decode(JNIEnv* env, jclass, jlong session, jstring keys,
+JNIEXPORT jobjectArray JNICALL Java_im_zime_cylm_CylmNative_decode(JNIEnv* env, jclass, jlong session, jstring keys,
                                                                     jint mode, jstring context) {
   auto k = Utf8(env, keys), c = Utf8(env, context);
   std::vector<char> buf(16384);
@@ -71,11 +71,11 @@ JNIEXPORT jobjectArray JNICALL Java_im_cyime_cylm_CylmNative_decode(JNIEnv* env,
   return out;
 }
 
-JNIEXPORT void JNICALL Java_im_cyime_cylm_CylmNative_closeSession(JNIEnv*, jclass, jlong session) {
+JNIEXPORT void JNICALL Java_im_zime_cylm_CylmNative_closeSession(JNIEnv*, jclass, jlong session) {
   cylm_close_session(reinterpret_cast<CylmSession*>(session));
 }
 
-JNIEXPORT void JNICALL Java_im_cyime_cylm_CylmNative_close(JNIEnv*, jclass, jlong model) {
+JNIEXPORT void JNICALL Java_im_zime_cylm_CylmNative_close(JNIEnv*, jclass, jlong model) {
   cylm_close(reinterpret_cast<CylmModel*>(model));
 }
 }

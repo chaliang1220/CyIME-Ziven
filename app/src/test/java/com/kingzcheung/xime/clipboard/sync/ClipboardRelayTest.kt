@@ -111,10 +111,10 @@ class ClipboardRelayTest {
         assertArrayEquals(key, parsed.key)
         assertEquals(code.url, parsed.url)
         // Windows 端 RelayCode.ToString 的写法（Uri.EscapeDataString、base64url 不带 =）。
-        val windows = RelayCode.parse("cyime://relay?v=1&g=$WINDOWS_GROUP&k=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8&u=https%3A%2F%2Fdav.jianguoyun.com%2Fdav%2F")
+        val windows = RelayCode.parse("zime://relay?v=1&g=$WINDOWS_GROUP&k=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8&u=https%3A%2F%2Fdav.jianguoyun.com%2Fdav%2F")
         assertArrayEquals(key, windows.key)
         assertEquals("https://dav.jianguoyun.com/dav/", windows.url)
-        for (bad in listOf("https://example.com", "cyime://pair?v=2", text.replace("v=1", "v=2"), text.replace("&k=", "&k=AA"),
+        for (bad in listOf("https://example.com", "zime://pair?v=2", text.replace("v=1", "v=2"), text.replace("&k=", "&k=AA"),
             text.replace("g=$group", "g=nope"))) {
             try { RelayCode.parse(bad); fail("bad sync code accepted: $bad") } catch (_: IllegalArgumentException) {}
         }
@@ -122,12 +122,12 @@ class ClipboardRelayTest {
 
     @Test fun `propfind answers are read, odd ones give nothing`() {
         val xml = """<?xml version="1.0" encoding="utf-8"?><D:multistatus xmlns:D="DAV:">
-            <D:response><D:href>/dav/%E6%88%91/CyIME-Sync/$group/clip/</D:href></D:response>
-            <D:response><D:href>/dav/%E6%88%91/CyIME-Sync/$group/clip/$pc.cyr</D:href><D:propstat><D:prop>
+            <D:response><D:href>/dav/%E6%88%91/ZIME-Sync/$group/clip/</D:href></D:response>
+            <D:response><D:href>/dav/%E6%88%91/ZIME-Sync/$group/clip/$pc.cyr</D:href><D:propstat><D:prop>
               <D:getetag>"abc"</D:getetag><D:getcontentlength>120</D:getcontentlength></D:prop></D:propstat></D:response>
-            <D:response><D:href>/dav/%E6%88%91/CyIME-Sync/$group/clip/$phone.cyr</D:href><D:propstat><D:prop>
+            <D:response><D:href>/dav/%E6%88%91/ZIME-Sync/$group/clip/$phone.cyr</D:href><D:propstat><D:prop>
               <D:getlastmodified>Wed, 26 Nov 2026 10:00:00 GMT</D:getlastmodified><D:getcontentlength>99</D:getcontentlength></D:prop></D:propstat></D:response>
-            <D:response><D:href>/dav/%E6%88%91/CyIME-Sync/$group/clip/notes.txt</D:href></D:response>
+            <D:response><D:href>/dav/%E6%88%91/ZIME-Sync/$group/clip/notes.txt</D:href></D:response>
             </D:multistatus>"""
         val list = parseRelayList(xml)
         assertEquals(listOf(pc, phone), list.map { it.deviceId })
@@ -157,7 +157,7 @@ class ClipboardRelayTest {
         store.put(pc, byteArrayOf(1, 2, 3))
         assertEquals(emptyList<RelayEntry>(), store.list())
         assertArrayEquals("CYR1".toByteArray(), store.get(phone))
-        val base = "/dav/%E6%88%91%E7%9A%84%20%E6%96%87%E4%BB%B6%E5%A4%B9/CyIME-Sync"
+        val base = "/dav/%E6%88%91%E7%9A%84%20%E6%96%87%E4%BB%B6%E5%A4%B9/ZIME-Sync"
         assertEquals(listOf("MKCOL $base/", "MKCOL $base/$group/", "MKCOL $base/$group/clip/",
             "PUT $base/$group/clip/$pc.cyr", "PROPFIND $base/$group/clip/ 1", "GET $base/$group/clip/$phone.cyr"), seen)
         status = 401

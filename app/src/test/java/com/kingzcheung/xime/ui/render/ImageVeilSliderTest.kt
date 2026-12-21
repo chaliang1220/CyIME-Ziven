@@ -52,7 +52,7 @@ class ImageVeilSliderTest {
         assertEquals(0.80f, CustomImageTheme.veil(context, true), 0.0001f)
         restore("深色遮罩")
         assertEquals(0.72f, CustomImageTheme.veil(context, true), 0.0001f)
-        System.getenv("CYIME_RENDER_OUT")?.let { dir ->
+        System.getenv("ZIME_RENDER_OUT")?.let { dir ->
             val root = context.window.decorView
             val bitmap = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
             rule.runOnIdle { root.draw(Canvas(bitmap)) }

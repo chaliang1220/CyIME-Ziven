@@ -66,8 +66,8 @@ import java.io.File
 /**
  * 按键形状（圆角 / 方形 / 直角）× 每个主题 × 深浅 × 玻璃开关，各出一张总图：
  * 行是 26 键、14 键、九键、Typewise、数字、常用符号、符号、编辑面板，列是三种形状。
- * 另出视觉样式 × 形状两张，和设置页的选择卡片。只在设了 CYIME_RENDER_OUT 时出图；
- * CYIME_RENDER_THEMES（逗号分隔）只画其中几个主题。每次渲染前在 progress.txt 记下组合和堆占用，卡住时看最后一行。
+ * 另出视觉样式 × 形状两张，和设置页的选择卡片。只在设了 ZIME_RENDER_OUT 时出图；
+ * ZIME_RENDER_THEMES（逗号分隔）只画其中几个主题。每次渲染前在 progress.txt 记下组合和堆占用，卡住时看最后一行。
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], application = android.app.Application::class, qualifiers = "w420dp-h900dp-xhdpi")
@@ -97,9 +97,9 @@ class KeyShapeRenderTest {
     @Test fun renderVisualStyles() = renderKeyShapes(emptyList(), styles = true)
 
     private fun renderKeyShapes(group: List<String>, styles: Boolean) {
-        val out = System.getenv("CYIME_RENDER_OUT")
+        val out = System.getenv("ZIME_RENDER_OUT")
         assumeTrue(!out.isNullOrEmpty())
-        val only = System.getenv("CYIME_RENDER_THEMES")?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }
+        val only = System.getenv("ZIME_RENDER_THEMES")?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }
         val app = ApplicationProvider.getApplicationContext<Application>()
         KeysConfigHelper.loadConfig(app); KeyboardThemes.reload(app)
         KeysConfigHelper.applyLetterLayouts()
@@ -206,7 +206,7 @@ class KeyShapeRenderTest {
 
     /** 设置页「主题与外观」里视觉样式和按键形状两组卡片，浅色 / 深色，各选中一种形状。 */
     @Test fun renderShapePicker() {
-        val out = System.getenv("CYIME_RENDER_OUT")
+        val out = System.getenv("ZIME_RENDER_OUT")
         assumeTrue(!out.isNullOrEmpty())
         val app = ApplicationProvider.getApplicationContext<Application>()
         KeysConfigHelper.loadConfig(app); KeyboardThemes.reload(app)

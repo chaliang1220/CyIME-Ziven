@@ -23,7 +23,7 @@ def is_mixed_word(text):
 
 def mixed_matcher(path):
     """Runs of Han characters that may contain the mixed words listed in path (first column; cn_en.txt,
-    data/cyime_mixed_word_counts.tsv). Before 2026-11-26 every run stopped at a Latin letter, so the model never
+    data/zime_mixed_word_counts.tsv). Before 2026-11-26 every run stopped at a Latin letter, so the model never
     counted B站 or T恤 and a sentence with one could not be scored. A word matches in any letter case (b站 → B站)
     and only where its letters are not part of a longer Latin word. Returns None without a list."""
     if not path:
@@ -52,7 +52,7 @@ def mixed_matcher(path):
     return runs
 def load_english(path):
     """English words from rime_ice en_dicts/en.dict.yaml (or any list: first column, # comments), 2026-11-26:
-    lowercase spelling -> the dictionary's spelling (the plain lowercase entry wins, as in cyime_mixed_input.lua).
+    lowercase spelling -> the dictionary's spelling (the plain lowercase entry wins, as in zime_mixed_input.lua).
     Letters only, two or more, so a stray letter is never a word."""
     words = {}
     for line in open(path, encoding="utf-8"):
@@ -342,9 +342,9 @@ def wiki(source, output, opencc_dir, min_chars=2, max_chars=60):
     print(json.dumps({"source": str(source), "pages": pages, "kept": kept, "runs": runs, "chars": chars}))
 
 
-# CyIME's own word tables next to cn_dicts/ (generated rime_ice dir). Without them the model's vocabulary missed words
+# ZIME's own word tables next to cn_dicts/ (generated rime_ice dir). Without them the model's vocabulary missed words
 # the lexicon has (2026-11-23: 76 of 426 current phrases such as 显眼包、数字游民 were in the lexicon but not the model).
-OWN_TABLES = ("cyime_terms",)
+OWN_TABLES = ("zime_terms",)
 
 
 def vocab(dict_dir, output, max_len, drop_fragments=0, split_particles=None, keep=None, split_sentences=False,
@@ -353,14 +353,14 @@ def vocab(dict_dir, output, max_len, drop_fragments=0, split_particles=None, kee
     one of the N most frequent characters (8105 weights) joined to another word of the list (我就, 也是, 也打, 去喝,
     我就去 = 我 + 就去; 了吧 at the end). The corpus is cut with this list, and with those entries in it the common
     characters were almost never counted on their own, so text built from them scored as rare. The engine splits
-    words the model lacks into model words, so the dictionary itself is unchanged. CyIME's own tables are kept.
+    words the model lacks into model words, so the dictionary itself is unchanged. ZIME's own tables are kept.
 
     split_particles PATH (2026-11-24): also leave out every entry that is another entry of the list followed by a
     sentence-final particle from PATH (app/data/sentence_final_particles.txt: 吗 吧 呢 嘛 啊…), so the particle is always
     counted on its own. Before, 的吗/真的吗 were whole words while 的嘛 was cut 的+嘛, so at a sentence end the two
     particles were counted in different ways and 嘛 won 失效的嘛 over 失效的吗.
 
-    keep PATH (2026-11-25): one word per line (# comments) added to the list like CyIME's own tables, presence only,
+    keep PATH (2026-11-25): one word per line (# comments) added to the list like ZIME's own tables, presence only,
     and never dropped by the two options above. First use: the x没x questions (做没做, 交没交作业), which the corpus
     otherwise cut as 做|没做, so the model never counted 做 after 做没 and spelled them with rare words.
 
@@ -368,7 +368,7 @@ def vocab(dict_dir, output, max_len, drop_fragments=0, split_particles=None, kee
     those particles when the part before it can be cut into other entries of the list (伤好了吗 = 伤 + 好了 + 吗).
     split_particles only catches 好吧 = 好 + 吧, where the part before is itself one entry. With 伤好了吗 as one word
     the model scored it -16.5 against 上 + 好了吗 -18.9, so 你厕所上好了吗 lost even though, cut the same way, the
-    model prefers 上 by 4.5. Kept entries and CyIME's own tables stay."""
+    model prefers 上 by 4.5. Kept entries and ZIME's own tables stay."""
     counts = {}
     kept_tables = {}
     paths = [(table, Path(dict_dir) / f"{table}.dict.yaml") for table in TABLES]
@@ -387,7 +387,7 @@ def vocab(dict_dir, output, max_len, drop_fragments=0, split_particles=None, kee
             if not HAN_RUN.fullmatch(text) or len(text) > max_len:
                 continue
             weight = int(fields[-1]) if len(fields) >= 3 and fields[-1].isdigit() else 0
-            # ext/tencent carry a flat placeholder (100), not a frequency, and cyime_terms hand-set ranks: presence only.
+            # ext/tencent carry a flat placeholder (100), not a frequency, and zime_terms hand-set ranks: presence only.
             if table not in ("8105", "base"):
                 weight = 0
             counts[text] = max(counts.get(text, 0), weight)

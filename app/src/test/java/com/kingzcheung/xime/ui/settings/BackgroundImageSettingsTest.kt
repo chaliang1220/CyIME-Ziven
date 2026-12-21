@@ -36,7 +36,7 @@ import java.io.File
 /**
  * 主题与外观 › 背景图片（11-13 重做）：用到的图一排看得见，每张有 ×，点第一张调整或换一张；
  * 原来分开的「使用背景图片」「调整图片」「删除图片」「清空」「动态与轮播」不再单独出现，功能都还在。
- * 设了 CYIME_RENDER_OUT=<目录> 时另出两张整页截图（深色，图片排和动态背景各一张）。
+ * 设了 ZIME_RENDER_OUT=<目录> 时另出两张整页截图（深色，图片排和动态背景各一张）。
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], application = android.app.Application::class, qualifiers = "zh-rCN-w411dp-h915dp-xhdpi")
@@ -165,7 +165,7 @@ class BackgroundImageSettingsTest {
     }
 
     private fun render(name: String) {
-        val out = System.getenv("CYIME_RENDER_OUT")?.takeIf { it.isNotEmpty() } ?: return
+        val out = System.getenv("ZIME_RENDER_OUT")?.takeIf { it.isNotEmpty() } ?: return
         val root = rule.activity.window.decorView
         val bitmap = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
         rule.runOnIdle { root.draw(Canvas(bitmap)) }

@@ -21,7 +21,7 @@ import java.util.concurrent.FutureTask
 /**
  * 只有本机键位表生成的双拼才解释尾码。导入方案即使声明双拼，也由自己的拼写规则处理。
  * [fullPinyin]：本机全拼 26 键开了「全拼直接辅助」（12-13，默认关），引擎只认「完整拼音 + 拼音里不会出现的两码」（xiaold），
- * 见 jni/cyime_rime/full_pinyin_aux.h。合并键的全拼按键本身就有两种读法，不做。
+ * 见 jni/zime_rime/full_pinyin_aux.h。合并键的全拼按键本身就有两种读法，不做。
  */
 internal data class DirectAuxLayout(val shape: String, val pairs: List<String>, val fourteen: Boolean,
                                     val fullPinyin: Boolean = false) {

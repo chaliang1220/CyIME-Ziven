@@ -18,15 +18,15 @@ internal object BundledRimeSync {
     /** 上一次清单里没有记录时，只备份这个大小以下的文件：用户手改的是配置，几百 MB 的词库和模型不是。 */
     private const val UNKNOWN_BACKUP_LIMIT = 1L shl 20
     private val REVISION_DIR = Regex("[0-9a-f]{64}")
-    private val RETIRED_JAPANESE = Regex("""jaroomaji(\.[a-z0-9_]+)?\.dict\.yaml|cyime_japanese_particles\.dict\.yaml|lua/cyime_japanese_completion\.lua""")
+    private val RETIRED_JAPANESE = Regex("""jaroomaji(\.[a-z0-9_]+)?\.dict\.yaml|zime_japanese_particles\.dict\.yaml|lua/zime_japanese_completion\.lua""")
 
     private fun parse(manifest: String) =
         manifest.lineSequence().filter { it.isNotBlank() }.map { it.split('\t') }.toList()
 
     fun install(target: File, backups: File, manifest: String, open: (String) -> InputStream): Boolean {
         val revision = hash(manifest.byteInputStream())
-        val stamp = File(target, ".cyime-bundled-revision")
-        val installedManifest = File(target, ".cyime-bundled-manifest")
+        val stamp = File(target, ".zime-bundled-revision")
+        val installedManifest = File(target, ".zime-bundled-manifest")
         val entries = parse(manifest)
         // 上一次装进来的每个文件的哈希和大小：和它一致说明用户没改过，替换前不用备份。
         val previous = runCatching { parse(installedManifest.readText()) }.getOrDefault(emptyList())
@@ -51,7 +51,7 @@ internal object BundledRimeSync {
             if (file.isFile && file.length() == size.toLong() && hash(file.inputStream()) == expected) continue
             if (keepsUserEdit(file, expected, previous[relative])) continue
             file.parentFile?.mkdirs()
-            val pending = File(file.parentFile, "${file.name}.cyime-installing")
+            val pending = File(file.parentFile, "${file.name}.zime-installing")
             try {
                 open(asset).use { input -> pending.outputStream().use { input.copyTo(it) } }
                 check(pending.length() == size.toLong() && hash(pending.inputStream()) == expected) { "Bundled asset checksum mismatch: $asset" }
@@ -81,10 +81,10 @@ internal object BundledRimeSync {
             if (file.isFile && !userModified(file, installed)) file.delete()
         }
         target.mkdirs()
-        val pendingManifest = File(target, ".cyime-bundled-manifest.tmp")
+        val pendingManifest = File(target, ".zime-bundled-manifest.tmp")
         pendingManifest.writeText(manifest)
         Files.move(pendingManifest.toPath(), installedManifest.toPath(), StandardCopyOption.REPLACE_EXISTING)
-        val pendingStamp = File(target, ".cyime-bundled-revision.tmp")
+        val pendingStamp = File(target, ".zime-bundled-revision.tmp")
         pendingStamp.writeText(revision)
         Files.move(pendingStamp.toPath(), stamp.toPath(), StandardCopyOption.REPLACE_EXISTING)
         pruneBackups(backups)

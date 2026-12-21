@@ -12,7 +12,7 @@ import java.io.File
 class TranslatorAppendPatchTest {
     @get:Rule val temp = TemporaryFolder()
     private val phrase = "table_translator@custom_phrase"
-    private val pack = "user_cyime_cells_0123456789abcdef"
+    private val pack = "user_zime_cells_0123456789abcdef"
     private fun map(text: String) = requireNotNull((SchemaManager.yaml.parseToYamlNode(text) as YamlMap).get<YamlMap>("patch"))
     private fun translators(text: String) = map(text).entries.filter { it.key.content.startsWith("engine/translators/") }
         .flatMap { (_, v) -> if (v is YamlList) v.items.map { (it as YamlScalar).content } else listOf((v as YamlScalar).content) }
@@ -26,7 +26,7 @@ class TranslatorAppendPatchTest {
             addPhrase(file)
             if (!cellFirst) file.writeText(CellDictionaryRime.patch(file.readText(), pack, CellDictionaryEnglish.Kind.ALPHABETIC))
             val applied = file.readText()
-            assertEquals(listOf(phrase, "script_translator@mine", "table_translator@cyime_cells_en").sorted(), translators(applied).sorted())
+            assertEquals(listOf(phrase, "script_translator@mine", "table_translator@zime_cells_en").sorted(), translators(applied).sorted())
             addPhrase(file)
             assertEquals(applied, file.readText())
             val off = CellDictionaryRime.patch(applied, null)
@@ -47,7 +47,7 @@ class TranslatorAppendPatchTest {
         PersonalDictManager.repairTranslatorFile(file)
         val fixed = file.readText()
         assertTrue(fixed.contains("menu/page_size: 8"))
-        assertEquals(listOf(phrase, "table_translator@cyime_cells_en").sorted(), translators(fixed).sorted())
+        assertEquals(listOf(phrase, "table_translator@zime_cells_en").sorted(), translators(fixed).sorted())
         assertEquals(damaged, temp.root.resolve("rime_ice.custom.yaml.before-translator-repair").readText())
         PersonalDictManager.repairTranslatorFile(file)
         assertEquals(fixed, file.readText())

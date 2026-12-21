@@ -50,7 +50,7 @@ class MarketPackageCompatibilityTest {
         SettingsPreferences.setBuiltinSchemasMerged(context, true)
         SettingsPreferences.getPrefsPublic(context).edit()
             .putBoolean("japanese_schemas_added_v1", true)
-            .putBoolean("cyime_chinese_defaults_v1", true)
+            .putBoolean("zime_chinese_defaults_v1", true)
             .commit()
     }
 

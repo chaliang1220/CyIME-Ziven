@@ -46,7 +46,7 @@ import java.io.File
 
 /**
  * 九键左栏（用户 10-30：只有四个标点、滑不动、找不到在哪改）：默认一列常用标点（10-31 括号只留一对），右缘滚动条，
- * 列尾「编辑」。柔和蓝 / 黑白 / iOS 渐变 × 深浅色 × 毛玻璃，各出列首和滑到底两张。只在设了 CYIME_RENDER_OUT 时出图。
+ * 列尾「编辑」。柔和蓝 / 黑白 / iOS 渐变 × 深浅色 × 毛玻璃，各出列首和滑到底两张。只在设了 ZIME_RENDER_OUT 时出图。
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], application = android.app.Application::class, qualifiers = "w400dp-h400dp-xhdpi")
@@ -55,7 +55,7 @@ class T9SideRailRenderTest {
     @get:Rule val rule = createAndroidComposeRule<androidx.activity.ComponentActivity>()
 
     @Test fun renderRailAcrossThemes() {
-        val out = System.getenv("CYIME_RENDER_OUT")
+        val out = System.getenv("ZIME_RENDER_OUT")
         assumeTrue(!out.isNullOrEmpty())
         val app = ApplicationProvider.getApplicationContext<Application>()
         KeysConfigHelper.loadConfig(app); KeyboardThemes.reload(app)

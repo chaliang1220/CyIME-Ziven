@@ -28,7 +28,7 @@ import java.io.File
 
 /**
  * 设置首页和「关于」页在浅色、深色、玻璃下的样子，用真实设置页代码在电脑上渲染（每种一张图：左首页、右关于）。
- * 只在设置了环境变量 CYIME_RENDER_OUT=<目录> 时出图（平时跳过，不进普通单测）。
+ * 只在设置了环境变量 ZIME_RENDER_OUT=<目录> 时出图（平时跳过，不进普通单测）。
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], application = android.app.Application::class, qualifiers = "zh-rCN-w880dp-h2600dp-mdpi")
@@ -37,7 +37,7 @@ class SettingsHomeRenderTest {
     @get:Rule val rule = createAndroidComposeRule<androidx.activity.ComponentActivity>()
 
     @Test fun renderHomeAndAbout() {
-        val out = System.getenv("CYIME_RENDER_OUT")
+        val out = System.getenv("ZIME_RENDER_OUT")
         assumeTrue(!out.isNullOrEmpty())
         val context = ApplicationProvider.getApplicationContext<Context>()
         KeyboardThemes.initFromConfig(context)

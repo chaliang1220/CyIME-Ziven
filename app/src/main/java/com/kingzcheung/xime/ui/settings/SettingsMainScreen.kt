@@ -447,7 +447,7 @@ fun SettingsMainContent(
                     )
                     SettingsItem(
                         icon = Icons.TwoTone.Info,
-                        title = stringResource(R.string.item_about_title), searchKey = "关于 CyIME",
+                        title = stringResource(R.string.item_about_title), searchKey = "关于 ZIME",
                         subtitle = stringResource(R.string.item_about_summary),
                         onClick = onNavigateToAbout,
                         showArrow = true
@@ -474,8 +474,8 @@ internal fun readMainEntryStatus(context: android.content.Context): MainEntrySta
     val theme = com.kingzcheung.xime.ui.theme.KeyboardThemes.getThemeById(SettingsPreferences.getKeyboardTheme(context)).name
     val glass = com.kingzcheung.xime.settings.FrostedGlassPreferences.read(context).enabled
     return MainEntryStatus(
-        imeEnabled = isCyimeEnabled(context),
-        imeSelected = isCyimeSelected(context),
+        imeEnabled = isZimeEnabled(context),
+        imeSelected = isZimeSelected(context),
         keyboardConnected = com.kingzcheung.xime.service.hasPhysicalTextKeyboard(devices,
             com.kingzcheung.xime.settings.HardwareKeyboardPreferences.typedKeyboards(context)),
         themeName = if (glass) context.getString(R.string.status_glass_suffix, theme) else theme,

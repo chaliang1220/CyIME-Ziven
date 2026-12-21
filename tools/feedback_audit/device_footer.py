@@ -168,7 +168,7 @@ def run(serial, output, runtime_apk, compare, input_cases=(), bottom_calibration
     platform = sdk / "platforms/android-35/android.jar"
     adb = ["adb", "-s", serial]
     base = ROOT / "app/build/tmp/kotlin-classes"
-    package = "com.cyletix.cyime"
+    package = "com.ziven.zime"
     installed = call(adb + ["shell", "pm", "path", package], capture_output=True, text=True).stdout.splitlines()
     apk = next((line[len("package:"):] for line in installed if line.startswith("package:") and line.endswith("/base.apk")), "")
     if not re.fullmatch(r"/data/app/[A-Za-z0-9/~+=._-]+/base\.apk", apk):
@@ -225,9 +225,9 @@ def run(serial, output, runtime_apk, compare, input_cases=(), bottom_calibration
                 call([sdk / "build-tools/36.0.0" / ("d8.bat" if os.name == "nt" else "d8"), "--min-api", "33",
                       "--lib", platform, "--output", dex, jar], stdout=log, stderr=subprocess.STDOUT)
             # mktemp owns this run's local/tmp tree; the daily IME and its data are never written.
-            remote = call(adb + ["shell", "mktemp", "-d", "/data/local/tmp/cyime-footer.XXXXXX"],
+            remote = call(adb + ["shell", "mktemp", "-d", "/data/local/tmp/zime-footer.XXXXXX"],
                           capture_output=True, text=True).stdout.strip()
-            if not re.fullmatch(r"/data/local/tmp/cyime-footer\.[A-Za-z0-9]+", remote):
+            if not re.fullmatch(r"/data/local/tmp/zime-footer\.[A-Za-z0-9]+", remote):
                 raise ValueError("Unexpected adb scratch path")
             try:
                 dependencies = [baseline, runtime] if variant == "before" else [runtime]

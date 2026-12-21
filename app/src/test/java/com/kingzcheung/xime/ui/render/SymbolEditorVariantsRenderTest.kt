@@ -28,7 +28,7 @@ import org.robolectric.annotation.GraphicsMode
 import java.io.File
 
 /**
- * 「自定义按键」26 键页（用户 11-15）：「键上显示」里的三个开关切到哪种情形就编辑哪一套。设了 CYIME_RENDER_OUT 时另存截图。
+ * 「自定义按键」26 键页（用户 11-15）：「键上显示」里的三个开关切到哪种情形就编辑哪一套。设了 ZIME_RENDER_OUT 时另存截图。
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], application = Application::class, qualifiers = "w420dp-h1400dp-xhdpi")
@@ -37,7 +37,7 @@ class SymbolEditorVariantsRenderTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
     private fun shot(name: String) {
-        val out = System.getenv("CYIME_RENDER_OUT") ?: return
+        val out = System.getenv("ZIME_RENDER_OUT") ?: return
         val bounds = rule.onNodeWithTag("settings-root").fetchSemanticsNode().boundsInRoot
         val root = rule.activity.window.decorView
         val bitmap = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)

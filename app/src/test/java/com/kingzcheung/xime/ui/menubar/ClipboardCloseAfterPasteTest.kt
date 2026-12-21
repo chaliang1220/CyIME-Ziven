@@ -74,7 +74,7 @@ class ClipboardCloseAfterPasteTest {
         rule.onAllNodesWithTag("clipboard-more")[0].performClick()
         rule.onAllNodesWithTag("clipboard-more")[1].performClick()
         rule.waitForIdle()
-        System.getenv("CYIME_RENDER_OUT")?.takeIf { it.isNotEmpty() }?.let { out ->
+        System.getenv("ZIME_RENDER_OUT")?.takeIf { it.isNotEmpty() }?.let { out ->
             val root = rule.activity.window.decorView
             val bitmap = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
             rule.runOnIdle { root.draw(android.graphics.Canvas(bitmap)) }

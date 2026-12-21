@@ -53,7 +53,7 @@ class InlineCompositionRestartTest {
         val after get() = text.substring(selection)
     }
 
-    /** CyIME 这一侧：拼音编码写进输入框（编码显示在输入框），重启时按 [resume] 选新旧做法。 */
+    /** ZIME 这一侧：拼音编码写进输入框（编码显示在输入框），重启时按 [resume] 选新旧做法。 */
     private class FakeIme(val editor: FakeEditor, val resume: Boolean) {
         val tracker = InlineCompositionTracker()
         var code = ""

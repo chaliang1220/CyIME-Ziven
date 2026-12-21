@@ -168,7 +168,7 @@ class OfflineEditionTest {
         val fresh = object : ContextWrapper(app) { override fun getFilesDir() = directory }
         try {
             assertTrue(CustomKeyboardLayouts.load(fresh).isEmpty())
-            assertEquals(listOf("rime_ice", "t9_pinyin"), CyimeInputDefaults.recommended)
+            assertEquals(listOf("rime_ice", "t9_pinyin"), ZimeInputDefaults.recommended)
         } finally { directory.deleteRecursively(); CustomKeyboardLayouts.load(app) }
     }
 

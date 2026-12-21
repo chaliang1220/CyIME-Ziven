@@ -6,7 +6,7 @@
    - Cyletix/cyime-handwriting-contrib → D:/CyIME-Data/handwriting_training/contrib/cloud/
 2. 词库：tools/dict_contribute/aggregate.py 合并云端和 <inbox>、下载目录里分享来的文件，
    脱敏（数字片段、像人名的、用的人不到 3 个的都去掉）→ D:/CyIME-Data/dict_contrib/merged.tsv 和 .report.txt。
-3. 手写：解压到 contrib/inbox/ 并改成 cyime_handwriting_contribute_*.jsonl，交给
+3. 手写：解压到 contrib/inbox/ 并改成 zime_handwriting_contribute_*.jsonl，交给
    tools/handwriting_training/contrib_ingest.py 去重、合并、回放出报告（需要 numpy、onnxruntime；--no-replay 跳过回放）。
 4. 滑行：合并 glide/v1 内的练习，按贡献者与样本编号去重 → D:/CyIME-Data/glide_contrib/samples.jsonl。
 5. 打错的句子：词库数据集 typo/v1 下的上报交给 tools/typo_reports/ingest.py，先过评测排除表
@@ -71,7 +71,7 @@ def unpack_handwriting(cloud: pathlib.Path, inbox: pathlib.Path) -> int:
         for gz in sorted(version.glob("*/*.jsonl.gz")):
             if not re.fullmatch(r"[0-9a-f]{8,32}", gz.parent.name):
                 continue
-            name = f"cyime_handwriting_contribute_{gz.parent.name}_{gz.name[:-len('.jsonl.gz')]}.jsonl"
+            name = f"zime_handwriting_contribute_{gz.parent.name}_{gz.name[:-len('.jsonl.gz')]}.jsonl"
             out = inbox / name
             if out.exists():
                 continue
@@ -128,7 +128,7 @@ def main(argv=None) -> int:
     print(f"滑行练习：{total} 条去重轨迹")
     sources = [str(d) for d in versioned(dict_cloud, "dict")]
     sources += [str(f) for f in dict_cloud.glob("*.txt.gz")]
-    sources += [str(d) for d in (*([pathlib.Path(os.environ["CYIME_CONTRIB_INBOX"])] if os.environ.get("CYIME_CONTRIB_INBOX") else []), pathlib.Path.home() / "Downloads", DICT_DIR / "inbox")
+    sources += [str(d) for d in (*([pathlib.Path(os.environ["ZIME_CONTRIB_INBOX"])] if os.environ.get("ZIME_CONTRIB_INBOX") else []), pathlib.Path.home() / "Downloads", DICT_DIR / "inbox")
                 if d.is_dir()]
     if sources:
         subprocess.run([sys.executable, str(ROOT / "tools/dict_contribute/aggregate.py"), *sources,

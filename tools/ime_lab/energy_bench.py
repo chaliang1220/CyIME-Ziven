@@ -1,8 +1,8 @@
-"""How much CPU, frames, memory (and, unplugged, battery current) CyIME costs in the states users are in.
+"""How much CPU, frames, memory (and, unplugged, battery current) ZIME costs in the states users are in.
 
 perf_cost_bench.py measures key-to-frame latency per switch. Latency is not energy: a key that waits 16 ms for
 vsync costs nothing, a background animation that never delays a key costs battery all the time, and the glass blur
-is drawn by SurfaceFlinger, which battery pages charge to the system, not to CyIME. This script measures what the
+is drawn by SurfaceFlinger, which battery pages charge to the system, not to ZIME. This script measures what the
 battery actually pays for, per scenario:
 
   type            keyboard up, the same pinyin words as perf_cost_bench at a fixed pace (cleared, nothing committed)
@@ -11,18 +11,18 @@ battery actually pays for, per scenario:
   screen_off      screen off for --screen-off seconds (needs --screen-off > 0; wakes and unlocks the screen after)
 
 For each scenario:
-  - CPU ms of every CyIME process (main, :asr, :inference), from /proc/<pid>/stat, plus the uid total from
+  - CPU ms of every ZIME process (main, :asr, :inference), from /proc/<pid>/stat, plus the uid total from
     `dumpsys batterystats --checkin` (cumulative, so a process that died mid-run is still counted; no --reset,
     the device's own battery history is left alone)
   - the same for each thread of the main process (threadsMs, from /proc/<pid>/task/*/stat, threads of one name added
     up): tells the engine thread from the UI thread, RenderThread, the runtime's JIT and GC threads
   - SurfaceFlinger CPU ms (where the window blur and extra composition go)
-  - frames CyIME rendered and janky frames (`dumpsys gfxinfo`), and for the frames of this scenario that the device
+  - frames ZIME rendered and janky frames (`dumpsys gfxinfo`), and for the frames of this scenario that the device
     still holds (the last 120 of each window, `dumpsys gfxinfo framestats`) where each frame's time went
     (framePhases, per window, median and p90 ms): inputMs = handling the touch, animationMs = animation callbacks
     (Compose recomposes here), layoutMs = measure and layout, drawMs = recording the drawing, renderMs = RenderThread
     until the frame is done. A window that drew nothing in the scenario is not listed
-  - PSS, swapped PSS and RSS of every CyIME process at the end (memory pages count the swapped part separately;
+  - PSS, swapped PSS and RSS of every ZIME process at the end (memory pages count the swapped part separately;
     a process "using 150 MB" may have 125 MB of it in zram)
   - with --current and the device NOT charging (adb over Wi-Fi): median battery current in mA, sampled each second.
     That is the only number here that is real energy; the rest are its causes. On USB it is skipped.
@@ -42,8 +42,8 @@ restarts the keyboard so it starts clean, and puts them back at the end: the sam
 what the effects cost in CPU and frames. The guarded runner restores every setting afterwards as well.
 
 --other-ime runs the typing scenario once more with another keyboard (Samsung Keyboard, Gboard...) on the same
-field and words, so "CyIME uses X" can be said against a reference. That keyboard needs its own key coordinates
-(--other-layouts, demo_typer format). CyIME is selected again at the end.
+field and words, so "ZIME uses X" can be said against a reference. That keyboard needs its own key coordinates
+(--other-layouts, demo_typer format). ZIME is selected again at the end.
 
 Run it under the guarded runner with a 装到我的设备 build, after reading <notes>/Project/Agent状态同步.md:
   python -I scripts/guarded-device-run.py --serial TABLET_SERIAL -- \\
@@ -51,7 +51,7 @@ Run it under the guarded runner with a 装到我的设备 build, after reading <
       --layouts tools/demo_typer/layouts/sm-x800.json --layout cn26 \\
       --host-cmd "am start -n md.obsidian/.MainActivity" --host-window md.obsidian \\
       --out D:/CyIME-Data/eval/energy-<date>
-Read-only on the app: it does not change any CyIME setting. Run the same command before and after a change.
+Read-only on the app: it does not change any ZIME setting. Run the same command before and after a change.
 """
 import argparse
 import json
@@ -68,7 +68,7 @@ sys.path.insert(0, HERE)
 import perf_cost_bench as pcb  # noqa: E402  (key maps, touch scripts, guarded adb helpers)
 
 PACKAGE = pcb.PACKAGE
-# Whose processes are counted: CyIME, or the --other-ime keyboard while that one is measured.
+# Whose processes are counted: ZIME, or the --other-ime keyboard while that one is measured.
 TARGET = {"package": PACKAGE}
 CLK_TCK = 100  # Android kernels: USER_HZ 100
 CURRENT_NODE = "/sys/class/power_supply/battery/current_now"
@@ -88,7 +88,7 @@ def uid_of(serial):
 
 
 def processes(serial):
-    """{pid: name} of every process of the keyboard under test (CyIME: main, :asr, :inference)."""
+    """{pid: name} of every process of the keyboard under test (ZIME: main, :asr, :inference)."""
     out = adb(serial, "shell", "ps", "-A", "-o", "PID,NAME", check=False)
     found = {}
     for line in out.splitlines()[1:]:
@@ -306,7 +306,7 @@ def bring_up_field(args, ime_package):
 
 
 def play(serial, text, host_window, ime_package):
-    """Same as perf_cost_bench.play, but the guard accepts the keyboard under test (CyIME or --other-ime)."""
+    """Same as perf_cost_bench.play, but the guard accepts the keyboard under test (ZIME or --other-ime)."""
     with tempfile.TemporaryDirectory() as local:
         path = os.path.join(local, "script.txt")
         with open(path, "w", encoding="utf-8", newline="\n") as out:
@@ -409,7 +409,7 @@ def main():
     if args.current and not args.current_ok:
         print("charging or on USB power: battery current skipped (use adb over Wi-Fi, unplugged)", file=sys.stderr)
     if pcb.guarded.current_ime(args.serial) != pcb.guarded.IME:
-        raise SystemExit("CyIME is not the default keyboard")
+        raise SystemExit("ZIME is not the default keyboard")
     adb(args.serial, "push", "-q", args.dex, pcb.INJECT_DEX)
     uid = uid_of(args.serial)
     keys = pcb.keys_for(args.layouts, args.layout)
@@ -461,7 +461,7 @@ def main():
             bring_up_field(args, other_package)
             other_keys = pcb.keys_for(args.other_layouts, args.other_layout)
             action, count, seconds = typing_action(args, other_keys, other_package)
-            # The other keyboard's own CPU: count its processes instead of CyIME's.
+            # The other keyboard's own CPU: count its processes instead of ZIME's.
             other_uid = re.search(r"uid:(\d+)", adb(args.serial, "shell", "cmd", "package", "list", "packages", "--user", "0", "-U",
                                                      other_package))
             if not other_uid:
@@ -484,7 +484,7 @@ def main():
             except SystemExit as error:
                 print(f"WARNING: could not lift the pin: {error}", file=sys.stderr)
         if pcb.guarded.current_ime(args.serial) != pcb.guarded.IME and not pcb.guarded.select_ime(args.serial):
-            print("WARNING: CyIME is not the default keyboard again; set it by hand", file=sys.stderr)
+            print("WARNING: ZIME is not the default keyboard again; set it by hand", file=sys.stderr)
         with open(os.path.join(args.out, "energy.json"), "w", encoding="utf-8") as out:
             json.dump({"package": PACKAGE, "args": {k: (format(v, "x") if k == "pin_mask" and v else v)
                                                     for k, v in vars(args).items() if k != "dex"},

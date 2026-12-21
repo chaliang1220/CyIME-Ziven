@@ -20,7 +20,7 @@ module is sufficient; the helper provides a local `javac` launcher for that
 module. Native compilation is limited to two jobs. No source algorithm is
 reimplemented in Python, and the model is never disabled to make a run pass.
 
-The host build configures `-DCYIME_T9_WORK_COUNTERS=ON` (Android leaves it off,
+The host build configures `-DZIME_T9_WORK_COUNTERS=ON` (Android leaves it off,
 so its generated sources are unchanged) and links `host_replay_jni.cc`, which
 exposes the per-key work counters from `librime-t9/src/t9_lookup_trace.h` and
 restores a preset `*.userdb.txt` snapshot through librime's `UserDictManager`
@@ -101,7 +101,7 @@ with nonsense copies of every script, table and source in SHARED; the output mus
 the engine reads only the set in use. 2026-12-15, nine schemas, 6940 lines: identical; the engine before that
 change gives 9235 differing lines. Delete `*.userdb` from USER between runs.
 
-`com.cyime.audit.WeightExperiment LIB USER CASES OUTPUT SETTINGS [SCHEMA]` accepts an already
+`com.zime.audit.WeightExperiment LIB USER CASES OUTPUT SETTINGS [SCHEMA]` accepts an already
 deployed, isolated nine-key scheme. The default is `t9_pinyin`. Use an empty JSON object for
 `SETTINGS` when no numerical schema overrides are expected. The [phrase recall cases](../fixtures/phrase_recall_20261101.json)
 cover both full pinyin and `double_pinyin_flypy_t9`; run once for each schema, with different output
@@ -144,11 +144,11 @@ calls it, not the Kotlin keyboard code. 2026-10-23, seed 20261023 × 150 rounds:
 nine-key flick letter (`nativeT9FixLetter`, what a flick sends while a code is open) joins the code and
 fixes that position instead of clearing it, and more digits continue the same code; custom phrases reach
 nine keys and 14 keys through the keyed copies the app writes (`custom_phrase_t9`: digits,
-`custom_phrase_k14`: pair capitals plus the letters); a candidate in `cyime-hidden-candidates.txt` stays
+`custom_phrase_k14`: pair capitals plus the letters); a candidate in `zime-hidden-candidates.txt` stays
 hidden on 14 keys; and the must-pass ranking list typed with pair capitals. `rank`: only the ranking list
 and the hidden-candidate line, for comparing a 14-key schema before and after a change. 2026-10-30, without
 the grammar file: the four flick cases, all 12 phrase lookups and the hidden check pass; the 11 ranking
-words are first both with the old schema (no filters) and with `cyime_candidate_policy` + `uniquifier`, the
+words are first both with the old schema (no filters) and with `zime_candidate_policy` + `uniquifier`, the
 only difference being that the hidden 童话 is no longer offered.
 
 `NineKeyFuzzyProbe.java` (library dir, a disposable deployed user directory with `t9_pinyin` and
@@ -158,7 +158,7 @@ It includes two rail choices before the word (4942 → gx, hc → 挂号 must le
 double-pinyin keys while the candidate comment is full pinyin).
 
 `SharedShortcutProbe.java` checks shared symbol shortcuts on full and double pinyin with nine, 26
-and 14 keys. Set `CYIME_PHRASE_PROBE_DIR` to an empty scratch directory when running
+and 14 keys. Set `ZIME_PHRASE_PROBE_DIR` to an empty scratch directory when running
 `PersonalDictManagerTest`, then copy its exported tables and patches into a disposable user directory
 containing the bundled schemas (enable all six schemas). Compile the probe with `LayoutSyncProbe.java`
 and the replay's `RimeEngine.java`; arguments are the host library directory and disposable user directory.

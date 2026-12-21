@@ -148,7 +148,7 @@ internal fun CandidateBarSample(left: ImageVector?, right: ImageVector, modifier
     }
 }
 
-/** 没在打字时的工具栏：左边 CyIME 标志，中间是他排好的工具栏按钮，右边收起键盘。 */
+/** 没在打字时的工具栏：左边 ZIME 标志，中间是他排好的工具栏按钮，右边收起键盘。 */
 @Composable
 internal fun CandidateToolbarSample(modifier: Modifier = Modifier) {
     val look = rememberSampleLook()
@@ -162,7 +162,7 @@ internal fun CandidateToolbarSample(modifier: Modifier = Modifier) {
     Box(modifier) {
         SampleStrip(look) {
             Box(Modifier.width(40.dp).fillMaxHeight(), contentAlignment = Alignment.Center) {
-                Icon(painterResource(R.drawable.cyime_toolbar_mark), contentDescription = null, tint = look.text,
+                Icon(painterResource(R.drawable.zime_toolbar_mark), contentDescription = null, tint = look.text,
                     modifier = Modifier.size(20.dp))
             }
             Row(Modifier.weight(1f), horizontalArrangement = Arrangement.SpaceEvenly,

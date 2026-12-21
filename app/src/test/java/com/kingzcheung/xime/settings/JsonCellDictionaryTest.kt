@@ -9,7 +9,7 @@ import org.junit.rules.TemporaryFolder
 
 class JsonCellDictionaryTest {
     @get:Rule val temp = TemporaryFolder()
-    private val valid = """{"format":"cyime.dictionary.v1","name":"多音字词组","language":"zh","scheme":"pinyin","entries":[{"word":"银行","code":"yin hang"},{"word":"银行","code":"yin hang"},{"word":"行走","code":"xing zou"}]}"""
+    private val valid = """{"format":"zime.dictionary.v1","name":"多音字词组","language":"zh","scheme":"pinyin","entries":[{"word":"银行","code":"yin hang"},{"word":"银行","code":"yin hang"},{"word":"行走","code":"xing zou"}]}"""
 
     @Test fun `open dictionary format installs in the existing opt-in collection store`() {
         val store = CellDictionaryStore(temp.newFolder())
@@ -33,22 +33,22 @@ class JsonCellDictionaryTest {
     }
 
     @Test fun `raw model reply cannot bypass the export and validation stage`() {
-        val reply = """{"format":"cyime.lexicon.v1","entries":[{"word":"银行","pinyin":"yin2 xing2"}]}"""
+        val reply = """{"format":"zime.lexicon.v1","entries":[{"word":"银行","pinyin":"yin2 xing2"}]}"""
         assertThrows(Exception::class.java) { JsonCellDictionary.parse(reply.toByteArray()) }
     }
 
     /** Optional local integration corpus, produced by real Cline calls; tests never call the API. */
     @Test fun `real generated exports install and preserve exactly the validated word codes`() {
-        val configured = System.getenv("CYIME_GENERATED_LEXICON_CORPUS")
+        val configured = System.getenv("ZIME_GENERATED_LEXICON_CORPUS")
         val directory = if (configured.isNullOrBlank()) sequenceOf(File(".codex-artifacts/generated-lexicon-corpus"),
             File("../.codex-artifacts/generated-lexicon-corpus")).firstOrNull { it.isDirectory }
         else File(configured).also { require(it.isDirectory) { "Generated corpus directory missing: $it" } }
         assumeTrue("Local generated corpus unavailable", directory != null)
-        val files = requireNotNull(directory).listFiles { file -> file.name.endsWith(".cyime-dict.json") }!!.sorted()
+        val files = requireNotNull(directory).listFiles { file -> file.name.endsWith(".zime-dict.json") }!!.sorted()
         assertTrue("No exported collections", files.isNotEmpty())
         val store = CellDictionaryStore(temp.newFolder())
         val counts = files.map { file ->
-            val expectedRime = File(directory, file.name.removeSuffix(".cyime-dict.json") + ".dict.yaml")
+            val expectedRime = File(directory, file.name.removeSuffix(".zime-dict.json") + ".dict.yaml")
             val expected = PersonalDictManager.parsePersonalDictEntries(expectedRime.readText())
             assertTrue("Empty ${file.name}", expected.isNotEmpty())
             val installed = store.install(file.readBytes())

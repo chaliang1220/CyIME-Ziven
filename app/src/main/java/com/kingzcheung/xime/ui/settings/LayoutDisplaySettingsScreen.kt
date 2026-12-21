@@ -224,7 +224,7 @@ private fun LayoutDisplayPage(
                         lockMessage = if (split) "关闭「分体键盘」后可用" else null)
                     if (!split) EvenMergedKeysLegend(evenMerged)
                     // 注音键盘两种排法（#271/#272、注音用户 11-26，同 Gboard「交错排列的注音键盘」开关）：只在开了注音时显示。
-                    if (remember(context) { com.kingzcheung.xime.settings.SchemaManager.isSchemaEnabled(context, "cyime_zhuyin") }) {
+                    if (remember(context) { com.kingzcheung.xime.settings.SchemaManager.isSchemaEnabled(context, "zime_zhuyin") }) {
                         HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                         val input = com.kingzcheung.xime.ui.keyboard.rememberKeyboardInputPreferences()
                         SettingsToggleItem(Icons.TwoTone.ViewWeek, "注音键盘对齐排列",

@@ -39,7 +39,7 @@ class Qwen3AndTranscribeTest {
         assertFalse("主地址保持上游，镜像只作备用", archiveUrl.contains("Cyletix", ignoreCase = true))
         // 他 12-13 要国内镜像：魔搭上是同一个归档的逐字节副本，同一个 sha256 校验。
         assertEquals(
-            listOf(DownloadMirrors.CYIME_MODELSCOPE + "sherpa-onnx-qwen3-asr-0.6B-int8-2026-03-25.tar.bz2"),
+            listOf(DownloadMirrors.ZIME_MODELSCOPE + "sherpa-onnx-qwen3-asr-0.6B-int8-2026-03-25.tar.bz2"),
             version.archiveMirrors,
         )
         assertEquals(64, version.sha256.length)
@@ -99,7 +99,7 @@ class Qwen3AndTranscribeTest {
 
     @Test
     fun `streaming wav decoder resamples 48khz stereo splits natural pauses and transcribe store formats srt`() {
-        val tempDir = Files.createTempDirectory("cyime_transcribe_test").toFile()
+        val tempDir = Files.createTempDirectory("zime_transcribe_test").toFile()
         try {
             // 构造一段 24 秒 48 kHz 双声道 WAV：0-9s 有声 -> 9-10.2s 静音 -> 10.2-20s 有声
             val sr = 48_000
@@ -187,7 +187,7 @@ class Qwen3AndTranscribeTest {
             val manifestEntry = zip.getEntry("manifest.yaml")
             assertNotNull("transcribe xipk 缺少 manifest.yaml", manifestEntry)
             val manifestText = zip.getInputStream(manifestEntry).bufferedReader(Charsets.UTF_8).readText()
-            assertTrue(manifestText.contains("id: com.cyletix.cyime.plugin.transcribe"))
+            assertTrue(manifestText.contains("id: com.ziven.zime.plugin.transcribe"))
             assertTrue(manifestText.contains("transcribe: true"))
         }
         val sha = MessageDigest.getInstance("SHA-256").digest(xipk.readBytes())
@@ -288,7 +288,7 @@ class Qwen3AndTranscribeTest {
 
     @Test
     fun `file import draft saves preserve already edited segments on disk`() {
-        val dir = Files.createTempDirectory("cyime_transcribe_edit_preserve").toFile()
+        val dir = Files.createTempDirectory("zime_transcribe_edit_preserve").toFile()
         try {
             val seg0 = TranscribeSegment(index = 0, startMs = 0L, endMs = 5_000L, text = "初稿第一段", stage = SegmentStage.DRAFT)
             val seg1 = TranscribeSegment(index = 1, startMs = 5_000L, endMs = 10_000L, text = "初稿第二段", stage = SegmentStage.DRAFT)

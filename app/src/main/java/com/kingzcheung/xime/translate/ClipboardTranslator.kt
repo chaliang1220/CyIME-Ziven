@@ -215,7 +215,7 @@ object ClipboardTranslator {
     }
 
     /**
-     * 判断文本主语言（与 cyime_ai.lua detectLang 一致）：
+     * 判断文本主语言（与 zime_ai.lua detectLang 一致）：
      * 谚文 = ko，假名 = ja，汉字与英文字母混杂时汉字 1 个顶 3 个字母；均无（纯数字/符号）按 en。
      */
     fun detectLanguage(text: String): TranslateLanguage {

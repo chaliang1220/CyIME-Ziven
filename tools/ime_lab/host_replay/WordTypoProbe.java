@@ -13,7 +13,7 @@ import java.util.List;
  *   committed, nothing learned). Row: id, kind, typed, target, rank while typing, rank after the pause
  *   (nativeRefineOmission, as the keyboard does 180 ms after the last key), letters, total and slowest key in
  *   microseconds (key + reading five candidates), pause time, top 3 before and after. Rank 0 = not in the first 20.
- * PROBE_OPTIONS (environment, optional): comma separated session switches, e.g. cyime_mixed_input=1.
+ * PROBE_OPTIONS (environment, optional): comma separated session switches, e.g. zime_mixed_input=1.
  */
 public class WordTypoProbe {
   static int rank(String[][] rows, String target) {

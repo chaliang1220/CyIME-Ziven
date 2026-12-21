@@ -9,16 +9,16 @@ class SchemaCompanionTest {
 
     @Test fun shuangpinAndFourteenKeysImplyFourteenKeyShuangpin() {
         assertEquals(listOf("rime_ice", "double_pinyin_flypy", "pinyin_14jian", "double_pinyin_flypy_14jian"),
-            CyimeInputDefaults.withCompanions(listOf("rime_ice", "double_pinyin_flypy", "pinyin_14jian"), installed))
+            ZimeInputDefaults.withCompanions(listOf("rime_ice", "double_pinyin_flypy", "pinyin_14jian"), installed))
     }
 
     @Test fun companionFollowsItsRequirementsOnly() {
         // 关掉 14 键后，组合配置随之移除，即使旧列表里还有它。
         assertEquals(listOf("double_pinyin_flypy"),
-            CyimeInputDefaults.withCompanions(listOf("double_pinyin_flypy", "double_pinyin_flypy_14jian"), installed))
+            ZimeInputDefaults.withCompanions(listOf("double_pinyin_flypy", "double_pinyin_flypy_14jian"), installed))
         // 未安装组合文件时不凭空添加。
         assertEquals(listOf("double_pinyin_flypy", "pinyin_14jian"),
-            CyimeInputDefaults.withCompanions(listOf("double_pinyin_flypy", "pinyin_14jian"),
+            ZimeInputDefaults.withCompanions(listOf("double_pinyin_flypy", "pinyin_14jian"),
                 installed - "double_pinyin_flypy_14jian"))
     }
 
@@ -35,15 +35,15 @@ class SchemaCompanionTest {
         val all = installed + listOf(ziranma, "${ziranma}_14jian", custom, "${custom}_14jian")
         assertEquals(listOf(ziranma, "double_pinyin_flypy", "pinyin_14jian", custom,
             "${ziranma}_14jian", "double_pinyin_flypy_14jian", "${custom}_14jian"),
-            CyimeInputDefaults.withCompanions(listOf(ziranma, "double_pinyin_flypy", "pinyin_14jian", custom), all))
+            ZimeInputDefaults.withCompanions(listOf(ziranma, "double_pinyin_flypy", "pinyin_14jian", custom), all))
         // 隐藏自然码后它的 14 键版本跟着去掉；14 键关掉时全部去掉。
         assertEquals(listOf("double_pinyin_flypy", "pinyin_14jian", "double_pinyin_flypy_14jian"),
-            CyimeInputDefaults.withCompanions(listOf("double_pinyin_flypy", "pinyin_14jian", "${ziranma}_14jian"), all))
+            ZimeInputDefaults.withCompanions(listOf("double_pinyin_flypy", "pinyin_14jian", "${ziranma}_14jian"), all))
         assertEquals(listOf(ziranma, custom),
-            CyimeInputDefaults.withCompanions(listOf(ziranma, custom, "${custom}_14jian"), all))
+            ZimeInputDefaults.withCompanions(listOf(ziranma, custom, "${custom}_14jian"), all))
         // 九键版本不是组合配置，照旧单独开关。
-        assertEquals(null, CyimeInputDefaults.companionNeeds("${ziranma}_t9"))
-        assertEquals(listOf(ziranma, "pinyin_14jian"), CyimeInputDefaults.companionNeeds("${ziranma}_14jian"))
+        assertEquals(null, ZimeInputDefaults.companionNeeds("${ziranma}_t9"))
+        assertEquals(listOf(ziranma, "pinyin_14jian"), ZimeInputDefaults.companionNeeds("${ziranma}_14jian"))
     }
 
     @Test fun profileMapsGeneratedFourteenKeyVersions() {
@@ -68,12 +68,12 @@ class SchemaCompanionTest {
         val customOnLayout = DoublePinyinScheme.layoutVariantId(custom, layout)
         val all = installed + listOf(ziranma, custom, layout, onLayout, customOnLayout)
         assertEquals(listOf(ziranma, layout, custom, onLayout, customOnLayout),
-            CyimeInputDefaults.withCompanions(listOf(ziranma, layout, custom), all))
+            ZimeInputDefaults.withCompanions(listOf(ziranma, layout, custom), all))
         // 布局或双拼方案不启用时，它的布局版本跟着去掉。
-        assertEquals(listOf(ziranma, custom), CyimeInputDefaults.withCompanions(listOf(ziranma, custom, onLayout), all))
-        assertEquals(listOf(layout, custom, customOnLayout), CyimeInputDefaults.withCompanions(listOf(layout, custom, onLayout), all))
-        assertEquals(listOf(ziranma, layout), CyimeInputDefaults.companionNeeds(onLayout))
-        assertEquals(listOf(custom, layout), CyimeInputDefaults.companionNeeds(customOnLayout))
+        assertEquals(listOf(ziranma, custom), ZimeInputDefaults.withCompanions(listOf(ziranma, custom, onLayout), all))
+        assertEquals(listOf(layout, custom, customOnLayout), ZimeInputDefaults.withCompanions(listOf(layout, custom, onLayout), all))
+        assertEquals(listOf(ziranma, layout), ZimeInputDefaults.companionNeeds(onLayout))
+        assertEquals(listOf(custom, layout), ZimeInputDefaults.companionNeeds(customOnLayout))
         // 布局版本不是自定义双拼方案本身（不在双拼方案页单独列出、不能单独编辑删除）。
         assertEquals(false, DoublePinyinSchemes.isCustom(customOnLayout))
         assertEquals(true, DoublePinyinSchemes.isCustom(custom))
@@ -82,7 +82,7 @@ class SchemaCompanionTest {
         assertEquals(InputScheme.DOUBLE_PINYIN, InputProfiles.describe(onLayout).scheme)
         assertEquals(InputLanguage.CHINESE, InputProfiles.describe(customOnLayout).language)
         // 不是双拼方案的前缀不算。
-        assertEquals(null, CyimeInputDefaults.companionNeeds("someone_$layout"))
+        assertEquals(null, ZimeInputDefaults.companionNeeds("someone_$layout"))
         assertEquals(null, DoublePinyinSchemes.layoutOf("someone_$layout"))
     }
 }

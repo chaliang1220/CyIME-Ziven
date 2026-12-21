@@ -185,7 +185,7 @@ class XfyunPluginTest {
             rule.onNodeWithText("API 密钥").assertDoesNotExist()
             rule.onNodeWithText("星火 X2 APIPassword").assertDoesNotExist()
             assertEquals("讯飞机器翻译", schema.first { it.key == "provider" }.optionLabels[its])
-            System.getenv("CYIME_RENDER_OUT")?.let { directory -> rule.runOnIdle {
+            System.getenv("ZIME_RENDER_OUT")?.let { directory -> rule.runOnIdle {
                 val view = rule.activity.window.decorView
                 val bmp = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
                 view.draw(android.graphics.Canvas(bmp))

@@ -198,7 +198,7 @@ class RimeEngine {
     }
 
     /**
-     * 双拼辅助码：（方案，会话代号，开着没有）。补丁写了 cyime_aux_code/table 才算开着（SpellingPatches.auxCodeParts），
+     * 双拼辅助码：（方案，会话代号，开着没有）。补丁写了 zime_aux_code/table 才算开着（SpellingPatches.auxCodeParts），
      * 部署、换方案后会话代号变了就重读，设置刚改、还没部署完时照旧是关的。
      */
     @Volatile private var auxCode: Triple<String, Long, Boolean>? = null
@@ -356,8 +356,8 @@ class RimeEngine {
         }
     }
 
-    /** 延迟探针开着（setprop log.tag.CyIMELatency DEBUG）时才找是谁撤掉了先算键，平时不取调用栈。 */
-    private fun latencyProbeOn(): Boolean = android.util.Log.isLoggable("CyIMELatency", android.util.Log.DEBUG)
+    /** 延迟探针开着（setprop log.tag.ZIMELatency DEBUG）时才找是谁撤掉了先算键，平时不取调用栈。 */
+    private fun latencyProbeOn(): Boolean = android.util.Log.isLoggable("ZIMELatency", android.util.Log.DEBUG)
 
     /** 撤掉先算键的调用方：调用栈里第一个不在 RimeEngine/KeySpeculation 里的帧，记成「类名.方法:行号」。 */
     private fun speculationSettler(): String = Throwable().stackTrace.firstOrNull {
@@ -1576,22 +1576,22 @@ class RimeEngine {
         ?.let { File(it, "opencc/$name") }?.takeIf { it.isFile }?.path
 
     /**
-     * 简体转台湾正体，给语音这类不经 Rime 候选的文字用：和方案 traditionalization 是同一份 opencc/cyime_s2tw.json，
+     * 简体转台湾正体，给语音这类不经 Rime 候选的文字用：和方案 traditionalization 是同一份 opencc/zime_s2tw.json，
      * 跟打字出的字一致。不碰 Rime 会话、不拿 rimeLock（部署中也能转）；表还没装好或转换失败时原样返回。
      */
     fun toTraditional(text: String): String {
         if (text.isEmpty()) return text
-        val config = traditionalConfig ?: openccConfig("cyime_s2tw.json")?.also { traditionalConfig = it } ?: return text
+        val config = traditionalConfig ?: openccConfig("zime_s2tw.json")?.also { traditionalConfig = it } ?: return text
         return runCatching { nativeOpenccConvert(config, text) }.getOrNull() ?: text
     }
 
     /**
-     * 繁体转简体（opencc/cyime_t2s.json，仓颉、注音转简体用的同一份）：繁体输出时联想拿上文去查简体联想表、
+     * 繁体转简体（opencc/zime_t2s.json，仓颉、注音转简体用的同一份）：繁体输出时联想拿上文去查简体联想表、
      * 个人学习也记成简体。其余同 [toTraditional]。
      */
     fun toSimplified(text: String): String {
         if (text.isEmpty()) return text
-        val config = simplifiedConfig ?: openccConfig("cyime_t2s.json")?.also { simplifiedConfig = it } ?: return text
+        val config = simplifiedConfig ?: openccConfig("zime_t2s.json")?.also { simplifiedConfig = it } ?: return text
         return runCatching { nativeOpenccConvert(config, text) }.getOrNull() ?: text
     }
 
@@ -1853,7 +1853,7 @@ class RimeEngine {
 
     // Native 方法声明
     private external fun nativeInitialize(userDataDir: String, sharedDataDir: String)
-    /** 方案 Lua 看到的平台版本（万象输入统计「平台：CyIME 1.16.0」），在 [nativeInitialize] 之前设。 */
+    /** 方案 Lua 看到的平台版本（万象输入统计「平台：ZIME 1.16.0」），在 [nativeInitialize] 之前设。 */
     private external fun nativeSetDistributionVersion(version: String)
     private external fun nativeInstallSignalHandler(userDataDir: String)
     private external fun nativeSetVerboseLogging(enabled: Boolean)
@@ -2234,7 +2234,7 @@ class RimeEngine {
     /** 已在锁里核对过原文和版本：真正忘掉。 */
     private fun forgetValidated(index: Int, expectedText: String, global: Boolean,
         forgetTypedEnglish: Boolean, demoteDictionaryEnglish: Boolean): Int {
-        // 引擎现拼的整句（两个词以上）：忘不掉什么，忘完还在就记进 cyime_sentence_block.txt，同一串编码不再排它第一（12-12）。
+        // 引擎现拼的整句（两个词以上）：忘不掉什么，忘完还在就记进 zime_sentence_block.txt，同一串编码不再排它第一（12-12）。
         val sentenceCode = composedSentenceCode(expectedText)
         candidateRevision.incrementAndGet()
         // 回车记过的英文词由 Lua 从文件给出。忘掉后如果词库也有，照原规则一次就把它排到后面。
@@ -2330,7 +2330,7 @@ class RimeEngine {
     }
 
     /**
-     * 同一个输入重新出候选：候选来源的文件改了（长按删掉的英文词记进 cyime_en_demoted.txt、忘掉回车记住的英文词）。
+     * 同一个输入重新出候选：候选来源的文件改了（长按删掉的英文词记进 zime_en_demoted.txt、忘掉回车记住的英文词）。
      * 以前用 setInput(getInput())，同一串编码引擎不重翻，候选栏要再按一个键才变（11-26 平板：忘记 appoint）。
      */
     internal fun refreshComposition(): Boolean = locked {
@@ -2802,7 +2802,7 @@ private const val SENTENCE_ROW_SEARCH = 10
 /** 忘掉后能撤销的结果：1 已忘掉仍有候选、3 已忘掉未再看到、4 英文词后移、5 整句不再首选（2 没有学习记录、0 失败什么都没改）。 */
 internal val UNDOABLE_FORGET_RESULTS = setOf(1, 3, 4, FORGET_SENTENCE_BLOCKED)
 
-/** 删的是现算整句：记进 cyime_sentence_block.txt，同一串编码不再排它第一（[SentenceBlockList]）。 */
+/** 删的是现算整句：记进 zime_sentence_block.txt，同一串编码不再排它第一（[SentenceBlockList]）。 */
 internal const val FORGET_SENTENCE_BLOCKED = 5
 
 /** 繁体输出时将九键学习/退格减学习的词条转回简体对齐底表词库（#698）；独立纯函数便于无 JNI 单元测试覆盖。 */

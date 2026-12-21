@@ -120,7 +120,7 @@ object InputProfiles {
         InputScheme.EXTERNAL -> if ((profile.engineProfile as? EngineProfile.Rime)?.schemaId in shapeCodeIds) "形码" else "自定义编码"
         InputScheme.ZHUYIN -> "ㄓㄨˋㄧㄣ"
         // 倉：仓颉 oiar，速成取首尾 or
-        InputScheme.CANGJIE -> if ((profile.engineProfile as? EngineProfile.Rime)?.schemaId == "cyime_quick") "人口" else "人戈日口"
+        InputScheme.CANGJIE -> if ((profile.engineProfile as? EngineProfile.Rime)?.schemaId == "zime_quick") "人口" else "人戈日口"
     }
     private val descriptions = java.util.concurrent.ConcurrentHashMap<String, InputProfile>()
     @Volatile private var installed: Map<String, InputProfile> = emptyMap()
@@ -137,7 +137,7 @@ object InputProfiles {
     private val wubiPinyinIds = setOf("wubi86_pinyin", "wubi86_trad_pinyin")
     /**
      * 万象拼音的四个版本（Base / Pro / Lite / Pure）：是拼音方案，但全拼还是哪种双拼由方案自己切换（/pinyin、/flypy 等），
-     * 方案文件里也没写 input_scheme，CyIME 看不出当前是哪种，所以仍算「自定义编码」，纠错、模糊音、滑行这些都不碰它；
+     * 方案文件里也没写 input_scheme，ZIME 看不出当前是哪种，所以仍算「自定义编码」，纠错、模糊音、滑行这些都不碰它；
      * 只是组字区的编码可以点开改（#565）：改的是方案收到的字母本身，不按全拼或双拼重排。
      */
     private val editableExternalIds = setOf("wanxiang", "wanxiang_pro", "wanxiang_lite", "wanxiang_pure")
@@ -185,8 +185,8 @@ object InputProfiles {
             id == "stroke" -> InputScheme.STROKE
             id == "japanese" || id == "jaroomaji" -> InputScheme.ROMAJI
             id == "japanese_kana" -> InputScheme.KANA
-            id == "cyime_zhuyin" -> InputScheme.ZHUYIN
-            id == "cyime_cangjie" || id == "cyime_quick" -> InputScheme.CANGJIE
+            id == "zime_zhuyin" -> InputScheme.ZHUYIN
+            id == "zime_cangjie" || id == "zime_quick" -> InputScheme.CANGJIE
             else -> InputScheme.EXTERNAL
         }
         val inputLanguage = when {
@@ -207,7 +207,7 @@ object InputProfiles {
             id == "stroke" -> InputLayout.STROKE
             id == "handwriting" -> InputLayout.HANDWRITING
             id == "numbers" -> InputLayout.NUMBER
-            id == "cyime_zhuyin" -> InputLayout.ZHUYIN
+            id == "zime_zhuyin" -> InputLayout.ZHUYIN
             // 自带键盘的双拼（乱序十七）：没读到 xime.yaml 的绑定时也知道它是 17 键，方案列表不把它排进 26 键。
             DoublePinyinSchemes.find(id)?.ownLayout != null -> resolveLayout(DoublePinyinSchemes.find(id)!!.ownLayout)
             else -> InputLayout.QWERTY

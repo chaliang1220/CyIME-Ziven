@@ -22,11 +22,11 @@ import java.io.ByteArrayOutputStream
  * - 恢复时按本次备份范围精确删除源备份中不存在的覆盖键，不影响其他设置、词库、主题和未涉及的其他自建布局。
  */
 internal object KeySettingsBackup {
-    const val FORMAT = "cyime-key-settings"
+    const val FORMAT = "zime-key-settings"
     const val VERSION = 1
     const val SNAPSHOT_VERSION = 1
     const val MAX_BYTES = 4 * 1024 * 1024
-    const val FILE_SUFFIX = ".cyime-keys.json"
+    const val FILE_SUFFIX = ".zime-keys.json"
 
     private const val RECORD = '\u001E'
     private const val FIELD = '\u001F'
@@ -387,7 +387,7 @@ internal object KeySettingsBackup {
         val text = bytes.decodeToString(throwOnInvalidSequence = true).removePrefix("\uFEFF")
         val root = JSONObject(text)
         require(root.has("format") && root.get("format") is String && root.getString("format") == FORMAT) {
-            "不是 CyIME 自定义按键备份"
+            "不是 ZIME 自定义按键备份"
         }
         require(root.has("version") && root.get("version") is Int && root.getInt("version") == VERSION) {
             "不支持此按键备份版本"

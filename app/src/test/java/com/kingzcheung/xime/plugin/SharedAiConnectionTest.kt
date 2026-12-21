@@ -121,7 +121,7 @@ class SharedAiConnectionTest {
 
     @Test
     fun `默认地址和模型和插件里自己填上的是同一个`() {
-        val lua = java.io.File("../plugin-core/src/main/resources/com/kingzcheung/xime/plugin/core/builtin/cyime_ai.lua").readText()
+        val lua = java.io.File("../plugin-core/src/main/resources/com/kingzcheung/xime/plugin/core/builtin/zime_ai.lua").readText()
         fun luaConst(name: String) = Regex("""M\.$name\s*=\s*"([^"]*)"""").find(lua)?.groupValues?.get(1)
         assertEquals(luaConst("DEFAULT_BASE_URL"), SharedAiConnection.DEFAULTS["baseUrl"])
         assertEquals(luaConst("DEFAULT_MODEL"), SharedAiConnection.DEFAULTS["model"])

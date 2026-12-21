@@ -51,7 +51,7 @@ class NavigationStripBelowCardTest {
             paint.color = android.graphics.Color.WHITE
             canvas.drawText("⌨", left + 22f, 242f, paint)
             canvas.drawText("⌄", 312f - left, 242f, paint)
-            System.getenv("CYIME_RENDER_OUT")?.let { dir ->
+            System.getenv("ZIME_RENDER_OUT")?.let { dir ->
                 java.io.File(dir, "navigation-underlay-$left.png").outputStream().use {
                     bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
                 }

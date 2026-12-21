@@ -9,7 +9,7 @@ import soundfile as sf
 
 
 def read_url(url):
-    return urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': 'CyIME-ASR-comparison'}), timeout=90)
+    return urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': 'ZIME-ASR-comparison'}), timeout=90)
 
 
 def main():

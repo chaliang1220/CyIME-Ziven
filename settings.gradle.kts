@@ -24,6 +24,6 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "CyIME"
+rootProject.name = "ZIME"
 include(":app")
 include(":plugin-core")

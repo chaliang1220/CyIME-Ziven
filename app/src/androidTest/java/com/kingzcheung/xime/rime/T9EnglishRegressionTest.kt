@@ -44,7 +44,7 @@ class T9EnglishRegressionTest {
         }
         File(fixture, "default.custom.yaml").writeText("patch:\n  schema_list:\n    - schema: t9_pinyin\n    - schema: rime_ice\n")
         val compiled = File(fixture, "build").apply { mkdirs() }
-        for (dict in listOf("rime_ice", "melt_eng", "radical_pinyin", "cyime_t9_english")) {
+        for (dict in listOf("rime_ice", "melt_eng", "radical_pinyin", "zime_t9_english")) {
             for (suffix in listOf("table.bin", "reverse.bin")) {
                 val source = File(user, "build/$dict.$suffix")
                 if (source.isFile) source.copyTo(File(compiled, source.name))

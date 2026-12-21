@@ -94,7 +94,7 @@ class UnifiedLongPressRenderTest {
             v.draw(canvas)
             canvas.restore()
         }
-        val dir = System.getenv("CYIME_RENDER_OUT")?.takeIf { it.isNotBlank() }
+        val dir = System.getenv("ZIME_RENDER_OUT")?.takeIf { it.isNotBlank() }
         if (dir != null) {
             val outDir = File(dir).apply { mkdirs() }
             File(outDir, "$name.png").outputStream().use { out.compress(Bitmap.CompressFormat.PNG, 100, it) }

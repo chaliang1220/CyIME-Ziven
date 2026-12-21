@@ -4,7 +4,7 @@
 # empty and with the preset user dictionary. Baseline = current source without the model.
 # Usage: final_eval.sh OUT_DIR MODEL.lm
 set -u
-REPO=/mnt/d/GitHub/CyIME
+REPO=/mnt/d/GitHub/ZIME
 OUT=$1; MODEL=$2
 TARGET=$REPO/app/build/generated/t9-ngram/rime_chinese/t9_ngram.lm
 JAR=/mnt/c/Users/<user>/.gradle/caches/modules-2/files-2.1/org.json/json/20240303/ebb88e8fb5122b7506d5cf1d69f1ccdb790d22a/json-20240303.jar

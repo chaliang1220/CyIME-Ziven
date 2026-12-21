@@ -51,7 +51,7 @@ class GlideSettingsInteractionTest {
     }
 
     private fun capture(name: String) {
-        val out = System.getenv("CYIME_RENDER_OUT") ?: return
+        val out = System.getenv("ZIME_RENDER_OUT") ?: return
         rule.runOnIdle {
             val root = rule.activity.window.decorView
             val image = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)

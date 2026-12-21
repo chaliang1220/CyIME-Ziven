@@ -1,4 +1,4 @@
-"""Build the Korean completion word list (cyime-words-ko-v1.txt).
+"""Build the Korean completion word list (zime-words-ko-v1.txt).
 
 Frequencies come from FrequencyWords (OpenSubtitles 2018, pinned commit). Only words written all in
 Hangul syllables (가–힣) are kept; English, digits and mixed spellings are dropped. Every single
@@ -43,4 +43,4 @@ def main(output: str) -> None:
 
 
 if __name__ == "__main__":
-    main(sys.argv[1] if len(sys.argv) > 1 else "tools/wordlists/cyime-words-ko-v1.txt")
+    main(sys.argv[1] if len(sys.argv) > 1 else "tools/wordlists/zime-words-ko-v1.txt")

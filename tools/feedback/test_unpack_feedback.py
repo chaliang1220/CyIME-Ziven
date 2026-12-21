@@ -11,7 +11,7 @@ import unpack_feedback  # noqa: E402
 
 
 def report(code, sent, writer="0123456789abcdef", **kw):
-    o = {"format": "cyime-feedback", "v": 1, "writer": writer, "app": "1.16.0", "id": code, "sent": sent,
+    o = {"format": "zime-feedback", "v": 1, "writer": writer, "app": "1.16.0", "id": code, "sent": sent,
          "problem": "微信里九键打着打着候选栏不见了", "steps": "打了三四句以后",
          "device": {"机型": "samsung SM-S9180（dm3q / dm3qzcx）", "系统": "Android 15 (API 35)"},
          "settings": {"keyboard_theme": "auto"},

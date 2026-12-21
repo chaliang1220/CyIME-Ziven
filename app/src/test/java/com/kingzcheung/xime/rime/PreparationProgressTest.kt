@@ -10,10 +10,10 @@ import java.io.File
 /** 设置向导第 2 步显示准备到哪一步、超时提示（11-20 小米 HyperOS 4 用户卡在「正在准备词库」）。 */
 class PreparationProgressTest {
     @Test fun dictionariesComeFromTheShippedSchemas() {
-        val zhuyin = File("src/main/assets/rime_chinese/cyime_zhuyin.schema.yaml").readText()
+        val zhuyin = File("src/main/assets/rime_chinese/zime_zhuyin.schema.yaml").readText()
         assertTrue(PreparationProgress.dictionariesIn(zhuyin).contains("rime_ice"))
-        val cangjie = File("src/main/assets/rime_chinese/cyime_cangjie.schema.yaml").readText()
-        assertTrue(PreparationProgress.dictionariesIn(cangjie).contains("cyime_cangjie"))
+        val cangjie = File("src/main/assets/rime_chinese/zime_cangjie.schema.yaml").readText()
+        assertTrue(PreparationProgress.dictionariesIn(cangjie).contains("zime_cangjie"))
         // 顶格的 dictionary（不是 translator 下面的）和注释不算。
         assertEquals(setOf("a", "b"), PreparationProgress.dictionariesIn(
             "translator:\n  dictionary: a\nmelt_eng:\n  dictionary: \"b\"\n# dictionary: c\ndictionary: d\n"))
@@ -92,10 +92,10 @@ class PreparationProgressTest {
     @Test fun slowReportSaysWhereItIs() {
         val state = PreparationProgress.State(PreparationProgress.Step.COMPILE, "正在写 rime_ice.prism.bin（3 MB）",
             done = 1, total = 3, stepStartedAt = 10_000, lastChangeAt = 40_000)
-        assertEquals("CyIME 1.16.9 · 第 3/3 步 编译词库 · 词典 1/3 · 正在写 rime_ice.prism.bin（3 MB） · 共等了 1 分 35 秒 · 这一项已 1 分 0 秒没变",
+        assertEquals("ZIME 1.16.9 · 第 3/3 步 编译词库 · 词典 1/3 · 正在写 rime_ice.prism.bin（3 MB） · 共等了 1 分 35 秒 · 这一项已 1 分 0 秒没变",
             PreparationProgress.slowReport(state, "1.16.9", since = 5_000, now = 100_000))
         // 进度记录比加载页盖上还早：这次引擎还没报过进度，不拿上一次的记录冒充。
-        assertEquals("CyIME 1.16.9 · 这次还没有进度记录 · 共等了 1 分 0 秒",
+        assertEquals("ZIME 1.16.9 · 这次还没有进度记录 · 共等了 1 分 0 秒",
             PreparationProgress.slowReport(state, "1.16.9", since = 50_000, now = 110_000))
         assertEquals("59 秒", PreparationProgress.durationText(59))
     }

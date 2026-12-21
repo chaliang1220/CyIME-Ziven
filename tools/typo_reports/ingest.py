@@ -3,7 +3,7 @@
 
 输入（都只读）：
   --cloud   sync_contrib.py 拉下来的 D:/CyIME-Data/dict_contrib/cloud/typo/（v1/<编号>/*.jsonl.gz）
-  --inbox   分享来的 cyime_typo_report_*.jsonl 所在目录（可多个，如 下载、QQ 接收）
+  --inbox   分享来的 zime_typo_report_*.jsonl 所在目录（可多个，如 下载、QQ 接收）
   --exclude 评测排除表：所有评测集文件（tsv/jsonl/txt 都行，可多个）。里面出现过的句子，
             用户报上来的对句、错句和它一样或互相包含（6 个汉字以上）就不进训练候选。
   --guess   电脑上猜过的「想打的」（guess.tsv：id<TAB>猜的句子<TAB>谁猜的），没有就不读
@@ -56,13 +56,13 @@ def load_reports(cloud, inboxes):
         files += sorted(p for p in cloud.rglob("*.jsonl.gz") if p.parent.parent.name == "v1")
     for d in inboxes:
         if d.is_dir():
-            files += sorted(d.rglob("cyime_typo_report_*.jsonl"))
+            files += sorted(d.rglob("zime_typo_report_*.jsonl"))
     rows, bad = {}, 0
     for f in files:
         try:
             for line in read_lines(f):
                 o = json.loads(line)
-                if o.get("format") != "cyime-typo-report" or str(o.get("v")) != "1" or o.get("kind") not in KINDS:
+                if o.get("format") != "zime-typo-report" or str(o.get("v")) != "1" or o.get("kind") not in KINDS:
                     bad += 1
                     continue
                 if not o.get("wrong") or not o.get("writer") or not o.get("id"):

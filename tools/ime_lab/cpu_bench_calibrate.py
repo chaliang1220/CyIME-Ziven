@@ -1,13 +1,13 @@
-"""Measure CyIME's CPU benchmark (app/src/main/jni/cpu_bench.cc) on a real device, per CPU cluster.
+"""Measure ZIME's CPU benchmark (app/src/main/jni/cpu_bench.cc) on a real device, per CPU cluster.
 
 The 性能与省电 page's 「自动」 tier now comes from this benchmark instead of RAM/cores/GHz (PerformanceTier.kt).
 Its tier lines (PerformanceTiers.cpuThresholds) must come from real devices, not from guesses. One flagship
 already holds three kinds of cores, so pinning the same benchmark to each cluster gives three data points per
 device: prime/big cores (flagship class), middle cores (upper mid-range phones), little cores (A5x class, what
-budget phones run on). This script runs exactly what the app runs: the same libcyime_cpubench.so from the
+budget phones run on). This script runs exactly what the app runs: the same libzime_cpubench.so from the
 installed APK, through app_process with the same Kotlin entry point (CpuBenchmark.main), pinned with taskset.
 
-It changes nothing on the device: no setting, no IME, no tap. It copies the .so to /data/local/tmp/cyime-cpubench/
+It changes nothing on the device: no setting, no IME, no tap. It copies the .so to /data/local/tmp/zime-cpubench/
 (shell may not map files under /data/app) and deletes that folder at the end. If the screen is off it wakes the
 device and puts it back to sleep afterwards (AGENTS.md allows this; it only reads, nothing is unlocked or tapped).
 
@@ -29,10 +29,10 @@ import subprocess
 import sys
 import time
 
-PACKAGE = "com.cyletix.cyime"
+PACKAGE = "com.ziven.zime"
 MAIN = "com.kingzcheung.xime.runtime.adaptation.CpuBenchmark"
-LIB = "libcyime_cpubench.so"
-TMP = "/data/local/tmp/cyime-cpubench"
+LIB = "libzime_cpubench.so"
+TMP = "/data/local/tmp/zime-cpubench"
 RECEIVER = PACKAGE + "/com.kingzcheung.xime.service.DevLearningReceiver"
 ACTION = PACKAGE + ".DEV_LEARNING"
 ABI_DIRS = {"arm64-v8a": "arm64", "armeabi-v7a": "arm", "x86_64": "x86_64", "x86": "x86"}

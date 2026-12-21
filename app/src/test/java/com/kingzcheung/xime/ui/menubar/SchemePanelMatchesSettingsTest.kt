@@ -31,7 +31,7 @@ import org.robolectric.annotation.Config
 class SchemePanelMatchesSettingsTest {
     @get:Rule val rule = createAndroidComposeRule<androidx.activity.ComponentActivity>()
 
-    private val schemas = listOf("rime_ice", "t9_pinyin", "double_pinyin_flypy", "wubi86", "cyime_cangjie", "cyime_zhuyin", "stroke")
+    private val schemas = listOf("rime_ice", "t9_pinyin", "double_pinyin_flypy", "wubi86", "zime_cangjie", "zime_zhuyin", "stroke")
         .map { SchemaInfo(it, it, "", "", "") }
 
     @Test fun panelListsEverySchemeTheSettingsRowLists() {
@@ -40,8 +40,8 @@ class SchemePanelMatchesSettingsTest {
         KeyboardThemes.reload(app)
         val current = schemas.first { it.schemaId == "rime_ice" }
         val expected = SchemaPicking.schemeRow(InputModes.ordered(app, schemas), current).map { it.schemaId }
-        assertTrue(expected.toString(), expected.containsAll(listOf("wubi86", "cyime_cangjie")))
-        assertTrue(expected.toString(), expected.none { it in listOf("cyime_zhuyin", "stroke", "t9_pinyin") })
+        assertTrue(expected.toString(), expected.containsAll(listOf("wubi86", "zime_cangjie")))
+        assertTrue(expected.toString(), expected.none { it in listOf("zime_zhuyin", "stroke", "t9_pinyin") })
         rule.setContent {
             MaterialTheme {
                 SchemaListView(schemas, "rime_ice", Color.White, Color.Blue, Color.Black, Color(0xFFEEEEEE),
@@ -53,7 +53,7 @@ class SchemePanelMatchesSettingsTest {
             rule.onNodeWithTag("panel-scheme:$id", useUnmergedTree = true).assertExists()
         }
         // 注音、笔画不在方案一行，在布局一行（大千、笔画键盘）。
-        for (id in listOf("cyime_zhuyin", "stroke")) rule.onNodeWithTag("panel-scheme:$id", useUnmergedTree = true).assertDoesNotExist()
+        for (id in listOf("zime_zhuyin", "stroke")) rule.onNodeWithTag("panel-scheme:$id", useUnmergedTree = true).assertDoesNotExist()
         for (layout in listOf("zhuyin", "stroke")) {
             rule.onNodeWithTag("profile-layout-list:list", useUnmergedTree = true).performScrollToKey(layout)
             rule.onNodeWithTag("panel-layout:$layout", useUnmergedTree = true).assertExists()

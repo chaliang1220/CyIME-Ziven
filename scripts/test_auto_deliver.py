@@ -155,9 +155,9 @@ class FakeRunner(m.Runner):
             return f"package: name='{pkg}' versionCode='20261071' versionName='1.6.0' platformBuildVersionName='1'\nnative-code: 'arm64-v8a'"
         if args[0] == 'fake-adb':
             if 'pm' in args:
-                return 'package:/data/app/cyime/base.apk' if self.installed else ''
+                return 'package:/data/app/zime/base.apk' if self.installed else ''
             if 'sha256sum' in args:
-                return f'{self.installed}  /data/app/cyime/base.apk'
+                return f'{self.installed}  /data/app/zime/base.apk'
             if 'install' in args:
                 if self.fail_install: raise m.DeliveryError('INSTALL_FAILED_UPDATE_INCOMPATIBLE')
                 self.installed = m.digest(Path(args[-1])); self.install_count += 1
@@ -516,7 +516,7 @@ class FlowTests(unittest.TestCase):
         self.assertEqual((self.runner.build_count,self.runner.install_count),(0,0))
 
     def test_configured_entry_stays_within_the_same_repository(self):
-        subprocess.run(['git','config','cyime.integrationRoot',str(self.root/'missing')],cwd=self.root,check=True)
+        subprocess.run(['git','config','zime.integrationRoot',str(self.root/'missing')],cwd=self.root,check=True)
         with self.assertRaises(m.DeliveryError):m.integration_root(self.root)
 
     def test_real_cmd_launcher_help_preserves_error_exit(self):

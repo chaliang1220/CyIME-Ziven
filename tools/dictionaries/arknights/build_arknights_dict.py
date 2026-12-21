@@ -338,7 +338,7 @@ def main():
 
     out = Path(args.output)
     with open(out, "w", encoding="utf-8", newline="\n") as f:
-        f.write("# CyIME 明日方舟词库：少人/极限圈说法、干员、召唤物、技能、敌人、NPC、肉鸽、关卡、材料与世界观专有名词。\n")
+        f.write("# ZIME 明日方舟词库：少人/极限圈说法、干员、召唤物、技能、敌人、NPC、肉鸽、关卡、材料与世界观专有名词。\n")
         f.write("# 由 tools/dictionaries/arknights/build_arknights_dict.py 生成，请勿手改。\n")
         f.write("# 来源：wiki.arkrec.com 流派定义与关卡目录；ArknightsGameData 游戏表；\n")
         f.write("# 干员外号取自 Arkfans/ArknightsAlias、gxy12345/arknights-plugin、\n")

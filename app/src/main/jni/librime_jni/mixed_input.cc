@@ -42,17 +42,17 @@
 #include <t9_ngram_model.h>
 #include <utf8.h>
 
-// cyime_rime/t9_cylm_sentence.h (that header needs CyLM's own include path).
+// zime_rime/t9_cylm_sentence.h (that header needs CyLM's own include path).
 namespace rime {
 void T9CylmSuspend(bool on);
 }  // namespace rime
 
-namespace cyime {
+namespace zime {
 namespace {
 using namespace rime;
 
-constexpr char kOption[] = "cyime_mixed_input";
-constexpr char kType[] = "cyime_mixed";
+constexpr char kOption[] = "zime_mixed_input";
+constexpr char kType[] = "zime_mixed";
 constexpr size_t kMaxInput = 48;
 constexpr size_t kMaxWord = 20;
 // The readings of one pinyin piece the word model chooses among, and the sentences it keeps while joining pieces.
@@ -79,7 +79,7 @@ constexpr double kPinyinWordMerged = 3.0;
 // right 74 -> 74 of 168 (4: 72, 12: 73 and +1.4 ms). On 26 keys it lost 3 of 114 for time not needed there.
 constexpr double kPieceBehindMerged = 8.0;
 // English words the model lacks: its unseen-word probability, and less the lower the word ranks in the English list
-// (cyime_english.dict.yaml weight 10000 - rank, 1 for words outside the top 10000).
+// (zime_english.dict.yaml weight 10000 - rank, 1 for words outside the top 10000).
 constexpr double kRankSpan = 2.0;
 constexpr double kUnrankedExtra = 3.0;
 // Two-letter words: almost all are abbreviations or pinyin syllables; only these and capitals typed on purpose.
@@ -97,7 +97,7 @@ std::string LowerOf(const std::string& s) {
 
 struct Word {
   std::string text;  // as the dictionary writes it (WiFi, PPT, iPhone)
-  int weight = 1;    // cyime_english.dict.yaml (10000 - rank), 1 outside the top 10000
+  int weight = 1;    // zime_english.dict.yaml (10000 - rank), 1 outside the top 10000
   bool caps = false; // all capitals (an acronym)
 };
 
@@ -116,7 +116,7 @@ class Lexicon {
     nodes_.assign(1, Node());
     words_.clear();
     std::unordered_map<std::string, int> weights;
-    ReadDict("cyime_english.dict.yaml", [&](const std::string& text, const std::string& code, int weight) {
+    ReadDict("zime_english.dict.yaml", [&](const std::string& text, const std::string& code, int weight) {
       if (LowerOf(text) == code) weights[code] = std::max(weights[code], weight);
     });
     std::set<std::string> seen;
@@ -134,7 +134,7 @@ class Lexicon {
     };
     ReadDict("en_dicts/en.dict.yaml", add);
     ReadDict("en_dicts/en_ext.dict.yaml", add);
-    ReadDict("cyime_english.dict.yaml", add);
+    ReadDict("zime_english.dict.yaml", add);
   }
   struct Node {
     std::array<int32_t, 26> next;
@@ -421,7 +421,7 @@ an<const T9NgramModel> OpenModel(Engine* engine) {
 }
 
 // The mixed sentence the translator made for the engine's current input. The translator hands it to the order filter
-// here instead of to the menu: the candidate rules (cyime_candidate_policy) order the menu as if it were not there,
+// here instead of to the menu: the candidate rules (zime_candidate_policy) order the menu as if it were not there,
 // and the filter leaves every input without one untouched.
 std::map<const Engine*, an<MixedCandidate>>& Produced() {
   static std::map<const Engine*, an<MixedCandidate>> produced;
@@ -465,9 +465,9 @@ class MixedTranslator : public Translator {
     // without a commit; updating indirect/direct auxiliary code properties also changes piece readings.
     const bool full_pinyin = engine_->schema()->config()->IsMap("full_pinyin");
     left_context_ = context->property_update_notifier().connect([this, full_pinyin](Context*, const std::string& name) {
-      if (full_pinyin && name == "cyime_left_context") {
+      if (full_pinyin && name == "zime_left_context") {
         MenuFirsts().erase(engine_);
-      } else if (name == "cyime_aux" || name == "cyime_aux_auto") {
+      } else if (name == "zime_aux" || name == "zime_aux_auto") {
         pieces_.clear();
         MenuFirsts().erase(engine_);
       }
@@ -779,7 +779,7 @@ class MixedTranslator : public Translator {
   void MakePinyin() {
     if (pinyin_) return;
     // Read only when enabling the translator, never from the key loop.
-    std::ifstream file(Service::instance().deployer().user_data_dir.string() + "/cyime_en_memory.txt");
+    std::ifstream file(Service::instance().deployer().user_data_dir.string() + "/zime_en_memory.txt");
     std::string word;
     file.seekg(0, std::ios::end);
     if (file.tellg() > 8192) { file.seekg(-8192, std::ios::end); std::getline(file, word); }
@@ -881,7 +881,7 @@ class MixedTranslator : public Translator {
       }
     }
     const size_t seg_start = segment.start + piece_offset;
-    const bool has_offset_aux = !engine_->context()->get_property("cyime_aux").empty();
+    const bool has_offset_aux = !engine_->context()->get_property("zime_aux").empty();
     const std::string cache_key = has_offset_aux ? (std::to_string(seg_start) + ":" + piece) : piece;
     auto known = pieces_.find(cache_key);
     if (known != pieces_.end()) return known->second.empty() ? nullptr : &known->second;
@@ -914,7 +914,7 @@ class MixedTranslator : public Translator {
 
   void SyncAutoAux() {
     if (!double_pinyin_) return;
-    const std::string& spec = engine_->context()->get_property("cyime_aux_auto");
+    const std::string& spec = engine_->context()->get_property("zime_aux_auto");
     if (spec.size() == auto_aux_spec_.size() && spec == auto_aux_spec_) return;
     auto_aux_spec_ = spec;
     auto_aux_.clear();
@@ -969,7 +969,7 @@ class MixedTranslator : public Translator {
 
   // Where input[s..] reads as whole syllables (normal or fuzzy spellings, no corrections or altered letters), and
   // whether it reads to the end with the last syllable typed in part (an abbreviation or the start of a longer
-  // spelling). When double-pinyin direct auxiliary code (cyime_aux_auto) is on, a whole 2-key syllable may also be
+  // spelling). When double-pinyin direct auxiliary code (zime_aux_auto) is on, a whole 2-key syllable may also be
   // followed by a 1- or 2-key shape code that matches at least one character of that syllable.
   void Reach(Prism& prism, Table* table, const std::string& input, const std::string& raw, size_t s,
              std::set<size_t>* full, int* tail) const {
@@ -1050,7 +1050,7 @@ class MixedTranslator : public Translator {
 
 // ---- The order ----
 
-// Weighs the mixed sentence against the menu's first candidate (cyime_mixed_order, after cyime_candidate_policy).
+// Weighs the mixed sentence against the menu's first candidate (zime_mixed_order, after zime_candidate_policy).
 // When the typed letters read as whole syllables (the last one perhaps still being typed) and the first candidate is
 // no corrected or fuzzy reading of them, it is what was typed if pinyin was meant: the mixed sentence leads only when
 // the model finds it kFullLead more likely, follows it when within kFullKeep, and is left out otherwise (danshi:
@@ -1123,7 +1123,7 @@ class MixedOrder : public Filter {
     // last one perhaps still being typed) and it is no corrected or fuzzy reading (women…s: 我们没带钥匙 stays first).
     auto genuine = first ? Candidate::GetGenuineCandidate(first) : nullptr;
     auto phrase = As<Phrase>(genuine);
-    const bool corrected = genuine && (genuine->type() == "cyime_omission" || genuine->type() == "cyime_spelling_edit" ||
+    const bool corrected = genuine && (genuine->type() == "zime_omission" || genuine->type() == "zime_spelling_edit" ||
                                        (phrase && (phrase->correction_marks().find('=') != std::string::npos ||
                                                    phrase->fuzzy_spelling())));
     const bool spelt_whole = mixed->typed_tail() == 0 && !corrected;
@@ -1176,9 +1176,9 @@ class MixedOrder : public Filter {
     if (!mixed->completion() && mixed->explicit_word() && genuine && genuine->type() == "sentence" &&
         first->text() != mixed->text()) place = 0;
     if (place == 0 && covers && !corrected) {
-      const bool explicit_aux = !engine_->context()->get_property("cyime_aux").empty();
+      const bool explicit_aux = !engine_->context()->get_property("zime_aux").empty();
       bool direct_aux_char = false;
-      if (!explicit_aux && !engine_->context()->get_property("cyime_aux_auto").empty() &&
+      if (!explicit_aux && !engine_->context()->get_property("zime_aux_auto").empty() &&
           first->end() - first->start() >= 3) {
         const std::string_view all_input = engine_->context()->input();
         const auto seg_raw = mixed->end() <= all_input.size()
@@ -1244,8 +1244,8 @@ double MixedTextLogProb(const T9NgramModel* model, const std::string& text) {
 
 void RegisterMixedInput() {
   auto& r = Registry::instance();
-  r.Register("cyime_mixed_input", new Component<MixedTranslator>());
-  r.Register("cyime_mixed_order", new Component<MixedOrder>());
+  r.Register("zime_mixed_input", new Component<MixedTranslator>());
+  r.Register("zime_mixed_order", new Component<MixedOrder>());
 }
 
-}  // namespace cyime
+}  // namespace zime

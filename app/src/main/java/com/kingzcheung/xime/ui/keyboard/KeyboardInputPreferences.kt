@@ -247,7 +247,7 @@ data class KeyboardInputPreferences(
     val auxCodeShowChip: Boolean = false,
     /** 中英混输（zhegefeaturemingtianreviewyixia → 这个feature明天review一下），全拼、双拼、14 键，默认关；见 librime_jni/mixed_input.cc。 */
     val mixedInput: Boolean = false,
-    /** 中文全拼 26 键、双拼和九键补出中文生僻字（瀺 chan），默认关；见 app/data/cyime_rare_chars.lua。 */
+    /** 中文全拼 26 键、双拼和九键补出中文生僻字（瀺 chan），默认关；见 app/data/zime_rare_chars.lua。 */
     val rareCharacters: Boolean = false,
     /**
      * 日文汉字（沢 ze、榎本武扬）、韩文汉字（乫 jia）、粤语字（佢 qu），11-20 从生僻字里分出来，各自默认关；同一个 lua。
@@ -261,7 +261,7 @@ data class KeyboardInputPreferences(
      * 注音也跟这一个开关（11-09 合并了原来单独的「注音输出简体」）：关时注音方案开 zhuyin_simplified 转简体。
      */
     val traditionalOutput: Boolean = false,
-    /** 打出“时间、日期、星期”时紧跟着给当前时间和日期（15:35、2026-10-31），默认关（更新不改原有习惯，要用在 语言与方案 › 中文输出 打开）；Rime 滤镜 cyime_datetime（librime-t9 datetime_filter.h）。 */
+    /** 打出“时间、日期、星期”时紧跟着给当前时间和日期（15:35、2026-10-31），默认关（更新不改原有习惯，要用在 语言与方案 › 中文输出 打开）；Rime 滤镜 zime_datetime（librime-t9 datetime_filter.h）。 */
     val datetimeCandidates: Boolean = false,
     /** 英文选词后自动加空格（别人请求，默认关）；见 service/EnglishAutoSpace.kt。 */
     val englishAutoSpace: Boolean = false,
@@ -280,12 +280,12 @@ data class KeyboardInputPreferences(
      *  引擎 librime_jni/emoji_limit.h，长按卡片 KeyboardView emojiTones）。 */
     val candidateEmoji: Boolean = true,
     /** 打符号名出符号（加号 +、摄氏度 ℃、度 °、平方 ²、西塔 θ），默认开（B 站 11-18：用户以为这些打不出来）；
-     *  Rime 选项 cyime_symbol_names，符号表 assets/rime_chinese/opencc/cyime_symbols.txt。只在候选整词等于符号名时追加，不挪原词。 */
+     *  Rime 选项 zime_symbol_names，符号表 assets/rime_chinese/opencc/zime_symbols.txt。只在候选整词等于符号名时追加，不挪原词。 */
     val symbolNames: Boolean = true,
     /** 化学式（硫酸亚铁 FeSO₄、高锰酸钾 KMnO₄、氢氧化钙 Ca(OH)₂），默认关；
-     *  Rime 选项 cyime_chemical_formulas，映射表 assets/rime_chinese/opencc/cyime_chemistry.txt。只在候选整词等于物质名时追加，不挪原词。 */
+     *  Rime 选项 zime_chemical_formulas，映射表 assets/rime_chinese/opencc/zime_chemistry.txt。只在候选整词等于物质名时追加，不挪原词。 */
     val chemicalFormulas: Boolean = false,
-    /** 打希腊字母名出希腊字母（xita θ、pi π、alpha α），别人请求，默认关；Rime 选项 cyime_greek_letters，见 app/data/cyime_greek_letters.lua。 */
+    /** 打希腊字母名出希腊字母（xita θ、pi π、alpha α），别人请求，默认关；Rime 选项 zime_greek_letters，见 app/data/zime_greek_letters.lua。 */
     val greekLetters: Boolean = false,
     val cylmLongAlternative: Boolean = false,
     val frostedGlass: FrostedGlassConfig = FrostedGlassConfig(),
@@ -509,7 +509,7 @@ data class KeyboardInputPreferences(
         /** 字母键帽显示大写。 */
         const val UPPERCASE_KEY_LABELS_KEY = "uppercase_key_labels"
         const val CHINESE_UPPERCASE_KEY_LABELS_KEY = "chinese_uppercase_key_labels"
-        /** 时间日期候选开关；同中英混输，输入法按键前读它（ImeKeyRouter），关掉时设 Rime 选项 _cyime_datetime_off。 */
+        /** 时间日期候选开关；同中英混输，输入法按键前读它（ImeKeyRouter），关掉时设 Rime 选项 _zime_datetime_off。 */
         const val DATETIME_CANDIDATES_KEY = "datetime_candidates"
         /** 中文滑行输入；新键，旧版本没写过，读不到就是关。 */
         const val CHINESE_GLIDE_KEY = "glide_typing_chinese"
@@ -534,7 +534,7 @@ data class KeyboardInputPreferences(
         const val DOUBLE_PINYIN_KEY_HINTS_WITH_CORNERS_KEY = "double_pinyin_key_hints_with_corners"
         /** ing 放在 Shift 键上开关；设置在「双拼方案」页的微软双拼一栏。新键，读不到就是关。 */
         const val DOUBLE_PINYIN_SEMICOLON_ON_SHIFT_KEY = "double_pinyin_semicolon_on_shift"
-        /** 日语长音键位置（JapaneseLongVowelKey 的名字）；输入法每键前读它写进引擎选项 `_cyime_l_letter`。 */
+        /** 日语长音键位置（JapaneseLongVowelKey 的名字）；输入法每键前读它写进引擎选项 `_zime_l_letter`。 */
         const val JAPANESE_LONG_VOWEL_KEY = "japanese_long_vowel_key"
         /** 英文选词后自动加空格开关；输入法选词时读它，改了下一次选词就生效。 */
         const val ENGLISH_AUTO_SPACE_KEY = "english_auto_space"
@@ -573,12 +573,12 @@ data class KeyboardInputPreferences(
          */
         const val CANDIDATE_EMOJI_KEY = "candidate_emoji_v2"
         const val SWAP_MODE_KEYS_KEY = "swap_mode_keys"
-        /** 打符号名出符号开关；同表情，输入法按键前读它（ImeKeyRouter），写 Rime 选项 cyime_symbol_names。
+        /** 打符号名出符号开关；同表情，输入法按键前读它（ImeKeyRouter），写 Rime 选项 zime_symbol_names。
          *  默认由关改开（11-18）只改读不到时的默认：存过的值（包括 save() 顺手写下的旧默认 false）一律照旧，不把关掉的翻回开。 */
         const val SYMBOL_NAMES_KEY = "symbol_name_candidates"
-        /** 化学式开关；同符号名，写 Rime 选项 cyime_chemical_formulas。新键，读不到就是关。 */
+        /** 化学式开关；同符号名，写 Rime 选项 zime_chemical_formulas。新键，读不到就是关。 */
         const val CHEMICAL_FORMULAS_KEY = "chemical_formula_candidates"
-        /** 打希腊字母名出希腊字母开关；同符号名，写 Rime 选项 cyime_greek_letters。新键，读不到就是关。 */
+        /** 打希腊字母名出希腊字母开关；同符号名，写 Rime 选项 zime_greek_letters。新键，读不到就是关。 */
         const val GREEK_LETTERS_KEY = "greek_letter_candidates"
         const val CYLM_LONG_ALTERNATIVE_KEY = "cylm_long_alternative"
         /** 底部留白滑动移动光标，见 [bottomLiftCursor]。 */

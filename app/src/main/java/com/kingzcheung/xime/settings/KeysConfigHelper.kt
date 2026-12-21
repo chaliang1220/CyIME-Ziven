@@ -376,7 +376,7 @@ data class ColorSchemeEntry(
 @Serializable
 data class MetadataConfig(
     @SerialName("app_name")
-    val appName: String = "CyIME",
+    val appName: String = "ZIME",
     @SerialName("app_version")
     val appVersion: String = "",
     @SerialName("platform")
@@ -567,10 +567,10 @@ data class XimeConfig(
 }
 
 /**
- * CyIME 自己的商店目录（仓库 store/），与 assets/xime.yaml 的 xime_index.base_urls 保持一致。
+ * ZIME 自己的商店目录（仓库 store/），与 assets/xime.yaml 的 xime_index.base_urls 保持一致。
  * 顺序只是登记顺序，实际按地区排（[StoreMirrors.orderedBases]）：国内先魔搭，海外先 jsDelivr/GitHub。
  */
-internal val CYIME_STORE_BASE_URLS = listOf(
+internal val ZIME_STORE_BASE_URLS = listOf(
     "https://www.modelscope.cn/models/Cyletix/cyime-model/resolve/master/store/",
     "https://cdn.jsdelivr.net/gh/Cyletix/CyIME@main/store/",
     "https://fastly.jsdelivr.net/gh/Cyletix/CyIME@main/store/",
@@ -580,7 +580,7 @@ internal val CYIME_STORE_BASE_URLS = listOf(
 @Serializable
 data class XimeIndexConfig(
     @SerialName("base_urls")
-    val baseUrls: List<String> = CYIME_STORE_BASE_URLS
+    val baseUrls: List<String> = ZIME_STORE_BASE_URLS
 )
 
 data class KeysConfig(
@@ -773,7 +773,7 @@ object KeysConfigHelper {
      * 仅供单测：清空方案绑定缓存。
      *
      * 绑定只在 [loadConfig] 里由 xime.yaml / xime.custom.yaml 写入，是进程级状态；
-     * 其他用例（如 [CyimeResearchPresetTest]）会加载绑定，若先于"未声明即不识别"的断言执行，
+     * 其他用例（如 [ZimeResearchPresetTest]）会加载绑定，若先于"未声明即不识别"的断言执行，
      * 断言就会随用例执行顺序变红。需要"未加载绑定"场景的用例先调用本方法。
      */
     internal fun clearSchemaBindingsForTest() {
@@ -2058,7 +2058,7 @@ object KeysConfigHelper {
                              zhGestures: Map<String, KeyGestureConfig>, zhRows: List<List<String>>): KeyGestureConfig? {
         val normalized = key.lowercase()
         val profile = InputProfiles.current(schemaId, isAsciiMode)
-        // 英文单词方案（cyime_english）不开 ascii 也是英文键盘：用英文的按键和角标，不套中文符号（11-12 反馈）。
+        // 英文单词方案（zime_english）不开 ascii 也是英文键盘：用英文的按键和角标，不套中文符号（11-12 反馈）。
         val englishKeyboard = isAsciiMode || profile.language == InputLanguage.ENGLISH
         val config = if (englishKeyboard) _keyGestureConfigEn.value else zhGestures
         val letters = LetterLanguage.of(profile.language)

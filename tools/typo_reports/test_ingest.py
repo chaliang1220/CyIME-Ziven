@@ -11,7 +11,7 @@ import ingest  # noqa: E402
 
 
 def report(writer, rid, **kw):
-    o = {"format": "cyime-typo-report", "v": 1, "writer": writer, "app": "1.16.0", "id": rid,
+    o = {"format": "zime-typo-report", "v": 1, "writer": writer, "app": "1.16.0", "id": rid,
          "kind": "retyped", "day": "2026-11-23", "method": "kb/zh_hans/pinyin/qwerty",
          "method_name": "中文 · 全拼 · 26键", "keys": "zhoumoqudapikeqiu",
          "shown": ["周末去大批渴求", "周末去"], "wrong": "周末去大批渴求", "right": "周末去打匹克球",
@@ -29,7 +29,7 @@ class IngestTest(unittest.TestCase):
             with gzip.open(d / "20261123T000000Z-abc.jsonl.gz", "wt", encoding="utf-8") as f:
                 f.write("\n".join(json.dumps(r, ensure_ascii=False) for r in rows) + "\n")
         (tmp / "inbox").mkdir()
-        (tmp / "inbox/cyime_typo_report_x_20261123.jsonl").write_text(
+        (tmp / "inbox/zime_typo_report_x_20261123.jsonl").write_text(
             "\n".join(json.dumps(r, ensure_ascii=False) for r in inbox_rows) + "\n", encoding="utf-8")
         (tmp / "eval.tsv").write_text("\n".join(eval_lines) + "\n", encoding="utf-8")
         out = tmp / "out"

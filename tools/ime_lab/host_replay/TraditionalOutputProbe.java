@@ -6,7 +6,7 @@ import java.io.File;
  * changed nothing. Arguments: the built library directory and a fresh test user directory listing rime_ice,
  * double_pinyin_flypy, t9_pinyin and pinyin_14jian, with assets/rime_chinese/opencc copied in (never an
  * installed app's data). For each layout the same word must come out simplified with the option off and in
- * Taiwan everyday forms (台灣, 計畫, 了解 — assets/rime_chinese/opencc/cyime_s2tw.json) with it on.
+ * Taiwan everyday forms (台灣, 計畫, 了解 — assets/rime_chinese/opencc/zime_s2tw.json) with it on.
  */
 public final class TraditionalOutputProbe {
   static final String T9_DIGITS = "22233344455566677778889999";
@@ -25,7 +25,7 @@ public final class TraditionalOutputProbe {
     RimeEngine e = new RimeEngine();
     e.nativeInitialize(user.getPath(), user.getPath());
     try {
-      for (String config : new String[]{"cyime_s2tw.json", "cyime_s2tw_user.json"}) {
+      for (String config : new String[]{"zime_s2tw.json", "zime_s2tw_user.json"}) {
         String path = new File(user, "opencc/" + config).getAbsolutePath();
         for (String[] pair : new String[][]{{"周杰伦的歌", "周杰倫的歌"}, {"听杰倫", "聽杰倫"},
             {"杰威尔音乐", "杰威爾音樂"}, {"李連杰", "李連杰"}, {"杰出的林俊杰", "傑出的林俊傑"},

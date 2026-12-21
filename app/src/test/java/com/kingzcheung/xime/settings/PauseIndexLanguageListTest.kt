@@ -10,7 +10,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * 用户 11-19：「语言与方案 › 导入方案的语言」列了五个「双拼停顿纠错索引」。它们是 CyIME 给每个双拼方案生成的依赖，
+ * 用户 11-19：「语言与方案 › 导入方案的语言」列了五个「双拼停顿纠错索引」。它们是 ZIME 给每个双拼方案生成的依赖，
  * 不是导入的方案，不给选语言；用户自己导入、名字不相干的方案照常列出。
  */
 @RunWith(RobolectricTestRunner::class)

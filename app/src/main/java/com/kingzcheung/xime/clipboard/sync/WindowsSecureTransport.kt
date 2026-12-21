@@ -55,7 +55,7 @@ class WindowsSecureTransport internal constructor(
     fun lastStatus(p: WindowsPeer): JSONObject? = statuses[key(p)]
     /** Other saved devices exist, so a copy has somewhere to go even when [peer] does not take it. */
     val hasOthers: Boolean get() = peer()?.id.let { active -> others().any { it.id != active } }
-    /** True when the latest copy did not reach [deviceId] (an older CyIME then keeps polling this one). */
+    /** True when the latest copy did not reach [deviceId] (an older ZIME then keeps polling this one). */
     fun pushFailed(deviceId: String): Boolean = deviceId in pushFailed
     private var acceptedHash: String? = null
     private var identity: String? = null
@@ -79,7 +79,7 @@ class WindowsSecureTransport internal constructor(
         403 -> "电脑已暂停此方向的剪贴板同步"
         409 -> "电脑刚复制了新内容，稍后重试"
         413 -> "文字过长，最多同步 64 KiB"
-        400, 415 -> "两端剪贴板格式不匹配，请更新 CyIME"
+        400, 415 -> "两端剪贴板格式不匹配，请更新 ZIME"
         503 -> "电脑剪贴板正被占用，稍后重试"
         else -> "电脑暂时无法同步（$status）"
     })
@@ -193,7 +193,7 @@ class WindowsSecureTransport internal constructor(
         if (ClipboardClock.isReceived(profile.hash)) { acceptedHash = profile.hash; return true }
         val stamp = ClipboardClock.stampOf(profile.hash) ?: ClipboardClock.noteLocal(profile.hash, 0)
         val json = JSONObject().put("type", "text").put("text", profile.text).put("hash", profile.hash)
-            .put("size", profile.size).put("has_data", false).put("data_name", JSONObject.NULL).put("source", "CyIME-Android")
+            .put("size", profile.size).put("has_data", false).put("data_name", JSONObject.NULL).put("source", "ZIME-Android")
             .put("stamp", stamp)
         WindowsPairingProtocol.profile(json)
         pushToOthers(p, json, profile.hash)

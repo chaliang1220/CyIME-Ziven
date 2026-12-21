@@ -9,7 +9,7 @@ class SuppressionTest : public ::testing::Test {
   std::filesystem::path directory;
   void SetUp() override {
     directory = std::filesystem::temp_directory_path() /
-        ("cyime-suppression-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+        ("zime-suppression-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
     std::filesystem::create_directories(directory);
   }
   void TearDown() override {

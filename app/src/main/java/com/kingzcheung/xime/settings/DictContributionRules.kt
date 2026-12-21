@@ -14,7 +14,7 @@ package com.kingzcheung.xime.settings
  * 不带权重、时间、设备编号和文件头；次数封顶 [MAX_COUNT]，最多 [MAX_WORDS] 个，按次数从多到少。
  */
 object DictContributionRules {
-    const val FORMAT = "cyime-dict-contribute"
+    const val FORMAT = "zime-dict-contribute"
     const val VERSION = 1
     const val MIN_CHARS = 2
     const val MAX_CHARS = 4

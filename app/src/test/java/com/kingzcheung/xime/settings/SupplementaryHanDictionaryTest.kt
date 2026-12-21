@@ -8,7 +8,7 @@ class SupplementaryHanDictionaryTest {
 
     @Test fun bareWordsUseUnambiguousRareReadingsWithoutSwallowingExplicitSingleCharacters() {
         temp.newFile("rime_ice.dict.yaml").writeText("---\nname: rime_ice\n...\n村\tcun\t1\n")
-        temp.newFile("cyime_rare.txt").writeText("暃\tfei\n𪚥\tzhe\n𲰹\tnia\n𲰹\tya\n")
+        temp.newFile("zime_rare.txt").writeText("暃\tfei\n𪚥\tzhe\n𲰹\tnia\n𲰹\tya\n")
         val input = "暃村\n𪚥村\n𲰹村\n𪚥 zhe\n𲰹村 ya cun\n"
         val words = mutableListOf<String>()
         val result = TxtCellDictionary.read({ input.byteInputStream() }, annotator = PinyinAnnotation.fromRimeDir(temp.root)) {
@@ -44,7 +44,7 @@ class SupplementaryHanDictionaryTest {
     @Test fun unicodeFormatsRoundTripButGbkStillSkipsUnrepresentableWords() {
         val words = listOf(DictEntry("𬜯村", "liang cun", 100))
         fun export(format: DictionaryExport.Format) = DictionaryExport.write(format, "地名", words)
-        assertEquals(words, JsonCellDictionary.parse(export(DictionaryExport.Format.CYIME).bytes).entries)
+        assertEquals(words, JsonCellDictionary.parse(export(DictionaryExport.Format.ZIME).bytes).entries)
         for (format in listOf(DictionaryExport.Format.TEXT, DictionaryExport.Format.RIME, DictionaryExport.Format.QQ)) {
             assertEquals(words, TxtCellDictionary.parse(export(format).bytes).entries)
         }
@@ -52,7 +52,7 @@ class SupplementaryHanDictionaryTest {
     }
 
     @Test fun mainAndCellUpdatesKeepTheirDistinctLengthAndSyllablePolicies() {
-        val update = CellWordUpdates.parse("""{"format":"cyime.cell-words.v1","revision":1,
+        val update = CellWordUpdates.parse("""{"format":"zime.cell-words.v1","revision":1,
             "dictionaries":{"builtin_towns":[{"word":"𬜯村","code":"liang cun"}]},
             "main":[{"word":"𬜯","code":"liang","weight":10}]}""".toByteArray())
         assertEquals("𬜯", update.main.single().word)

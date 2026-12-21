@@ -23,11 +23,11 @@
 #include <rime/segmentation.h>
 #include <rime/translation.h>
 
-namespace cyime::pins {
+namespace zime::pins {
 namespace {
 using namespace rime;
 
-constexpr char kHeader[] = "# CyIME pinned candidates 1: code<TAB>text<TAB>pinned at (Unix seconds)[<TAB>place[<TAB>schema]]";
+constexpr char kHeader[] = "# ZIME pinned candidates 1: code<TAB>text<TAB>pinned at (Unix seconds)[<TAB>place[<TAB>schema]]";
 // How far down the list a pinned word is looked for. The menu of a code rarely goes this deep.
 constexpr size_t kScan = 200;
 constexpr size_t kMaxPins = 5000, kMaxCode = 64, kMaxText = 256, kMaxSchema = 64;
@@ -197,7 +197,7 @@ std::vector<detail::Placed> PinsOf(const std::string& code) {
 
 // 候选里的附加条目（时间日期、希腊字母、表情）同类首栏最多一个、最早排第三（emoji_limit.h）：
 // - 普通词保前两位；同类首项在前面不够两个普通词时先压着，够了按时间日期→希腊字母→表情依次放出；
-// - 多余的表情不出，多余的时间日期与希腊字母包成 cyime_*_extra 延后到前 4 个普通词之后并仅在展开页显示；
+// - 多余的表情不出，多余的时间日期与希腊字母包成 zime_*_extra 延后到前 4 个普通词之后并仅在展开页显示；
 // - 用户固定的候选（`pinned`）按普通词原样放过，固定的表情也算那一个。
 class ExtraLimitTranslation : public Translation {
  public:
@@ -329,8 +329,8 @@ class ExtraLimitTranslation : public Translation {
   bool source_at_current_ = false;
 };
 
-// 删掉的现算整句（sentence_block.h）：cyime_sentence_block.txt 只由安卓端写，按修改时间和大小缓存，变了才重读。
-// Initialize 用和 cyime_pins.txt 同一个用户目录打开它；没打开时什么都不挪。
+// 删掉的现算整句（sentence_block.h）：zime_sentence_block.txt 只由安卓端写，按修改时间和大小缓存，变了才重读。
+// Initialize 用和 zime_pins.txt 同一个用户目录打开它；没打开时什么都不挪。
 sentence_block::BlockFile block_file;
 
 // A sentence the engine composed (two words or more), not a dictionary or user word.
@@ -491,11 +491,11 @@ bool Change(const std::string& code, const std::string& text, int place, const s
 void Initialize(const std::string& user_dir) {
   {
     std::lock_guard<std::mutex> lock(mutex);
-    file = std::filesystem::u8path(user_dir) / "cyime_pins.txt";
+    file = std::filesystem::u8path(user_dir) / "zime_pins.txt";
     Load();
   }
   block_file.Open(user_dir);
-  Registry::instance().Register("cyime_pins", new Component<PinFilter>());
+  Registry::instance().Register("zime_pins", new Component<PinFilter>());
 }
 
 std::string NormalizeCode(const std::string& input) {
@@ -616,4 +616,4 @@ std::vector<size_t> Arrange(const std::vector<std::string>& texts, const std::ve
   return order;
 }
 }  // namespace detail
-}  // namespace cyime::pins
+}  // namespace zime::pins

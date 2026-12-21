@@ -8,7 +8,7 @@ import java.security.MessageDigest
 // The models themselves are not bundled; they are downloaded from the market (translate-zh-en, translate-en-zh).
 //
 // A local copy is used first when its SHA-256 matches: <dir>/<abi>/libcytranslate.so or
-// <dir>/libcytranslate-<hash8>-<abi>.so, with <dir> from -Pcyime.translateLibDir, CYIME_TRANSLATE_LIB_DIR or
+// <dir>/libcytranslate-<hash8>-<abi>.so, with <dir> from -Pzime.translateLibDir, ZIME_TRANSLATE_LIB_DIR or
 // .codex-artifacts/offline-translate/libs. Otherwise it is downloaded from Release `models` / ModelScope.
 // Empty map = no library yet: the APK builds without it (offline translation unsupported everywhere).
 val offlineTranslateLibraryHashes = mapOf<String, String>(
@@ -47,8 +47,8 @@ val prepareOfflineTranslateLibraries by tasks.registering {
     inputs.property("checksums", offlineTranslateLibraryHashes)
     val targetRoot = offlineTranslateLibraryRoot.get().asFile
     val libraries = offlineTranslateLibraryHashes.mapValues { (abi, _) -> File(targetRoot, "$abi/libcytranslate.so") }
-    val localDirs = listOfNotNull(providers.gradleProperty("cyime.translateLibDir").orNull,
-        providers.environmentVariable("CYIME_TRANSLATE_LIB_DIR").orNull).map { File(it) } +
+    val localDirs = listOfNotNull(providers.gradleProperty("zime.translateLibDir").orNull,
+        providers.environmentVariable("ZIME_TRANSLATE_LIB_DIR").orNull).map { File(it) } +
         rootProject.file(".codex-artifacts/offline-translate/libs")
     outputs.dir(targetRoot)
     outputs.upToDateWhen {

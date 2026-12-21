@@ -11,7 +11,7 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 
 /**
- * 英文单词方案（cyime_english）不开 ascii 也是英文键盘：角标和英文直接输入一样是英文半角符号，
+ * 英文单词方案（zime_english）不开 ascii 也是英文键盘：角标和英文直接输入一样是英文半角符号，
  * 不套中文符号（11-12 反馈：英文键盘没改设置就自动套用中文符号布局、全角）。
  */
 class EnglishWordsSymbolsTest {

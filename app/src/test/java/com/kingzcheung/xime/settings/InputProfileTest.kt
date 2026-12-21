@@ -137,7 +137,7 @@ class InputProfileTest {
         assertEquals("形码", InputProfiles.schemePreview(entry("flypy").profile))
         assertEquals("自定义编码", InputProfiles.schemePreview(entry("external").profile))
         for (id in SpellingPatches.AuxCode.schemaIds + listOf("flypydz", "flypyok")) {
-            assertTrue(id, id in CyimeInputDefaults.dependencies)
+            assertTrue(id, id in ZimeInputDefaults.dependencies)
         }
     }
 

@@ -75,7 +75,7 @@ class SchemaSwitchesPanelAndPresetsTest {
         }
 
         rule.onNodeWithTag("profile-switch-list", useUnmergedTree = true).assertExists()
-        System.getenv("CYIME_RENDER_OUT")?.takeIf { it.isNotBlank() }?.let { outDir ->
+        System.getenv("ZIME_RENDER_OUT")?.takeIf { it.isNotBlank() }?.let { outDir ->
             rule.waitForIdle()
             val node = rule.onNodeWithTag("input-profile-panel", true).fetchSemanticsNode().boundsInRoot
             val root = rule.activity.window.decorView

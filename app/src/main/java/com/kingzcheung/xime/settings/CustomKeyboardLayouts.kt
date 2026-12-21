@@ -187,15 +187,15 @@ data class CustomKeyboardLayout(
             check(speller.value.contains("  algebra:")) { "中文26键缺少编码规则" }
             val exact = MergedLetterSpelling(mergedGroups, MergedLetterSpelling.reservedKeys(speller.value))
             val rules = typoRulesAsFuzz(speller.value).replaceFirst("speller:",
-                "speller:\n  cyime_exact_letters: \"${exact.aliases}\"")
+                "speller:\n  zime_exact_letters: \"${exact.aliases}\"")
             // 最长全拼音节六个字母（如 zhuang），同一音节可以混用点按和精确字母。
             val exactRules = exact.derives(0..5).joinToString("") { "    - \"$it\"\n" }
             text = text.replaceRange(speller.range, rules.trimEnd() + "\n" + exactRules + mergedRules() + "\n")
             text = text.replace(Regex("(?m)^  prism:.*$"), "  prism: $id")
             if (!text.contains("  prism: $id")) text = text.replace("translator:\n", "translator:\n  prism: $id\n")
             val letters = "abcdefghijklmnopqrstuvwxyz"
-            text = text.replace("cyime_particle_shortcuts:/common\n  alphabet: $letters",
-                "cyime_particle_shortcuts:/common\n  alphabet: ${encode(letters)}")
+            text = text.replace("zime_particle_shortcuts:/common\n  alphabet: $letters",
+                "zime_particle_shortcuts:/common\n  alphabet: ${encode(letters)}")
             englishSchemaId?.let { text = withLayoutEnglish(text, it) }
         }
         return text
@@ -213,7 +213,7 @@ data class CustomKeyboardLayout(
      * 再加本布局的合并键派生（同中文 [mergedRules]），点按的代表字母和长按选的另一个字母都认。
      */
     fun englishSchema(): String? = englishSchemaId?.let { schemaId ->
-        "# CyIME 生成：自建布局 ${JSONObject.quote(name)} 的英文词拼写表，改布局时重写，不要手改。\n" +
+        "# ZIME 生成：自建布局 ${JSONObject.quote(name)} 的英文词拼写表，改布局时重写，不要手改。\n" +
             "schema:\n  schema_id: $schemaId\n  name: ${JSONObject.quote("$name English")}\n  version: \"1\"\n" +
             "speller:\n  alphabet: zyxwvutsrqponmlkjihgfedcbaZYXWVUTSRQPONMLKJIHGFEDCBA\n  delimiter: \" '\"\n" +
             "  algebra:\n    __include: melt_eng.schema:/algebra_rime_ice\n    __append:\n" +
@@ -258,7 +258,7 @@ data class CustomKeyboardLayout(
     companion object {
         const val EMPTY_SLOT = "_"
         /** 自建合并键布局的英文拼写表方案名前缀（[englishSchemaId]），只给部署编表用，不在方案列表里。 */
-        const val ENGLISH_PREFIX = "cyime_layout_eng_"
+        const val ENGLISH_PREFIX = "zime_layout_eng_"
         const val SHIFT = "@shift"
         const val DELETE = "@delete"
         const val MIN_SIDE_WIDTH = 0.8f
@@ -383,10 +383,10 @@ object CustomKeyboardLayouts {
      * The schema a layout should have now. Layout schemas are copies of 中文26键 (rime_ice) with their own ID,
      * name and key order, so they are generated again from the current rime_ice instead of staying a snapshot of
      * the version they were made from. A saved layout uses its rows; a built-in arrangement nobody adjusted keeps
-     * the ID and name its file has. Null when rime_ice is not CyIME's own (a market version stays its own).
+     * the ID and name its file has. Null when rime_ice is not ZIME's own (a market version stays its own).
      */
     internal fun refreshedSchema(base: String, current: String, saved: CustomKeyboardLayout?): String? {
-        if (!base.contains("schema_id: rime_ice") || !base.contains("cyime_neighbor_correction: true")) return null
+        if (!base.contains("schema_id: rime_ice") || !base.contains("zime_neighbor_correction: true")) return null
         val text = saved?.takeIf { it.valid() }?.schema(base) ?: run {
             if (saved != null || !base.contains("name: 雾凇拼音")) return null
             val id = Regex("(?m)^  schema_id: (\\S+)").find(current)?.groupValues?.get(1) ?: return null
@@ -426,10 +426,10 @@ object CustomKeyboardLayouts {
             val old = file.readText()
             // 旧的整表 xlit 换成逐组派生：长按选的第二个字母按原拼音认（见 mergedRules），点按的结果不变。
             var updated = EnglishCandidatePolicy.install(old.replace(CustomKeyboardLayout.legacyRule(layout), layout.mergedRules()))
-            if (!updated.contains("cyime_neighbor_correction: true")) {
+            if (!updated.contains("zime_neighbor_correction: true")) {
                 val section = Regex("(?ms)^translator:\\r?\\n.*?(?=^[a-zA-Z_][a-zA-Z_0-9]*:|\\z)").find(updated) ?: continue
                 val translator = section.value.replace(Regex("(?m)^  enable_correction:.*\\r?\\n"), "")
-                    .replaceFirst(Regex("^translator:\\r?\\n"), "translator:\n  enable_correction: true\n  cyime_neighbor_correction: true\n")
+                    .replaceFirst(Regex("^translator:\\r?\\n"), "translator:\n  enable_correction: true\n  zime_neighbor_correction: true\n")
                 updated = updated.replaceRange(section.range, translator)
             }
             if (updated == old) continue

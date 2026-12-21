@@ -45,11 +45,11 @@ data class SchemaMeta(
     val description: String = "",
     val language: InputLanguage = InputProfiles.builtin(schemaId).language,
     val scheme: InputScheme = InputProfiles.builtin(schemaId).scheme,
-    /** 方案没写 `language:`、CyIME 也不认识：可以由用户在设置里选语言（[SchemaLanguageChoice]）。 */
+    /** 方案没写 `language:`、ZIME 也不认识：可以由用户在设置里选语言（[SchemaLanguageChoice]）。 */
     val languageAssignable: Boolean = false,
     /** [language] 是用户选的，不是方案写的。 */
     val languageChosen: Boolean = false,
-    /** 仅 CyIME 生成的方案可以按「原方案 × 自建布局」处理，不能靠用户文件名猜。 */
+    /** 仅 ZIME 生成的方案可以按「原方案 × 自建布局」处理，不能靠用户文件名猜。 */
     val generatedLayout: Boolean = false,
 ) {
     fun toSchemaInfo() = SchemaInfo(schemaId, name, version, author, description,
@@ -103,7 +103,7 @@ object SchemaManager {
     private val enabledChanges = MutableSharedFlow<Unit>(extraBufferCapacity = 1,
         onBufferOverflow = BufferOverflow.DROP_OLDEST)
     internal val enabledSchemasChanged = enabledChanges.asSharedFlow()
-    internal const val ASSET_INSTALL_MARKER = ".cyime-assets-installing"
+    internal const val ASSET_INSTALL_MARKER = ".zime-assets-installing"
     private const val CUSTOM_YAML = "default.custom.yaml"
     internal val yaml = Yaml(configuration = YamlConfiguration(strictMode = false, anchorsAndAliases = com.charleskorn.kaml.AnchorsAndAliases.Permitted(maxAliasCount = UInt.MAX_VALUE)))
 
@@ -315,8 +315,8 @@ object SchemaManager {
                 topLevelSection(defaults, "schema_list")?.let { section ->
                     declaredOrder = runCatching { readEnabledSchemaList(section) }.getOrNull().orEmpty()
                 }
-                // 包里的 default.yaml 不覆盖 CyIME 的；只抽出它的标点表，包里方案的标点从它读（PackageDefaults）。
-                // CyIME 自己的内置方案集（builtin）就该用 CyIME 的标点，不另存。
+                // 包里的 default.yaml 不覆盖 ZIME 的；只抽出它的标点表，包里方案的标点从它读（PackageDefaults）。
+                // ZIME 自己的内置方案集（builtin）就该用 ZIME 的标点，不另存。
                 if (packageId != SchemaManifestManager.BUILTIN_PACKAGE_ID) {
                     packagePunctuation = runCatching { PackageDefaults.extract(defaults) }.getOrNull()
                     packagePunctuationNote = runCatching { PackageDefaults.rejectReason(defaults) }.getOrNull()
@@ -705,7 +705,7 @@ object SchemaManager {
         return base == "default.yaml" ||
                base == "xime.yaml" ||
                base == "custom_phrase.txt" ||
-               // 包标点表的另存文件只由 CyIME 在导入时生成（PackageDefaults），包自己带的不收。
+               // 包标点表的另存文件只由 ZIME 在导入时生成（PackageDefaults），包自己带的不收。
                PackageDefaults.isPackageDefaultsFile(base) ||
                name.startsWith(".registry")
     }
@@ -1065,7 +1065,7 @@ object SchemaManager {
         topLevelSection(yamlText, "switches")?.substringAfter("switches:")?.takeIf { it.isNotBlank() }
 
     /** 内置方案（保持默认启用顺序）。 */
-    internal val BUILTIN_SCHEMAS = CyimeInputDefaults.recommended
+    internal val BUILTIN_SCHEMAS = ZimeInputDefaults.recommended
 
     /**
      * 内置方案补齐（纯函数）：用户启用列表尾部按 [BUILTIN_SCHEMAS] 顺序追加缺失项，
@@ -1093,8 +1093,8 @@ object SchemaManager {
     }
 
     internal fun fallbackNativeSchema(available: Set<String>): List<String> = listOfNotNull(
-        CyimeInputDefaults.recommended.firstOrNull { it in available }
-            ?: available.firstOrNull { !CyimeInputDefaults.isDependency(it) && it != InputModes.ENGLISH }
+        ZimeInputDefaults.recommended.firstOrNull { it in available }
+            ?: available.firstOrNull { !ZimeInputDefaults.isDependency(it) && it != InputModes.ENGLISH }
             ?: available.firstOrNull()
     )
 
@@ -1123,7 +1123,7 @@ object SchemaManager {
                 SettingsPreferences.setBuiltinSchemasMerged(context, true)
                 SettingsPreferences.getPrefsPublic(context).edit()
                     .putBoolean("japanese_schemas_added_v1", true)
-                    .putBoolean("cyime_chinese_defaults_v1", true).apply()
+                    .putBoolean("zime_chinese_defaults_v1", true).apply()
                 return fallback
             }
             if (schemas == null) {
@@ -1158,7 +1158,7 @@ object SchemaManager {
     private fun initializeEnabledSchemas(context: Context): List<String> {
         val available = getRimeDir(context).listFiles().orEmpty().filter { it.name.endsWith(".schema.yaml") }
             .map { it.name.removeSuffix(".schema.yaml") }.toSet()
-        val defaults = CyimeInputDefaults.firstDefaults(freshInstall = true).filter { it in available }
+        val defaults = ZimeInputDefaults.firstDefaults(freshInstall = true).filter { it in available }
             .ifEmpty { fallbackNativeSchema(available) }
         setEnabledSchemas(context, defaults)
         SettingsPreferences.setBuiltinSchemasMerged(context, true)
@@ -1169,7 +1169,7 @@ object SchemaManager {
         val available = getRimeDir(context).listFiles().orEmpty().filter { it.name.endsWith(".schema.yaml") }
             .map { it.name.removeSuffix(".schema.yaml") }.toSet()
         // Rime 始终需要一个底层方案支撑固定英文模式；依赖方案不成为独立入口。
-        val normalized = CyimeInputDefaults.withCompanions(CyimeInputDefaults.canonicalIds(requestedIds, available), available)
+        val normalized = ZimeInputDefaults.withCompanions(ZimeInputDefaults.canonicalIds(requestedIds, available), available)
         val schemaIds = normalized.ifEmpty { fallbackNativeSchema(available) }
         val customFile = getCustomYamlFile(context)
         var changed = !customFile.exists()

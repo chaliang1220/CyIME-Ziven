@@ -28,7 +28,7 @@ import java.io.File
 @Composable
 internal fun LayoutMenuScene(app: Application, record: (String) -> Unit, mode: String) {
     val catalog = remember {
-        check(app.filesDir.canonicalPath.startsWith("/data/local/tmp/cyime-footer."))
+        check(app.filesDir.canonicalPath.startsWith("/data/local/tmp/zime-footer."))
         val dir = SchemaManager.getRimeDir(app)
         val build = File(dir, "build").apply { mkdirs() }
         val ids = listOf("rime_ice", "t9_pinyin", "stroke", "custom_pinyin_abcdef0123456789abcdef0123456789")

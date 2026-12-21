@@ -273,7 +273,7 @@ class BackupManagerTest {
             "rime/build/rime_ice.prism.bin", "rime/installation.yaml",
             "rime/rime_ice.userdb/CURRENT", "rime/rime_ice.userdb/LOCK", "rime/rime_ice.userdb/LOG",
             "rime/t9_digit.userdb/000001.log", "rime/rime_ice.userdb.txt",
-            "rime/custom_phrase.txt", "rime/cyime_pins.txt", "rime/cyime_sentence_block.txt", "rime/user_rime_ice.dict.yaml", "rime/user_cyime_cells_0123456789abcdef.dict.yaml",
+            "rime/custom_phrase.txt", "rime/zime_pins.txt", "rime/zime_sentence_block.txt", "rime/user_rime_ice.dict.yaml", "rime/user_zime_cells_0123456789abcdef.dict.yaml",
             "rime/azookey/memory/memory.louds", "rime/azookey/dictionary/mm.binary",
             "custom-keyboard-layouts.json", "user_ngram_cache.json", "learning-profiles/abc.json",
             "plugins.xml", "models/x.bin", "logs/a.log",
@@ -299,7 +299,7 @@ class BackupManagerTest {
                 "${BackupManager.META_PREFIX}files/learning-profiles/abc.json",
                 "${BackupManager.META_PREFIX}files/user_ngram_cache.json",
                 "azookey/memory/memory.louds",
-                "custom_phrase.txt", "cyime_pins.txt", "cyime_sentence_block.txt", "rime_ice.userdb.txt", "rime_ice.userdb/CURRENT",
+                "custom_phrase.txt", "zime_pins.txt", "zime_sentence_block.txt", "rime_ice.userdb.txt", "rime_ice.userdb/CURRENT",
                 "t9_digit.userdb/000001.log", "user_rime_ice.dict.yaml"
             )).sorted(),
             personal
@@ -359,15 +359,15 @@ class BackupManagerTest {
     }
 
     @Test
-    fun `device state keys are stripped and only cyime archives are accepted`() {
+    fun `device state keys are stripped and only zime archives are accepted`() {
         val stripped = org.json.JSONObject(
             BackupManager.stripDeviceState("""{"deployment_done":{"t":"b","v":true},"device_initial_cores":{"t":"i","v":8},"dark_mode":{"t":"b","v":true}}""")
         )
         assertEquals(setOf("dark_mode"), stripped.keys().asSequence().toSet())
 
-        assertTrue(BackupManager.isCyimeBackup(zipOfText(mapOf("${BackupManager.META_PREFIX}settings.json" to "{}"))))
-        assertTrue(!BackupManager.isCyimeBackup(zipOfText(mapOf("default.yaml" to "config:"))))
-        assertTrue(!BackupManager.isCyimeBackup("not a zip".toByteArray()))
+        assertTrue(BackupManager.isZimeBackup(zipOfText(mapOf("${BackupManager.META_PREFIX}settings.json" to "{}"))))
+        assertTrue(!BackupManager.isZimeBackup(zipOfText(mapOf("default.yaml" to "config:"))))
+        assertTrue(!BackupManager.isZimeBackup("not a zip".toByteArray()))
     }
 
     @Test
@@ -443,7 +443,7 @@ class BackupManagerTest {
 
     @Test
     fun `clipboard entry is read back and skipped by the file restore`() {
-        val json = """{"app":"CyIME","items":[{"text":"固定的","pinned":true}]}"""
+        val json = """{"app":"ZIME","items":[{"text":"固定的","pinned":true}]}"""
         val bytes = zipOfText(linkedMapOf(BackupManager.META_PREFIX + "settings.json" to "{}",
             BackupManager.CLIPBOARD_ENTRY to json))
         assertEquals(json, BackupManager.clipboardEntry(bytes))
@@ -479,17 +479,17 @@ class BackupManagerTest {
     @Test
     fun `the newer names are exactly the ones the newer version writes`() {
         // 照新版本实际写的名字一个字一个字地写在这里：常量写错了，下面那些测试照样过，只有这一项会报。
-        assertEquals("_cyime_backup/", NewerBackupNames.META_PREFIX)
-        assertEquals("cyime.custom.yaml", NewerBackupNames.KEYBOARD_CUSTOM_FILE)
+        assertEquals("_zime_backup/", NewerBackupNames.META_PREFIX)
+        assertEquals("zime.custom.yaml", NewerBackupNames.KEYBOARD_CUSTOM_FILE)
         assertEquals("store_index", NewerBackupNames.STORE_INDEX_KEY)
-        assertEquals("__cyime_english", NewerBackupNames.ENGLISH_MODE_ID)
+        assertEquals("__zime_english", NewerBackupNames.ENGLISH_MODE_ID)
     }
 
     @Test
     fun `a backup made by a newer version is recognised and its clipboard records are read`() {
-        val json = """{"app":"CyIME","items":[{"text":"固定的","pinned":true}]}"""
+        val json = """{"app":"ZIME","items":[{"text":"固定的","pinned":true}]}"""
         val bytes = zipOfText(linkedMapOf(newer + "settings.json" to "{}", newer + "clipboard.json" to json))
-        assertTrue(BackupManager.isCyimeBackup(bytes))
+        assertTrue(BackupManager.isZimeBackup(bytes))
         assertEquals(json, BackupManager.clipboardEntry(bytes))
     }
 
@@ -635,7 +635,7 @@ class BackupManagerTest {
 
     @Test
     fun `json key backup and portable backup selected in zip restore report clear guidance`() {
-        val keyJson = """{"format":"cyime-key-settings","version":1,"layouts":{},"settings":{}}""".toByteArray(Charsets.UTF_8)
+        val keyJson = """{"format":"zime-key-settings","version":1,"layouts":{},"settings":{}}""".toByteArray(Charsets.UTF_8)
         assertTrue(BackupManager.isKeySettingsBackupJson(keyJson))
         assertTrue(!BackupManager.isPortableBackupJson(keyJson))
         assertTrue(BackupManager.unrecognizedBackupMessage(keyJson).contains("自定义按键备份"))
@@ -646,6 +646,6 @@ class BackupManagerTest {
         assertTrue(BackupManager.unrecognizedBackupMessage(portableJson).contains("跨端备份"))
 
         val randomBytes = "plain text".toByteArray(Charsets.UTF_8)
-        assertEquals("所选文件不是 CyIME 备份", BackupManager.unrecognizedBackupMessage(randomBytes))
+        assertEquals("所选文件不是 ZIME 备份", BackupManager.unrecognizedBackupMessage(randomBytes))
     }
 }

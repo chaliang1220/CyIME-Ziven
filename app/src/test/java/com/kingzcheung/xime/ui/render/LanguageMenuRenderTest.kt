@@ -59,7 +59,7 @@ import java.io.File
 /**
  * 语言菜单在四个主题 × 深浅色 × 不透明 / 玻璃有实时模糊 / 玻璃无模糊下的样子：真实 LanguageMenuCard
  * 盖在一块写满字母的键盘上，键盘后面垫彩色“App 画面”。模糊那一列用软件盒式模糊模拟系统窗口模糊。
- * 只在设置了环境变量 CYIME_RENDER_OUT=<目录> 时出图（平时跳过）。
+ * 只在设置了环境变量 ZIME_RENDER_OUT=<目录> 时出图（平时跳过）。
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], application = android.app.Application::class, qualifiers = "w860dp-h1900dp-mdpi")
@@ -151,7 +151,7 @@ class LanguageMenuRenderTest {
     }
 
     @Test fun renderLanguageMenu() {
-        val out = System.getenv("CYIME_RENDER_OUT")
+        val out = System.getenv("ZIME_RENDER_OUT")
         assumeTrue(!out.isNullOrEmpty())
         val context = ApplicationProvider.getApplicationContext<Context>()
         KeyboardThemes.initFromConfig(context)

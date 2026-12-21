@@ -1,4 +1,4 @@
-# CyIME adaptation: conversion by azooKey (cyime_azookey_translator); see NOTICE.md.
+# ZIME adaptation: conversion by azooKey (zime_azookey_translator); see NOTICE.md.
 # Rime schema
 # encoding: utf-8
 # 
@@ -36,7 +36,7 @@ switches:
 engine:
   processors:
     - ascii_composer
-    - lua_processor@*cyime_japanese_romaji
+    - lua_processor@*zime_japanese_romaji
     - recognizer
     - key_binder
     - speller
@@ -53,7 +53,7 @@ engine:
   translators:
     - echo_translator
     - punct_translator
-    - cyime_azookey_translator
+    - zime_azookey_translator
   filters:
     - uniquifier
 
@@ -66,7 +66,7 @@ speller:
   delimiter: " "
 
 # # # # # # # # # # # # # # # # # # # #
-# 変換: azooKey (CyIME)
+# 変換: azooKey (ZIME)
 # Dictionary <user_data_dir>/azookey/dictionary, learning <user_data_dir>/azookey/memory.
 # Each candidate carries its kana reading as preedit, so Enter commits the kana.
 # Pronounced particles (wa/e/o for は/へ/を) are handled inside the converter.

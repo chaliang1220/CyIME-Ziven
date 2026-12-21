@@ -33,7 +33,7 @@ internal val LocalStrokeGlyphDrawing = compositionLocalOf { false }
 
 /** 这些字符画成笔画；和 rime/StrokePreedit.kt 的 STROKE_GLYPHS（折用乛，#412）对应，* 是通配符。 */
 private val DRAWN_STROKES = mapOf('⼀' to "h", '⼁' to "s", '⼃' to "p", '⼂' to "n", '乛' to "z", '*' to "w")
-private const val INLINE_PREFIX = "cyime-stroke-"
+private const val INLINE_PREFIX = "zime-stroke-"
 
 /** 画笔画的那一格：宽高按字号算（em），底边坐在基线上，和 h、p 这类拼音字母一样高（约 0.7em）。 */
 private const val STROKE_CELL_WIDTH = 0.74f
@@ -79,7 +79,7 @@ internal fun strokeInlineContent(color: Color): Map<String, InlineTextContent> =
  * 和键面汉字的笔画看着一样重。键帽上整个标签就是这一笔时才画，键上的值、读屏文字不变。
  */
 private val KEYCAP_STROKES = mapOf('一' to "h", '丨' to "s", '丿' to "p", '丶' to "n", '乛' to "z")
-private const val KEYCAP_INLINE_ID = "cyime-keycap-stroke"
+private const val KEYCAP_INLINE_ID = "zime-keycap-stroke"
 /** 键帽那一格：约一个汉字大小（0.86em 见方），线宽 0.14em。 */
 private const val KEYCAP_CELL = 0.86f
 private const val KEYCAP_STROKE_WIDTH = 0.14f / KEYCAP_CELL

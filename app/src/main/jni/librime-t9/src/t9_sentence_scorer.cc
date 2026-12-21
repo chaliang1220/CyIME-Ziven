@@ -46,7 +46,7 @@ std::string ExtractTrailingHanContext(const std::string& raw, size_t max_chars =
 
 int DebounceMs() {
   static const int configured = []() {
-    if (const char* env = std::getenv("CYIME_KV_DEBOUNCE_MS")) {
+    if (const char* env = std::getenv("ZIME_KV_DEBOUNCE_MS")) {
       const int v = std::atoi(env);
       if (v >= 0 && v <= 500) return v;
     }
@@ -57,7 +57,7 @@ int DebounceMs() {
 
 // One shared CPU ORT session across sync (letter-layout pause) and async (T9 pause) paths.
 struct SentenceScorer {
-  Ort::Env environment{ORT_LOGGING_LEVEL_ERROR, "CyIME-T9"};
+  Ort::Env environment{ORT_LOGGING_LEVEL_ERROR, "ZIME-T9"};
   Ort::Session session{nullptr};
   Ort::MemoryInfo memory = Ort::MemoryInfo::CreateCpu(OrtArenaAllocator, OrtMemTypeDefault);
   std::unordered_map<std::string, int64_t> vocabulary;

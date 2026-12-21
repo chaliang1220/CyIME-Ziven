@@ -621,7 +621,7 @@ def main() -> int:
     parser.add_argument("--baseline", type=Path, help="Local baseline clip JSON (Group A Paraformer or Group B SenseVoice)")
     parser.add_argument("--candidates", type=Path, help="Pre-recorded online candidate JSON (id -> {candidate, latency_ms, sent_bytes, recv_bytes})")
     parser.add_argument("--endpoint", type=str, help="Live HTTPS OpenAI-compatible base URL (optional)")
-    parser.add_argument("--api-key-env", type=str, default="CYIME_CORRECTION_API_KEY", help="Environment variable holding API key for --endpoint")
+    parser.add_argument("--api-key-env", type=str, default="ZIME_CORRECTION_API_KEY", help="Environment variable holding API key for --endpoint")
     parser.add_argument("--model", type=str, default="gpt-4o-mini", help="Model name for live --endpoint")
     parser.add_argument("--timeout-ms", type=int, default=600, help="Correction wait budget in ms (200 / 600 / 1000)")
     parser.add_argument("--extra-rtt-ms", type=float, default=0.0, help="Simulated additional network RTT in ms (e.g. 150, 300)")

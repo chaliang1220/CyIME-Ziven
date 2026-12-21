@@ -48,7 +48,7 @@ internal object TypoCorrection {
             grid.forEachIndexed { row, letters -> letters.forEachIndexed { col, c -> put(c, (col + rowOffset[row]) to row.toFloat()) } }
     }
     private const val NEAR = 1.6f
-    /** 手机键盘一行比一个键宽高：行距约 1.35 个键宽（Gboard、CyIME 竖屏截图实量 1.3–1.45）。 */
+    /** 手机键盘一行比一个键宽高：行距约 1.35 个键宽（Gboard、ZIME 竖屏截图实量 1.3–1.45）。 */
     internal const val ROW_PITCH = 1.35f
 
     /** 还没量到真键盘时的距离：上面的 QWERTY，行距按 [ROW_PITCH]。m–n 正左右挨着 = 1.0；f–t 斜着隔一行 ≈ 1.44。 */

@@ -176,7 +176,7 @@ internal class ImeTextCommit(private val service: XimeInputMethodService) {
         // 全角/半角只作用于中文与日文：英文（ASCII）模式和韩语始终输出半角标点。
         // 日文的英数模式除外：全角英数、全角空格是日文输入的常用写法，跟随用户的选择。
         if (service.uiState.value.isAsciiMode && !isJapaneseProfile()) return false
-        // 英文单词方案（cyime_english）不是 ascii 模式，也是英文，同样只出半角（11-12 反馈：英文键盘被自动转成全角）。
+        // 英文单词方案（zime_english）不是 ascii 模式，也是英文，同样只出半角（11-12 反馈：英文键盘被自动转成全角）。
         if (service.uiState.value.inputProfile.language.typesLettersDirectly) return false
         return punctuationWidthChoice()
     }
@@ -407,7 +407,7 @@ internal class ImeTextCommit(private val service: XimeInputMethodService) {
         return insertImageToMediaStore(imageFile, mimeType)
     }
 
-    /** 把图片插入 MediaStore（Pictures/CyIME），返回系统 content URI。 */
+    /** 把图片插入 MediaStore（Pictures/ZIME），返回系统 content URI。 */
     private fun insertImageToMediaStore(imageFile: File, mimeType: String): Uri? {
         if (!AndroidPlatform.mediaStoreDownloads) {
             FileLogger.e(XimeInputMethodService.TAG, "MediaStore fallback requires API 29+, image commit failed")
@@ -418,7 +418,7 @@ internal class ImeTextCommit(private val service: XimeInputMethodService) {
             val values = ContentValues().apply {
                 put(MediaStore.Images.Media.DISPLAY_NAME, imageFile.name)
                 put(MediaStore.Images.Media.MIME_TYPE, mimeType)
-                put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/CyIME")
+                put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/ZIME")
                 put(MediaStore.Images.Media.IS_PENDING, 1)
             }
             val collection = MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)

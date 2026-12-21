@@ -68,7 +68,7 @@ class ClipboardLongPressTest {
             rule.waitForIdle()
             val highlight = bounds("clipboard-item-menu-highlight")
             assertTrue("$key highlight=$highlight card=$card", near(highlight, card))
-            System.getenv("CYIME_RENDER_OUT")?.takeIf { it.isNotEmpty() }?.let { out ->
+            System.getenv("ZIME_RENDER_OUT")?.takeIf { it.isNotEmpty() }?.let { out ->
                 val root = rule.activity.window.decorView
                 val full = android.graphics.Bitmap.createBitmap(root.width, root.height, android.graphics.Bitmap.Config.ARGB_8888)
                 rule.runOnIdle { root.draw(android.graphics.Canvas(full)) }

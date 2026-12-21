@@ -23,7 +23,7 @@ import java.io.File
  * 悬浮键盘下限在按 inset 认成手势的行跟着变成避开手势区。
  * `bottom-position-choices-golden-*.tsv`：另外两档（贴到最底、留出导航按钮）的固定规则，没变。
  * 以后改底部的任何代码，输出都必须和这几份文件一致；真要改结果，先拿到用户同意，再用环境变量重写文件并在提交里说明：
- * 自动档 `CYIME_BOTTOM_GOLDEN_WRITE_AUTO=1`，另两档 `CYIME_BOTTOM_GOLDEN_WRITE=1`。
+ * 自动档 `ZIME_BOTTOM_GOLDEN_WRITE_AUTO=1`，另两档 `ZIME_BOTTOM_GOLDEN_WRITE=1`。
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = android.app.Application::class, qualifiers = "sw360dp-w360dp-h800dp-mdpi")
@@ -97,11 +97,11 @@ class FixedKeyboardBottomGoldenTest {
 
     private fun checkAuto(orientation: String) = compare(File("src/test/resources/bottom-unified-golden-$orientation.tsv"),
         listOf("orientation", "maker", "navigation_mode", "bars", "adjust_dp", "normal", "minimum", "fixed", "floating_minimum")
-            .joinToString(tab), autoRows(orientation), "CYIME_BOTTOM_GOLDEN_WRITE_AUTO", "自动档和决策表基线不一致（$orientation）")
+            .joinToString(tab), autoRows(orientation), "ZIME_BOTTOM_GOLDEN_WRITE_AUTO", "自动档和决策表基线不一致（$orientation）")
 
     private fun checkChoices(orientation: String) = compare(File("src/test/resources/bottom-position-choices-golden-$orientation.tsv"),
         listOf("orientation", "position", "maker", "navigation_mode", "bars", "adjust_dp", "normal", "minimum", "fixed").joinToString(tab),
-        choiceRows(orientation), "CYIME_BOTTOM_GOLDEN_WRITE", "两档固定位置的结果变了（$orientation）")
+        choiceRows(orientation), "ZIME_BOTTOM_GOLDEN_WRITE", "两档固定位置的结果变了（$orientation）")
 
     @Test fun portraitAutoMatchesTheDecisionTable() = checkAuto("portrait")
 

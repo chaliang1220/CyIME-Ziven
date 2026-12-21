@@ -54,7 +54,7 @@ class HandwritingTrainingTest {
         val line = TrainingSampleCodec.encode(sample, "1.0", "dev")
         assertFalse(line.contains('\n'))
         val o = JSONObject(line)
-        assertEquals("cyime-handwriting-training", o.getString("format"))
+        assertEquals("zime-handwriting-training", o.getString("format"))
         assertEquals("symbol", o.getString("type"))
         assertEquals("\\alpha", o.getString("latex"))
         val strokes = o.getJSONArray("strokes")

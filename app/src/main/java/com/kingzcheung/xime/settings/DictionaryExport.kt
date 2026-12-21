@@ -8,7 +8,7 @@ import java.util.zip.ZipOutputStream
 /**
  * 「导出词库」：把词写成别的输入法导入时认的文件，免得用户自己拿转换工具转来转去。纯函数，单测见 DictionaryExportTest。
  *
- * 只写全是汉字的 2～32 字词、拼音一字一个音节的（和 CyIME JSON、电脑版导入的要求一样）；整句、单字、带字母数字的、
+ * 只写全是汉字的 2～32 字词、拼音一字一个音节的（和 ZIME JSON、电脑版导入的要求一样）；整句、单字、带字母数字的、
  * 拼音对不上的跳过并计数。同一个词和拼音只写一次，次数取最大。
  *
  * 各格式的行样子、编码和换行按这些输入法自己导出的文件和公开的格式说明写：
@@ -23,7 +23,7 @@ import java.util.zip.ZipOutputStream
  */
 object DictionaryExport {
     enum class Format(val label: String, val note: String, val extension: String) {
-        CYIME("CyIME 词库", "手机版、电脑版都能直接导入", "json"),
+        ZIME("ZIME 词库", "手机版、电脑版都能直接导入", "json"),
         TEXT("文本", "每行 词、拼音、次数，Tab 隔开，UTF-8", "txt"),
         RIME("Rime 词典", "小狼毫、鼠须管、同文等 Rime 输入法", "dict.yaml"),
         SOGOU("搜狗拼音", "搜狗输入法 › 词库 › 导入", "txt"),
@@ -35,7 +35,7 @@ object DictionaryExport {
 
     class Result(val bytes: ByteArray, val written: Int, val skipped: Int)
 
-    /** CyIME JSON 和电脑版导入最多 25 万个词。 */
+    /** ZIME JSON 和电脑版导入最多 25 万个词。 */
     const val MAX_JSON_WORDS = 250_000
 
     private val pinyin = Regex("[a-z]{1,8}( [a-z]{1,8})*")
@@ -66,13 +66,13 @@ object DictionaryExport {
             kept[key] = maxOf(kept[key] ?: 0, (entry.weight ?: 0).coerceAtLeast(0))
         }
         var rows = kept.entries.map { Triple(it.key.first, it.key.second.split(' '), it.value.coerceAtLeast(1)) }
-        if (format == Format.CYIME && rows.size > MAX_JSON_WORDS) {
+        if (format == Format.ZIME && rows.size > MAX_JSON_WORDS) {
             skipped += rows.size - MAX_JSON_WORDS
             rows = rows.take(MAX_JSON_WORDS)
         }
         val englishLines = englishWords.joinToString("") { "$it\t${CellDictionaryEnglish.letters(it)}\t1\n" }
         val bytes = when (format) {
-            Format.CYIME -> json(name, rows).toByteArray(Charsets.UTF_8)
+            Format.ZIME -> json(name, rows).toByteArray(Charsets.UTF_8)
             Format.TEXT -> (lines(rows, "\n") { (w, p, c) -> "$w\t${p.joinToString(" ")}\t$c" } + englishLines)
                 .toByteArray(Charsets.UTF_8)
             Format.RIME -> (rimeHeader() + lines(rows, "\n") { (w, p, c) -> "$w\t${p.joinToString(" ")}\t$c" } + englishLines)
@@ -93,12 +93,12 @@ object DictionaryExport {
 
     private fun utf16(text: String): ByteArray = byteArrayOf(0xFF.toByte(), 0xFE.toByte()) + text.toByteArray(Charsets.UTF_16LE)
 
-    private fun rimeHeader() = "# CyIME 导出的词库\n---\nname: cyime_export\nversion: \"1\"\nsort: by_weight\n...\n"
+    private fun rimeHeader() = "# ZIME 导出的词库\n---\nname: zime_export\nversion: \"1\"\nsort: by_weight\n...\n"
 
-    /** cyime.dictionary.v1：手机「导入词库」和电脑版「词库管理 › 导入词库」都认。 */
+    /** zime.dictionary.v1：手机「导入词库」和电脑版「词库管理 › 导入词库」都认。 */
     private fun json(name: String, rows: List<Triple<String, List<String>, Int>>): String = buildString {
-        val title = name.filterNot { it.isISOControl() }.trim().take(100).ifBlank { "CyIME 词库" }
-        append("{\"format\":\"cyime.dictionary.v1\",\"name\":").append(quote(title))
+        val title = name.filterNot { it.isISOControl() }.trim().take(100).ifBlank { "ZIME 词库" }
+        append("{\"format\":\"zime.dictionary.v1\",\"name\":").append(quote(title))
         append(",\"language\":\"zh\",\"scheme\":\"pinyin\",\"entries\":[")
         rows.forEachIndexed { index, (w, p, _) ->
             if (index > 0) append(',')

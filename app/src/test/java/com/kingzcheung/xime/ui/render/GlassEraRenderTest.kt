@@ -62,7 +62,7 @@ import java.io.File
  * 玻璃效果前后对比：手机竖屏，九键 / 26 键 × 深浅色 × 深色聊天页 / 浅色网页两种宿主。
  * 宿主近似系统模糊（10dp）后垫在键盘后面，等同真机的 ImeGlassBlurWindow。
  * 主题：iOS 渐变、黑白、柔和蓝；布局：九键、26 键、数字。
- * 只在设了 CYIME_RENDER_OUT 时出图；CYIME_RENDER_STAGE 给文件名前缀（默认 current）。
+ * 只在设了 ZIME_RENDER_OUT 时出图；ZIME_RENDER_STAGE 给文件名前缀（默认 current）。
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], application = android.app.Application::class, qualifiers = "w400dp-h900dp-xxhdpi")
@@ -71,9 +71,9 @@ class GlassEraRenderTest {
     @get:Rule val rule = createAndroidComposeRule<androidx.activity.ComponentActivity>()
 
     @Test fun renderGlassEras() {
-        val out = System.getenv("CYIME_RENDER_OUT")
+        val out = System.getenv("ZIME_RENDER_OUT")
         assumeTrue(!out.isNullOrEmpty())
-        val stage = System.getenv("CYIME_RENDER_STAGE")?.takeIf { it.isNotBlank() } ?: "current"
+        val stage = System.getenv("ZIME_RENDER_STAGE")?.takeIf { it.isNotBlank() } ?: "current"
         val app = ApplicationProvider.getApplicationContext<Application>()
         val custom = File(app.filesDir, "rime/xime.custom.yaml").apply { parentFile?.mkdirs() }
         fun reload() { KeysConfigHelper.loadConfig(app); KeyboardThemes.reload(app) }

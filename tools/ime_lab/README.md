@@ -39,9 +39,9 @@ $lexiconPython = 'D:/CyIME-Data/lexicon-generation/.venv/Scripts/python.exe'
 
 - `lexicon.sqlite3`：`runs` 保存模型、主题、时间、状态及提示/回复哈希；`entries` 按词语＋带调拼音去重；`memberships` 保存集合归属；`observations` 保留每批原条目、错误与模型声称的误写/误读；`reviews` 记录显式审校原因。
 - `runs/<批次>/`：完整提示、Cline NDJSON 事件、错误日志、完整回复与入库计数。只提取成功完成事件的最终回复，不拼接流式增量或中间推理，不把超时半截 JSON“修复”成词库。失败批次保留，不伪装成已获取数据。
-- `exports/<集合>/`：开放格式 `*.cyime-dict.json`、Rime `*.dict.yaml`、`manifest.json`（来源、批次、条目 ID 和文件哈希）及 `needs-review.json`。
+- `exports/<集合>/`：开放格式 `*.zime-dict.json`、Rime `*.dict.yaml`、`manifest.json`（来源、批次、条目 ID 和文件哈希）及 `needs-review.json`。
 
-回复协议见 [lexicon-reply.schema.json](lexicon-reply.schema.json)。生成器必须输出 `cyime.lexicon.v1` 的完整 JSON，每项包含正确词语、数字声调拼音、类型、释义、例句和独立的误写/误读列表。脚本另检查合法音节、每字一个音节、例句包含原词、长度及控制字符。原始模型回复不能直接导入 App。
+回复协议见 [lexicon-reply.schema.json](lexicon-reply.schema.json)。生成器必须输出 `zime.lexicon.v1` 的完整 JSON，每项包含正确词语、数字声调拼音、类型、释义、例句和独立的误写/误读列表。脚本另检查合法音节、每字一个音节、例句包含原词、长度及控制字符。原始模型回复不能直接导入 App。
 
 词组存在于固定版本的 [pypinyin](https://github.com/mozillazg/python-pinyin) 词组库、且完整带调读音与首选读法一致，才标为 `reference_match`；不会因为每个字分别有某个读音，就把组合当成正确词音。未知词、异读或不一致的读音进入 `needs_review`，不导出。这个检查是独立读音参考，并非权威正字审校；释义和“易错”关系仍属于模型提议。默认补充权重为 100，不自动安装或启用。
 
@@ -54,7 +54,7 @@ $lexiconPython = 'D:/CyIME-Data/lexicon-generation/.venv/Scripts/python.exe'
 
 重新采集不会推翻已有审校；审校后重新导出更新文件。若已无合格条目，导出会移除该集合上一次的 JSON/YAML 产物，只留下审校清单与零条目记录，避免误用旧文件。误写和误读仅存为独立研究数据，永远不会随候选词典导出，也未接入自动纠错。正常导出仅包含 `reference_match` 或明确 `approved` 的正确词码，保留 `v` 表示 ü、去声调后按词码再次去重。
 
-把导出的 `*.cyime-dict.json` 传到手机，在“设置 → 词库管理 → 分类词库 → 导入词库（SCEL / JSON）”导入，选用后应用。App 校验格式版本、中文/拼音声明、词码及文件大小，仍使用现有词库独立开关，不自动改语言、布局或个人学习。新内容再次导出后作为新的本地词库导入，可关闭旧集合；当前不自动推送或替换手机上已启用的旧版本。
+把导出的 `*.zime-dict.json` 传到手机，在“设置 → 词库管理 → 分类词库 → 导入词库（SCEL / JSON）”导入，选用后应用。App 校验格式版本、中文/拼音声明、词码及文件大小，仍使用现有词库独立开关，不自动改语言、布局或个人学习。新内容再次导出后作为新的本地词库导入，可关闭旧集合；当前不自动推送或替换手机上已启用的旧版本。
 
 2026-11-22 起不再调用 DeepSeek：由 Claude 线程按上面的提示和 [lexicon-reply.schema.json](lexicon-reply.schema.json) 直接写回复，用下面的 `ingest` 入库（`--source` 写实际生成者），待审校条目同样逐条 `review` 写明依据；不使用、不保存任何 API 密钥。`collect` 保留，不再默认使用。
 

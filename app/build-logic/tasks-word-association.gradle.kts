@@ -61,7 +61,7 @@ val prepareWordAssociations by tasks.registering {
                 if (weight >= wordAssociationMinWeight) rows.getOrPut(head) { mutableListOf() }.add(weight to word.substring(size))
             }
         }
-        val text = StringBuilder("# cyime-dict-word-continuations-v1\n")
+        val text = StringBuilder("# zime-dict-word-continuations-v1\n")
         var candidates = 0
         for (head in rows.keys.sorted()) {
             val total = weights.getValue(head) + totals.getValue(head)

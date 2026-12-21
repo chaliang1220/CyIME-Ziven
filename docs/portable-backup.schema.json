@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "CyIME 跨端 JSON v1",
+  "title": "ZIME 跨端 JSON v1",
   "description": "移动端 UTF-8 文件上限 32 MiB。新客户端只发送能实际读取的偏好，忽略未识别字段，不传路径、设备身份及凭据。此结构校验不替代词条、学习数据和快照的内容校验。",
   "type": "object",
   "required": ["schema", "preferences", "phrases"],
@@ -47,7 +47,7 @@
     "personal": {
       "type": ["object", "null"], "required": ["learning", "dictionaries"],
       "properties": {
-        "learning": {"type": ["string", "null"], "description": "cyime-personal-learning v1 JSON 字符串。合并相同组合取较大次数。"},
+        "learning": {"type": ["string", "null"], "description": "zime-personal-learning v1 JSON 字符串。合并相同组合取较大次数。"},
         "dictionaries": {
           "type": "array", "maxItems": 1000,
           "items": {
@@ -75,7 +75,7 @@
             "type": "object", "required": ["name", "snapshot"],
             "properties": {
               "name": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$"},
-              "snapshot": {"type": "string", "description": "Rime 同步文本。必须校验 db_name 与外层同名，拒绝重复库。拼音使用 cyime，Android 本地映射为 rime_ice。"}
+              "snapshot": {"type": "string", "description": "Rime 同步文本。必须校验 db_name 与外层同名，拒绝重复库。拼音使用 zime，Android 本地映射为 rime_ice。"}
             }
           }
         }

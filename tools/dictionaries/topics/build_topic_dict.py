@@ -66,7 +66,7 @@ def main():
     out = Path(args.output_dir)
     name = f"cell_builtin_{args.id}"
     with open(out / f"{name}.dict.yaml", "w", encoding="utf-8", newline="\n") as f:
-        f.write(f"# CyIME {args.title}词库。由 tools/dictionaries/topics/build_topic_dict.py 生成，请勿手改。\n")
+        f.write(f"# ZIME {args.title}词库。由 tools/dictionaries/topics/build_topic_dict.py 生成，请勿手改。\n")
         f.write("# 词表由 CyletixCode 整理，读音按 rime-ice 校对。\n")
         f.write(f"---\nname: {name}\nversion: \"1\"\nsort: by_weight\nuse_preset_vocabulary: false\n...\n")
         for text, code in entries.items():

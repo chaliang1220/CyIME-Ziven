@@ -45,7 +45,7 @@ import kotlin.math.roundToInt
  * 悬浮键盘整张卡片一张背景：拖动条那一截是键区那张图往下的延续，不是另一张、也不是镜像；开动态背景时一起动
  * （用户 11-25：「没有连成一块，变成镜像的了，上下镜像的，各动各的，不是一个整体」）。
  * 图片主题、开关玻璃、动态背景走几步，量接缝上下两行的色差和键区里相邻两行的色差一样小。
- * 设了 CYIME_RENDER_OUT 时存每一帧的卡片图。
+ * 设了 ZIME_RENDER_OUT 时存每一帧的卡片图。
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], application = Application::class, qualifiers = "sw800dp-w800dp-h1280dp-mdpi")
@@ -113,7 +113,7 @@ class FloatingCardBackgroundRenderTest {
             }
             return sum / (x1 - x0)
         }
-        System.getenv("CYIME_RENDER_OUT")?.let { dir ->
+        System.getenv("ZIME_RENDER_OUT")?.let { dir ->
             val crop = Bitmap.createBitmap(bitmap, card.left.roundToInt(), card.top.roundToInt(),
                 card.width.roundToInt(), card.height.roundToInt())
             File(dir).mkdirs()

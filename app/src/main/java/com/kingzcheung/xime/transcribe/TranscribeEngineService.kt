@@ -429,7 +429,7 @@ class TranscribeEngineService : Service() {
         if (wakeLock?.isHeld == true) return
         wakeLock = runCatching {
             (getSystemService(Context.POWER_SERVICE) as PowerManager)
-                .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "CyIME:transcribe")
+                .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "ZIME:transcribe")
                 .apply { setReferenceCounted(false); acquire(WAKE_LOCK_MS) }
         }.onFailure { FileLogger.w(TAG, "no wake lock: ${it.message}") }.getOrNull()
     }

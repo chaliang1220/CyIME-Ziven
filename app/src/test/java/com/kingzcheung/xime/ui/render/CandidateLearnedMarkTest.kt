@@ -30,7 +30,7 @@ import java.io.File
 /**
  * 学过的词的标记（用户 11-19：不要影响正常候选间的宽度；11-27：不要跟这个词重叠，笔／点自己选）：
  * 标记在字的右边外面、空出一点，不往字里挪；候选右边的留白不够才加宽，点最多加 2dp。
- * 设了 CYIME_RENDER_OUT=<目录> 时出图 candidate-learned-mark.png（上一行点，下一行笔）。
+ * 设了 ZIME_RENDER_OUT=<目录> 时出图 candidate-learned-mark.png（上一行点，下一行笔）。
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], application = android.app.Application::class, qualifiers = "w600dp-h400dp-xhdpi")
@@ -77,7 +77,7 @@ class CandidateLearnedMarkTest {
             val markWithComment = rule.onNodeWithTag("candidate-learned:${i + 2}", true).fetchSemanticsNode().boundsInRoot
             assertTrue("$p 拼音让出标记", withComment.width - commentPlain.width >= markWithComment.width - 2 * inset - 0.5f)
         }
-        System.getenv("CYIME_RENDER_OUT")?.let { out ->
+        System.getenv("ZIME_RENDER_OUT")?.let { out ->
             val root = rule.activity.window.decorView
             val full = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
             rule.runOnIdle { root.draw(Canvas(full)) }

@@ -16,8 +16,8 @@
 local plugin = {}
 
 -- 接口（服务商、密钥、地址、模型、请求头、出错提示）和翻译的请求，跟「翻译」「AI 回复」共用宿主内置的一份
--- （1.16.12 起，require("cyime_ai")）；接口密钥也只存一份，在哪个插件的设置里填都一样。
-local ai = require("cyime_ai")
+-- （1.16.12 起，require("zime_ai")）；接口密钥也只存一份，在哪个插件的设置里填都一样。
+local ai = require("zime_ai")
 
 local KEY_CUSTOM_LABEL = "custom_label"
 local KEY_TARGET_LANG = "targetLang"

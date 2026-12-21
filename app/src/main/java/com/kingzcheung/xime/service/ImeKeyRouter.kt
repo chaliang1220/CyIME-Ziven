@@ -497,7 +497,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
 
     /**
      * 英文词后面接着点的数字（Abc 上屏后点 1 2 3，2026-11-25 他问 Abc123 能不能记住）：光标前是「字母 + 数字」时连起来记进
-     * 英文记忆，之后打 abc 由 lua/cyime_en_memory.lua 补全出 Abc123。只在记英文的键盘（26 键拼音、双拼、英文单词），
+     * 英文记忆，之后打 abc 由 lua/zime_en_memory.lua 补全出 Abc123。只在记英文的键盘（26 键拼音、双拼、英文单词），
      * 无痕、密码框、键盘里的面板输入框不记。
      */
     internal suspend fun rememberEnglishDigits() {
@@ -1628,10 +1628,10 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
      * 正常打拼音、双拼、14 键时把这个字母先排进按键队列送进引擎（[com.kingzcheung.xime.rime.RimeEngine.speculateKey]），
      * 抬手确认是点按后 [routeKeyPress] 照常走完，到送引擎那一步直接取先算好的结果。显示时机不变（还是抬手）。
      * 这里只挑「多半会成点按、撤得干净」的情况；挑错了只是白算一次：抬手不是这个键、中间有人碰了引擎，都会先撤掉再照常算。
-     * 关掉（量延迟对比用）：adb shell setprop log.tag.CyIMENoSpec DEBUG。
+     * 关掉（量延迟对比用）：adb shell setprop log.tag.ZIMENoSpec DEBUG。
      */
     internal fun speculateKeyDown(key: String) {
-        if (android.util.Log.isLoggable("CyIMENoSpec", android.util.Log.DEBUG)) return
+        if (android.util.Log.isLoggable("ZIMENoSpec", android.util.Log.DEBUG)) return
         // 别的手指还按着没抬（交叠连打）：抬手先后按按下顺序结算，先算的那一键多半被前一键冲掉，不算。
         if (!com.kingzcheung.xime.ui.keyboard.KeyPressOrder.idle) return
         val state = service.uiState.value
@@ -2750,8 +2750,8 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                                 SettingsPreferences.getPrefsPublic(service).getBoolean(ENGLISH_SENTENCE_CAPS, false) &&
                                 withEditor { capitalizeEnglishHere() }
                             if (wordsFirstLetter) {
-                                // 告诉 cyime_english_words.lua 这次首字母是自动大写的：首选后给小写的，选过小写的记住（#465）。
-                                service.rimeEngine.setOption("_cyime_autocap", wordsSentenceCap)
+                                // 告诉 zime_english_words.lua 这次首字母是自动大写的：首选后给小写的，选过小写的记住（#465）。
+                                service.rimeEngine.setOption("_zime_autocap", wordsSentenceCap)
                                 wordsAutoCapped = wordsSentenceCap
                             }
                             // 上文（同九键 t9LeftContext）：只在屏上没有编码、要开始新一轮组词时读一次光标前 16 个字。
@@ -4712,7 +4712,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
 
     /**
      * 长按「固定」：这个词在当前编码下排第一，固定多个按先后排；「取消固定」回到原位。
-     * 按文字固定，存 cyime_pins.txt（与 Windows 版同一格式）；不在引擎候选里的词（插件注入）固定不了，只提示。
+     * 按文字固定，存 zime_pins.txt（与 Windows 版同一格式）；不在引擎候选里的词（插件注入）固定不了，只提示。
      */
     internal fun pinCandidate(text: String, pinned: Boolean) {
         val snapshot = service.candidateState.value
@@ -4732,7 +4732,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
 
     /**
      * 长按「固定在第 N 位」：这个词在当前编码下锁在第 [place] 位，别的词照常学习、排在空出来的位置。
-     * 和「固定」存在同一个 cyime_pins.txt（第四列是位置）。
+     * 和「固定」存在同一个 zime_pins.txt（第四列是位置）。
      */
     internal fun pinCandidateAt(text: String, place: Int) {
         val snapshot = service.candidateState.value

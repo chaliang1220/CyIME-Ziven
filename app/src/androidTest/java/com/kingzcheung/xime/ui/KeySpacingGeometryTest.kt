@@ -260,7 +260,7 @@ class KeySpacingGeometryTest {
             width, height, columns = 1f, rows = 1f, verticalInsetDp = 0f, allowShrink = allowShrink)
 
     private fun saveSpacingImage(name: String, bitmap: Bitmap) {
-        val directory = File(app.getExternalFilesDir(null), "cyime").apply { mkdirs() }
+        val directory = File(app.getExternalFilesDir(null), "zime").apply { mkdirs() }
         File(directory, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 

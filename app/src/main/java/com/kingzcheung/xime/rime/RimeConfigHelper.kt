@@ -102,7 +102,7 @@ object RimeConfigHelper {
     }
 
     /**
-     * 同版本已部署冷启快路径判定（借鉴 CJIME V2.0 冷启快路径，适配 CyIME RimePaths / 扩展字表 / 候选模型 / 日语词库）：
+     * 同版本已部署冷启快路径判定（借鉴 CJIME V2.0 冷启快路径，适配 ZIME RimePaths / 扩展字表 / 候选模型 / 日语词库）：
      * 进程被系统回收重启后，若 APK 与系统版本均未更新、build 产物完整、启用列表已编入且无未同步的 yaml/词库/模型改动，
      * 直接拉起引擎会话，跳过全量资源遍历与大词典 SHA-256。任一门禁不满足或会话不可用时自动无缝回退完整初始化。
      */
@@ -256,7 +256,7 @@ object RimeConfigHelper {
     private fun addBuiltinWhenNothingCompiles(context: Context): Boolean {
         val build = RimePaths.activeBuild(context)
         val enabled = SchemaManager.getEnabledSchemas(context)
-        val inputs = enabled.filter { it !in com.kingzcheung.xime.settings.CyimeInputDefaults.dependencies &&
+        val inputs = enabled.filter { it !in com.kingzcheung.xime.settings.ZimeInputDefaults.dependencies &&
             it != com.kingzcheung.xime.settings.InputModes.ENGLISH }
         if (inputs.any { missingBuildArtifact(build, it, RimePaths.edit(context)) == null }) return false
         val available = File(context.filesDir, "rime").listFiles().orEmpty()
@@ -357,19 +357,19 @@ object RimeConfigHelper {
     /** 当前方案没编译出来时换用的方案：同语言优先，其次任一能用的输入方案；都不能用返回 null。 */
     internal fun fallbackSchema(current: String, enabled: List<String>, broken: Set<String>): String? {
         val working = enabled.filter {
-            it !in broken && !com.kingzcheung.xime.settings.CyimeInputDefaults.isDependency(it) &&
+            it !in broken && !com.kingzcheung.xime.settings.ZimeInputDefaults.isDependency(it) &&
                 it != com.kingzcheung.xime.settings.InputModes.ENGLISH
         }
         val language = com.kingzcheung.xime.settings.InputLanguage.forSchema(current)
         return working.firstOrNull { com.kingzcheung.xime.settings.InputLanguage.forSchema(it) == language } ?: working.firstOrNull()
     }
 
-    /** CyIME 自带或自己生成的方案：编译失败多半是它引用的文件被改坏，提示里让用户重试而不是卸载。 */
+    /** ZIME 自带或自己生成的方案：编译失败多半是它引用的文件被改坏，提示里让用户重试而不是卸载。 */
     internal fun isAppSchema(context: Context, id: String): Boolean =
-        id in com.kingzcheung.xime.settings.ChineseSchemas.ids || id in com.kingzcheung.xime.settings.CyimeInputDefaults.recommended ||
+        id in com.kingzcheung.xime.settings.ChineseSchemas.ids || id in com.kingzcheung.xime.settings.ZimeInputDefaults.recommended ||
             com.kingzcheung.xime.settings.DoublePinyinSchemes.isGenerated(id) ||
-            // 双拼停顿纠错索引（cyime_pause_*）等依赖方案也是 CyIME 生成的，不列进「导入方案的语言」。
-            com.kingzcheung.xime.settings.CyimeInputDefaults.isDependency(id) ||
+            // 双拼停顿纠错索引（zime_pause_*）等依赖方案也是 ZIME 生成的，不列进「导入方案的语言」。
+            com.kingzcheung.xime.settings.ZimeInputDefaults.isDependency(id) ||
             com.kingzcheung.xime.settings.CustomKeyboardLayouts.isCustom(id) || bundledSchemaIds(context).contains(id)
 
     @Volatile private var bundledSchemaIdsCache: Set<String>? = null
@@ -878,7 +878,7 @@ object RimeConfigHelper {
         val rimeDir = File(context.filesDir, "rime")
         fun hex(digest: java.security.MessageDigest) = digest.digest().joinToString("") { String.format("%02x", it) }
         val shared = java.security.MessageDigest.getInstance("SHA-256")
-        fileUpdateDigest(shared, File(rimeDir, ".cyime-bundled-revision"))
+        fileUpdateDigest(shared, File(rimeDir, ".zime-bundled-revision"))
         rimeDir.listFiles()?.filter { it.isFile && it.name.endsWith(".dict.yaml") }?.sortedBy { it.name }?.forEach {
             shared.update(it.name.toByteArray())
             fileUpdateDigest(shared, it)
@@ -1000,7 +1000,7 @@ object RimeConfigHelper {
         val rimeDir = File(context.filesDir, "rime")
         val digest = java.security.MessageDigest.getInstance("SHA-256")
 
-        fileUpdateDigest(digest, File(rimeDir, ".cyime-bundled-revision"))
+        fileUpdateDigest(digest, File(rimeDir, ".zime-bundled-revision"))
         val enabledSchemas = SchemaManager.getEnabledSchemas(context)
         for (schemaId in enabledSchemas.sorted()) {
             val schemaFile = File(rimeDir, "$schemaId.schema.yaml")

@@ -6,7 +6,7 @@ package com.kingzcheung.xime.update
  */
 object ReleaseNoteMarkdown {
     sealed interface Block
-    /** level 1 是「# CyIME x.y.z」，2 是「## 小节」，整行加粗的那种算 3。 */
+    /** level 1 是「# ZIME x.y.z」，2 是「## 小节」，整行加粗的那种算 3。 */
     data class Heading(val text: String, val level: Int) : Block
     data class Bullet(val text: String, val depth: Int) : Block
     data class Paragraph(val text: String) : Block
@@ -59,7 +59,7 @@ object ReleaseNoteMarkdown {
 
     private fun Char.isLatinWord() = this < '\u0080' && isLetterOrDigit()
 
-    /** 去掉开头的「# CyIME x.y.z」：页面上每一版已经有自己的版本号标题。 */
+    /** 去掉开头的「# ZIME x.y.z」：页面上每一版已经有自己的版本号标题。 */
     fun withoutTitle(blocks: List<Block>): List<Block> =
         if ((blocks.firstOrNull() as? Heading)?.level == 1) blocks.drop(1) else blocks
 

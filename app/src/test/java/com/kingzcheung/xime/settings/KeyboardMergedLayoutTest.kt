@@ -167,7 +167,7 @@ class KeyboardMergedLayoutTest {
 
     @Test
     fun `九键笔画手写判断无代码硬编码`() {
-        // 绑定缓存是进程级状态，同 JVM 的其他用例（CyimeResearchPresetTest /
+        // 绑定缓存是进程级状态，同 JVM 的其他用例（ZimeResearchPresetTest /
         // KeysConfigLayoutReloadTest）会通过 loadConfig 写入它；这里显式清空，
         // 断言的才是"识别只能来自 schemas 声明"，而不是用例执行顺序。
         KeysConfigHelper.clearSchemaBindingsForTest()

@@ -19,7 +19,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
- * CyIME 统一动效规范。新动画只从这里取时长和曲线，不再在各处写数字。
+ * ZIME 统一动效规范。新动画只从这里取时长和曲线，不再在各处写数字。
  *
  * - 按下的反馈立即出现（[INSTANT]），只有松手和出现/切换才有过渡。
  * - 只改 graphicsLayer 的透明度/缩放：每帧只重画，不重组、不重新布局，打字路径不加成本。

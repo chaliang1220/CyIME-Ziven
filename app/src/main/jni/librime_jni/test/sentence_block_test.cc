@@ -8,7 +8,7 @@
 #include <string>
 #include <vector>
 
-using namespace cyime::sentence_block;
+using namespace zime::sentence_block;
 
 struct Item { std::string text; bool sentence; };
 
@@ -59,10 +59,10 @@ int main() {
   // The filter reads the file from the Rime user directory it was opened with (candidate_pins.cc Initialize), where
   // SentenceBlockList.kt writes it: File(userDataDir, FILE_NAME), the same directory the engine is started with.
   namespace fs = std::filesystem;
-  const fs::path dir = fs::temp_directory_path() / "cyime_sentence_block_test";
+  const fs::path dir = fs::temp_directory_path() / "zime_sentence_block_test";
   fs::remove_all(dir);
   fs::create_directories(dir);
-  Expect(FilePath(dir.u8string()) == dir / "cyime_sentence_block.txt", "path = <user dir>/cyime_sentence_block.txt");
+  Expect(FilePath(dir.u8string()) == dir / "zime_sentence_block.txt", "path = <user dir>/zime_sentence_block.txt");
   {
     std::ifstream kotlin(fs::path(__FILE__).parent_path() /
                          "../../../java/com/kingzcheung/xime/settings/SentenceBlockList.kt");

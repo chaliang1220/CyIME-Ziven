@@ -3,7 +3,7 @@
 rime-ice's base weights come from written text, so typing initials favours 核心 over 好像 and 报告 over 不过.
 For every base entry the new weight is the geometric blend base^(1-beta) * chat^beta, where chat is the word's
 chat count rescaled to the base total (polyphonic words share their count in proportion to the base weights,
-unseen words get a floor of `--floor` on that scale). beta is chosen on CyIME's own fixtures, never on the
+unseen words get a floor of `--floor` on that scale). beta is chosen on ZIME's own fixtures, never on the
 public test sets.
 
 Usage: python chat_base_weights.py RIME_ICE_DIR COUNTS.tsv OUTPUT.tsv.gz --beta 0.5 [--floor 1]

@@ -21,9 +21,9 @@ import kotlin.concurrent.thread
  * - `op=reset_cylm`：删掉 CyLM 在本机学到的那层（rime/cylm_learned.tsv），下次打开回到安装包带的用户层。
  *   之后要重启输入法进程，免得内存里的那层再写回去。
  * - `op=export`：把当前方案的用户词库（Rime 文本快照 .userdb.txt）和 CyLM 学习层复制到
- *   Android/data/<包名>/files/cyime-dev/<时间>/，供电脑 adb pull 分析。
+ *   Android/data/<包名>/files/zime-dev/<时间>/，供电脑 adb pull 分析。
  * - `op=snapshot`：自动打字前存一份快照（kime_settings 全部设置：无痕、全角、方案、布局等；自定义布局；
- *   rime/user.yaml；CyLM 学习层；当前方案用户词库），放在 Android/data/<包名>/files/cyime-dev/snapshot/。
+ *   rime/user.yaml；CyLM 学习层；当前方案用户词库），放在 Android/data/<包名>/files/zime-dev/snapshot/。
  * - `op=restore`：打完后把上面这些原样放回（用户词库按快照逐条复原，期间新学的词删掉），再核对一遍。
  *   之后脚本要重启输入法进程，让内存里的设置和 CyLM 学习层重新读取，再发 `op=verify`。
  * - `op=verify`：只核对现状和快照是否完全一样，结果第一个词是 OK 或 DIFFERENT，后面列出哪里不一样。
@@ -44,7 +44,7 @@ import kotlin.concurrent.thread
  *   个人词条和自定义短语文件（行数含文件头）、方案补丁、导入词库目录。只读，只报名字和数量，不读出任何词条；
  *   真机和电脑对照结果前记下原状。
  * - `op=touch_stats`：把按键落点统计（[com.kingzcheung.xime.stats.TouchStatsData]：每个键的落点格、没出字的原因、
- *   几根手指交叠、删掉重打的键对等，只有计数）连同打字统计、屏幕密度写到 Android/data/<包名>/files/cyime-dev/touch-stats-<时间>/，
+ *   几根手指交叠、删掉重打的键对等，只有计数）连同打字统计、屏幕密度写到 Android/data/<包名>/files/zime-dev/touch-stats-<时间>/，
  *   给 tools/ime_lab/touch_stats_report.py 出报告。不含任何打过的文字。
  * - `op=enter_info`：当前输入框的 EditorInfo（包名、回车动作、「回车不做动作」标记、类型、actionId），不含文字。
  * - `op=enter_probe --es method <做法> --es marker t01`：清空当前输入框，上屏标记，用这一种做法回车，
@@ -53,7 +53,7 @@ import kotlin.concurrent.thread
  * - `op=stt_record --ez on true|false`：开关「保存语音调优录音」（和设置页同一个值），回 `stt_record=true|false`；
  *   录音存 Android/data/<包名>/files/speech_tuning/，电脑 adb pull 回放比模型。测完关回去。
  * 输入法正在部署时回 busy，稍后重试。每个 op 的结果写进广播结果（am broadcast 会打印 data=...）和 logcat 标签 DevLearning。
- * 用法：adb shell am broadcast -n com.cyletix.cyime/com.kingzcheung.xime.service.DevLearningReceiver -a com.cyletix.cyime.DEV_LEARNING --es op unlearn
+ * 用法：adb shell am broadcast -n com.ziven.zime/com.kingzcheung.xime.service.DevLearningReceiver -a com.ziven.zime.DEV_LEARNING --es op unlearn
  * 只有 adb（持有 DUMP 权限）能发，普通应用发不进来。
  */
 class DevLearningReceiver : BroadcastReceiver() {
@@ -88,7 +88,7 @@ class DevLearningReceiver : BroadcastReceiver() {
                 report("reset_cylm: ${if (layer.delete()) "removed" else "nothing to remove"}")
             }
             "export" -> {
-                val dir = File(app.getExternalFilesDir(null), "cyime-dev/" +
+                val dir = File(app.getExternalFilesDir(null), "zime-dev/" +
                     java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.ROOT).format(java.util.Date()))
                 background {
                     dir.mkdirs()
@@ -109,7 +109,7 @@ class DevLearningReceiver : BroadcastReceiver() {
                 }
             }
             "touch_stats" -> {
-                val dir = File(app.getExternalFilesDir(null), "cyime-dev/touch-stats-" +
+                val dir = File(app.getExternalFilesDir(null), "zime-dev/touch-stats-" +
                     java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.ROOT).format(java.util.Date()))
                 // 不碰引擎，不用等部署的锁。
                 val pending = goAsync()
@@ -238,7 +238,7 @@ class DevLearningReceiver : BroadcastReceiver() {
         }
     }
 
-    private fun snapshotDir(app: Context) = File(app.getExternalFilesDir(null), "cyime-dev/snapshot")
+    private fun snapshotDir(app: Context) = File(app.getExternalFilesDir(null), "zime-dev/snapshot")
 
     private fun settings(app: Context) = app.getSharedPreferences(SETTINGS_PREFS, Context.MODE_PRIVATE)
 
@@ -312,7 +312,7 @@ class DevLearningReceiver : BroadcastReceiver() {
         val stores = top.filter { it.name.endsWith(".userdb") || it.name.endsWith(".userdb.txt") }
         val personal = top.filter { it.isFile && PERSONAL_TEXT.matches(it.name) }
         val custom = top.filter { it.isFile && it.name.endsWith(".custom.yaml") }
-        val cells = File(rime, "cyime_cells").listFiles().orEmpty().filter { it.isFile }
+        val cells = File(rime, "zime_cells").listFiles().orEmpty().filter { it.isFile }
         return "t9_ngram=${if (model.isFile) "${model.length()}:${sha16(model)}" else "none"} " +
             "models=${list(models) { "${it.name}:${it.length()}" }} " +
             "userdb=${list(stores) { "${it.name}:${bytes(it)}" }} " +
@@ -348,7 +348,7 @@ class DevLearningReceiver : BroadcastReceiver() {
         /** cell_set runs on its own thread; cell_state reports these. */
         @Volatile var cellApplying = false
         @Volatile var cellLast = "none"
-        const val ACTION = "com.cyletix.cyime.DEV_LEARNING"
+        const val ACTION = "com.ziven.zime.DEV_LEARNING"
         const val TAG = "DevLearning"
         const val SETTINGS_PREFS = "kime_settings"
         const val SETTINGS_FILE = "kime_settings.json"

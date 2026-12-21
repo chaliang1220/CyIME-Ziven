@@ -6,7 +6,7 @@ import {validate,iconSvg,sceneSvg,optics,kotlinTokens,styles,levels,themePalette
 import {compile} from './compile.mjs';
 const c=JSON.parse(await readFile(new URL('./design.json',import.meta.url),'utf8'));
 const resources=JSON.parse(await readFile(new URL('./android-resources.json',import.meta.url),'utf8'));
-const toolbarVector=await readFile(new URL('../../app/src/main/res/drawable/cyime_toolbar_mark.xml',import.meta.url),'utf8');
+const toolbarVector=await readFile(new URL('../../app/src/main/res/drawable/zime_toolbar_mark.xml',import.meta.url),'utf8');
 const hash=value=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const iconPaletteHashes={
  neon:'da94ee7a9cb3b34fdd059289d9b997a6b12269f518ed7ddae183dce6e3682b8b',
@@ -25,13 +25,13 @@ test('launcher resources keep upgrade aliases and select framed or trimmed artwo
   const alias=aliases.find(s=>s.includes(`android:name="${name}"`));
   assert.ok(alias,name);
   const asset=style==='original'?'facet':style;
-  assert.ok(alias.includes(bare?`@drawable/cyime_launcher_bare_${asset}`:`@mipmap/cyime_launcher_${asset}`));
+  assert.ok(alias.includes(bare?`@drawable/zime_launcher_bare_${asset}`:`@mipmap/zime_launcher_${asset}`));
   assert.ok(alias.includes('android:targetActivity="com.kingzcheung.xime.MainActivity"'));
   if(!bare) {
-   const xml=await readFile(new URL(`../../app/src/main/res/mipmap-anydpi-v26/cyime_launcher_${asset}.xml`,import.meta.url),'utf8');
+   const xml=await readFile(new URL(`../../app/src/main/res/mipmap-anydpi-v26/zime_launcher_${asset}.xml`,import.meta.url),'utf8');
    assert.match(xml,/<adaptive-icon/);
-   assert.ok(xml.includes(`@drawable/cyime_mark_${asset}`));
-   assert.match(xml,/<background android:drawable="@drawable\/cyime_launcher_background_(dark|light)"/);
+   assert.ok(xml.includes(`@drawable/zime_mark_${asset}`));
+   assert.match(xml,/<background android:drawable="@drawable\/zime_launcher_background_(dark|light)"/);
   }
  }
 });

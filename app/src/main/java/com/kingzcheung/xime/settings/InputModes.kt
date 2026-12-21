@@ -6,10 +6,10 @@ import android.content.Context
 object InputModes {
     const val ENGLISH = "__xime_english"
     /**
-     * 英文单词方案（Rime 方案 cyime_english，默认不启用）：字母先进组字区，从候选里选词上屏，
+     * 英文单词方案（Rime 方案 zime_english，默认不启用）：字母先进组字区，从候选里选词上屏，
      * 编码编辑、候选、编码位置都和拼音一样；[ENGLISH] 是逐字直接上屏，两者并存，在「语言与方案」的英文里选。
      */
-    const val ENGLISH_WORDS = "cyime_english"
+    const val ENGLISH_WORDS = "zime_english"
     const val ORDER_KEY = "input_mode_order"
     private const val LANGUAGE_ORDER_KEY = "input_language_order"
     /** 字母排列（QWJRTK、Cyletix10、Colemak、Typewise、自定义布局）不在这里：没排过序时它们排在各语言最后。 */
@@ -58,12 +58,12 @@ object InputModes {
 
     fun available(schemas: List<SchemaInfo>, order: List<String> = emptyList()): List<SchemaInfo> {
         val available = schemas.map { it.schemaId }.toSet()
-        val visible = schemas.filter { it.schemaId == ENGLISH || CyimeInputDefaults.visibleSchema(it.schemaId, available) }
+        val visible = schemas.filter { it.schemaId == ENGLISH || ZimeInputDefaults.visibleSchema(it.schemaId, available) }
             .map { it.copy(name = ChineseSchemas.displayName(it.schemaId, it.name)) }
         val unique = (visible + english).distinctBy { it.schemaId }
         val byId = unique.associateBy { it.schemaId }
         val canonicalOrder = order.flatMap { id ->
-            if (id == ENGLISH) listOf(id) else CyimeInputDefaults.canonicalIds(listOf(id), available)
+            if (id == ENGLISH) listOf(id) else ZimeInputDefaults.canonicalIds(listOf(id), available)
         }
         val ordered = canonicalOrder.distinct().mapNotNull { byId[it] }
         val used = ordered.mapTo(mutableSetOf()) { it.schemaId }

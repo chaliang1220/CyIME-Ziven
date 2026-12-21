@@ -148,7 +148,7 @@ class PluginEntryListEditorTest {
     }
 
     private fun save(name: String, dialog: Boolean = false) {
-        val out = System.getenv("CYIME_RENDER_OUT") ?: return
+        val out = System.getenv("ZIME_RENDER_OUT") ?: return
         rule.waitForIdle()
         // captureToImage 在 Robolectric 上等不到下一帧会超时：直接把窗口画进位图（弹框是最上面那个窗口）。
         rule.runOnIdle {

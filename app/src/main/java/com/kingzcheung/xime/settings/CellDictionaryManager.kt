@@ -81,7 +81,7 @@ object CellDictionaryManager {
         if (!canDownload(context)) throw NetworkDenied()
         val bundled = bundledUpdates(context)
         var lastError: IOException? = null
-        for (base in CYIME_STORE_BASE_URLS) {
+        for (base in ZIME_STORE_BASE_URLS) {
             val url = base.removeSuffix("store/") + "app/src/main/assets/" + CellWordUpdates.ASSET
             try {
                 val bytes = downloadBytes(Request.Builder().url(url).build(), CellWordUpdates.MAX_BYTES, "词库更新源暂不可用")

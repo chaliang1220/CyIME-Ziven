@@ -1,4 +1,4 @@
-"""Measure what each performance-heavy CyIME switch costs per keystroke and in memory, on a real device.
+"""Measure what each performance-heavy ZIME switch costs per keystroke and in memory, on a real device.
 
 Each config turns exactly one registered switch on (all others off), restarts the IME, types the same pinyin
 words at a fixed pace through the visible keyboard, and reads the key-to-frame probe (KeyLatencyProbe) and the
@@ -24,7 +24,7 @@ Run it under the guarded runner (snapshot + 无痕 before, restore + verify afte
 设置页“慢百分之几”按它算。
 
 Before any adb use read <notes>/Project/Agent状态同步.md and register the device. The script
-refuses to type unless the host window has focus with the CyIME keyboard up (same guard as demo_typer).
+refuses to type unless the host window has focus with the ZIME keyboard up (same guard as demo_typer).
 Touches are played by tools/demo_typer/inject (app_process, no monkey: monkey flips a tablet's rotation).
 """
 import argparse
@@ -48,8 +48,8 @@ guarded = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(guarded)
 
 PACKAGE = guarded.PACKAGE
-INJECT_DEX = "/data/local/tmp/cyime-inject.dex"
-REMOTE_SCRIPT = "/data/local/tmp/cyime-perf.txt"
+INJECT_DEX = "/data/local/tmp/zime-inject.dex"
+REMOTE_SCRIPT = "/data/local/tmp/zime-perf.txt"
 REMOTE_TABLE = f"/sdcard/Android/data/{PACKAGE}/files/perf-costs.json"
 # Short inputs exercise fuzzy pairs. Conversational sentences also exercise the long-composition path.
 # Syllables are space-separated so a double-pinyin scheme can be typed from the same words (--scheme).
@@ -175,14 +175,14 @@ def play(serial, text, host_window):
     out = adb(serial, "shell", f"trap 'rm -f {REMOTE_SCRIPT}' EXIT; "
                                f"{guard}CLASSPATH={INJECT_DEX} app_process / Inject {REMOTE_SCRIPT}")
     if "NOGUARD" in out:
-        raise SystemExit(f"stopped: {host_window} is not in front with the CyIME keyboard up")
+        raise SystemExit(f"stopped: {host_window} is not in front with the ZIME keyboard up")
 
 
 def restart_ime(args):
     """Fresh process per config: settings, deployed schema patches and memory all start from the same place."""
     adb(args.serial, "shell", "am", "force-stop", PACKAGE)
     if not guarded.select_ime(args.serial):
-        raise SystemExit("CyIME did not come back as the default keyboard")
+        raise SystemExit("ZIME did not come back as the default keyboard")
     adb(args.serial, "shell", args.host_cmd)
     for _ in range(40):
         time.sleep(3)
@@ -212,13 +212,13 @@ def measure(args, keys, label, out_dir):
     adb(args.serial, "logcat", "-c")
     play(args.serial, script(keys, words, args.interval, args.hold, args.rounds), args.host_window)
     time.sleep(1)
-    log = adb(args.serial, "logcat", "-d", "-s", "CyIMELatency:D")
+    log = adb(args.serial, "logcat", "-d", "-s", "ZIMELatency:D")
     path = os.path.join(out_dir, f"{label}.log")
     with open(path, "w", encoding="utf-8") as out:
         out.write(log)
     rows = key_latency_report.parse(path)
     if len(rows) < 20:
-        raise SystemExit(f"{label}: only {len(rows)} probe lines (is log.tag.CyIMELatency DEBUG set?)")
+        raise SystemExit(f"{label}: only {len(rows)} probe lines (is log.tag.ZIMELatency DEBUG set?)")
     result = {
         "label": label, "keys": len(rows),
         "keyMs": round(statistics.median(r["total"] for r in rows) / 1000, 2),
@@ -306,7 +306,7 @@ def main():
     current = dict(original)
     off = {item: False for item in original}
     results = {}
-    adb(args.serial, "shell", "setprop", "log.tag.CyIMELatency", "DEBUG")
+    adb(args.serial, "shell", "setprop", "log.tag.ZIMELatency", "DEBUG")
     try:
         apply_config(args.serial, off, current)
         results["baseline"] = measure(args, keys, "baseline", args.out)
@@ -332,7 +332,7 @@ def main():
             apply_config(args.serial, original, current)
             dev_op(args.serial, "perf_sync")
         finally:
-            adb(args.serial, "shell", "setprop", "log.tag.CyIMELatency", "''", check=False)
+            adb(args.serial, "shell", "setprop", "log.tag.ZIMELatency", "''", check=False)
             with open(os.path.join(args.out, "raw.json"), "w", encoding="utf-8") as out:
                 json.dump(results, out, ensure_ascii=False, indent=2)
 

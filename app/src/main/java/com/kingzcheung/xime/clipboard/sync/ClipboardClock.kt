@@ -36,7 +36,7 @@ object ClipboardClock {
     @Synchronized fun isReceived(hash: String): Boolean = current?.let { it.hash == hash && it.received } == true
 
     /**
-     * Another device sent [hash] with [stamp] (0 = an older CyIME without numbers). True when it is
+     * Another device sent [hash] with [stamp] (0 = an older ZIME without numbers). True when it is
      * newer than what this device holds and should be written; the caller then writes it.
      */
     @Synchronized fun accept(hash: String, stamp: Long): Boolean {

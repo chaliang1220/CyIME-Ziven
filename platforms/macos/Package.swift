@@ -2,13 +2,13 @@
 import PackageDescription
 
 let package = Package(
-    name: "CyIME",
+    name: "ZIME",
     platforms: [
         .macOS(.v13)
     ],
     products: [
-        .executable(name: "CyIME", targets: ["CyIME"]),
-        .executable(name: "CyIMESmokeTest", targets: ["CyIMESmokeTest"])
+        .executable(name: "ZIME", targets: ["ZIME"]),
+        .executable(name: "ZIMESmokeTest", targets: ["ZIMESmokeTest"])
     ],
     targets: [
         .target(
@@ -28,20 +28,20 @@ let package = Package(
             ]
         ),
         .target(
-            name: "CCyimeCore",
-            path: "Sources/CCyimeCore",
+            name: "CZimeCore",
+            path: "Sources/CZimeCore",
             publicHeadersPath: "include",
             linkerSettings: [
                 .unsafeFlags([
                     "-L", "../../shared/core/target/release",
-                    "-lcyime_core"
+                    "-lzime_core"
                 ])
             ]
         ),
         .target(
-            name: "CyIMECore",
-            dependencies: ["CLibrime", "CCyimeCore"],
-            path: "Sources/CyIMECore",
+            name: "ZIMECore",
+            dependencies: ["CLibrime", "CZimeCore"],
+            path: "Sources/ZIMECore",
             linkerSettings: [
                 .linkedFramework("Vision"),
                 .linkedFramework("CoreGraphics"),
@@ -49,9 +49,9 @@ let package = Package(
             ]
         ),
         .executableTarget(
-            name: "CyIME",
-            dependencies: ["CyIMECore"],
-            path: "Sources/CyIME",
+            name: "ZIME",
+            dependencies: ["ZIMECore"],
+            path: "Sources/ZIME",
             linkerSettings: [
                 .linkedFramework("Cocoa"),
                 .linkedFramework("InputMethodKit"),
@@ -63,9 +63,9 @@ let package = Package(
             ]
         ),
         .executableTarget(
-            name: "CyIMESmokeTest",
-            dependencies: ["CyIMECore"],
-            path: "Sources/CyIMESmokeTest"
+            name: "ZIMESmokeTest",
+            dependencies: ["ZIMECore"],
+            path: "Sources/ZIMESmokeTest"
         )
     ]
 )

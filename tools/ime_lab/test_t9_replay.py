@@ -29,7 +29,7 @@ class ReplayRunnerTest(unittest.TestCase):
             replay.choose_device("List of devices attached\nlocked\tunauthorized\n")
 
     def test_split_or_missing_installed_apk_is_rejected_before_snapshot(self):
-        base = "/data/app/~~id/com.cyime-id/base.apk"
+        base = "/data/app/~~id/com.zime-id/base.apk"
         self.assertEqual(replay.installed_apk("package:" + base + "\n"), base)
         for invalid in ("", "package:" + base + "\npackage:/data/app/id/split_config.arm64.apk\n",
                         "package:/system/app/CyIME/base.apk\n", "package:/data/app/id/other.apk\n"):
@@ -153,12 +153,12 @@ class ReplayRunnerTest(unittest.TestCase):
                     self.assertEqual(list(output.iterdir()), [sentinel])
 
     def test_cleanup_root_pattern_rejects_parent_paths_suffixes_and_control_characters(self):
-        valid = "/data/local/tmp/cyime-chat-audit-20261003T010203-deadbeef"
+        valid = "/data/local/tmp/zime-chat-audit-20261003T010203-deadbeef"
         self.assertIsNotNone(replay.REMOTE_PATTERN.fullmatch(valid))
         for path in ("/data/local/tmp", valid + "/child", valid + "/../outside", valid + "\n",
                      valid + ";echo", valid.replace("deadbeef", "DEADBEEF"),
                      valid.replace("20261003T010203", "20261003"),
-                     "/data/local/tmp/cyime-chat-audit-"):
+                     "/data/local/tmp/zime-chat-audit-"):
             with self.subTest(path=path):
                 self.assertIsNone(replay.REMOTE_PATTERN.fullmatch(path))
 

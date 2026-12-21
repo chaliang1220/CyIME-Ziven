@@ -40,7 +40,7 @@ import kotlin.math.roundToInt
 /**
  * 键盘卡片底边和下面导航区那条在接缝两边必须同色（2026-10-30 用户反馈：换了主题后底下悬空 1 厘米）。
  * 渐变主题逐个检查接缝上下两行像素；同时用旧画法（这条按自身尺寸重新铺）画一份，确认这项检查能抓到原来的断层。
- * 设了 CYIME_RENDER_OUT=<目录> 时另出一张对照图 navigation-strip-seam.png（含图片主题，左旧右新）。
+ * 设了 ZIME_RENDER_OUT=<目录> 时另出一张对照图 navigation-strip-seam.png（含图片主题，左旧右新）。
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], application = android.app.Application::class, qualifiers = "w900dp-h2000dp-hdpi")
@@ -52,7 +52,7 @@ class NavigationStripSeamRenderTest {
                          val oldCard: MutableState<Rect?> = mutableStateOf(null))
 
     @Test fun navigationStripContinuesKeyboardBackground() {
-        val out = System.getenv("CYIME_RENDER_OUT")
+        val out = System.getenv("ZIME_RENDER_OUT")
         val context = ApplicationProvider.getApplicationContext<Context>()
         KeyboardThemes.initFromConfig(context)
         val gradients = listOf("sunset_gradient", "aurora_gradient", "transparent_glass")

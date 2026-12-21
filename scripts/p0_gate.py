@@ -19,9 +19,9 @@
 
 用法（工作区必须干净）：
   python -I scripts/p0_gate.py --serial <测试设备> --apk <Release 安装包> [--apk <另一版>]
-不允许的设备（例如他自己正在用的手机）放在环境变量 CYIME_P0_FORBIDDEN_SERIALS（逗号分隔），
+不允许的设备（例如他自己正在用的手机）放在环境变量 ZIME_P0_FORBIDDEN_SERIALS（逗号分隔），
 门禁拒绝在这些设备上安装或操作。录延迟的驱动脚本和按键流只在本机（默认 tools/latency/latency_drive.py，
-不进仓库；也可用 CYIME_LATENCY_DRIVER 或 --latency-driver 给路径），没有就算没过。只用标准库。
+不进仓库；也可用 ZIME_LATENCY_DRIVER 或 --latency-driver 给路径），没有就算没过。只用标准库。
 """
 from __future__ import annotations
 
@@ -38,7 +38,7 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-PACKAGE = "com.cyletix.cyime"
+PACKAGE = "com.ziven.zime"
 GATE_VERSION = 2  # 2：加了 latency，旧回执不认
 NATIVE_FILTER = "*NgramModel*:*LearnedSpelling*:*LearnedEvidence*"
 SHOW_HIDE_ROUNDS = 5
@@ -205,7 +205,7 @@ class Gate:
         return NATIVE_FILTER + ("（设备上跑）" if os.name == "nt" else "")
 
     def require_device(self):
-        forbidden = {s.strip() for s in os.environ.get("CYIME_P0_FORBIDDEN_SERIALS", "").split(",") if s.strip()}
+        forbidden = {s.strip() for s in os.environ.get("ZIME_P0_FORBIDDEN_SERIALS", "").split(",") if s.strip()}
         if not self.serial or self.serial in forbidden:
             raise GateError(f"设备 {self.serial or '（没给）'} 不许用来跑门禁")
         devices = self.r.run([self.adb, "devices"]).stdout
@@ -234,7 +234,7 @@ class Gate:
         self.require_device()
         driver = self.latency_driver
         if not driver or not driver.is_file():
-            raise GateError(f"没有录延迟的驱动脚本（{driver or '没给'}）：设 CYIME_LATENCY_DRIVER 或 --latency-driver")
+            raise GateError(f"没有录延迟的驱动脚本（{driver or '没给'}）：设 ZIME_LATENCY_DRIVER 或 --latency-driver")
         if "mInputShown=true" in self.sh("dumpsys", "input_method"):
             raise GateError("设备上键盘正弹着，可能有人在用，不装不测")
         apk = max(self.apks, key=lambda p: p.stat().st_size)  # 大的是带模型的完整版
@@ -330,8 +330,8 @@ class Gate:
         return f"{apk.name} 打出「{typed[:20]}」"
 
     def dump(self) -> str:
-        self.sh("uiautomator", "dump", "/sdcard/cyime-p0-dump.xml", timeout=60)
-        return self.sh("cat", "/sdcard/cyime-p0-dump.xml", timeout=60)
+        self.sh("uiautomator", "dump", "/sdcard/zime-p0-dump.xml", timeout=60)
+        return self.sh("cat", "/sdcard/zime-p0-dump.xml", timeout=60)
 
     def find_edit_text(self) -> tuple[int, int]:
         for _ in range(5):
@@ -393,9 +393,9 @@ def main(argv=None) -> int:
     ap.add_argument("--serial", required=True, help="测试设备（不能是他自己在用的手机）")
     ap.add_argument("--apk", action="append", required=True, type=Path, help="要发的 Release 安装包，可多次")
     ap.add_argument("--adb", default=shutil.which("adb") or "adb")
-    ap.add_argument("--latency-driver", type=Path, default=os.environ.get("CYIME_LATENCY_DRIVER")
+    ap.add_argument("--latency-driver", type=Path, default=os.environ.get("ZIME_LATENCY_DRIVER")
                     or ROOT / "tools/latency/latency_drive.py",
-                    help="在设备上打字录延迟的脚本（默认读 CYIME_LATENCY_DRIVER，再就是 tools/latency/latency_drive.py）")
+                    help="在设备上打字录延迟的脚本（默认读 ZIME_LATENCY_DRIVER，再就是 tools/latency/latency_drive.py）")
     a = ap.parse_args(argv)
     try:
         receipt = Gate(ROOT, a.serial, [p.resolve() for p in a.apk], adb=a.adb,

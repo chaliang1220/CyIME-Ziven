@@ -11,7 +11,7 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class PairingQrCameraTest {
-    private val compact = "cyime://pair?v=2&c=AgHAqAECSTQAESIzRFVmd4iZqrvM3e7_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8RIjNEVWZ3iJmqu8zd7v8AAAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8AAAAAdzWUAA"
+    private val compact = "zime://pair?v=2&c=AgHAqAECSTQAESIzRFVmd4iZqrvM3e7_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8RIjNEVWZ3iJmqu8zd7v8AAAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8AAAAAdzWUAA"
     private fun source(bytes: ByteArray, w: Int, h: Int) = PlanarYUVLuminanceSource(bytes, w, h, 0, 0, w, h, false)
 
     @Test fun cameraPlaneWithPaddingNoiseShadowAndPerspectiveKeepsPairingPayload() {
@@ -60,7 +60,7 @@ class PairingQrCameraTest {
 
     @Test fun foreignAndMalformedCodesAreDistinguishedWithoutStartingConnections() {
         for ((text, expected) in listOf("https://example.org" to PairingQrDecoder.Result.OtherCode,
-            "cyime://pair?v=2&c=broken" to PairingQrDecoder.Result.InvalidPairingCode)) {
+            "zime://pair?v=2&c=broken" to PairingQrDecoder.Result.InvalidPairingCode)) {
             val size = 320; val code = QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, size, size)
             val data = ByteArray(size * size) { if (code[it % size, it / size]) 0 else 255.toByte() }
             assertEquals(expected, PairingQrDecoder.scan(source(data, size, size)))

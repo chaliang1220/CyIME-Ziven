@@ -1,6 +1,6 @@
-"""Type the CyIME demo note on a real device keyboard, for screen-recorded demo videos.
+"""Type the ZIME demo note on a real device keyboard, for screen-recorded demo videos.
 
-Every key goes through the visible CyIME keyboard: one monkey script per run of touch steps,
+Every key goes through the visible ZIME keyboard: one monkey script per run of touch steps,
 like tools/ime_lab/key_latency_drive.py (`adb shell input tap` costs ~250 ms a tap). Voice clips
 play on the PC speaker between monkey runs; handwriting is the user's own ink, recorded once
 with getevent and replayed point by point.
@@ -14,7 +14,7 @@ with getevent and replayed point by point.
   python tools/demo_typer/demo_typer.py check [--segment NAME]       # note file vs expected text
   python tools/demo_typer/demo_typer.py clear                        # empty the demo note file
 
-Check that CyIME is focused in the demo note before `run`; this script does not look at the screen.
+Check that ZIME is focused in the demo note before `run`; this script does not look at the screen.
 Recorded ink, clips and pictures live in --data (outside the repo).
 """
 import argparse
@@ -32,10 +32,10 @@ import time
 import yaml
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-REMOTE = "/data/local/tmp/cyime-demo.txt"
+REMOTE = "/data/local/tmp/zime-demo.txt"
 # Plays the monkey-format scripts through InputManager (inject/Inject.java, built by inject/build.sh):
 # `monkey -f` freezes and thaws the rotation on every run, which flips a tablet lying upside down.
-INJECT_DEX = "/data/local/tmp/cyime-inject.dex"
+INJECT_DEX = "/data/local/tmp/zime-inject.dex"
 T9 = {c: d for d, letters in {"2": "abc", "3": "def", "4": "ghi", "5": "jkl", "6": "mno",
                               "7": "pqrs", "8": "tuv", "9": "wxyz"}.items() for c in letters}
 # Kana nine-key: tap, left, up, right, down (app/.../JapaneseKanaInput.kt); the modifier key
@@ -77,7 +77,7 @@ class Pointer:
             self.now += ms
 
     def _emit(self, action, x, y, pressure=1.0):
-        # A zero down time makes CyIME discard the touch as stale (see key_latency_drive.py).
+        # A zero down time makes ZIME discard the touch as stale (see key_latency_drive.py).
         self.events.append(f"DispatchPointer({self.down},{self.now},{action},{x:.1f},{y:.1f},{pressure:.2f},0.05,0,1.0,1.0,0,0)")
 
     def press(self, x, y, pressure=1.0):
@@ -239,13 +239,13 @@ class Runner:
             # Touches only land in the note while Obsidian has the keyboard up; with it hidden they hit
             # the app itself and can open and type into another note.
             guard = ("dumpsys window | grep mCurrentFocus | grep -q md.obsidian && "
-                     "settings get secure default_input_method | grep -q com.cyletix.cyime && "
+                     "settings get secure default_input_method | grep -q com.ziven.zime && "
                      "dumpsys input_method | grep -q mInputShown=true || { echo NOGUARD; exit 0; }; "
                      if any(e.startswith("DispatchPointer") for e in self.pointer.events) else "")
             out = adb(self.args.serial, "shell", f"trap 'rm -f {REMOTE}' EXIT; "
                                                  f"{guard}CLASSPATH={INJECT_DEX} app_process / Inject {REMOTE}")
             if "NOGUARD" in out:
-                raise SystemExit("stopped: Obsidian is not in front with the CyIME keyboard up")
+                raise SystemExit("stopped: Obsidian is not in front with the ZIME keyboard up")
         self.pointer = Pointer()
 
     def voice(self, name):
@@ -375,15 +375,15 @@ def cmd_run(args):
     if not args.dry and rotation(args.serial) % 2 != layouts["rotation"] % 2:
         raise SystemExit("screen orientation differs from the calibrated layouts")
     if not args.dry:
-        dex = os.path.join(args.data, "cyime-inject.dex")
+        dex = os.path.join(args.data, "zime-inject.dex")
         if not os.path.exists(dex):
             raise SystemExit(f"missing {dex}; run inject/build.sh first")
         adb(args.serial, "push", "-q", dex, INJECT_DEX)
     runner = Runner(args, plan, layouts)
     # The demo text and any wrong picks must not be learned: incognito for the whole run, then
-    # back off (CyIME's dev receiver; Rime and CyLM both stop learning).
+    # back off (ZIME's dev receiver; Rime and CyLM both stop learning).
     # scripts/guarded-device-run.py already holds incognito (and restores every setting) around the run.
-    guarded = os.environ.get("CYIME_GUARDED") == "1"
+    guarded = os.environ.get("ZIME_GUARDED") == "1"
     if not args.dry and not guarded:
         incognito(args, True)
     try:
@@ -401,8 +401,8 @@ def cmd_run(args):
 def incognito(args, on):
     # From 1.14.144 the receiver answers with the state it set.
     state = "true" if on else "false"
-    out = adb(args.serial, "shell", "am broadcast -n com.cyletix.cyime/com.kingzcheung.xime.service.DevLearningReceiver "
-              f"-a com.cyletix.cyime.DEV_LEARNING --es op incognito --ez on {state}")
+    out = adb(args.serial, "shell", "am broadcast -n com.ziven.zime/com.kingzcheung.xime.service.DevLearningReceiver "
+              f"-a com.ziven.zime.DEV_LEARNING --es op incognito --ez on {state}")
     if f'data="incognito={state}"' not in out:
         raise SystemExit(f"could not switch incognito {'on' if on else 'off'}: {out.strip()}")
 
@@ -412,7 +412,7 @@ def record(args, plan, runner, segment):
     os.makedirs(args.record, exist_ok=True)
     index = plan["segments"].index(segment) + 1
     name = f"{index:02d}-{segment['name'].replace(' ', '')}"
-    remote = f"/sdcard/cyime-demo-{index:02d}.mp4"
+    remote = f"/sdcard/zime-demo-{index:02d}.mp4"
     proc = subprocess.Popen(["adb", "-s", args.serial, "shell", "screenrecord", "--bit-rate", "24000000",
                              "--time-limit", "180", remote])
     time.sleep(1.5)  # screenrecord needs a moment before the first frame
@@ -620,7 +620,7 @@ def cmd_record_ink(args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--serial", default=os.environ.get("CYIME_TABLET_SERIAL"))
+    parser.add_argument("--serial", default=os.environ.get("ZIME_TABLET_SERIAL"))
     parser.add_argument("--script", default=os.path.join(HERE, "demo.yaml"))
     parser.add_argument("--layouts", default=os.path.join(HERE, "layouts", "sm-x800.json"))
     parser.add_argument("--data", default="D:/CyIME-Data/demo-video")

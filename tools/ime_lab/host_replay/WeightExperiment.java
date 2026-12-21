@@ -1,4 +1,4 @@
-package com.cyime.audit;
+package com.zime.audit;
 
 import com.kingzcheung.xime.rime.RimeEngine;
 import org.json.JSONArray;
@@ -31,7 +31,7 @@ public final class WeightExperiment {
             engine.nativeInitialize(args[1], args[1]); initialized = true;
             if (!engine.nativeCreateSession() || !engine.nativeSwitchSchema(schema)) throw new IllegalStateException("No session for " + schema);
             engine.nativeSetOption("ascii_mode", false); engine.nativeSetOption("full_shape", false);
-            boolean idleSpelling = engine.nativeGetSchemaString(schema, "cyime_edit_schema") != null;
+            boolean idleSpelling = engine.nativeGetSchemaString(schema, "zime_edit_schema") != null;
             JSONObject actual = new JSONObject();
             for (Iterator<String> keys = expected.keys(); keys.hasNext();) {
                 String key = keys.next();

@@ -1,12 +1,12 @@
 [package]
-name = "cyime-core"
+name = "zime-core"
 version = "0.1.0"
 edition = "2021"
 license = "GPL-3.0-or-later"
-description = "CyIME cross-platform Rust core (Portable Backup v1, Custom Phrases, Clipboard Sync v1)"
+description = "ZIME cross-platform Rust core (Portable Backup v1, Custom Phrases, Clipboard Sync v1)"
 
 [lib]
-name = "cyime_core"
+name = "zime_core"
 crate-type = ["rlib", "staticlib", "cdylib"]
 
 [dependencies]

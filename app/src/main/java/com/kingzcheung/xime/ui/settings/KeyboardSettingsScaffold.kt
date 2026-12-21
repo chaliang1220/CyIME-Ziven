@@ -152,7 +152,7 @@ internal fun KeyboardSettingsScaffold(
 ) {
     val context = LocalContext.current
     val imm = remember(context) { context.getSystemService(InputMethodManager::class.java) }
-    var selected by remember(context) { mutableStateOf(isCyimeSelected(context)) }
+    var selected by remember(context) { mutableStateOf(isZimeSelected(context)) }
     var enabled by remember(context) { mutableStateOf(false) }
     var editor by remember { mutableStateOf<StylePreviewEditor?>(null) }
     // 进页面不自动弹键盘（11-01「进个页面就弹出键盘 什么设置都看不到」）：点「显示键盘」才弹，
@@ -163,8 +163,8 @@ internal fun KeyboardSettingsScaffold(
     if (preview) {
         DisposableEffect(context) {
             fun refresh() {
-                selected = isCyimeSelected(context)
-                enabled = isCyimeEnabled(context)
+                selected = isZimeSelected(context)
+                enabled = isZimeEnabled(context)
             }
             val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
                 override fun onChange(selfChange: Boolean) = refresh()
@@ -239,7 +239,7 @@ internal fun KeyboardSettingsScaffold(
                     // 浮在列表上面：带一点阴影，和后面滚过的设置分得开。
                     elevation = ButtonDefaults.filledTonalButtonElevation(defaultElevation = 3.dp, pressedElevation = 3.dp),
                     onClick = {
-                        // 已选中 CyIME：直接打开试打框，键盘弹出就能打字。
+                        // 已选中 ZIME：直接打开试打框，键盘弹出就能打字。
                         when {
                             selected -> typing = true
                             enabled -> imm?.showInputMethodPicker()
@@ -247,7 +247,7 @@ internal fun KeyboardSettingsScaffold(
                         }
                         autoShow = true
                     },
-                ) { Text(if (selected) "显示键盘" else if (enabled) "选择 CyIME" else "启用 CyIME") }
+                ) { Text(if (selected) "显示键盘" else if (enabled) "选择 ZIME" else "启用 ZIME") }
               }
             }
         }

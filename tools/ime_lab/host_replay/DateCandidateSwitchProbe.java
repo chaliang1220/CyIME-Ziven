@@ -24,11 +24,11 @@ public final class DateCandidateSwitchProbe {
     if (nine) e.nativeT9ClearComposition(1);
     e.nativeSetInput("");
     e.nativeT9FlushRimeInput();
-    e.nativeSetOption("_cyime_datetime_off", !enabled);
+    e.nativeSetOption("_zime_datetime_off", !enabled);
     type(e, code);
     String[][] rows = e.nativeInspectCandidates(500);
     boolean generated = Arrays.stream(rows).anyMatch(row ->
-        row[2].matches("(date|time|week|datetime|timestamp|lunar|date_hint|cyime_datetime).*|^$") &&
+        row[2].matches("(date|time|week|datetime|timestamp|lunar|date_hint|zime_datetime).*|^$") &&
         !row[0].isEmpty());
     System.out.println(schema + " code=" + code + " enabled=" + enabled + " generated=" + generated +
         " candidates=" + Arrays.deepToString(Arrays.copyOf(rows, Math.min(rows.length, 6))));

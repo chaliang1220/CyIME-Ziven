@@ -1,4 +1,4 @@
-"""Regenerate the optional CyIME catalog and its versioned XIPKs (requires PyYAML)."""
+"""Regenerate the optional ZIME catalog and its versioned XIPKs (requires PyYAML)."""
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 import hashlib

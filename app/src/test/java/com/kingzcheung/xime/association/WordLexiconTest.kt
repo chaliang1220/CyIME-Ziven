@@ -8,7 +8,7 @@ import org.junit.Test
 class WordLexiconTest {
     /** 商店里韩语补全词表的源文件（tools/wordlists，原样上传）。 */
     private val korean by lazy {
-        val path = "tools/wordlists/cyime-words-ko-v1.txt"
+        val path = "tools/wordlists/zime-words-ko-v1.txt"
         WordLexicon(listOf(File(path), File("../$path")).first { it.isFile }.readLines().filter { it.isNotBlank() })
     }
 

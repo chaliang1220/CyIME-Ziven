@@ -97,7 +97,7 @@ export function sceneSvg(c,style,scene='keyboard',theme='dark',resources,themeId
   const key=(level,x,y,w,h,r,base,label='',font=24,ink=t.ink)=>cap(c,style,level,x,y,w,h,r,base,{...t,ink},String(seq++),label,font);
   const icon=(id,x,y,size,color=t.accent)=>originalIcon(resources,id,x,y,size,color);
   if(scene==='settings') {
-    body+=`<text x="22" y="42" fill="${t.ink}" font-size="25">CyIME 设置</text><text x="22" y="84" fill="${t.accent}" font-size="13">外观与交互</text>`;
+    body+=`<text x="22" y="42" fill="${t.ink}" font-size="25">ZIME 设置</text><text x="22" y="84" fill="${t.accent}" font-size="13">外观与交互</text>`;
     body+=key('RAISED',16,101,408,244,18,t.card);
     ['主题与定制','按键效果','布局与显示'].forEach((s,i)=>{
       body+=`<text x="76" y="${139+i*76}" fill="${t.ink}" font-size="19">${s}</text><text x="76" y="${163+i*76}" fill="${t.muted}" font-size="13">${['自定义外观和样式','按键音效和振动反馈','候选词显示、键盘布局等'][i]}</text>`;

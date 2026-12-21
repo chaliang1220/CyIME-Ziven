@@ -100,14 +100,14 @@ class PersonalDictManagerTest {
         assertEquals("专用短语\tqqw\t99\n", privateFile.readText())
         assertEquals("布局短语\tJJQ\t9\n", private14.readText())
         assertEquals("my_symbols", PersonalDictManager.getCustomPhraseDictName(dir, "pinyin_14jian"))
-        assertTrue(configs.getValue("double_pinyin_flypy").contains("table_translator@cyime_shared_phrase"))
+        assertTrue(configs.getValue("double_pinyin_flypy").contains("table_translator@zime_shared_phrase"))
         assertEquals(entries, PersonalDictManager.loadCustomPhrases(context))
         for ((dict, code) in listOf("custom_phrase_t9" to "663", "custom_phrase_k14" to "OOD")) {
             val rows = PersonalDictManager.parseStableDbEntries(File(dir, "$dict.txt").readText()).filter { it.code == code }
             assertEquals(entries.take(4).map { it.copy(code = code) }, rows)
         }
         // The host JNI probe consumes these actual settings outputs in a separate disposable Rime directory.
-        System.getenv("CYIME_PHRASE_PROBE_DIR")?.let { path ->
+        System.getenv("ZIME_PHRASE_PROBE_DIR")?.let { path ->
             val export = File(path).apply { mkdirs() }
             dir.listFiles().orEmpty().filter { it.extension == "txt" || it.name.endsWith(".custom.yaml") }
                 .forEach { it.copyTo(File(export, it.name), overwrite = true) }
@@ -198,11 +198,11 @@ class PersonalDictManagerTest {
         File(dir, "custom_phrase.txt").writeText("# Rime table\n#@/db_name\tcustom_phrase\n电话\tdh1\n地址\tdz\n")
         val patch = File(dir, "rime_ice.custom.yaml")
         PersonalDictManager.applyCustomPhraseTranslator(dir, "rime_ice", "custom_phrase")
-        assertTrue(patch.readText().contains("tags: [abc, cyime_phrase_digits]"))
+        assertTrue(patch.readText().contains("tags: [abc, zime_phrase_digits]"))
         val prefixes = PersonalDictManager.phraseDigitPrefixes(dir, null)
         assertEquals(setOf("dh1"), prefixes)
         PersonalDictManager.applyPhraseDigitPattern(patch, prefixes)
-        assertTrue(patch.readText().contains("  \"recognizer/patterns/cyime_phrase_digits\": \"^(?:dh1)$\"\n"))
+        assertTrue(patch.readText().contains("  \"recognizer/patterns/zime_phrase_digits\": \"^(?:dh1)$\"\n"))
         // 14 键副本的编码是合并键大写，规则跟着副本走。
         val k14 = PersonalDictManager.keyedPhrases("pinyin_14jian", null)
         assertEquals(setOf("DG1", "dh1"), PersonalDictManager.phraseDigitPrefixes(dir, k14))
@@ -224,8 +224,8 @@ class PersonalDictManagerTest {
         val privateFile = File(dir, "custom_phrase_double.txt").apply { writeText("专用短语\tqqw\t99\n") }
         // 上一版：双拼挂的是全拼码的共享表，九键双拼挂的是全拼数字码的那一份。
         File(dir, "double_pinyin_flypy.custom.yaml").writeText("patch:\n" +
-            "  \"engine/translators/@before 0\": table_translator@cyime_shared_phrase\n" +
-            "  \"cyime_shared_phrase\":\n    dictionary: \"\"\n    user_dict: custom_phrase\n    db_class: stabledb\n")
+            "  \"engine/translators/@before 0\": table_translator@zime_shared_phrase\n" +
+            "  \"zime_shared_phrase\":\n    dictionary: \"\"\n    user_dict: custom_phrase\n    db_class: stabledb\n")
         File(dir, "double_pinyin_flypy_t9.custom.yaml").writeText("patch:\n" +
             "  \"engine/translators/@before 0\": table_translator@custom_phrase\n" +
             "  \"custom_phrase\":\n    dictionary: \"\"\n    user_dict: custom_phrase_t9\n    db_class: stabledb\n")
@@ -249,7 +249,7 @@ class PersonalDictManagerTest {
         assertEquals("custom_phrase_double", PersonalDictManager.getCustomPhraseDictName(dir, "double_pinyin_flypy"))
         val flypyPatch = File(dir, "double_pinyin_flypy.custom.yaml").readText()
         assertTrue(flypyPatch.contains("    user_dict: custom_phrase_sp_double_pinyin_flypy\n"))
-        assertEquals(1, Regex("table_translator@cyime_shared_phrase").findAll(flypyPatch).count())
+        assertEquals(1, Regex("table_translator@zime_shared_phrase").findAll(flypyPatch).count())
         assertTrue(File(dir, "double_pinyin_microsoft.custom.yaml").readText().contains("custom_phrase_sp_double_pinyin_microsoft"))
         for (schema in listOf("double_pinyin_flypy_t9", "double_pinyin_flypy_14jian")) {
             assertEquals("custom_phrase_sp_$schema", PersonalDictManager.getCustomPhraseDictName(dir, schema))
@@ -265,24 +265,24 @@ class PersonalDictManagerTest {
         // 注音用户 11-29：注音不支持自定义短语。拼音码、注音码都换成大千键码另存一份，拼音条显示注音。
         val context = mockContext()
         val dir = File(context.filesDir, "rime").apply { mkdirs() }
-        File(dir, "cyime_zhuyin.schema.yaml").writeText("schema:\n  schema_id: cyime_zhuyin\n")
+        File(dir, "zime_zhuyin.schema.yaml").writeText("schema:\n  schema_id: zime_zhuyin\n")
         PersonalDictManager.saveCustomPhrases(context, entries = listOf(DictEntry("地址", "dz", 1),
             DictEntry("你好", "ㄋㄏ", 1), DictEntry("电话1", "dh1", 1)))
-        runBlocking { PersonalDictManager.ensureSchemaPack(context, "cyime_zhuyin") }
+        runBlocking { PersonalDictManager.ensureSchemaPack(context, "zime_zhuyin") }
         val entries = PersonalDictManager.parseStableDbEntries(File(dir, "custom_phrase_zhuyin.txt").readText())
         assertEquals(listOf("2y", "25"), entries.filter { it.word == "地址" }.map { it.code })
         assertEquals(listOf("sc"), entries.filter { it.word == "你好" }.map { it.code })
         // 带数字的拼音码在大千键盘上打不出来，不进副本；数字行本来就是注音键，不加数字编码规则。
         assertTrue(entries.none { it.word == "电话1" })
-        val patch = File(dir, "cyime_zhuyin.custom.yaml").readText()
+        val patch = File(dir, "zime_zhuyin.custom.yaml").readText()
         assertTrue(patch.contains("table_translator@custom_phrase"))
         assertTrue(patch.contains("user_dict: custom_phrase_zhuyin"))
         assertTrue(patch.contains("preedit_format: [\"xlit|"))
         assertTrue(patch.contains("comment_format: [\"xlit|"))
         assertTrue(!patch.contains("recognizer/patterns"))
         // 再跑一遍不再改配置。
-        runBlocking { PersonalDictManager.ensureSchemaPack(context, "cyime_zhuyin") }
-        assertEquals(patch, File(dir, "cyime_zhuyin.custom.yaml").readText())
+        runBlocking { PersonalDictManager.ensureSchemaPack(context, "zime_zhuyin") }
+        assertEquals(patch, File(dir, "zime_zhuyin.custom.yaml").readText())
     }
 
     @Test
@@ -305,7 +305,7 @@ class PersonalDictManagerTest {
         val wanxiang = File(dir, "wanxiang.custom.yaml").readText()
         assertFalse(wanxiang.contains("table_translator@custom_phrase"))
         assertFalse(wanxiang.contains("\"custom_phrase\":"))
-        assertTrue(wanxiang.contains("table_translator@cyime_shared_phrase"))
+        assertTrue(wanxiang.contains("table_translator@zime_shared_phrase"))
         assertTrue(wanxiang.contains("    user_dict: custom_phrase\n"))
         assertTrue(wanxiang.contains("\"menu/page_size\": 7"))
         assertTrue(File(dir, "rime_ice.custom.yaml").readText().contains("table_translator@custom_phrase"))

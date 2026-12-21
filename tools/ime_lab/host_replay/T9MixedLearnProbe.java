@@ -229,7 +229,7 @@ public final class T9MixedLearnProbe {
   /** Ordinary typing afterwards: N other words committed (seed dictionary words, as a person picks them). */
   static void filler(RimeEngine e, int n) throws Exception {
     List<String[]> words = new ArrayList<>();
-    for (String line : java.nio.file.Files.readAllLines(new File("/home/user/CyIME/tools/ime_lab/fixtures/user_dict_seed_20261009.userdb.txt").toPath())) {
+    for (String line : java.nio.file.Files.readAllLines(new File("/home/user/ZIME/tools/ime_lab/fixtures/user_dict_seed_20261009.userdb.txt").toPath())) {
       if (line.startsWith("#")) continue;
       String[] f = line.split("\t");
       if (f.length < 2 || f[1].codePointCount(0, f[1].length()) < 2) continue;

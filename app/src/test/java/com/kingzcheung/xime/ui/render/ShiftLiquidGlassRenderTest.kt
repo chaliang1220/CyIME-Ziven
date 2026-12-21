@@ -39,7 +39,7 @@ import kotlin.math.roundToInt
 
 /**
  * 11-19 用户「Shift 键还是没有液态玻璃效果」：Shift 键帽以前不经过 keyGlow，玻璃亮边从来没画。
- * 开着玻璃和液态玻璃时，Shift 上沿要和同是功能键的删除键一样有一道亮边。设了 CYIME_RENDER_OUT 时出图 shift-liquid-glass.png。
+ * 开着玻璃和液态玻璃时，Shift 上沿要和同是功能键的删除键一样有一道亮边。设了 ZIME_RENDER_OUT 时出图 shift-liquid-glass.png。
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], application = Application::class, qualifiers = "w411dp-h891dp-xxhdpi")
@@ -92,7 +92,7 @@ class ShiftLiquidGlassRenderTest {
         val root = rule.activity.window.decorView
         val full = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
         rule.runOnIdle { root.draw(android.graphics.Canvas(full)) }
-        System.getenv("CYIME_RENDER_OUT")?.let { dir ->
+        System.getenv("ZIME_RENDER_OUT")?.let { dir ->
             java.io.File(dir).mkdirs()
             java.io.File(dir, "shift-liquid-glass.png").outputStream().use { full.compress(Bitmap.CompressFormat.PNG, 100, it) }
         }

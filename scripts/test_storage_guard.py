@@ -11,7 +11,7 @@ import storage_guard as guard
 
 class StorageGuardTest(unittest.TestCase):
     def test_windows_mount_conversion(self):
-        self.assertEqual(guard.windows_path(Path("/mnt/d/GitHub/CyIME")), "D:/GitHub/CyIME")
+        self.assertEqual(guard.windows_path(Path("/mnt/d/GitHub/ZIME")), "D:/GitHub/ZIME")
         with self.assertRaises(ValueError):
             guard.windows_path(Path("/home/user"))
 

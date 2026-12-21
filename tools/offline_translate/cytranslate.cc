@@ -1,4 +1,4 @@
-// CyIME offline translation: a thin JNI layer over slimt (Mozilla Firefox Translations models).
+// ZIME offline translation: a thin JNI layer over slimt (Mozilla Firefox Translations models).
 //
 // One Engine = one direction (e.g. zh->en): the model, the source and target SentencePiece vocabularies
 // and the lexical shortlist, all memory-mapped by slimt. Translation is synchronous and single-threaded

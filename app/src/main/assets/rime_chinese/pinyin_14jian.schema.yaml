@@ -1,7 +1,7 @@
 # Rime schema
 # 小写编码为精确字母，大写代表合并键；逐位派生支持点击与滑动混合输入。
-cyime_particle_shortcuts:
-  __include: cyime_particle_shortcuts:/common
+zime_particle_shortcuts:
+  __include: zime_particle_shortcuts:/common
   alphabet: ABCDEDGGUJJlmBOOQEATUCQZTZ
 
 schema:
@@ -9,8 +9,8 @@ schema:
   name: 中文14键
   version: "1.2"
   dependencies:
-    - cyime_k14_english
-    - cyime_pause_14jian
+    - zime_k14_english
+    - zime_pause_14jian
   description: |
     拼音 14 键方案，字母两两合并（qw/er/ty/ui/op、as/df/gh/jk/l、zx/cv/bn/m），
     键宽更大误触更少，与九键同为词库消歧。
@@ -53,27 +53,27 @@ engine:
     - t9_english_translator@k14_english
     - script_translator
     # 中英混输（设置「中英混输」，默认关；关着时只看一下开关就返回）：一句里夹英文单词，整句一起出，和 26 键同一套
-    # （引擎 librime_jni/mixed_input.cc，英文按 14 键的合并键查词，下面 cyime_mixed_order 用词模型决定排第几）。
-    - cyime_mixed_input
-    # 生僻字（设置「生僻字」，默认关；关着时只看一下开关就返回），见 lua/cyime_rare_chars.lua。
-    - lua_translator@*cyime_rare_chars
+    # （引擎 librime_jni/mixed_input.cc，英文按 14 键的合并键查词，下面 zime_mixed_order 用词模型决定排第几）。
+    - zime_mixed_input
+    # 生僻字（设置「生僻字」，默认关；关着时只看一下开关就返回），见 lua/zime_rare_chars.lua。
+    - lua_translator@*zime_rare_chars
     - reverse_lookup_translator
     - lua_translator@*uuid
-  # 与 26 键、九键同一套候选规则：长按删掉的候选不再出现、同字候选去重（cyime_candidate_policy），再去重一次。
+  # 与 26 键、九键同一套候选规则：长按删掉的候选不再出现、同字候选去重（zime_candidate_policy），再去重一次。
   filters:
-    - cyime_candidate_policy
-    - cyime_mixed_order
-    # 生僻字接在同读音最少见的规范字后面（12-14，lua/cyime_rare_order.lua）。
-    - lua_filter@*cyime_rare_order
+    - zime_candidate_policy
+    - zime_mixed_order
+    # 生僻字接在同读音最少见的规范字后面（12-14，lua/zime_rare_order.lua）。
+    - lua_filter@*zime_rare_order
     # 时间、日期、星期后面接当前时间和日期（设置 › 语言与方案 › 中文输出，默认关）。
-    - cyime_datetime
+    - zime_datetime
     - simplifier@emoji
     # 打符号名出符号（设置 › 语言与方案 › 中文输出，默认关）：加号后面多出 +。
-    - simplifier@cyime_symbols
+    - simplifier@zime_symbols
     # 化学式（设置 › 语言与方案 › 中文输入，默认关）：硫酸亚铁后面多出 FeSO₄。
-    - simplifier@cyime_chemistry
-    # 打希腊字母名出希腊字母（设置 › 语言与方案 › 中文输出，默认关）：xita 第 3 个候选是 θ Θ，见 lua/cyime_greek_letters.lua。
-    - lua_filter@*cyime_greek_letters
+    - simplifier@zime_chemistry
+    # 打希腊字母名出希腊字母（设置 › 语言与方案 › 中文输出，默认关）：xita 第 3 个候选是 θ Θ，见 lua/zime_greek_letters.lua。
+    - lua_filter@*zime_greek_letters
     - simplifier@traditionalize
     # 我的短语里写的「余」照写的出（余宛如），见 traditionalize_user。
     - simplifier@traditionalize_user
@@ -192,21 +192,21 @@ translator:
   prism: pinyin_14jian
   # 邻键纠错（2026-11-22「太大了打成太大可，纠错没有纠错能力」）：按偏到旁边的键（l 打成 jk）和 26 键一样当场纠，
   # 纠出的整句按 26 键的规则排（多半在第二位）。14 键没有量出来的键位，用固定的键位表：同一排左右相邻、
-  # 第一二排上下相邻（第三排和第二排错开，不算）。「邻键纠错」关着时 App 设 _cyime_merged_neighbor_off，不纠。
+  # 第一二排上下相邻（第三排和第二排错开，不算）。「邻键纠错」关着时 App 设 _zime_merged_neighbor_off，不纠。
   enable_correction: true
-  cyime_neighbor_correction: true
-  cyime_merged_key_neighbors: "Q:EA;E:QTD;T:EUG;U:TOJ;O:Ul;A:DQ;D:AGE;G:DJT;J:GlU;l:JO;Z:C;C:ZB;B:Cm;m:B"
+  zime_neighbor_correction: true
+  zime_merged_key_neighbors: "Q:EA;E:QTD;T:EUG;U:TOJ;O:Ul;A:DQ;D:AGE;G:DJT;J:GlU;l:JO;Z:C;C:ZB;B:Cm;m:B"
   # 两个键打反（2026-12-14「纠错没有百度好」）：和 26 键一样打字途中当场纠，句中任何位置都查（不只词首）。
   # 以前 14 键只在停顿后、同一个音节里查打反，句子里打反几乎救不回来。打错字评测（typo-correction-1214，
   # 语法评测集长句、调参一半 300 句）：打反救回首选 1%→22%、前5 4%→35%，打对的 300 句一句没变；
   # 云端每键 p90 +4.3 ms（门禁 +5）。多键、重复键、首字母多打（stray initials）试过：每键 p90 超门禁，准确率不涨，不开。
   # 「拼音纠错」里「顺序纠错」关着时 App 把这两个键写成 false（SpellingPatches.typoParts）。
-  cyime_transposition_correction: true
-  cyime_transposition_anywhere: true
+  zime_transposition_correction: true
+  zime_transposition_anywhere: true
   # 一个键两个字母，按出来的键常拼出好几个读音（12-08「14 键本身就有这种重码，尽可能用权重去修」）：DO 照打是 佛，
   # 少打 u 是 都（容错拼写）。容错读出的词比照打的词权重高出这么多（ln，含容错降权）时仍排第一：DO 出 都、TO 出 头；
   # 整句集 1.4 万句一句不变，2 就太严（都 不够）。App 开着「模糊音」时写成 0，照打的词照旧排第一（11-05 ne 出 呢 不出 了）。
-  cyime_fuzzy_lead_margin: 1
+  zime_fuzzy_lead_margin: 1
   # 整句规则同 26 键（tasks-chinese.gradle.kts 由 app/data/sentence_final_particles.txt、sentence_measure_words.txt
   # 生成的那几行）：每个音节留 4 个单字同音备选，合并键读音多时“已”这类字才进得了整句（woyijiancha 出 我已检查）；
   # 语气词、量词不当句首，把/被不当句末。
@@ -236,14 +236,14 @@ reverse_lookup:
     - xlit/hspnz/一丨丿丶乙/
 
 # 生僻字按本方案的拼写规则算出每个读音的精确字母编码，合并键逐位换成键上的字母再查（AU 补 ai、si、su）。
-cyime_rare_merged_keys: true
+zime_rare_merged_keys: true
 
 menu:
   page_size: 5
 
 punctuator:
   import_preset: default
-  __include: cyime_punctuator:/punctuator
+  __include: zime_punctuator:/punctuator
 
 key_binder:
   import_preset: default
@@ -259,7 +259,7 @@ recognizer:
 t9:
   # 按偏一个键（太大了 打成 TAUDAJE 太大可、太低了 打成 TAUDUJE 态度可，后者差一点）：纠出的整词和整句也拿来和原样的整句一起
   # 让词组模型比，词组模型认为纠出的常见 e^7 倍以上（每纠一个音节算一次）才排第一，原样的退第二。打的键本身拼得
-  # 出词时不造句，不纠；英文和专名照样第一（CTUmE 仍是 CyIME）。2026-11-22 门槛扫过 5～9，回归数字见 k14-correct-1122。
+  # 出词时不造句，不纠；英文和专名照样第一（CTUmE 仍是 ZIME）。2026-11-22 门槛扫过 5～9，回归数字见 k14-correct-1122。
   slip_correction_margin: 7.0
   slip_whole_words: true
   sentence_rescore: true
@@ -326,10 +326,10 @@ t9:
   learned_code_prior: 10
   learned_evidence_share: 0.5
   ngram_dictionary_prior: 0.02
-  reading_table: cyime_readings
+  reading_table: zime_readings
 
 # 停一下后的纠错（2026-11-20，原来 14 键完全没有纠错）：同一个音节里少按一个键、一个键多按一下、两个键打反。
-# 纠错索引 cyime_pause_14jian 由 tasks-chinese.gradle.kts 生成（只按合并键拼写）；只在停顿后查一次，打字途中不增加耗时。
+# 纠错索引 zime_pause_14jian 由 tasks-chinese.gradle.kts 生成（只按合并键拼写）；只在停顿后查一次，打字途中不增加耗时。
 # 词组模型认为纠出的说法比现在首选常见 e^margin 倍以上才给（同双拼停顿纠错的 3.0）；max_keys 以上的长输入不查。
 # max_keys 24 → 80（2026-12-14）：一句话常常超过 24 个键，以前整句打错就不查；80 同 App 停顿补算的长度上限
 # （ImeSessionController 4..80）。评测：漏键救回前5 14%→27%、多键 1%→16%，打对的不变；停顿后补算云端中位 26→66 ms
@@ -341,8 +341,8 @@ t9:
 # 但 2000 个打对的常用词里会多 18 个在第 3 位多出一个词（2026-11-20 云端用正式词库和词组模型量）。
 # word_margin：首选是照打拼全的一个词时，漏键纠出的词在词库里的权重要高出 e^word_margin 倍
 # （新栽 8 → 现在 2821291 能出；语言键 5000 → 医院见 135 不出）。
-cyime_omission_schema: cyime_pause_14jian
-cyime_pause_correction:
+zime_omission_schema: zime_pause_14jian
+zime_pause_correction:
   margin: 3.0
   swap_margin: 3.0
   word_margin: 3.0
@@ -352,16 +352,16 @@ cyime_pause_correction:
 # 英文词（同九键英文词表，按 14 键合并键编码）：整词排在中文后，按到第 4 个键起再给出最多 3 个开头相符的词。
 # 中英混合词（B站、T恤）也在这张表里。选过的词和九键一样按用户词频学习（2026-11-08 以前 14 键英文不学习）。
 k14_english:
-  dictionary: cyime_k14_english
+  dictionary: zime_k14_english
   enable_completion: false
   enable_sentence: false
   enable_user_dict: true
   initial_quality: -1
-  # 四个键以上的整词和中英混合词（B站）：这里给的分高于单字，保证进入候选规则（cyime_candidate_policy）排的前 64 个，
+  # 四个键以上的整词和中英混合词（B站）：这里给的分高于单字，保证进入候选规则（zime_candidate_policy）排的前 64 个，
   # 再由它放到所有拼全了的中文候选后面，最早第 6 位。选过的词照常按用户词频往前排。2026-11-08 以前排在全部中文后面
   # （九键 shit 第 87、14 键 B站 第 118），等于打不出来。三个键以下的纯英文词不变。
   exact_quality: 1.01
-  # 三个键以下、在中文里常用的英文词（ok、app，cyime_english_weights.txt 过常用线）逐字母打出时，分数从 -1 提到 0.2，
+  # 三个键以下、在中文里常用的英文词（ok、app，zime_english_weights.txt 过常用线）逐字母打出时，分数从 -1 提到 0.2，
   # 和九键的短词一样：排在简拼猜的词（OJ 的 评价，0.001 左右）前面，拼全了的中文（1 以上）后面。同一个词只提一种写法，
   # 不常用的、缩写展开的（UUD 的 User ID）不变（2026-12-07 #871：14 键 OJ 翻 300 个都没有 ok）。
   common_short_quality: 0.2
@@ -369,7 +369,7 @@ k14_english:
   completion_limit: 3
   completion_keys: "QETUOADGJZCBlm"
 
-# 简/繁（设置 → 语言与方案 → 繁体输出）：与 26 键同一张台湾正体转换表，见 opencc/cyime_s2tw.json。
+# 简/繁（设置 → 语言与方案 → 繁体输出）：与 26 键同一张台湾正体转换表，见 opencc/zime_s2tw.json。
 # 候选里显示表情（设置 › 语言与方案 › 中文输出，默认关）：打「开心」在词后面多出 😄。
 # 表情表与 26 键雾凇方案共用 opencc/emoji.json；输入法按键前按设置写 emoji 选项（ImeKeyRouter）。
 emoji:
@@ -378,30 +378,30 @@ emoji:
   inherit_comment: false
 
 # 打符号名出符号（默认关）：打「加号」「问号」「括号」时词后面多出 +、？ ?、（） ()；词本身位置不变。
-# 表与 26 键共用 opencc/cyime_symbols.json；输入法按键前按设置写 cyime_symbol_names 选项（ImeKeyRouter）。
-cyime_symbols:
-  option_name: cyime_symbol_names
-  opencc_config: cyime_symbols.json
+# 表与 26 键共用 opencc/zime_symbols.json；输入法按键前按设置写 zime_symbol_names 选项（ImeKeyRouter）。
+zime_symbols:
+  option_name: zime_symbol_names
+  opencc_config: zime_symbols.json
   inherit_comment: false
 
 # 化学式（默认关）：打「硫酸亚铁」「高锰酸钾」时词后面多出 FeSO₄、KMnO₄；词本身位置不变。
-# 表与 26 键共用 opencc/cyime_chemistry.json；输入法按键前按设置写 cyime_chemical_formulas 选项。
-cyime_chemistry:
-  option_name: cyime_chemical_formulas
-  opencc_config: cyime_chemistry.json
+# 表与 26 键共用 opencc/zime_chemistry.json；输入法按键前按设置写 zime_chemical_formulas 选项。
+zime_chemistry:
+  option_name: zime_chemical_formulas
+  opencc_config: zime_chemistry.json
   inherit_comment: false
 
 traditionalize:
   option_name: traditionalization
-  opencc_config: cyime_s2tw.json
+  opencc_config: zime_s2tw.json
   tips: none
   # 短语（user_table）交给 traditionalize_user。
   excluded_types: [user_table]
 
-# 我的短语按 cyime_s2tw_user.json 转：没有词组管着的「余」照写的出（姓余，用户 11-12），别的字照常转。
+# 我的短语按 zime_s2tw_user.json 转：没有词组管着的「余」照写的出（姓余，用户 11-12），别的字照常转。
 # 其他候选上面已经转过（simplified），不再转。
 traditionalize_user:
   option_name: traditionalization
-  opencc_config: cyime_s2tw_user.json
+  opencc_config: zime_s2tw_user.json
   tips: none
   excluded_types: [simplified]

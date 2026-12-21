@@ -34,7 +34,7 @@ class ImportedDoublePinyinLayoutTest {
             schema("  language: zh\n  input_scheme: double_pinyin"))!!
         assertEquals("导入双拼", found.name)
         assertFalse(found.semicolon)
-        // 没写语言也算；写了别的语言、没写双拼、id 对不上、CyIME 生成的都不算。
+        // 没写语言也算；写了别的语言、没写双拼、id 对不上、ZIME 生成的都不算。
         assertEquals("imported_sp", DoublePinyinSchemes.importedLayoutSource("imported_sp", schema("  input_scheme: double_pinyin"))?.id)
         assertNull(DoublePinyinSchemes.importedLayoutSource("imported_sp", schema("  language: ja\n  input_scheme: double_pinyin")))
         assertNull(DoublePinyinSchemes.importedLayoutSource("imported_sp", schema("  language: zh")))
@@ -54,7 +54,7 @@ class ImportedDoublePinyinLayoutTest {
         assertTrue(text.contains("__include: imported_sp.schema:/\n"))
         assertTrue(text.contains("    translator/prism: $id\n"))
         assertTrue(text.contains("    translator/enable_correction: false\n"))
-        val aliases = text.substringAfter("    speller/cyime_exact_letters: \"").substringBefore('"')
+        val aliases = text.substringAfter("    speller/zime_exact_letters: \"").substringBefore('"')
         assertEquals("uw", aliases.filter { it.isLetter() })
         val u = aliases[1]
         val w = aliases[3]
@@ -76,7 +76,7 @@ class ImportedDoublePinyinLayoutTest {
             "      - \"derive/^(.{2})[e](.*)$/\$1w\$2/\"\n" +
             "      - \"derive/^(.{3})[i](.*)$/\$1u\$2/\"\n" +
             "      - \"derive/^(.{3})[e](.*)$/\$1w\$2/\"\n"))
-        // CyIME 读方案列表时认得出它是中文双拼。
+        // ZIME 读方案列表时认得出它是中文双拼。
         val meta = SchemaManager.extractSchemaBlock(text)!!
         assertTrue(meta.contains("input_scheme: double_pinyin"))
     }
@@ -88,7 +88,7 @@ class ImportedDoublePinyinLayoutTest {
         val text = DoublePinyinScheme.importedLayoutSchema(found.id, found.name,
             DoublePinyinScheme.layoutVariantId(found.id, layout), "我的布局", listOf("we", "rt", "yu"),
             found.semicolon, found.reservedKeys)
-        val pairs = text.substringAfter("    speller/cyime_exact_letters: \"").substringBefore('"').chunked(2)
+        val pairs = text.substringAfter("    speller/zime_exact_letters: \"").substringBefore('"').chunked(2)
         assertEquals("wry", pairs.map { it.first() }.joinToString(""))
         assertEquals(3, pairs.map { it.last() }.toSet().size)
         assertTrue(pairs.none { it.last() in "!%+;'" })
@@ -101,13 +101,13 @@ class ImportedDoublePinyinLayoutTest {
         InputProfiles.updateInstalled(listOf(
             SchemaMeta("imported_sp", "导入双拼", language = InputLanguage.CHINESE, scheme = InputScheme.DOUBLE_PINYIN),
             SchemaMeta(id, "导入双拼", language = InputLanguage.CHINESE, scheme = InputScheme.DOUBLE_PINYIN, generatedLayout = true),
-            // 同样的文件名，但不是 CyIME 生成的，不属于布局组合。
+            // 同样的文件名，但不是 ZIME 生成的，不属于布局组合。
             SchemaMeta("someone_$layout", "别的", scheme = InputScheme.EXTERNAL)))
         assertTrue(DoublePinyinSchemes.isOnLayout(id))
         assertEquals("imported_sp", DoublePinyinSchemes.baseId(id))
         assertEquals(layout, DoublePinyinSchemes.layoutOf(id))
-        assertEquals(listOf("imported_sp", layout), CyimeInputDefaults.companionNeeds(id))
-        assertNull(CyimeInputDefaults.companionNeeds("someone_$layout"))
+        assertEquals(listOf("imported_sp", layout), ZimeInputDefaults.companionNeeds(id))
+        assertNull(ZimeInputDefaults.companionNeeds("someone_$layout"))
         // 导入方案没有键位表：键盘照旧按方案自己的规则，不借小鹤的编码。
         assertNull(DoublePinyinSchemes.find(id))
     }
@@ -162,13 +162,13 @@ class ImportedDoublePinyinLayoutTest {
         val base = SchemaMeta(source.id, source.name, language = InputLanguage.CHINESE)
         InputProfiles.updateInstalled(listOf(base, variant))
         assertTrue(InputProfiles.describe(id).capabilities.editablePinyin)
-        assertEquals(listOf("wanxiang_pro", layout), CyimeInputDefaults.companionNeeds(id))
+        assertEquals(listOf("wanxiang_pro", layout), ZimeInputDefaults.companionNeeds(id))
         val available = setOf(base.schemaId, layout, id)
         assertEquals(listOf(base.schemaId, layout, id),
-            CyimeInputDefaults.withCompanions(listOf(base.schemaId, layout), available))
-        assertEquals(listOf(base.schemaId), CyimeInputDefaults.withCompanions(listOf(base.schemaId), available))
-        assertEquals(listOf(layout), CyimeInputDefaults.withCompanions(listOf(layout), available))
-        System.getenv("CYIME_RENDER_OUT")?.takeIf { it.isNotBlank() }?.let { out ->
+            ZimeInputDefaults.withCompanions(listOf(base.schemaId, layout), available))
+        assertEquals(listOf(base.schemaId), ZimeInputDefaults.withCompanions(listOf(base.schemaId), available))
+        assertEquals(listOf(layout), ZimeInputDefaults.withCompanions(listOf(layout), available))
+        System.getenv("ZIME_RENDER_OUT")?.takeIf { it.isNotBlank() }?.let { out ->
             File(out).mkdirs()
             File(out, "imported19.schema.yaml").writeText(text)
         }
@@ -224,26 +224,26 @@ class ImportedDoublePinyinLayoutTest {
             runBlocking { PersonalDictManager.ensureSchemaPack(context, id) }
             val enabled = listOf(base, layout, id)
             val available = enabled.toSet()
-            assertEquals(listOf(base), CyimeInputDefaults.withCompanions(enabled - layout, available))
-            assertEquals(listOf(layout), CyimeInputDefaults.withCompanions(enabled - base, available))
+            assertEquals(listOf(base), ZimeInputDefaults.withCompanions(enabled - layout, available))
+            assertEquals(listOf(layout), ZimeInputDefaults.withCompanions(enabled - base, available))
             sync(merged)
             assertEquals(created, target.readText())
             sync(plain)
             assertFalse(target.exists())
-            assertNull(CyimeInputDefaults.companionNeeds(id))
-            assertEquals(listOf(base, layout), CyimeInputDefaults.canonicalIds(enabled, available - id))
+            assertNull(ZimeInputDefaults.companionNeeds(id))
+            assertEquals(listOf(base, layout), ZimeInputDefaults.canonicalIds(enabled, available - id))
             data.forEach { (name, text) -> assertEquals(name, text, File(dir, name).readText()) }
             val editedPreset = ColemakLayout.preset.merge("q")
             sync(editedPreset)
             val presetId = DoublePinyinScheme.layoutVariantId(base, editedPreset.id)
-            assertEquals(listOf(base, editedPreset.id), CyimeInputDefaults.companionNeeds(presetId))
+            assertEquals(listOf(base, editedPreset.id), ZimeInputDefaults.companionNeeds(presetId))
             sync(plain)
             assertFalse(File(dir, "$presetId.schema.yaml").exists())
             // 同名、未带生成标记的用户文件不能被覆盖，也不能当作组合删除。
             val userFile = "schema:\n  schema_id: $id\n  name: 用户方案\n"
             target.writeText(userFile)
             sync(merged)
-            assertNull(CyimeInputDefaults.companionNeeds(id))
+            assertNull(ZimeInputDefaults.companionNeeds(id))
             DoublePinyinSchemes.syncImportedLayoutFiles(dir, emptyList(), emptyList())
             assertEquals(userFile, target.readText())
         } finally { root.deleteRecursively() }
@@ -265,7 +265,7 @@ class ImportedDoublePinyinLayoutTest {
         val tapOnly = DoublePinyinScheme.importedLayoutSchema(source.id, source.name, id, "14", groups,
             source.semicolon, source.reservedKeys, source.scheme, exactSwipe = false)
         // 没有精确码表时原生层把左滑当普通字母送。
-        assertFalse(tapOnly.contains("cyime_exact_letters"))
+        assertFalse(tapOnly.contains("zime_exact_letters"))
         assertTrue(tapOnly.contains("__include: wanxiang_pro.schema:/"))
         assertTrue(tapOnly.contains("translator/prism: $id"))
         // 三个字母的键：后两个都换成第一个；没有合并键时不加规则。
@@ -295,7 +295,7 @@ class ImportedDoublePinyinLayoutTest {
             // 打开开关后同一个文件换回完整规则，部署哈希跟着变。
             DoublePinyinSchemes.syncImportedLayoutFiles(dir, listOf(merged), listOf(source), exactSwipe = true)
             assertTrue(target.readText().contains("derive/"))
-            assertTrue(target.readText().contains("cyime_exact_letters"))
+            assertTrue(target.readText().contains("zime_exact_letters"))
         } finally { dir.deleteRecursively() }
     }
 }

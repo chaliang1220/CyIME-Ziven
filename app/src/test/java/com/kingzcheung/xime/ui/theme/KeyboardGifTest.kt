@@ -93,7 +93,7 @@ class KeyboardGifTest {
             }
             assertEquals(Color.Black.toArgb(), bitmap.getPixel(10, 60))
             assertEquals(colour.toArgb(), bitmap.getPixel(180, 60))
-            System.getenv("CYIME_RENDER_OUT")?.takeIf { it.isNotBlank() }?.let { out ->
+            System.getenv("ZIME_RENDER_OUT")?.takeIf { it.isNotBlank() }?.let { out ->
                 File(out, "keyboard-gif-frame-$index.png").apply { parentFile!!.mkdirs() }
                     .outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
             }

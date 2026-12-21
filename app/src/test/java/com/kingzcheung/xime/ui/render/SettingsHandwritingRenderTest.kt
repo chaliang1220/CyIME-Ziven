@@ -39,7 +39,7 @@ import java.io.File
  * 设置首页、「手写」页、「按键效果」页的对比图：每页每种玻璃一张，横排浅色、深色、纯白、纯黑四个主题，
  * 每个主题再按 360dp（手机）、600dp（大屏手机）、900dp（平板横屏）三种宽度各画一列。
  * 手写页按开发版显示训练与采集；按键效果页先打开按键音，才看得到「按键音色」。
- * 只在设置了环境变量 CYIME_RENDER_OUT=<目录> 时出图（平时跳过，不进普通单测）。
+ * 只在设置了环境变量 ZIME_RENDER_OUT=<目录> 时出图（平时跳过，不进普通单测）。
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], application = android.app.Application::class, qualifiers = "zh-rCN-w7920dp-h2000dp-mdpi")
@@ -50,7 +50,7 @@ class SettingsHandwritingRenderTest {
     private val themes = listOf(Triple("soft_blue", false, "浅色"), Triple("soft_blue", true, "深色"),
         Triple("pure_black", false, "纯白"), Triple("pure_black", true, "纯黑"))
     private val widths = listOf(360, 600, 900)
-    private val pages = (System.getenv("CYIME_RENDER_PAGES") ?: "home,handwriting,keyeffect").split(",").map { it.trim() }
+    private val pages = (System.getenv("ZIME_RENDER_PAGES") ?: "home,handwriting,keyeffect").split(",").map { it.trim() }
 
     @Composable
     private fun Page(page: String) = when (page) {
@@ -73,7 +73,7 @@ class SettingsHandwritingRenderTest {
     }
 
     @Test fun renderComparisons() {
-        val out = System.getenv("CYIME_RENDER_OUT")
+        val out = System.getenv("ZIME_RENDER_OUT")
         assumeTrue(!out.isNullOrEmpty())
         val context = ApplicationProvider.getApplicationContext<Context>()
         KeyboardThemes.initFromConfig(context)

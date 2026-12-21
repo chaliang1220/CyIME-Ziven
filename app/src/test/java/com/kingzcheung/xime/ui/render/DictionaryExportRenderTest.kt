@@ -23,7 +23,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
 
-/** 「导入词库」顶上的「导出」：选词库和格式后交给 onExport。设了 CYIME_RENDER_OUT 时出一张手机宽度的对话框图。 */
+/** 「导入词库」顶上的「导出」：选词库和格式后交给 onExport。设了 ZIME_RENDER_OUT 时出一张手机宽度的对话框图。 */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], application = android.app.Application::class, qualifiers = "w411dp-h891dp-xhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -43,7 +43,7 @@ class DictionaryExportRenderTest {
         rule.onNodeWithTag("cell-dictionary-export").performClick()
         rule.onNodeWithTag("dictionary-export-source:${pack.id}").performScrollTo().performClick()
         rule.onNodeWithTag("dictionary-export-format:GBOARD").performScrollTo().performClick()
-        System.getenv("CYIME_RENDER_OUT")?.let { out ->
+        System.getenv("ZIME_RENDER_OUT")?.let { out ->
             rule.runOnIdle {
                 val dialog = android.view.inspector.WindowInspector.getGlobalWindowViews().last()
                 val bitmap = Bitmap.createBitmap(dialog.width, dialog.height, Bitmap.Config.ARGB_8888)

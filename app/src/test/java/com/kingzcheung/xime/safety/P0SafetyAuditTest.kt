@@ -157,7 +157,7 @@ class P0SafetyAuditTest {
                 boardOpened = false,
             )
         )
-        // 用户主动点开 CyIME 剪贴板面板：必须放行补读未读过的当前系统剪贴板，解决「长按能粘贴但面板不保存」
+        // 用户主动点开 ZIME 剪贴板面板：必须放行补读未读过的当前系统剪贴板，解决「长按能粘贴但面板不保存」
         assertTrue(
             ClipboardManager.shouldReadOnOpen(
                 timestamp = copiedAt,

@@ -771,7 +771,7 @@ T9SyllableCode T9Processor::FindPhraseCode(
 
 // 无痕（用户开关或敏感输入框）：不写用户词典；撤销与捕获清理照常进行，只是跳过落盘。
 static bool IncognitoActive(Engine* engine) {
-    return engine && engine->context() && engine->context()->get_option("_cyime_incognito");
+    return engine && engine->context() && engine->context()->get_option("_zime_incognito");
 }
 
 bool T9Processor::WriteDictEntry(const std::string& text,
@@ -1418,7 +1418,7 @@ void T9Processor::UpdateRailChoice(bool composing) {
         }
     }
     rail_choice_active_ = has_choice;
-    engine_->context()->set_property(cyime::kRailChoice, prefix);
+    engine_->context()->set_property(zime::kRailChoice, prefix);
 }
 
 void T9Processor::FlushRimeInput() {

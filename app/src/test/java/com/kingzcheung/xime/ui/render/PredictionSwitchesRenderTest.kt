@@ -70,7 +70,7 @@ class PredictionSwitchesRenderTest {
             assertEquals(next, EnglishNextWords.isEnabled(app))
         }
         fun capture(name: String) {
-            val output = System.getenv("CYIME_RENDER_OUT")?.takeIf { it.isNotBlank() } ?: return
+            val output = System.getenv("ZIME_RENDER_OUT")?.takeIf { it.isNotBlank() } ?: return
             val root = rule.activity.window.decorView
             val bitmap = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
             rule.runOnIdle { root.draw(android.graphics.Canvas(bitmap)) }

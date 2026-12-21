@@ -135,7 +135,7 @@ class ClipboardBoardContentTest {
             ScreenshotImageSource.SCREENSHOT_LABEL)
         fun photo(n: Int) = ClipboardImage("content://media/external/images/media/$n", "image/jpeg", n.toLong(),
             ScreenshotImageSource.PHOTO_LABEL)
-        fun copied(n: Int) = ClipboardImage("content://cyime/clip/$n", "image/png", n.toLong(), source = "x", sha256 = "h$n")
+        fun copied(n: Int) = ClipboardImage("content://zime/clip/$n", "image/png", n.toLong(), source = "x", sha256 = "h$n")
         fun shown(images: List<ClipboardImage>, count: Int) = withRecentImageCount(
             clipboardCards(emptyList(), images, ClipboardFilter.ALL, emptySet()), emptySet(), count)
             .map { (it as ClipboardCard.Image).item.timestamp.toInt() }

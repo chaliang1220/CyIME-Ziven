@@ -27,7 +27,7 @@ import com.kingzcheung.xime.ui.theme.XimeTheme
 import java.io.File
 
 /**
- * 「录音转文字」独立全屏页：完全沿用当前选中的 CyIME 键盘主题与深浅色（[XimeTheme]）。
+ * 「录音转文字」独立全屏页：完全沿用当前选中的 ZIME 键盘主题与深浅色（[XimeTheme]）。
  * 支持从键盘菜单、语音设置、插件页、桌面图标或系统「分享音视频到录音转文字」进入。
  */
 class TranscribeActivity : ComponentActivity() {

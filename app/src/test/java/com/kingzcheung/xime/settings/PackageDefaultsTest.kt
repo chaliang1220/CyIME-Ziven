@@ -12,7 +12,7 @@ import org.mockito.kotlin.mock
 import java.io.File
 
 /**
- * #1139：第三方完整配置包（原版猞猁拼音等）的方案用包自己 default.yaml 里的标点表，CyIME 内置方案照旧用 CyIME 的。
+ * #1139：第三方完整配置包（原版猞猁拼音等）的方案用包自己 default.yaml 里的标点表，ZIME 内置方案照旧用 ZIME 的。
  * 这些补丁只在导入、卸载、部署前写，和模糊音、纠错那一段分开；云端 rime_deployer 的部署结果见 rime-pkg-1216/README。
  */
 class PackageDefaultsTest {
@@ -80,7 +80,7 @@ class PackageDefaultsTest {
         val kept = PackageDefaults.extract(packageDefaults)!!
         assertTrue(kept.contains("'/' : '/'"))
         assertFalse("其他公共配置不带过来", kept.contains("switcher") || kept.contains("schema_list"))
-        assertEquals("抽出来的再抽一次不变（部署前据此认出是 CyIME 自己写的）", kept, PackageDefaults.extract(kept))
+        assertEquals("抽出来的再抽一次不变（部署前据此认出是 ZIME 自己写的）", kept, PackageDefaults.extract(kept))
     }
 
     @Test fun extractRefusesReferencesHugeBrokenOrMissingTables() {
@@ -95,10 +95,10 @@ class PackageDefaultsTest {
     }
 
     @Test fun inheritedTablesReadThePackageTable() {
-        val lines = PackageDefaults.punctuationParts(lince, packageDefaults, "cyime_pkgdefault_p").flatMap { it.lines }
+        val lines = PackageDefaults.punctuationParts(lince, packageDefaults, "zime_pkgdefault_p").flatMap { it.lines }
         assertEquals(listOf(
-            "\"punctuator/full_shape\": {__include: \"cyime_pkgdefault_p:/punctuator/full_shape\"}",
-            "\"punctuator/half_shape\": {__include: \"cyime_pkgdefault_p:/punctuator/half_shape\"}",
+            "\"punctuator/full_shape\": {__include: \"zime_pkgdefault_p:/punctuator/full_shape\"}",
+            "\"punctuator/half_shape\": {__include: \"zime_pkgdefault_p:/punctuator/half_shape\"}",
             "\"punctuator/digit_separators\": \",.:\"",
         ), lines)
     }
@@ -130,7 +130,7 @@ class PackageDefaultsTest {
         installPackage("import_a", packageDefaults, "lince" to lince)
         assertTrue(PackageDefaults.sync(context, rime))
         val text = custom()!!
-        assertTrue(text.contains(PackageDefaults.START) && text.contains("cyime_pkgdefault_import_a:/punctuator/half_shape"))
+        assertTrue(text.contains(PackageDefaults.START) && text.contains("zime_pkgdefault_import_a:/punctuator/half_shape"))
         val stamp = File(rime, "lince.custom.yaml").lastModified()
         assertFalse(PackageDefaults.sync(context, rime))
         assertEquals(stamp, File(rime, "lince.custom.yaml").lastModified())
@@ -151,8 +151,8 @@ class PackageDefaultsTest {
         assertTrue(PackageDefaults.sync(context, rime))
         // 关掉模糊音（拼写那一段清空）：包标点那一段还在。
         file.writeText(SpellingPatches.patch(file.readText(), emptyList())!!)
-        assertFalse(file.readText().contains("CYIME SPELLING"))
-        assertTrue(file.readText().contains("cyime_pkgdefault_import_a:/punctuator/half_shape"))
+        assertFalse(file.readText().contains("ZIME SPELLING"))
+        assertTrue(file.readText().contains("zime_pkgdefault_import_a:/punctuator/half_shape"))
         assertFalse(PackageDefaults.sync(context, rime))
     }
 
@@ -160,12 +160,12 @@ class PackageDefaultsTest {
         installPackage("import_a", packageDefaults, "lince" to lince)
         write("lince.custom.yaml", "patch:\n  \"punctuator/half_shape\": {\"/\": \"USER\"}\n")
         PackageDefaults.sync(context, rime)
-        assertFalse(custom()!!.contains("cyime_pkgdefault_import_a:/punctuator/half_shape"))
+        assertFalse(custom()!!.contains("zime_pkgdefault_import_a:/punctuator/half_shape"))
         assertTrue(custom()!!.contains("\"/\": \"USER\""))
         // 只改一个键的：包的整张表照写，用户的键 Rime 后套（rime_deployer 实测）。
         write("lince.custom.yaml", "patch:\n  \"punctuator/half_shape/?\": \"USER\"\n")
         PackageDefaults.sync(context, rime)
-        assertTrue(custom()!!.contains("cyime_pkgdefault_import_a:/punctuator/half_shape"))
+        assertTrue(custom()!!.contains("zime_pkgdefault_import_a:/punctuator/half_shape"))
         // 用户的文件读不出来：不动。
         val broken = "patch:\n  \"a\": [unclosed\n"
         write("lince.custom.yaml", broken)
@@ -177,10 +177,10 @@ class PackageDefaultsTest {
         val first = installPackage("import_a", packageDefaults, "lince" to lince)
         val second = installPackage("import_b", packageDefaults, "lince" to lince, installedAt = "2026-12-18T09:00:00+0900")
         PackageDefaults.sync(context, rime)
-        assertTrue(custom()!!.contains("cyime_pkgdefault_import_b:"))
+        assertTrue(custom()!!.contains("zime_pkgdefault_import_b:"))
         uninstallPackage("import_b", second)
         assertTrue(PackageDefaults.sync(context, rime))
-        assertTrue(custom()!!.contains("cyime_pkgdefault_import_a:"))
+        assertTrue(custom()!!.contains("zime_pkgdefault_import_a:"))
         uninstallPackage("import_a", first)
         assertTrue(PackageDefaults.sync(context, rime))
         assertNull("只剩空的 patch: 时整个文件删掉", custom())
@@ -198,12 +198,12 @@ class PackageDefaultsTest {
         assertEquals("标点表超过 64 KB", PackageDefaults.rejectReason(
             "punctuator:\n  half_shape:\n" + (0 until 8000).joinToString("") { "    \"k$it\": \"v$it\"\n" }))
         assertEquals("标点表读不出来", PackageDefaults.rejectReason("punctuator:\n  half_shape: {\"/\": [\n"))
-        assertNull("CyIME 专用包只写方案列表：本来就用 CyIME 的标点，不提示", PackageDefaults.rejectReason("schema_list:\n  - schema: lince\n"))
+        assertNull("ZIME 专用包只写方案列表：本来就用 ZIME 的标点，不提示", PackageDefaults.rejectReason("schema_list:\n  - schema: lince\n"))
         assertNull(PackageDefaults.rejectReason(packageDefaults))
     }
 
-    @Test fun userBeatsSchemaBeatsPackageBeatsCyime() {
-        // 方案同层自己改了 ?，用户在 custom.yaml 也改了 ?：用户的留着，方案那个键不再写；其余用包的表，包没有的回落到 CyIME。
+    @Test fun userBeatsSchemaBeatsPackageBeatsZime() {
+        // 方案同层自己改了 ?，用户在 custom.yaml 也改了 ?：用户的留着，方案那个键不再写；其余用包的表，包没有的回落到 ZIME。
         val schema = lince.replace("    __include: default:/punctuator/half_shape  # 从 default.yaml 导入配置\n",
             "    __include: default:/punctuator/half_shape\n    '?': {commit: 'SCHEMA'}\n    '[': 'SCHEMA'\n")
         installPackage("import_a", packageDefaults, "lince" to schema)
@@ -213,7 +213,7 @@ class PackageDefaultsTest {
         assertTrue(text.contains("\"punctuator/half_shape/?\": \"USER\""))
         assertFalse(text.contains("\"punctuator/half_shape/?\": {\"commit\": \"SCHEMA\"}"))
         assertTrue(text.contains("\"punctuator/half_shape/[\": \"SCHEMA\""))
-        assertTrue(text.contains("cyime_pkgdefault_import_a:/punctuator/half_shape"))
+        assertTrue(text.contains("zime_pkgdefault_import_a:/punctuator/half_shape"))
     }
 
     @Test fun anotherPackageWithADifferentTableIsAConflictNotASilentSwitch() {
@@ -228,7 +228,7 @@ class PackageDefaultsTest {
         assertTrue("重新安装同一个包不算冲突", PackageDefaults.conflicts(context, rime, "import_a", other, listOf("lince")).isEmpty())
     }
 
-    @Test fun schemasSharedWithTheBuiltinSetKeepCyimePunctuation() {
+    @Test fun schemasSharedWithTheBuiltinSetKeepZimePunctuation() {
         installPackage("import_a", packageDefaults, "rime_ice" to lince.replace("lince", "rime_ice"))
         File(SchemaManifestManager.getManifestsDir(context), "builtin.json")
             .writeText(JSONObject().put("files", JSONObject().put("rime_ice.schema.yaml", JSONObject())).toString())
@@ -245,9 +245,9 @@ class PackageDefaultsTest {
             }
         }
         assertEquals(listOf("import_old"), PackageDefaults.packagesMissingPunctuation(context, rime))
-        // 包里只有方案列表（CyIME 专用包）：不提示。
+        // 包里只有方案列表（ZIME 专用包）：不提示。
         File(market, "rime-lince-main.zip").delete()
-        java.util.zip.ZipOutputStream(File(market, "cyime.zip").outputStream()).use { zip ->
+        java.util.zip.ZipOutputStream(File(market, "zime.zip").outputStream()).use { zip ->
             zip.putNextEntry(java.util.zip.ZipEntry("lince.schema.yaml")); zip.write(lince.toByteArray()); zip.closeEntry()
             zip.putNextEntry(java.util.zip.ZipEntry("default.yaml")); zip.write("schema_list:\n  - schema: lince\n".toByteArray()); zip.closeEntry()
         }

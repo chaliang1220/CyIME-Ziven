@@ -25,7 +25,7 @@ class StrokeSchemaBundleTest {
         assertEquals("stroke", bindings["stroke"])
         assertTrue(schema.contains("schema_id: stroke"))
         assertTrue(schema.contains("dictionary: stroke"))
-        // CyIME 不带 luna_pinyin；方案不能依赖装不上的词典。
+        // ZIME 不带 luna_pinyin；方案不能依赖装不上的词典。
         assertTrue(schema.lines().filterNot { it.trimStart().startsWith("#") }.none { "luna_pinyin" in it })
     }
 
@@ -48,14 +48,14 @@ class StrokeSchemaBundleTest {
     @Test
     fun `lua modules named by the schema are bundled`() {
         val modules = Regex("""lua_(?:translator|filter)@\*(\w+)""").findAll(schema).map { it.groupValues[1] }.toList()
-        assertEquals(listOf("cyime_stroke_wildcard", "cyime_stroke_phrase", "cyime_char_lists", "cyime_stroke_rank"), modules)
+        assertEquals(listOf("zime_stroke_wildcard", "zime_stroke_phrase", "zime_char_lists", "zime_stroke_rank"), modules)
         for (module in modules) repoFile("src/main/assets/rime_chinese/lua/$module.lua")
     }
 
     @Test
     fun `generated table ranks common characters by frequency`() {
         val dict = repoFile("build/generated/stroke-assets/rime_chinese/stroke.dict.yaml").readLines()
-        assertTrue(dict.contains("use_preset_vocabulary: false  # CyIME：字频见下方权重"))
+        assertTrue(dict.contains("use_preset_vocabulary: false  # ZIME：字频见下方权重"))
         val weights = dict.dropWhile { it.trim() != "..." }.drop(1).map { it.split('\t') }
             .filter { it.size == 3 }.groupBy({ it[0] }, { it[2].toLong() }).mapValues { (_, w) -> w.max() }
         assertTrue(weights.size > 20000)
@@ -73,7 +73,7 @@ class StrokeSchemaBundleTest {
         val helper = repoFile("src/main/assets/rime_chinese/stroke_phrase.schema.yaml").readText()
         assertTrue(helper.contains("dictionary: stroke_phrase"))
         assertTrue(helper.contains("enable_user_dict: false"))
-        assertTrue("stroke_phrase" in CyimeInputDefaults.dependencies)
+        assertTrue("stroke_phrase" in ZimeInputDefaults.dependencies)
     }
 
     @Test

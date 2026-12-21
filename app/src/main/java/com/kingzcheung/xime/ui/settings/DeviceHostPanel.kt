@@ -23,7 +23,7 @@ import com.kingzcheung.xime.clipboard.sync.DeviceHost
 import com.kingzcheung.xime.clipboard.sync.HostedDevice
 import kotlinx.coroutines.delay
 
-/** Lets another CyIME phone or tablet scan this device and sync clipboards without a computer. */
+/** Lets another ZIME phone or tablet scan this device and sync clipboards without a computer. */
 @Composable
 fun DeviceHostPanel() {
     val enabled by DeviceHost.enabled.collectAsState()

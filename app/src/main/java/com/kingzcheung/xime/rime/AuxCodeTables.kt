@@ -7,7 +7,7 @@ import android.content.Context
  *
  * - 声调：handwriting/hanzi_pinyin.tsv（字 → 带调读音，多音字几个读音都算）。
  * - 笔画：rime_chinese/stroke.dict.yaml（横竖撇点折 h s p n z，多种写法都算），和展开页笔画筛选同一份。
- * - 形码：rime_chinese/cyime_aux_zrm.dict.yaml、cyime_aux_flypy.dict.yaml（两码，双拼方案 › 辅助码选的那张）。
+ * - 形码：rime_chinese/zime_aux_zrm.dict.yaml、zime_aux_flypy.dict.yaml（两码，双拼方案 › 辅助码选的那张）。
  *
  * 只收有读音的字（handwriting/hanzi_pinyin.tsv 里有的）：拼音打不出没读音的字，集合也小一半。
  */

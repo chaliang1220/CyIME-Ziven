@@ -176,7 +176,7 @@ class DoublePinyinSchemeTest {
     @Test fun pauseSchemaSpellsEachCodeWithOneSlip() {
         for (scheme in DoublePinyinScheme.BUILTINS + custom) {
             val id = DoublePinyinScheme.pauseId(scheme.id)
-            assertEquals("cyime_pause_" + scheme.id, id)
+            assertEquals("zime_pause_" + scheme.id, id)
             val text = scheme.pauseSchema()
             assertTrue(text.startsWith(DoublePinyinScheme.GENERATED_MARK + id + "\n"))
             assertTrue(text.contains("  schema_id: $id\n"))
@@ -195,19 +195,19 @@ class DoublePinyinSchemeTest {
     }
 
     /**
-     * uU 拆字索引（#593）：部件读音 ri'zhong'ju 这样一整串，引擎按 cyime_algebra_by_part 把规则用在每个音节上再拼起来，
+     * uU 拆字索引（#593）：部件读音 ri'zhong'ju 这样一整串，引擎按 zime_algebra_by_part 把规则用在每个音节上再拼起来，
      * 所以规则就是本方案自己的，每个音节换成两键编码（同在本方案里打这几个字）。规则不能写成作用在整串上的：
-     * 5.9 万个整串逐条试，电脑上每个方案也要约 4 秒（12-14）。拼接本身见 jni/cyime_rime/test/algebra_by_part_test.cc。
+     * 5.9 万个整串逐条试，电脑上每个方案也要约 4 秒（12-14）。拼接本身见 jni/zime_rime/test/algebra_by_part_test.cc。
      */
     @Test fun radicalSchemaSpellsEachComponentWithTheSchemeKeys() {
         for (scheme in DoublePinyinScheme.ALL_BUILTINS + custom) {
             val id = DoublePinyinScheme.radicalId(scheme.id)
-            assertEquals("cyime_radical_" + scheme.id, id)
+            assertEquals("zime_radical_" + scheme.id, id)
             val text = scheme.radicalSchema()
             assertTrue(text.startsWith(DoublePinyinScheme.GENERATED_MARK + id + "\n"))
             assertTrue(text.contains("  dictionary: radical_pinyin\n  prism: $id\n  enable_user_dict: false\n"))
             assertEquals(scheme.usesSemicolon, text.contains("  alphabet: \"zyxwvutsrqponmlkjihgfedcba;\"\n"))
-            assertTrue(text.contains("\n  cyime_algebra_by_part: \"'\"\n  algebra:\n"))
+            assertTrue(text.contains("\n  zime_algebra_by_part: \"'\"\n  algebra:\n"))
             val rules = text.substringAfter("  algebra:\n").lines().takeWhile { it.startsWith("    - ") }
                 .map { it.removePrefix("    - \"").removeSuffix("\"").replace("\\\"", "\"").replace("\\\\", "\\") }
             assertEquals(scheme.algebra(), rules)
@@ -223,7 +223,7 @@ class DoublePinyinSchemeTest {
               description: |
                 雾凇拼音 - 小鹤双拼
               dependencies:
-                - cyime_pause_double_pinyin_flypy
+                - zime_pause_double_pinyin_flypy
                 - melt_eng
 
             translator:
@@ -237,22 +237,22 @@ class DoublePinyinSchemeTest {
               algebra:
                 - erase/^xx${'$'}/
 
-            cyime_omission_schema: cyime_pause_double_pinyin_flypy
+            zime_omission_schema: zime_pause_double_pinyin_flypy
 
-            cyime_pause_correction:
+            zime_pause_correction:
               margin: 3.0
               max_keys: 24
             """.trimIndent() + "\n"
         val pause = DoublePinyinScheme.pauseId(custom.id)
         val text = custom.schema(base)
         assertTrue(text.contains("  dependencies:\n    - $pause\n    - melt_eng\n"))
-        assertTrue(text.contains("\ncyime_omission_schema: $pause\n"))
-        assertTrue(text.contains("\ncyime_pause_correction:\n  margin: 3.0\n  max_keys: 24\n"))
+        assertTrue(text.contains("\nzime_omission_schema: $pause\n"))
+        assertTrue(text.contains("\nzime_pause_correction:\n  margin: 3.0\n  max_keys: 24\n"))
         assertFalse(text.contains(DoublePinyinScheme.pauseId(DoublePinyinScheme.FLYPY.id)))
         val layout = DoublePinyinScheme.layoutVariantId(custom.id, "custom_pinyin_" + "2".repeat(32))
         val merged = custom.layoutSchema(text, layout, "二十键", listOf("q", "we", "r"))
-        assertFalse(merged.contains(DoublePinyinScheme.PAUSE_PREFIX) || merged.contains("cyime_omission_schema") ||
-            merged.contains("cyime_pause_correction") || merged.contains("max_keys"))
+        assertFalse(merged.contains(DoublePinyinScheme.PAUSE_PREFIX) || merged.contains("zime_omission_schema") ||
+            merged.contains("zime_pause_correction") || merged.contains("max_keys"))
         assertTrue(merged.contains("  dependencies:\n    - melt_eng\n"))
     }
 
@@ -412,17 +412,17 @@ class DoublePinyinSchemeTest {
             val dependencies = root.get<YamlMap>("schema")!!.list("dependencies")
             val engine = root.get<YamlMap>("engine")!!
             val translators = engine.list("translators")
-            assertTrue(scheme.id, dependencies.containsAll(listOf("melt_eng", "cyime_t9_english")))
+            assertTrue(scheme.id, dependencies.containsAll(listOf("melt_eng", "zime_t9_english")))
             assertTrue(scheme.id, "table_translator@melt_eng" in translators)
             // 细胞词库通过 @before last 插在数字英文词库前面。
             assertEquals("t9_english_translator@t9_english", translators.last())
-            assertTrue("cyime_candidate_policy" in engine.list("filters"))
+            assertTrue("zime_candidate_policy" in engine.list("filters"))
             val letters = root.get<YamlMap>("melt_eng")!!
             assertEquals("melt_eng", letters.get<YamlScalar>("dictionary")!!.content)
             assertEquals("false", letters.get<YamlScalar>("enable_completion")!!.content)
             assertEquals("false", letters.get<YamlScalar>("enable_sentence")!!.content)
             val digits = root.get<YamlMap>("t9_english")!!
-            assertEquals("cyime_t9_english", digits.get<YamlScalar>("dictionary")!!.content)
+            assertEquals("zime_t9_english", digits.get<YamlScalar>("dictionary")!!.content)
             assertEquals("true", digits.get<YamlScalar>("enable_user_dict")!!.content)
         }
     }
@@ -439,33 +439,33 @@ class DoublePinyinSchemeTest {
 
     /**
      * 12-04（B站：小鹤打过的混合词下次不记得，uu远程 打不出）：双拼混合词表换成带用户词典的编译词典，
-     * 生成的方案各转一份 cyime_cn_en_<方案>，权重照抄，方案文件的词典名和依赖跟着换。
+     * 生成的方案各转一份 zime_cn_en_<方案>，权重照抄，方案文件的词典名和依赖跟着换。
      */
     @Test fun mixedWordDictionaryFollowsTheSchemeAndLearns() {
-        val flypy = "# Generated\n---\nname: cyime_cn_en_flypy\nversion: \"1\"\nsort: by_weight\n...\n" +
+        val flypy = "# Generated\n---\nname: zime_cn_en_flypy\nversion: \"1\"\nsort: by_weight\n...\n" +
             "UU远程\tUUyrig\t5000\nUU远程\tuuyrig\t5000\nB站\tbvj\t2788\n坏\tz\t1\n"
         val dict = DoublePinyinScheme.SHOUDAO.cnEnDict(flypy).lines()
-        assertTrue(dict.contains("name: cyime_cn_en_double_pinyin_shoudao"))
+        assertTrue(dict.contains("name: zime_cn_en_double_pinyin_shoudao"))
         assertTrue(dict.contains("B站\tbvj\t2788"))
         assertTrue(dict.any { it.startsWith("UU远程\tUU") && it.endsWith("\t5000") })
         assertTrue(dict.any { it.startsWith("UU远程\tuu") && it.endsWith("\t5000") })
         assertFalse(dict.any { it.startsWith("坏") })
-        assertEquals("cyime_cn_en_${custom.id}", DoublePinyinScheme.cnEnDictName(custom.id))
-        assertTrue(CyimeInputDefaults.isDependency(DoublePinyinScheme.cnEnDictName(custom.id)))
-        assertTrue(CyimeInputDefaults.isDependency(DoublePinyinScheme.FLYPY_CN_EN_DICT))
-        assertFalse(CyimeInputDefaults.isDependency("double_pinyin_flypy"))
+        assertEquals("zime_cn_en_${custom.id}", DoublePinyinScheme.cnEnDictName(custom.id))
+        assertTrue(ZimeInputDefaults.isDependency(DoublePinyinScheme.cnEnDictName(custom.id)))
+        assertTrue(ZimeInputDefaults.isDependency(DoublePinyinScheme.FLYPY_CN_EN_DICT))
+        assertFalse(ZimeInputDefaults.isDependency("double_pinyin_flypy"))
         val schema = custom.cnEnDictSchema()
-        assertTrue(schema.contains("  schema_id: cyime_cn_en_${custom.id}\n"))
-        assertTrue(schema.contains("  dictionary: cyime_cn_en_${custom.id}\n"))
+        assertTrue(schema.contains("  schema_id: zime_cn_en_${custom.id}\n"))
+        assertTrue(schema.contains("  dictionary: zime_cn_en_${custom.id}\n"))
         val base = "schema:\n  schema_id: double_pinyin_flypy\n  name: 小鹤双拼\n  dependencies:\n" +
-            "    - cyime_pause_double_pinyin_flypy\n    - cyime_cn_en_flypy\n" +
+            "    - zime_pause_double_pinyin_flypy\n    - zime_cn_en_flypy\n" +
             "translator:\n  dictionary: rime_ice\n  prism: double_pinyin_flypy\n  preedit_format:\n    - xform/a/a/\n" +
-            "cn_en:\n  dictionary: cyime_cn_en_flypy\n  enable_user_dict: true\n" +
+            "cn_en:\n  dictionary: zime_cn_en_flypy\n  enable_user_dict: true\n" +
             "speller:\n  alphabet: zyxwvutsrqponmlkjihgfedcba\n  algebra:\n    - erase/^xx$/\n"
         val text = custom.schema(base)
-        assertTrue(text.contains("    - cyime_cn_en_${custom.id}\n"))
-        assertTrue(text.contains("  dictionary: cyime_cn_en_${custom.id}\n  enable_user_dict: true\n"))
-        assertFalse(text.contains("cyime_cn_en_flypy"))
+        assertTrue(text.contains("    - zime_cn_en_${custom.id}\n"))
+        assertTrue(text.contains("  dictionary: zime_cn_en_${custom.id}\n  enable_user_dict: true\n"))
+        assertFalse(text.contains("zime_cn_en_flypy"))
     }
 
     /** Rime 官方 rime-double-pinyin 的拼写运算（自然码 double_pinyin、智能ABC double_pinyin_abc、拼音加加 double_pinyin_pyjj）。 */
@@ -678,8 +678,8 @@ class DoublePinyinSchemeTest {
             assertTrue(text.contains("  prism: $id\n"))
             assertFalse(text.contains("double_pinyin_flypy_14jian"))
             // 词库、候选规则、符号和编码显示照 14 键小鹤双拼。
-            for (line in listOf("  dictionary: rime_ice\n", "    - cyime_candidate_policy\n", "  alphabet: zyxwvutsrqponmlkjihgfedcbaQETUOADGJZCB\n",
-                "    - xlit/QETUOADGJZCB/qetuoadgjzcb/\n", "  __include: cyime_punctuator:/punctuator\n"))
+            for (line in listOf("  dictionary: rime_ice\n", "    - zime_candidate_policy\n", "  alphabet: zyxwvutsrqponmlkjihgfedcbaQETUOADGJZCB\n",
+                "    - xlit/QETUOADGJZCB/qetuoadgjzcb/\n", "  __include: zime_punctuator:/punctuator\n"))
                 assertTrue(line, text.contains(line))
             val rules = text.substringAfter("  algebra:\n").lines().takeWhile { it.startsWith("    - ") }
                 .map { it.removePrefix("    - \"").removeSuffix("\"").replace("\\\"", "\"").replace("\\\\", "\\") }
@@ -709,7 +709,7 @@ class DoublePinyinSchemeTest {
               dictionary: rime_ice
               prism: double_pinyin_flypy    # 注释
               enable_correction: true
-              cyime_neighbor_correction: true
+              zime_neighbor_correction: true
               preedit_format:
                 - xform/(\w)g/${'$'}1eng/
 
@@ -734,7 +734,7 @@ class DoublePinyinSchemeTest {
             assertTrue(text.contains("  prism: $id\n  spelling_hints: 8\n  always_show_comments: true\n"))
             // 代表字母是小写，26 键的编码显示会把它显示成别的音节；临键纠错按 26 键位置算，合并键上不开。
             assertTrue(text.contains("  preedit_format: []\n"))
-            assertFalse(text.contains("enable_correction") || text.contains("cyime_neighbor_correction"))
+            assertFalse(text.contains("enable_correction") || text.contains("zime_neighbor_correction"))
             val rules = text.substringAfter("  algebra:\n").lines().takeWhile { it.startsWith("    - ") }
                 .map { it.removePrefix("    - \"").removeSuffix("\"").replace("\\\"", "\"").replace("\\\\", "\\") }
             val baseRules = scheme.algebra() + scheme.separatorRules() + listOfNotNull("derive/;/l/".takeIf { scheme.usesSemicolon })
@@ -742,7 +742,7 @@ class DoublePinyinSchemeTest {
             val pairs = groups.filter { it.length == 2 }
             val taps = listOf(0, 1).flatMap { p -> pairs.map { "derive/^(.{$p})[${it[1]}](.*)$/\$1${it[0]}\$2/" } }
             assertEquals(taps, rules.takeLast(taps.size))
-            val aliases = text.substringAfter("  cyime_exact_letters: \"").substringBefore('"')
+            val aliases = text.substringAfter("  zime_exact_letters: \"").substringBefore('"')
                 .chunked(2).associate { it.first() to it.last() }
             assertEquals(pairs.map { it.first() }.toSet(), aliases.keys)
             assertEquals(pairs.size, aliases.values.toSet().size)
@@ -797,7 +797,7 @@ class DoublePinyinSchemeTest {
 
     /** 乱序十七自带 17 键：不进默认补进方案栏的那几种双拼，九键、14 键版本也不生成；小鹤等六种的规则一字不变。 */
     @Test fun lxsq17IsBuiltinButNotADefaultDoublePinyin() {
-        assertFalse(DoublePinyinScheme.LXSQ17_ID in CyimeInputDefaults.doublePinyin)
+        assertFalse(DoublePinyinScheme.LXSQ17_ID in ZimeInputDefaults.doublePinyin)
         assertEquals(DoublePinyinScheme.BUILTINS + DoublePinyinScheme.LXSQ17, DoublePinyinScheme.ALL_BUILTINS)
         assertEquals(DoublePinyinScheme.LXSQ17, DoublePinyinSchemes.find(DoublePinyinScheme.LXSQ17_ID))
         assertEquals("qwerty_lxsq17", DoublePinyinScheme.LXSQ17.ownLayout)

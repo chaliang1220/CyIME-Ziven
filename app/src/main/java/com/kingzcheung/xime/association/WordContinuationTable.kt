@@ -123,7 +123,7 @@ class WordContinuationTable private constructor(
     companion object {
         const val ASSET = "association/dict-words-v1.gz"
         const val NEXT_WORD_ASSET = "association/lccc-words-v1.gz"
-        const val HEADER = "# cyime-dict-word-continuations-v1"
+        const val HEADER = "# zime-dict-word-continuations-v1"
         const val MIN_CONTEXT_LENGTH = 2
         const val MAX_CONTEXT_LENGTH = 4
         const val MAX_PER_CONTEXT = 4

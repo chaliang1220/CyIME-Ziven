@@ -256,7 +256,7 @@ def build(args):
                  "-DHOST_JNI_INCLUDE=" + str(tools["jni"]), "-DHOST_ORT_DIR=" + str(tools["onnx"].parent),
                  "-DHOST_ORT_LIBRARY=" + str(tools["onnx"]), "-DBUILD_TESTING=OFF", "-DBUILD_TEST=OFF",
                  # Host-only per-key work counters; Android builds leave this OFF.
-                 "-DCYIME_T9_WORK_COUNTERS=ON"]
+                 "-DZIME_T9_WORK_COUNTERS=ON"]
     compile_args = [tools["cmake"], "--build", directory, "--target", "rime_jni", "--parallel", "2"]
     manifest = {"format_version": 1, "status": "building", "backend": "linux-x86_64-production-jni",
                 "source_repo": str(repo), "source_root": str(source), "source_sha256": identity,
@@ -265,7 +265,7 @@ def build(args):
                 "source_transforms": ["CRLF normalized to LF in C/C++/CMake/text inputs before production git-apply checks",
                                       "Android top-level build replaced after include(Rime) with host JNI linkage",
                                       "FindBoost uses the production vendored Boost 1.89 target",
-                                      "CYIME_T9_WORK_COUNTERS=ON: per-key work counters and host_replay_jni.cc entry points"],
+                                      "ZIME_T9_WORK_COUNTERS=ON: per-key work counters and host_replay_jni.cc entry points"],
                 "dependencies": dependency_identity, "configure": list(map(str, configure)),
                 "compile": list(map(str, compile_args)), "started_utc": datetime.now(timezone.utc).isoformat()}
     save(manifest_path, manifest)

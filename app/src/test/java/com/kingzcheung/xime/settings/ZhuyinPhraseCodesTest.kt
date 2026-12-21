@@ -17,7 +17,7 @@ class ZhuyinPhraseCodesTest {
     }
 
     @Test fun pinyinSyllablesFollowTheSchemaSpelling() {
-        // 同 cyime_zhuyin.schema.yaml 的拼写：拼音 → 注音 → 大千键位。
+        // 同 zime_zhuyin.schema.yaml 的拼写：拼音 → 注音 → 大千键位。
         assertEquals("2u", ZhuyinPhraseCodes.syllableKeys("di"))      // ㄉㄧ
         assertEquals("5", ZhuyinPhraseCodes.syllableKeys("zhi"))      // ㄓ
         assertEquals("cj/", ZhuyinPhraseCodes.syllableKeys("hong"))   // ㄏㄨㄥ
@@ -47,13 +47,13 @@ class ZhuyinPhraseCodesTest {
 
     @Test fun onlyTheZhuyinSchemaGetsTheCopy() {
         // 注音的改动只经过这一个挂钩：别的方案拿到 null，短语照旧。
-        val zhuyin = ZhuyinPhraseCodes.keyedPhrases("cyime_zhuyin")!!
+        val zhuyin = ZhuyinPhraseCodes.keyedPhrases("zime_zhuyin")!!
         assertEquals(ZhuyinPhraseCodes.DICT, zhuyin.dictName)
         assertFalse(zhuyin.digitCodes)
         assertTrue(zhuyin.options.getValue("preedit_format").startsWith("[\"xlit|"))
         // 候选旁的注释也是注音（平板 11-29：地址 旁边显示 25）。
         assertEquals(zhuyin.options.getValue("preedit_format"), zhuyin.options.getValue("comment_format"))
-        for (other in listOf("rime_ice", "t9", "pinyin_14jian", "double_pinyin_flypy", "wubi86", "cyime_cangjie", "cyime_quick"))
+        for (other in listOf("rime_ice", "t9", "pinyin_14jian", "double_pinyin_flypy", "wubi86", "zime_cangjie", "zime_quick"))
             assertNull(other, ZhuyinPhraseCodes.keyedPhrases(other))
     }
 }

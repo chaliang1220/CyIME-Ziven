@@ -53,7 +53,7 @@ def main():
         ranks[label] = {'count': count, 'all_native_candidates_unchanged': True}
     binaries = {}
     for abi in ('arm64-v8a', 'x86_64'):
-        apk = Path(f'app/build/outputs/t9-fix/CyIME-T9-delete-fix-20261002-debug-{abi}.apk')
+        apk = Path(f'app/build/outputs/t9-fix/ZIME-T9-delete-fix-20261002-debug-{abi}.apk')
         with apk.open('rb') as stream:
             sha = hashlib.file_digest(stream, 'sha256').hexdigest()
         binaries[abi] = dict(path=apk.as_posix(), bytes=apk.stat().st_size, sha256=sha)

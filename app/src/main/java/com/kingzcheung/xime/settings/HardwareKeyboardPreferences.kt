@@ -39,7 +39,7 @@ data class HardwareKeyboardOptions(
     val toolbarHandwriting: Boolean = com.kingzcheung.xime.ui.keyboard.HardwareToolbarButton.HANDWRITING.defaultOn,
     /** 工具栏中英文标点切换按钮（Windows 同款 °，/ .,）：点按切换全半角标点。默认开（收起时折叠在 ⋯ 内）。 */
     val toolbarPunctuation: Boolean = true,
-    /** 工具栏设置齿轮按钮（Windows 同款）：点按打开 CyIME 设置。默认关。 */
+    /** 工具栏设置齿轮按钮（Windows 同款）：点按打开 ZIME 设置。默认关。 */
     val toolbarSettings: Boolean = com.kingzcheung.xime.ui.keyboard.HardwareToolbarButton.SETTINGS.defaultOn,
     /** 工具栏自定义快捷符号列表：展开时每个符号作为一个按钮，点按直接上屏（成对括号自动居中光标）。 */
     val toolbarSymbols: List<String> = emptyList(),

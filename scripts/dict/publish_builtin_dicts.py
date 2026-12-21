@@ -3,13 +3,13 @@
 把每个内置分类词库的整份基底表按各自版本号发布到公开仓库与魔搭，
 让已安装的 Android 与 Windows 用户脱离安装包独立更新整份词库（不再受 word_updates.json 4096 条限制）。
 
-用法（在 CyIME 仓库根目录，Python 用 uv）：
+用法（在 ZIME 仓库根目录，Python 用 uv）：
   uv run --no-project python scripts/dict/publish_builtin_dicts.py --windows-repo D:/GitHub/CyIME-Windows --local
   uv run --no-project python scripts/dict/publish_builtin_dicts.py --windows-repo D:/GitHub/CyIME-Windows --dry-run
   uv run --no-project --with modelscope python scripts/dict/publish_builtin_dicts.py --windows-repo D:/GitHub/CyIME-Windows
 
 产物：
-  store/dictionaries/index.json                         双端共用清单（format: cyime.builtin-dicts.v1）
+  store/dictionaries/index.json                         双端共用清单（format: zime.builtin-dicts.v1）
   store/dictionaries/windows/cell_builtin_<id>.dict.yaml Windows 纯 CC-BY-4.0 词库（万象读音，无 GPL）
   store/dictionaries/windows/NOTICE.md                  万象拼音 CC-BY-4.0 署名声明
 Android 端词库直接引用 app/src/main/assets/cell_dictionaries/cell_builtin_<id>.dict.yaml（不重复存副本），
@@ -35,7 +35,7 @@ ASSETS = ROOT / "app/src/main/assets/cell_dictionaries"
 STORE_DIR = ROOT / "store/dictionaries"
 WIN_DIR = STORE_DIR / "windows"
 INDEX_PATH = STORE_DIR / "index.json"
-FORMAT = "cyime.builtin-dicts.v1"
+FORMAT = "zime.builtin-dicts.v1"
 REPO_ID = "Cyletix/cyime-model"
 CATALOG_RE = re.compile(r'BuiltinCellDictionary\("builtin_([a-z0-9]+)",\s*"([^"]+)"')
 VERSION_RE = re.compile(r'^version:\s*"?([0-9]+)"?\s*$', re.MULTILINE)
@@ -48,7 +48,7 @@ NOTICE_MD = """# 词库读音来源与许可声明（Windows 内置分类词库�
 
 本目录下的 `cell_builtin_*.dict.yaml` 供 CyIME Windows 离线/在线更新使用，不含任何 GPL / LGPL / AGPL 内容：
 
-- **词表与排序权重**：由 CyIME 作者（Cyletix）整理维护。
+- **词表与排序权重**：由 ZIME 作者（Cyletix）整理维护。
 - **汉语拼音读音**：取自万象拼音词库（`amzxyz/rime_wanxiang`，许可 **CC-BY-4.0**），由 `CyIME-Windows/scripts/import-cell-dictionaries.py` 在移除原 Android 版 `rime-ice` 读音后按万象字词表重新注音生成；明日方舟少量游戏专有读音与异读由作者手写覆盖。
 - 许可证全文见：https://creativecommons.org/licenses/by/4.0/
 """

@@ -45,7 +45,7 @@ val prepareStrokeDictionary by tasks.registering {
                 pending.copyTo(source, overwrite = true)
             } finally { connection.disconnect(); pending.delete() }
         }
-        // Upstream sorts by essay.txt frequencies (use_preset_vocabulary), which CyIME does not ship: every
+        // Upstream sorts by essay.txt frequencies (use_preset_vocabulary), which ZIME does not ship: every
         // character would then tie at 0 and come out in code-point order (㐀 before 十 for hs). Rank instead by
         // rime-ice's 8105 character weights (chat + written blend, summed over readings); other BMP characters
         // follow, basic CJK before extension A. Supplementary-plane characters outside 8105 (about 115k of the
@@ -66,8 +66,8 @@ val prepareStrokeDictionary by tasks.registering {
         for (line in source.readLines()) {
             if (!body) {
                 when {
-                    line.startsWith("version:") -> out.append("version: \"2.0-cyime1\"\n")
-                    line.startsWith("use_preset_vocabulary:") -> out.append("use_preset_vocabulary: false  # CyIME：字频见下方权重\n")
+                    line.startsWith("version:") -> out.append("version: \"2.0-zime1\"\n")
+                    line.startsWith("use_preset_vocabulary:") -> out.append("use_preset_vocabulary: false  # ZIME：字频见下方权重\n")
                     else -> out.append(line).append('\n')
                 }
                 if (line.trim() == "...") body = true
@@ -96,7 +96,7 @@ val prepareStrokeDictionary by tasks.registering {
 
         // 笔画分词打词（用户 11-09 录屏：每个字只打头几笔、用分词键隔开，出不了词）。
         // 码表只有单字，这里另生成一张词表：雾凇 base 词库里两到四字的常用词，编码是每个字的第一笔；
-        // lua/cyime_stroke_phrase.lua 按第一笔查出一批词，再逐字核对打的那几笔是不是这个字笔顺的开头。
+        // lua/zime_stroke_phrase.lua 按第一笔查出一批词，再逐字核对打的那几笔是不是这个字笔顺的开头。
         val firstStrokes = HashMap<String, java.util.TreeSet<Char>>()
         body = false
         for (line in source.readLines()) {
@@ -125,7 +125,7 @@ val prepareStrokeDictionary by tasks.registering {
         table.append("# 笔画分词打词用的词表，由 app/build-logic/tasks-stroke.gradle.kts 生成，不要手改。\n")
         table.append("# 词和词频取自雾凇拼音 base 词库（app/data/rime_ice_base_weights.tsv.gz）两到四字、词频不低于 $STROKE_PHRASE_MIN_WEIGHT 的词；\n")
         table.append("# 编码是每个字的第一笔（h s p n z），笔顺取自 stroke.dict.yaml。\n\n")
-        table.append("---\nname: stroke_phrase\nversion: \"1.0-cyime1\"\nsort: by_weight\nuse_preset_vocabulary: false\n...\n\n")
+        table.append("---\nname: stroke_phrase\nversion: \"1.0-zime1\"\nsort: by_weight\nuse_preset_vocabulary: false\n...\n\n")
         for ((text, weight) in phrases) {
             // 个别字有两种笔顺、第一笔不同：每种组合各写一行（最多 4 行），哪种打法都找得到。
             var codes = listOf("")
@@ -139,8 +139,8 @@ val prepareStrokeDictionary by tasks.registering {
 val prepareHandwritingParts by tasks.registering {
     dependsOn(prepareStrokeDictionary, "prepareChineseDictionaries")
     val ice = layout.buildDirectory.dir("generated/chinese-assets/rime_ice").get().asFile
-    val standard = file("data/cyime_standard_chars.tsv")
-    val rare = File(ice, "cyime_rare.txt")
+    val standard = file("data/zime_standard_chars.tsv")
+    val rare = File(ice, "zime_rare.txt")
     val strokes = strokeAssetRoot.get().file("stroke.dict.yaml").asFile
     val radicals = File(ice, "radical_pinyin.dict.yaml")
     val output = layout.buildDirectory.file("generated/stroke-assets/handwriting/hanzi_parts.tsv").get().asFile

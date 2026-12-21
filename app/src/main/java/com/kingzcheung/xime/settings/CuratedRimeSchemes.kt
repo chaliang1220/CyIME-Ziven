@@ -2,7 +2,7 @@ package com.kingzcheung.xime.settings
 
 /**
  * Audited Rime data packages use Rime components, not Xime's application API.
- * Keep their exact source/hash here: CyIME's release number cannot satisfy an
+ * Keep their exact source/hash here: ZIME's release number cannot satisfy an
  * unrelated Xime 2.x requirement, and must not pretend to support every such package.
  */
 internal object CuratedRimeSchemes {

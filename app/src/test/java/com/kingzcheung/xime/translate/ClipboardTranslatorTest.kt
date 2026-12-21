@@ -189,7 +189,7 @@ class ClipboardTranslatorTest {
         // 中英混合文本用户手动把目标切成中文时，离线也能识别其中的英文并走 en->zh
         assertEquals(
             TranslateLanguage.EN to TranslateLanguage.ZH,
-            ClipboardTranslator.resolveOfflinePair("CyIME Conversation Log 我判断你的真实目的是测试", TranslateLanguage.AUTO, TranslateLanguage.ZH),
+            ClipboardTranslator.resolveOfflinePair("ZIME Conversation Log 我判断你的真实目的是测试", TranslateLanguage.AUTO, TranslateLanguage.ZH),
         )
     }
 

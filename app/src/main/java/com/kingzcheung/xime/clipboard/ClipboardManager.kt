@@ -67,9 +67,9 @@ class ClipboardManager private constructor(private val context: Context) {
         private const val KEY_CLIPBOARD_ITEMS = "clipboard_items"
         private const val KEY_QUICK_SEND_ITEMS = "quick_send_items"
         private const val KEY_HISTORY_DEDUPED = "history_deduped_v1"
-        private const val INTERNAL_IMAGE_CLIP_LABEL = "cyime_image"
+        private const val INTERNAL_IMAGE_CLIP_LABEL = "zime_image"
         /** Label of text written by clipboard sync, so history files it as received from another device. */
-        internal const val RECEIVED_CLIP_LABEL = "cyime_received"
+        internal const val RECEIVED_CLIP_LABEL = "zime_received"
         /** 短信验证码只用一次：自动复制 10 分钟后从系统剪贴板删掉。 */
         internal const val SMS_CODE_LIFETIME_MS = 10 * 60_000L
         /** 默认（「退格不删建议条」关着）：候选栏提示验证码 3 分钟，和以前一样。 */
@@ -77,7 +77,7 @@ class ClipboardManager private constructor(private val context: Context) {
         /** 打开「退格不删建议条」后：验证码建议条常驻 10 秒，切换应用、失焦都不打断（用户 12-09）。 */
         internal const val SMS_CODE_STICKY_MS = 10_000L
         /** 别的设备发来的验证码：剪贴板描述里记着几点清掉（System.currentTimeMillis），见 VerificationCodeRelay。 */
-        internal const val CODE_EXPIRES_EXTRA = "cyime.code_expires_at"
+        internal const val CODE_EXPIRES_EXTRA = "zime.code_expires_at"
 
         /** 验证码几点从剪贴板清掉：本机短信 10 分钟；别的设备发来的按它带的时间，最多也是 10 分钟。 */
         internal fun smsCodeExpiresAt(timestamp: Long, expiresAt: Long): Long =
@@ -1238,7 +1238,7 @@ class ClipboardManager private constructor(private val context: Context) {
         return insertImageToMediaStore(imageFile)
     }
 
-    /** 把图片插入 MediaStore（Pictures/CyIME），返回系统 content URI。 */
+    /** 把图片插入 MediaStore（Pictures/ZIME），返回系统 content URI。 */
     private fun insertImageToMediaStore(imageFile: File): Uri? {
         if (!AndroidPlatform.mediaStoreDownloads) {
             Log.e(TAG, "MediaStore fallback requires API 29+, clipboard image copy failed")
@@ -1249,7 +1249,7 @@ class ClipboardManager private constructor(private val context: Context) {
             val values = ContentValues().apply {
                 put(MediaStore.Images.Media.DISPLAY_NAME, imageFile.name)
                 put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
-                put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/CyIME")
+                put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/ZIME")
                 put(MediaStore.Images.Media.IS_PENDING, 1)
             }
             val collection = MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)

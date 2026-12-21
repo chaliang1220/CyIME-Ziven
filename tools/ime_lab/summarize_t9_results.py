@@ -87,7 +87,7 @@ def main():
         shutil.copyfile(args.results_dir / name, args.output_dir / name)
     binaries = {}
     for abi in ("arm64-v8a", "x86_64"):
-        path = Path(f"app/build/outputs/t9-fix/CyIME-T9-fix-20261001-debug-{abi}.apk")
+        path = Path(f"app/build/outputs/t9-fix/ZIME-T9-fix-20261001-debug-{abi}.apk")
         binaries[abi] = dict(path=path.as_posix(), bytes=path.stat().st_size, sha256=digest(path))
     report = dict(date="2026-10-01", base_commit=original["reviewed_app_commit"],
                   device="isolated emulator-5556 / Android 16 / x86_64", physical_acceptance="未验收",
@@ -112,11 +112,11 @@ def main():
         sections.append(f"<details {'open' if name == 'default' else ''}><summary>{name}：{result['count']} 组，"
                         f"首选 {result['top1']}，前 100 召回 {result['recall100']}</summary>"
                         f"<table><tr><th>用例</th><th>输入形式</th><th>目标</th><th>名次</th><th>实际首选</th></tr>{rows}</table></details>")
-    page = f"""<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>CyIME T9 修复验证</title>
+    page = f"""<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>ZIME T9 修复验证</title>
 <style>body{{font:16px/1.6 system-ui,sans-serif;max-width:1100px;margin:40px auto;padding:0 20px;color:#182536}}
 table{{border-collapse:collapse;width:100%;font-size:14px}}td,th{{text-align:left;border-bottom:1px solid #d7dfe7;padding:8px}}
 th{{background:#edf3f7}}details{{margin:20px 0}}summary{{cursor:pointer;font-weight:600}}.status{{padding:16px;background:#edf6f0;border-left:4px solid #38865c}}</style>
-<h1>CyIME T9 修复验证 · 2026-10-01</h1>
+<h1>ZIME T9 修复验证 · 2026-10-01</h1>
 <p class="status">附件清单全部规定的召回、排名、成对比较通过。{unit['tests']} 项 JVM、338 项原生、35 项 Android 集成测试通过。<strong>真机未验收。</strong></p>
 <p>原生候选先合并再限额，整词和组句使用同一评分；屏蔽保留存活候选顺序，可跨重启恢复。测试目标没有加入生产短语表或黑名单。</p>
 <p>63 次连续退格 {queue['heldDeleteTotalMs']} ms，主线程最大心跳间隔 {queue['maxMainHeartbeatGapMs']} ms；

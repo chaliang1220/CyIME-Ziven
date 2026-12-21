@@ -51,7 +51,7 @@ class LetterLanguagesTest {
             assertTrue(letters.language in InputLanguage.supported)
             assertTrue(letters.language in InputLanguage.speech)
             assertEquals(fresh + letters.language, LanguagePreferences.withSchemaLanguage(fresh, letters.schemaId))
-            assertFalse(letters.schemaId in CyimeInputDefaults.recommended)
+            assertFalse(letters.schemaId in ZimeInputDefaults.recommended)
         }
         assertEquals(listOf(InputLanguage.CHINESE, InputLanguage.ENGLISH, InputLanguage.JAPANESE, InputLanguage.KOREAN), InputLanguage.speech)
     }
@@ -82,7 +82,7 @@ class LetterLanguagesTest {
             val hash = MessageDigest.getInstance("SHA-256").digest(source.readBytes()).joinToString("") { "%02x".format(it) }
             assertEquals(file.name, hash, file.sha256)
             assertTrue(file.name, file.downloadUrl.startsWith("https://github.com/Cyletix/CyIME/releases/download/models/"))
-            assertTrue(file.name, file.mirrors.any { it.startsWith(com.kingzcheung.xime.model.DownloadMirrors.CYIME_MODELSCOPE) })
+            assertTrue(file.name, file.mirrors.any { it.startsWith(com.kingzcheung.xime.model.DownloadMirrors.ZIME_MODELSCOPE) })
         }
         assertEquals("words-ko", LetterLanguage.KOREAN.wordsModel)
     }

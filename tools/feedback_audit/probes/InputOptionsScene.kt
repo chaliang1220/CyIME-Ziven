@@ -95,7 +95,7 @@ fun verifyEnglishCompletions(app: Application) {
     editor.setSelection(2)
     connection.memory.started(2, 2, true)
     check(connection.getTextBeforeCursor(1, 0).toString() == "t")
-    editor.setSelection(1) // Host moved before its selection callback reached CyIME.
+    editor.setSelection(1) // Host moved before its selection callback reached ZIME.
     writes.clear()
     check(!connection.commitEnglishCompletion("t", "the"))
     editor.setSelection(1, 2)
@@ -175,8 +175,8 @@ internal fun InputOptionsScene(app: Application, record: (String) -> Unit, mode:
     if (mode.endsWith("default")) LaunchedEffect(Unit) {
         val prediction = PredictionManager(app, this, {})
         val store = CellDictionaryManager.store(app)
-        val entry = store.install("cyimequokka\n".toByteArray())
-        suspend fun found() = "cyimequokka" in prediction.getEnglishAssociations("cyimequok")
+        val entry = store.install("zimequokka\n".toByteArray())
+        suspend fun found() = "zimequokka" in prediction.getEnglishAssociations("zimequok")
         check(!found())
         store.select(entry.id, true)
         store.selectEnglish(true)

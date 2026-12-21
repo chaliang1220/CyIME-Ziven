@@ -12,10 +12,10 @@
 #include <mutex>
 #include <vector>
 
-using cyime_t9_ngram::HashSlot;
-using cyime_t9_ngram::Header;
-using cyime_t9_ngram::Header3;
-using cyime_t9_ngram::WordEntry;
+using zime_t9_ngram::HashSlot;
+using zime_t9_ngram::Header;
+using zime_t9_ngram::Header3;
+using zime_t9_ngram::WordEntry;
 
 namespace {
 // A table of [count] items of [width] bytes at [offset] lies inside a [size]-byte file. Written as a division so
@@ -91,8 +91,8 @@ bool T9NgramModel::Map(const std::string& path) {
   size_ = static_cast<size_t>(st.st_size);
   const auto* bytes = static_cast<const char*>(data_);
   bool valid = false;
-  if (std::memcmp(bytes, cyime_t9_ngram::kMagic, sizeof(cyime_t9_ngram::kMagic)) == 0) valid = MapV2(bytes);
-  else if (std::memcmp(bytes, cyime_t9_ngram::kMagic3, sizeof(cyime_t9_ngram::kMagic3)) == 0 &&
+  if (std::memcmp(bytes, zime_t9_ngram::kMagic, sizeof(zime_t9_ngram::kMagic)) == 0) valid = MapV2(bytes);
+  else if (std::memcmp(bytes, zime_t9_ngram::kMagic3, sizeof(zime_t9_ngram::kMagic3)) == 0 &&
            size_ >= sizeof(Header3)) valid = MapV3(bytes);
   if (!valid) { munmap(data_, size_); data_ = nullptr; return false; }
   return true;
@@ -101,7 +101,7 @@ bool T9NgramModel::Map(const std::string& path) {
 bool T9NgramModel::MapV2(const char* bytes) {
   const Header& h = *reinterpret_cast<const Header*>(bytes);
   const uint64_t words = h.words, bigrams = h.bigrams, trigrams = h.trigrams;
-  const bool valid = h.version == cyime_t9_ngram::kVersion && h.hash_capacity &&
+  const bool valid = h.version == zime_t9_ngram::kVersion && h.hash_capacity &&
       !(h.hash_capacity & (h.hash_capacity - 1)) && h.eos < words && h.bos < words &&
       words < size_ && bigrams < size_ && trigrams < size_ &&
       Fits(h.hash_offset, h.hash_capacity, sizeof(HashSlot), size_) &&
@@ -144,9 +144,9 @@ bool T9NgramModel::MapV3(const char* bytes) {
   const Header3& h = *reinterpret_cast<const Header3*>(bytes);
   const uint64_t words = h.words, bigrams = h.bigrams, trigrams = h.trigrams;
   const uint64_t blocks = h.tri_block_shift <= 16 ? (bigrams >> h.tri_block_shift) + 1 : 0;
-  const bool valid = h.version == cyime_t9_ngram::kVersion3 && h.hash_capacity &&
+  const bool valid = h.version == zime_t9_ngram::kVersion3 && h.hash_capacity &&
       !(h.hash_capacity & (h.hash_capacity - 1)) && h.eos < words && h.bos < words &&
-      words <= cyime_t9_ngram::kMaxCompactWords && h.tri_block_shift <= 16 &&
+      words <= zime_t9_ngram::kMaxCompactWords && h.tri_block_shift <= 16 &&
       words < size_ && bigrams < size_ && trigrams < size_ &&
       Fits(h.hash_offset, h.hash_capacity, sizeof(uint64_t), size_) &&
       Fits(h.word_offset, words, 3 * sizeof(int16_t), size_) &&
@@ -187,14 +187,14 @@ bool T9NgramModel::MapV3(const char* bytes) {
 }
 
 int32_t T9NgramModel::Id(const char* text, size_t size) const {
-  const uint64_t key = cyime_t9_ngram::Hash(text, size);
+  const uint64_t key = zime_t9_ngram::Hash(text, size);
   if (compact_) {
-    const uint64_t high = key & cyime_t9_ngram::kKeyMask;
+    const uint64_t high = key & zime_t9_ngram::kKeyMask;
     // At most one pass over the table: a damaged file with no empty slot must not spin the keyboard forever.
     for (uint64_t i = key & hash_mask_, probes = 0; probes <= hash_mask_; i = (i + 1) & hash_mask_, ++probes) {
       const uint64_t slot = slots3_[i];
       if (!slot) return kUnseen;
-      if ((slot & cyime_t9_ngram::kKeyMask) == high) {
+      if ((slot & zime_t9_ngram::kKeyMask) == high) {
         const uint64_t id = (slot & 0xFFFFFF) - 1;
         return id < words_count_ ? static_cast<int32_t>(id) : kUnseen;  // damaged slot: unseen, not out of range
       }
@@ -216,9 +216,9 @@ int64_t T9NgramModel::FindBigram(uint64_t first, uint64_t last, uint32_t word) c
   const uint64_t end = last;
   while (first < last) {
     const uint64_t mid = first + (last - first) / 2;
-    if (cyime_t9_ngram::ReadId24(next3_ + mid * 3) < word) first = mid + 1; else last = mid;
+    if (zime_t9_ngram::ReadId24(next3_ + mid * 3) < word) first = mid + 1; else last = mid;
   }
-  return first < end && cyime_t9_ngram::ReadId24(next3_ + first * 3) == word ? static_cast<int64_t>(first) : -1;
+  return first < end && zime_t9_ngram::ReadId24(next3_ + first * 3) == word ? static_cast<int64_t>(first) : -1;
 }
 
 int64_t T9NgramModel::FindTrigram(uint64_t first, uint64_t last, uint32_t word) const {
@@ -229,9 +229,9 @@ int64_t T9NgramModel::FindTrigram(uint64_t first, uint64_t last, uint32_t word) 
   const uint64_t end = last;
   while (first < last) {
     const uint64_t mid = first + (last - first) / 2;
-    if (cyime_t9_ngram::ReadId24(tri_next3_ + mid * 3) < word) first = mid + 1; else last = mid;
+    if (zime_t9_ngram::ReadId24(tri_next3_ + mid * 3) < word) first = mid + 1; else last = mid;
   }
-  return first < end && cyime_t9_ngram::ReadId24(tri_next3_ + first * 3) == word ? static_cast<int64_t>(first) : -1;
+  return first < end && zime_t9_ngram::ReadId24(tri_next3_ + first * 3) == word ? static_cast<int64_t>(first) : -1;
 }
 
 double T9NgramModel::Start(int32_t word, bool sentence_start) const {

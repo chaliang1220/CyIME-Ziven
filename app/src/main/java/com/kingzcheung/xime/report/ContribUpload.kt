@@ -12,7 +12,7 @@ import java.util.concurrent.TimeUnit
 import java.util.zip.GZIPOutputStream
 
 /**
- * 「打错的句子」「问题反馈」共用的上传：和贡献手写、词库、滑行同一个魔搭接收端，靠 `X-CyIME-Format` 区分。
+ * 「打错的句子」「问题反馈」共用的上传：和贡献手写、词库、滑行同一个魔搭接收端，靠 `X-ZIME-Format` 区分。
  * App 里不放任何密钥；接收端回 `{"ok":true}` 才算传上了，否则抛异常（页面提示改用分享）。
  */
 object ContribUpload {
@@ -33,9 +33,9 @@ object ContribUpload {
         check(available()) { "还不能上传" }
         check(gz.size <= MAX_BYTES) { "太大了，请少选几段" }
         val request = Request.Builder().url(URL)
-            .header("User-Agent", "CyIME/$appVersion")
-            .header("X-CyIME-Writer", writer)
-            .header("X-CyIME-Format", format)
+            .header("User-Agent", "ZIME/$appVersion")
+            .header("X-ZIME-Writer", writer)
+            .header("X-ZIME-Format", format)
             .post(gz.toRequestBody("application/gzip".toMediaType()))
             .build()
         client.newCall(request).execute().use { response ->

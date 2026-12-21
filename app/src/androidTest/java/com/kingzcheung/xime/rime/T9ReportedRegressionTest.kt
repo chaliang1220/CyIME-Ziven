@@ -55,7 +55,7 @@ class T9ReportedRegressionTest {
             (if (baseline) "  t9/joint_decoder: false\n  translator/max_homophones: 1\n  grammar/language: ''\n" else "") +
             InstrumentationRegistry.getArguments().getString("t9_overrides", ""))
         val compiled = File(fixture, "build").apply { mkdirs() }
-        for (dictionary in listOf("rime_ice", "melt_eng", "radical_pinyin", "cyime_t9_english")) {
+        for (dictionary in listOf("rime_ice", "melt_eng", "radical_pinyin", "zime_t9_english")) {
             for (suffix in listOf("table.bin", "reverse.bin")) {
                 val source = File(user, "build/$dictionary.$suffix")
                 if (source.isFile) source.copyTo(File(compiled, source.name))

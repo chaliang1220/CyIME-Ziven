@@ -69,7 +69,7 @@ class PressDrawScopeTest {
             val bmp = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
             rule.runOnIdle { view.draw(android.graphics.Canvas(bmp)) }
             val crop = Bitmap.createBitmap(bmp, bounds.left.toInt(), bounds.top.toInt(), bounds.width.toInt(), bounds.height.toInt())
-            System.getenv("CYIME_RENDER_OUT")?.let { dir ->
+            System.getenv("ZIME_RENDER_OUT")?.let { dir ->
                 File(dir).mkdirs()
                 File(dir, "keys-$name.png").outputStream().use { crop.compress(Bitmap.CompressFormat.PNG, 100, it) }
             }

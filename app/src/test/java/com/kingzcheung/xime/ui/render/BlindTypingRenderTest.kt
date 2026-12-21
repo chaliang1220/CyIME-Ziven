@@ -156,7 +156,7 @@ class BlindTypingRenderTest {
         val root = rule.activity.window.decorView
         val image = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
         rule.runOnIdle { root.draw(Canvas(image)) }
-        System.getenv("CYIME_RENDER_OUT")?.let { dir ->
+        System.getenv("ZIME_RENDER_OUT")?.let { dir ->
             val cropped = if (name == "settings") image else {
                 val r = rule.onNodeWithTag("blind-board", true).fetchSemanticsNode().boundsInWindow
                 Bitmap.createBitmap(image, r.left.roundToInt(), r.top.roundToInt(), r.width.roundToInt(), r.height.roundToInt())

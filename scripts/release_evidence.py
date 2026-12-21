@@ -42,7 +42,7 @@ class EvidenceError(Exception):
 
 
 def load_packager(root: Path):
-    spec = importlib.util.spec_from_file_location("cyime_packager", root / "scripts/packager/cyime_packager.py")
+    spec = importlib.util.spec_from_file_location("zime_packager", root / "scripts/packager/zime_packager.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -167,9 +167,9 @@ def adb_evidence(root: Path, packager, hashes: dict[str, str]) -> list[dict]:
             continue
         run = lambda *cmd: subprocess.run([adb, "-s", device["serial"], "shell", *cmd],
                                           capture_output=True, text=True, timeout=60).stdout
-        dump = run("dumpsys", "package", "com.cyletix.cyime")
+        dump = run("dumpsys", "package", "com.ziven.zime")
         name, code = re.search(r"versionName=(\S+)", dump), re.search(r"versionCode=(\d+)", dump)
-        base = next((x.removeprefix("package:").strip() for x in run("pm", "path", "com.cyletix.cyime").splitlines()
+        base = next((x.removeprefix("package:").strip() for x in run("pm", "path", "com.ziven.zime").splitlines()
                      if x.strip().endswith("/base.apk")), None)
         digest = re.match(r"([0-9a-fA-F]{64})\s", run("sha256sum", base) if base else "")
         digest = digest[1].lower() if digest else None
@@ -241,7 +241,7 @@ def render(version: str, editions: list[dict], source: dict, tests: dict | None,
     return "\n".join(lines)
 
 
-TEMPLATE = """# CyIME {version} 证据记录
+TEMPLATE = """# ZIME {version} 证据记录
 
 本页记录 {version} 是从哪份源码、带了哪些模型和词库、做过哪些检查、装到了哪些设备。规则见 [README](README.md)。
 

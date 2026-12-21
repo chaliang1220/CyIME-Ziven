@@ -11,10 +11,10 @@ import com.kingzcheung.xime.model.DownloadMirrors
  *   只有带 sha256 的文件才换线路，下载后照常校验，不一致就换下一条，不会装进别人改过的文件。
  */
 internal object StoreMirrors {
-    const val MODELSCOPE_STORE = DownloadMirrors.CYIME_MODELSCOPE + "store/"
+    const val MODELSCOPE_STORE = DownloadMirrors.ZIME_MODELSCOPE + "store/"
     private const val MODELSCOPE_MIRROR = MODELSCOPE_STORE + "mirror/"
 
-    /** 本仓库 store/ 在各条线路上的前缀（与 CYIME_STORE_BASE_URLS 对应）。 */
+    /** 本仓库 store/ 在各条线路上的前缀（与 ZIME_STORE_BASE_URLS 对应）。 */
     private val ownStorePrefixes = listOf(
         "https://raw.githubusercontent.com/Cyletix/CyIME/main/store/",
         "https://cdn.jsdelivr.net/gh/Cyletix/CyIME@main/store/",

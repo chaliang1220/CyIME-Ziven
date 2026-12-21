@@ -1,10 +1,10 @@
 """Runs an automated typing/test command on a device so it leaves the device exactly as it found it.
 
-Before: snapshot CyIME's settings (无痕, 全角, scheme, layout and every other kime_settings key), custom layouts,
+Before: snapshot ZIME's settings (无痕, 全角, scheme, layout and every other kime_settings key), custom layouts,
 Rime saved options, CyLM learned layer and the user dictionary; then turn 无痕 on.
 After (also when the command fails or is interrupted): put all of it back, restart the IME process (only when a
 file kept in memory had to be put back, and after the keyboard is hidden), reselect the IME, and check everything matches the snapshot.
-Refuses to start unless CyIME is the default keyboard, and after the restart sets it again until it sticks.
+Refuses to start unless ZIME is the default keyboard, and after the restart sets it again until it sticks.
 Any difference (including the default keyboard) fails loudly (exit code 3) and lists what differs.
 
 Needs a "装到我的设备" build (dev tools on). Usage:
@@ -17,7 +17,7 @@ import subprocess
 import sys
 import time
 
-PACKAGE = "com.cyletix.cyime"
+PACKAGE = "com.ziven.zime"
 RECEIVER = PACKAGE + "/com.kingzcheung.xime.service.DevLearningReceiver"
 ACTION = PACKAGE + ".DEV_LEARNING"
 IME = PACKAGE + "/com.kingzcheung.xime.service.XimeInputMethodService"
@@ -37,11 +37,11 @@ def dev_op(serial, op, *extra):
         out = adb(serial, "shell", "am", "broadcast", "-n", RECEIVER, "-a", ACTION, "--es", "op", op, *extra)
         match = re.search(r'data="(.*)"', out, re.S)
         if not match:
-            raise SystemExit(f"{op}: no answer from CyIME (dev tools missing?): {out}")
+            raise SystemExit(f"{op}: no answer from ZIME (dev tools missing?): {out}")
         if not match.group(1).startswith("busy"):
             return match.group(1)
         time.sleep(10)
-    raise SystemExit(f"{op}: CyIME stayed busy")
+    raise SystemExit(f"{op}: ZIME stayed busy")
 
 
 def current_ime(serial):
@@ -49,7 +49,7 @@ def current_ime(serial):
 
 
 def select_ime(serial):
-    """After force-stop Samsung may fall back to its own keyboard; set CyIME again until it sticks."""
+    """After force-stop Samsung may fall back to its own keyboard; set ZIME again until it sticks."""
     for _ in range(10):
         adb(serial, "shell", "ime", "set", IME, check=False)
         time.sleep(2)
@@ -80,7 +80,7 @@ def main():
     ime = current_ime(args.serial)
     if ime != IME:
         # Typing would go into another keyboard (it once did: probe words typed with Samsung's keyboard).
-        raise SystemExit(f"default keyboard is {ime}, not CyIME; nothing was run")
+        raise SystemExit(f"default keyboard is {ime}, not ZIME; nothing was run")
     answer = dev_op(args.serial, "snapshot")
     print(answer)
     if not answer.startswith("snapshot:"):
@@ -115,7 +115,7 @@ def main():
             time.sleep(2)
             verified = dev_op(args.serial, "verify")
         if not ime_back:
-            verified += f"; default keyboard is {current_ime(args.serial)}, not CyIME"
+            verified += f"; default keyboard is {current_ime(args.serial)}, not ZIME"
         print("verify after restart:", verified)
         if verified != "OK" or not restored.endswith("OK"):
             print("!!! DEVICE NOT RESTORED: " + verified, file=sys.stderr)

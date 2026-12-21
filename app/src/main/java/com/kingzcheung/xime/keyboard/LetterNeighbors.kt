@@ -34,7 +34,7 @@ val NINE_KEY_CODES: Set<Char> = ('2'..'9').toSet()
 
 /**
  * 九键（12-14 起）：数字键 2–9 在屏幕上的实际位置量出邻键表，和 26 键、14 键同一个公式（[encodeKeyNeighbors]）。
- * 方案里写死的 3×3 表（t9_pinyin translator/cyime_merged_key_neighbors）只在键盘没交键位时用。八个键都量到才交，
+ * 方案里写死的 3×3 表（t9_pinyin translator/zime_merged_key_neighbors）只在键盘没交键位时用。八个键都量到才交，
  * 位置变了重交；键盘只在「九键打字时纠错」开着时登记，关着时交空的，所以引擎照旧由这个开关决定纠不纠。
  */
 class NineKeyNeighbors(private val publish: (String) -> Unit) {
@@ -52,7 +52,7 @@ val FOURTEEN_KEY_CODES: Set<Char> =
 /**
  * 14 键的邻键按屏幕上量出来的键位算（12-14 他：「所有布局、所有键位都按实际距离」），和 26 键、注音同一个 [encodeKeyNeighbors]：
  * 分体、换了键宽、折叠屏都按实际键位。引擎（librime NearSearchCorrector.RefreshNeighbors）有量出来的表时用它，
- * 方案里写死的 cyime_merged_key_neighbors 只在没量到（实体键盘、还没画出来）时用。
+ * 方案里写死的 zime_merged_key_neighbors 只在没量到（实体键盘、还没画出来）时用。
  */
 val FOURTEEN_KEY_NEIGHBORS = SpellingKeyGeometry(
     code = { null },
@@ -83,7 +83,7 @@ fun encodeKeyNeighbors(keys: Map<Char, LetterKeyRect>, expected: Set<Char>, sepa
 }
 
 /**
- * What the engine gets (Rime property cyime_neighbors): the layout with correction on, nothing with it off. With
+ * What the engine gets (Rime property zime_neighbors): the layout with correction on, nothing with it off. With
  * [unreadableOnly] (双拼邻键纠错 off) the layout goes marked "~;", and librime's NearSearchCorrector then corrects only
  * where the typed letters start no spelling at all, so a slip into a pair that spells nothing still gives candidates
  * while every pair that reads stays as typed.

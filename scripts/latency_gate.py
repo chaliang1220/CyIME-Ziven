@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""按键延迟门禁的判定部分（12-14）：读平板上录的 CyIMELatency 日志，按预算和上一版基线判过不过。
+"""按键延迟门禁的判定部分（12-14）：读平板上录的 ZIMELatency 日志，按预算和上一版基线判过不过。
 
 为什么要有它：按下先算 12-02 做好、12-11 被一处辅助码改动每键撤掉；九键先算 12-08 起一次没算过；
 拼音气泡每帧叫醒主线程从没人量过。单元测试全过，平板上没人核对，坏了也不知道。这里把「平板上真的生效」变成发版的硬条件。
@@ -9,7 +9,7 @@
       --run 26键=logs/26.txt --run 14键=logs/14.txt --run 小鹤=logs/flypy.txt --run 九键=logs/t9.txt \
       [--baseline app/build/reports/latency-gate/<上一个发布提交>.json] --out app/build/reports/latency-gate/<提交>.json
 
-日志就是 `adb logcat -v brief -s CyIMELatency` 的输出，一行一键（KeyLatencyProbe）。驱动可以用注释行
+日志就是 `adb logcat -v brief -s ZIMELatency` 的输出，一行一键（KeyLatencyProbe）。驱动可以用注释行
 `# group=long` / `# group=word` 分开长句和「打词、上屏、接着打」两组（回执里各列一份）；首字母 = len=1 的键，两组合起来算。
 --meta 方案名=meta.json（驱动写的，{"busy": [{"name": 进程, "cpu_ms_per_key": 数}]}）：录制时别的进程每键吃 CPU 超过
 BUSY_LIMIT_MS（如 CySync 在后台同步，会把小核频率顶高、延迟数偏好看），这一份不作数，要重测。
@@ -43,7 +43,7 @@ def parse(lines):
         if marker:
             group = marker.group(1)
             continue
-        if "CyIMELatency" not in line or "total=" not in line:
+        if "ZIMELatency" not in line or "total=" not in line:
             continue
         fields = dict(FIELD.findall(line))
         try:

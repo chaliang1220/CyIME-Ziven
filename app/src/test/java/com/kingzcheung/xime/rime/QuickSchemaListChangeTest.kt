@@ -42,10 +42,10 @@ class QuickSchemaListChangeTest {
         // 别的方案引用了改的方案：交给原来的部署
         assertNull(RimeConfigHelper.schemaListChange(before, before + ("rime_ice" to "b2"), none, nothingCompiled, referenced = { it == "rime_ice" }))
         // 补丁新加的依赖（如辅助码表）没编译过：交给原来的部署
-        val deps: (String) -> List<String> = { if (it == "rime_ice") listOf("cyime_aux_flypy") else emptyList() }
+        val deps: (String) -> List<String> = { if (it == "rime_ice") listOf("zime_aux_flypy") else emptyList() }
         assertNull(RimeConfigHelper.schemaListChange(before, before + ("rime_ice" to "b2"), deps, nothingCompiled))
         assertEquals(listOf("rime_ice"),
-            RimeConfigHelper.schemaListChange(before, before + ("rime_ice" to "b2"), deps, compiled = { it == "cyime_aux_flypy" })?.changed)
+            RimeConfigHelper.schemaListChange(before, before + ("rime_ice" to "b2"), deps, compiled = { it == "zime_aux_flypy" })?.changed)
     }
 
     @Test fun newSchemeNeedsItsDependenciesCompiled() {

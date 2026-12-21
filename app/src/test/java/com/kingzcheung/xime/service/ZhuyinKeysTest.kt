@@ -14,7 +14,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
-/** 注音（大千）：键盘的注音键帽、ImeKeyRouter 送的大千键码和 cyime_zhuyin 方案三者对得上。 */
+/** 注音（大千）：键盘的注音键帽、ImeKeyRouter 送的大千键码和 zime_zhuyin 方案三者对得上。 */
 class ZhuyinKeysTest {
     private fun repoFile(rel: String): File {
         var dir: File? = File(System.getProperty("user.dir")).absoluteFile
@@ -26,7 +26,7 @@ class ZhuyinKeysTest {
         error("file not found: $rel")
     }
 
-    private val schema by lazy { repoFile("src/main/assets/rime_chinese/cyime_zhuyin.schema.yaml").readText() }
+    private val schema by lazy { repoFile("src/main/assets/rime_chinese/zime_zhuyin.schema.yaml").readText() }
 
     /** 方案 preedit_format 的 xlit：大千键码 → 屏上显示的注音符号。 */
     private fun preeditMap(): Map<Char, Char> {
@@ -64,8 +64,8 @@ class ZhuyinKeysTest {
         assertNull(ZhuyinKeys.code("，"))
     }
 
-    @Test fun `cyime_zhuyin is the Chinese zhuyin scheme on the 大千 layout`() {
-        val profile = InputProfiles.describe("cyime_zhuyin")
+    @Test fun `zime_zhuyin is the Chinese zhuyin scheme on the 大千 layout`() {
+        val profile = InputProfiles.describe("zime_zhuyin")
         assertEquals(InputLanguage.CHINESE, profile.language)
         assertEquals(InputScheme.ZHUYIN, profile.scheme)
         assertEquals(InputLayout.ZHUYIN, profile.layout)
@@ -149,7 +149,7 @@ class ZhuyinKeysTest {
 
     /** 用户 11-18：轻声 ˙ 是修饰符号，以前被当标点，打 ㄉㄜ 再按 ˙ 把「ㄉㄜ˙」原样上屏。每个注音键帽都要进按键队列，不按标点上屏。 */
     @Test fun `every zhuyin key cap goes to the engine, not the punctuation path`() {
-        val zhuyin = InputProfiles.describe("cyime_zhuyin")
+        val zhuyin = InputProfiles.describe("zime_zhuyin")
         assertTrue(isLiteralPunctuation("˙"))
         assertTrue(zhuyinKeyIsCode("˙", false, zhuyin))
         val rows = KeysConfigHelper.parseKeyboardLayoutYamlText(repoFile("src/main/assets/xime.yaml").readText(), "zhuyin")!!
@@ -190,9 +190,9 @@ class ZhuyinKeysTest {
         assertEquals("", geometry.encode(keys.filterKeys { it != 'n' }))
         // 方案要开纠错，librime 才会用这张表。
         assertTrue(schema.contains("\n  enable_correction: true\n"))
-        assertTrue(schema.contains("\n  cyime_neighbor_correction: true\n"))
+        assertTrue(schema.contains("\n  zime_neighbor_correction: true\n"))
         // 按偏的键不当「只打声母」读（ㄔㄘ 这类两个键原来要 0.2–0.7 秒）。
-        assertTrue(schema.contains("\n  cyime_correct_into_initials: false\n"))
+        assertTrue(schema.contains("\n  zime_correct_into_initials: false\n"))
     }
 
     /** yuzlyn 12-01「碼字長一點就出現字母了」：编码条上没并进整句的尾巴是大千键码，要换回注音符号（云端实测的两处）。 */

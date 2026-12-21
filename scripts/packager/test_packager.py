@@ -9,7 +9,7 @@ import unittest
 from zipfile import ZipFile
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import cyime_packager as cp  # noqa: E402
+import zime_packager as cp  # noqa: E402
 
 GRADLE = '''android {
     defaultConfig {
@@ -79,7 +79,7 @@ class PackagedInputDataTest(unittest.TestCase):
         light = self.inspect()
         model, gloss = b"model", b"gloss"
         hashes = (sha256(model).hexdigest(), sha256(gloss).hexdigest())
-        private = self.inspect({"assets/rime_chinese/t9_ngram.lm": model, "assets/gloss/cyime_gloss-private.tsv": gloss})
+        private = self.inspect({"assets/rime_chinese/t9_ngram.lm": model, "assets/gloss/zime_gloss-private.tsv": gloss})
         cp.check_input_data(light, None, None)
         cp.check_input_data(private, *hashes)
         self.assertEqual(private["associationSources"], ["fixture corpus"])
@@ -259,7 +259,7 @@ class P0GateTest(unittest.TestCase):
 
     def test_check_apk_r8_registers_extracts_dex_and_raises_on_overflow(self):
         with tempfile.TemporaryDirectory() as d:
-            apk = Path(d) / "CyIME-test-arm64-v8a.apk"
+            apk = Path(d) / "ZIME-test-arm64-v8a.apk"
             with ZipFile(apk, "w") as zf:
                 zf.writestr("classes.dex", b"fake-dex-1")
                 zf.writestr("classes2.dex", b"fake-dex-2")

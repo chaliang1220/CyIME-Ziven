@@ -41,16 +41,16 @@ class CandidateEmojiSchemaTest {
     }
 
     /**
-     * 12-16 Cyletix：打 xuanfu 第三个出 🕴「不常用的全滚蛋」。候选里的表情只读 cyime_emoji.txt，里面只有 Unicode 使用频率
+     * 12-16 Cyletix：打 xuanfu 第三个出 🕴「不常用的全滚蛋」。候选里的表情只读 zime_emoji.txt，里面只有 Unicode 使用频率
      * 第 0–10 档（中位数以上）的表情；emoji.txt 留全给表情面板搜索。
      */
     @Test fun candidateEmojiAreCommonOnes() {
         val root = File("build/generated/chinese-assets/rime_ice/opencc")
         val config = File(root, "emoji.json").readText()
-        assertTrue(config.contains("\"file\": \"cyime_emoji.txt\"") && !config.contains("\"file\": \"emoji.txt\""))
+        assertTrue(config.contains("\"file\": \"zime_emoji.txt\"") && !config.contains("\"file\": \"emoji.txt\""))
         val group = File("data/emoji_frequency_unicode.tsv").readLines().filter { it.isNotBlank() && !it.startsWith("#") }
             .associate { it.substringAfter('\t').replace("\uFE0F", "") to it.substringBefore('\t').toInt() }
-        val rows = File(root, "cyime_emoji.txt").readLines().filter { '\t' in it }.associate { row ->
+        val rows = File(root, "zime_emoji.txt").readLines().filter { '\t' in it }.associate { row ->
             row.substringBefore('\t') to row.substringAfter('\t').split(' ').drop(1)
         }
         // 悬浮 🕴（第 11 档）、奶茶 🧋（2019 年后的新表情，没有频率数据）不跟表情；常用的照旧。
@@ -74,7 +74,7 @@ class CandidateEmojiSchemaTest {
         val tables = File("src/main/assets/emoji").listFiles { f -> f.name.startsWith("emoji_candidates_") }!!.toList()
         assertTrue(tables.size == 2)
         val emoji = tables.flatMap { table -> table.readLines().filter { '\t' in it }.map { it.substringAfter('\t') } } +
-            listOf("cyime_emoji_en.txt", "cyime_emoji_ja.txt").flatMap { name ->
+            listOf("zime_emoji_en.txt", "zime_emoji_ja.txt").flatMap { name ->
                 File("src/main/assets/rime_chinese/opencc/$name").readLines().filter { '\t' in it }
                     .flatMap { it.substringAfter('\t').split(' ').drop(1) }
             }

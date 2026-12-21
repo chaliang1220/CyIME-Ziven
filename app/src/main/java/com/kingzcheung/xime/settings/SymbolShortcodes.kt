@@ -5,9 +5,9 @@ import com.charleskorn.kaml.YamlScalar
 
 /**
  * 英文缩写、希腊字母英文名的符号短码：/tm ™、/oc ©、/delta δ Δ（用户 12-01 看了万象的 /tm /oc，选「再加万象式短码」）。
- * 码是自己按英文定的，没有抄万象（CC BY 4.0）或 Squirrel（GPL）的表；希腊字母名和 cyime_greek_letters.lua 用同一套英文名。
+ * 码是自己按英文定的，没有抄万象（CC BY 4.0）或 Squirrel（GPL）的表；希腊字母名和 zime_greek_letters.lua 用同一套英文名。
  *
- * 前缀跟着各方案自己的符号模式：14 键、注音的 cyime_punctuator.yaml 用 /（这份表也原样写在那里）；
+ * 前缀跟着各方案自己的符号模式：14 键、注音的 zime_punctuator.yaml 用 /（这份表也原样写在那里）；
  * 雾凇 26 键全拼、双拼的符号模式是 v 开头（recognizer 的 punct 规则 ^v…），在它们的方案补丁里写成 vtm、voc、vdelta。
  * 方案自己的 punctuator/symbols 先查，雾凇 symbols_v 里本来就有的码不会被这里盖掉（librime 先查方案里的，再查 import_preset）。
  */
@@ -59,17 +59,17 @@ object SymbolShortcodes {
 
     /**
      * 写进方案补丁的几行：只给 v 开头符号模式的方案（雾凇 26 键全拼、双拼）。/ 开头的 14 键、注音引的是
-     * cyime_punctuator，表里本来就有；九键打不出字母码；导入的方案不动。码只用小写字母，合雾凇 punct 规则 ^v([0-9]|10|[A-Za-z]+)$。
+     * zime_punctuator，表里本来就有；九键打不出字母码；导入的方案不动。码只用小写字母，合雾凇 punct 规则 ^v([0-9]|10|[A-Za-z]+)$。
      */
     internal fun lines(schema: String): List<String> {
-        if ("cyime_punctuator" in schema) return emptyList()
+        if ("zime_punctuator" in schema) return emptyList()
         val prefix = prefixOf(schema)?.takeIf { it == "v" } ?: return emptyList()
         return listOf("\"$KEY\":") + CODES.map { (code, values) ->
             "  \"$prefix$code\": [" + values.joinToString(", ") { "\"$it\"" } + "]"
         }
     }
 
-    /** cyime_punctuator.yaml 里这一段该有的样子（测试对照用）。 */
+    /** zime_punctuator.yaml 里这一段该有的样子（测试对照用）。 */
     internal fun punctuatorLines(): List<String> = CODES.map { (code, values) ->
         "    '/$code': [ " + values.joinToString(", ") + " ]"
     }

@@ -5,7 +5,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** 设置页告诉用户短信到没到 CyIME：收不到时提示系统的验证码保护（12-08「不太稳定」）。 */
+/** 设置页告诉用户短信到没到 ZIME：收不到时提示系统的验证码保护（12-08「不太稳定」）。 */
 class VerificationCodeReceiveStatusTest {
     private val fmt: (Long) -> String = { "T$it" }
 

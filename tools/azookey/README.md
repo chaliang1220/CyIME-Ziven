@@ -1,7 +1,7 @@
 # azooKey 日语转换库
 
 日语 26 键和九宫格的假名汉字转换由 azooKey（AzooKeyKanaKanjiConverter）完成。Rime 仍然管输入串、分段、候选栏、部分选词和回车上屏；
-`app/src/main/jni/cyime_azookey/azookey_translator.cc` 是一个 Rime 翻译器，运行时 `dlopen("libCyAzooKey.so")` 调本目录的 C 接口。
+`app/src/main/jni/zime_azookey/azookey_translator.cc` 是一个 Rime 翻译器，运行时 `dlopen("libCyAzooKey.so")` 调本目录的 C 接口。
 
 - 上游：https://github.com/azooKey/AzooKeyKanaKanjiConverter ，提交 `25a6346bf76931c1cf2214015b808875ea82f4bf`（MIT）。
 - 词典：https://github.com/azooKey/azooKey_dictionary_storage ，提交 `4d418525b090cf49c219819d05a7e3cc2a4346eb` 的 `Dictionary/`（Apache-2.0），

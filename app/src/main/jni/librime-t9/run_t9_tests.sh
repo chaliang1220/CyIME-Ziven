@@ -120,8 +120,8 @@ if [ -n "$ANDROID_SERIAL" ]; then
     [ -f "${BUILD_DIR}/t9_test" ] || { echo -e "${RED}  ✗ t9_test 没编出来${NC}"; exit 1; }
     # 有的测试读仓库里的文件（两份 librime 补丁、整句打分源码、方案配置），按相对仓库根的位置推过去。
     REPO="$(cd "${SCRIPT_DIR}/../../../../.." && pwd)"
-    REPO_FILES="app/src/main/jni/cmake/RimeDictionary.patch patches/cyime-librime.patch
-        app/src/main/jni/cyime_rime/t9_sentence_rescore.cc app/src/main/jni/cyime_rime/t9_joint_decoder.cc
+    REPO_FILES="app/src/main/jni/cmake/RimeDictionary.patch patches/zime-librime.patch
+        app/src/main/jni/zime_rime/t9_sentence_rescore.cc app/src/main/jni/zime_rime/t9_joint_decoder.cc
         app/src/main/assets/rime_chinese/pinyin_14jian.schema.yaml app/src/main/assets/rime_chinese/double_pinyin_flypy_14jian.schema.yaml
         app/src/main/assets/rime_chinese/t9_pinyin.schema.yaml
         app/build-logic/tasks-chinese.gradle.kts"

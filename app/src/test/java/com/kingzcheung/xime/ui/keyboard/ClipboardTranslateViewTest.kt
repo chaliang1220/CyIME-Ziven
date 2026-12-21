@@ -71,7 +71,7 @@ class ClipboardTranslateViewTest {
     }
 
     private fun dumpRender(name: String) {
-        val out = System.getenv("CYIME_RENDER_OUT")?.takeIf { it.isNotEmpty() } ?: return
+        val out = System.getenv("ZIME_RENDER_OUT")?.takeIf { it.isNotEmpty() } ?: return
         val root = rule.activity.window.decorView
         val full = android.graphics.Bitmap.createBitmap(root.width, root.height, android.graphics.Bitmap.Config.ARGB_8888)
         rule.runOnIdle { root.draw(android.graphics.Canvas(full)) }
@@ -92,7 +92,7 @@ class ClipboardTranslateViewTest {
         val copied = mutableListOf<String>()
         val inserted = mutableListOf<String>()
         val choices = mutableListOf<TranslateEngineChoice>()
-        val longSource = "CyIME Resuming Incomplete Claude Tasks Conversation Log\n" +
+        val longSource = "ZIME Resuming Incomplete Claude Tasks Conversation Log\n" +
             "我判断你的真实目的是：大目标是在 Android 1.16.13 与 Windows 桌面版封版前，持续清空真正未修的高优 Bug 与剪贴板翻译体验问题。"
 
         rule.setContent {

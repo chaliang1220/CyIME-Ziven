@@ -1,4 +1,4 @@
-# CyIME 词库/排序回归用例。每个新报告先加一行再修。列：id 键盘(26/14/9/win26) 输入 期望(前缀!表示首选不能是它) 名次上限(期望须在前几位) 来源 日期 备注
+# ZIME 词库/排序回归用例。每个新报告先加一行再修。列：id 键盘(26/14/9/win26) 输入 期望(前缀!表示首选不能是它) 名次上限(期望须在前几位) 来源 日期 备注
 id	keyboard	input	expect	top_k	source	date	note
 sc-jiuqilaile	26	jiuqilaile	就起来了	1	对照	2026-11-28	补前 就其来了（词库整条）
 sc-zaikanshenme	26	zaikanshenme	在看什么	1	对照	2026-11-28	补前 再看什么
@@ -1187,24 +1187,24 @@ k14-tail-zhishanga	14	ZGUAGABGA	智商啊	1	k14-tail	2026-10-23	声母读法拼�
 k14-tail-hais	14	GAUA	还是	2	k14-tail	2026-11-01	轻点 gh/as/ui/as 时同时提供「还啊」和「还是」，选词学习另由 MergedWordLearningProbe 回归
 k14-full-haishi	14	GAUAGU	还是	1	k14-tail	2026-11-01	轻点完整 hai shi 时「还是」为首选
 k14-jqc	14	JQC	讲清楚	5	k14-initials	2026-10-24	C 键（c/v）跟在 J/Q 后要能当声母，不能被读成 ju/qu 的 v
-demo-shijiyanshi	26	shijiyanshi	实机演示	1	demo-misses	2026-10-26	演示打字：输入法用词权重低（cyime_domain_terms）
-demo-jiaquanfen	26	jiaquanfen	加权分	1	demo-misses	2026-10-26	演示打字：输入法用词权重低（cyime_domain_terms）
-demo-jiaquandefen	26	jiaquandefen	加权得分	1	demo-misses	2026-10-26	演示打字：输入法用词权重低（cyime_domain_terms）
-demo-pingbanshice	26	pingbanshice	平板实测	1	demo-misses	2026-10-26	演示打字：输入法用词权重低（cyime_domain_terms）
-demo-kuashouzhi	26	kuashouzhi	跨手指	1	demo-misses	2026-10-26	演示打字：输入法用词权重低（cyime_domain_terms）
-demo-chuzisudu	26	chuzisudu	出字速度	1	demo-misses	2026-10-26	演示打字：输入法用词权重低（cyime_domain_terms）
-demo-jianquanpin	26	jianquanpin	键全拼	1	demo-misses	2026-10-26	演示打字：输入法用词权重低（cyime_domain_terms）
-demo-zhishurushengmu	26	zhishurushengmu	只输入声母	1	demo-misses	2026-10-26	演示打字：输入法用词权重低（cyime_domain_terms）
-demo-shengmu	26	shengmu	声母	1	demo-misses	2026-10-26	演示打字：输入法用词权重低（cyime_domain_terms）
-demo-dashouzimu	26	dashouzimu	打首字母	1	demo-misses	2026-10-26	演示打字：输入法用词权重低（cyime_domain_terms）
-demo-xiaoxuanfutiao	26	xiaoxuanfutiao	小悬浮条	1	demo-misses	2026-10-26	演示打字：输入法用词权重低（cyime_domain_terms）
-demo-shengwenmoxing	26	shengwenmoxing	声纹模型	1	demo-misses	2026-10-26	演示打字：输入法用词权重低（cyime_domain_terms）
-demo-anjianyinxiaoshiwo	26	anjianyinxiaoshiwo	按键音效是我	1	demo-misses	2026-10-26	演示打字：输入法用词权重低（cyime_domain_terms）
-demo-ziweizhou	26	ziweizhou	紫薇轴	1	demo-misses	2026-10-26	演示打字：输入法用词权重低（cyime_domain_terms）
-demo-meigejian	26	meigejian	每个键	1	demo-misses	2026-10-26	演示打字：输入法用词权重低（cyime_domain_terms）
-demo-bicejian	26	bicejian	笔侧键	1	demo-misses	2026-10-26	演示打字：输入法用词权重低（cyime_domain_terms）
-demo-zhenjiyanshi	26	zhenjiyanshi	真机演示	1	demo-misses	2026-10-26	演示打字：输入法用词权重低（cyime_domain_terms）
-demo-meugejuab	14	mEUGEJUAB	每个键	1	demo-misses	2026-10-26	演示打字：输入法用词权重低（cyime_domain_terms）
+demo-shijiyanshi	26	shijiyanshi	实机演示	1	demo-misses	2026-10-26	演示打字：输入法用词权重低（zime_domain_terms）
+demo-jiaquanfen	26	jiaquanfen	加权分	1	demo-misses	2026-10-26	演示打字：输入法用词权重低（zime_domain_terms）
+demo-jiaquandefen	26	jiaquandefen	加权得分	1	demo-misses	2026-10-26	演示打字：输入法用词权重低（zime_domain_terms）
+demo-pingbanshice	26	pingbanshice	平板实测	1	demo-misses	2026-10-26	演示打字：输入法用词权重低（zime_domain_terms）
+demo-kuashouzhi	26	kuashouzhi	跨手指	1	demo-misses	2026-10-26	演示打字：输入法用词权重低（zime_domain_terms）
+demo-chuzisudu	26	chuzisudu	出字速度	1	demo-misses	2026-10-26	演示打字：输入法用词权重低（zime_domain_terms）
+demo-jianquanpin	26	jianquanpin	键全拼	1	demo-misses	2026-10-26	演示打字：输入法用词权重低（zime_domain_terms）
+demo-zhishurushengmu	26	zhishurushengmu	只输入声母	1	demo-misses	2026-10-26	演示打字：输入法用词权重低（zime_domain_terms）
+demo-shengmu	26	shengmu	声母	1	demo-misses	2026-10-26	演示打字：输入法用词权重低（zime_domain_terms）
+demo-dashouzimu	26	dashouzimu	打首字母	1	demo-misses	2026-10-26	演示打字：输入法用词权重低（zime_domain_terms）
+demo-xiaoxuanfutiao	26	xiaoxuanfutiao	小悬浮条	1	demo-misses	2026-10-26	演示打字：输入法用词权重低（zime_domain_terms）
+demo-shengwenmoxing	26	shengwenmoxing	声纹模型	1	demo-misses	2026-10-26	演示打字：输入法用词权重低（zime_domain_terms）
+demo-anjianyinxiaoshiwo	26	anjianyinxiaoshiwo	按键音效是我	1	demo-misses	2026-10-26	演示打字：输入法用词权重低（zime_domain_terms）
+demo-ziweizhou	26	ziweizhou	紫薇轴	1	demo-misses	2026-10-26	演示打字：输入法用词权重低（zime_domain_terms）
+demo-meigejian	26	meigejian	每个键	1	demo-misses	2026-10-26	演示打字：输入法用词权重低（zime_domain_terms）
+demo-bicejian	26	bicejian	笔侧键	1	demo-misses	2026-10-26	演示打字：输入法用词权重低（zime_domain_terms）
+demo-zhenjiyanshi	26	zhenjiyanshi	真机演示	1	demo-misses	2026-10-26	演示打字：输入法用词权重低（zime_domain_terms）
+demo-meugejuab	14	mEUGEJUAB	每个键	1	demo-misses	2026-10-26	演示打字：输入法用词权重低（zime_domain_terms）
 user-nage-1	26	nage	那个	1	user	2026-10-31	陈述语气比疑问语气常用：那个首选
 user-nage-2	26	nage	哪个	2	user	2026-10-31	哪个第二
 user-14-nage-1	14	BAGE	那个	1	user	2026-10-31	陈述语气比疑问语气常用：那个首选（14 键）
@@ -1296,11 +1296,11 @@ mixed-neg-woaini	26	woaini	我爱你	1	群聊	2026-11-13	反例：ai 不读成 A
 name-guohaol	26	guohaol	过好了	1	用户反馈目标	2026-11-14	不知名人名 郭昊伦 从词库删掉后
 name-zhangsanl	26	zhangsanl	张三了	1	用户反馈目标	2026-11-14	张三禄 删掉后
 name-zhaoyunl	26	zhaoyunl	!赵云蕾	1	用户反馈目标	2026-11-14	赵云蕾 删掉后不再出现
-product-cyime	26	cyime	CyIME	1	用户反馈目标	2026-11-15	输入法打不出自己的名字
+product-zime	26	zime	ZIME	1	用户反馈目标	2026-11-15	输入法打不出自己的名字
 product-cyletix	26	cyletix	Cyletix	1	用户反馈目标	2026-11-15	同上，作者名
 product-cysync	26	cysync	CySync	1	用户反馈目标	2026-11-15	同上，另一个产品
-product-cyime-14	14	CTUmE	CyIME	3	用户反馈目标	2026-11-15	同上，14 键
-product-cyime-win	win26	cyime	CyIME	1	用户反馈目标	2026-11-15	同上，电脑版
+product-zime-14	14	CTUmE	ZIME	3	用户反馈目标	2026-11-15	同上，14 键
+product-zime-win	win26	zime	ZIME	1	用户反馈目标	2026-11-15	同上，电脑版
 product-cyletix-win	win26	cyletix	Cyletix	1	用户反馈目标	2026-11-15	同上，电脑版
 user-shecanmengzi-26	26	shecanmengzi	蛇喰梦子	1	user	2026-11-19	can qi sun 都打不出「喰」，它只在词里（东京喰种）
 user-sun-26	26	sun	喰	10	user	2026-11-19	同上，单字补了 can qi sun，权重 1 排在同音字最后

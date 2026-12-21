@@ -104,8 +104,8 @@ class IconAppearanceTest {
     @Test fun exportLauncherAssetsFromProductionGenerator() {
         VisualStyle.entries.filter { it != VisualStyle.ORIGINAL }.forEach { style ->
             for (foreground in listOf(false, true)) {
-                val name = "cyime_${style.id}" + if (foreground) "_foreground" else ""
-                val bitmap = CyimeIconGenerator.render(context, style, 432, foreground)
+                val name = "zime_${style.id}" + if (foreground) "_foreground" else ""
+                val bitmap = ZimeIconGenerator.render(context, style, 432, foreground)
                 // Catch reintroduced baked-in tiles/frames, including the old inset squircle.
                 val edge = (bitmap.width * .18f).toInt()
                 for (y in 0 until bitmap.height) for (x in 0 until bitmap.width) {

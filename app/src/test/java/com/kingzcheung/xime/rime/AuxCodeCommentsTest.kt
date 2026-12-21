@@ -46,8 +46,8 @@ class AuxCodeCommentsTest {
             File("src/main/assets"),
             File("app/src/main/assets"),
         ).first { File(it, "rime_chinese").isDirectory }
-        val flypy = AuxCodeTables.loadShapeDict({ File(assetsRoot, it).inputStream() }, "cyime_aux_flypy")
-        val zrm = AuxCodeTables.loadShapeDict({ File(assetsRoot, it).inputStream() }, "cyime_aux_zrm")
+        val flypy = AuxCodeTables.loadShapeDict({ File(assetsRoot, it).inputStream() }, "zime_aux_flypy")
+        val zrm = AuxCodeTables.loadShapeDict({ File(assetsRoot, it).inputStream() }, "zime_aux_zrm")
         assertTrue(flypy.size > 5000)
         assertTrue(zrm.size > 5000)
         assertEquals("nz", AuxCodeComments.hintFor(flypy, "好"))

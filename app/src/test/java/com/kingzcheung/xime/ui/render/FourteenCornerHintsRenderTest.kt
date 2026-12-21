@@ -47,7 +47,7 @@ import java.io.File
 /**
  * 14 键自己的一套角标（FourteenKeySymbols）：每个键只有一组上下角标，前两排上 1-0、下半角符号，第三排中文标点。
  * 出：平时、er 下拉（上角标 2）、m 上滑（下角标 》）三张，并排一张 26 键对照；最后出符号设置页「中文14键」。
- * 浅、深、纯黑、纯白，玻璃开关，手机/平板宽度。只在设了 CYIME_RENDER_OUT 时出图。
+ * 浅、深、纯黑、纯白，玻璃开关，手机/平板宽度。只在设了 ZIME_RENDER_OUT 时出图。
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], application = android.app.Application::class, qualifiers = "w1000dp-h900dp-xhdpi")
@@ -66,7 +66,7 @@ class FourteenCornerHintsRenderTest {
     }
 
     @Test fun renderCornerHints() {
-        val out = System.getenv("CYIME_RENDER_OUT")
+        val out = System.getenv("ZIME_RENDER_OUT")
         assumeTrue(!out.isNullOrEmpty())
         val app = ApplicationProvider.getApplicationContext<Application>()
         KeysConfigHelper.loadConfig(app)
@@ -133,7 +133,7 @@ class FourteenCornerHintsRenderTest {
     }
 
     @Test fun renderSymbolEditorFourteenTab() {
-        val out = System.getenv("CYIME_RENDER_OUT")
+        val out = System.getenv("ZIME_RENDER_OUT")
         assumeTrue(!out.isNullOrEmpty())
         val app = ApplicationProvider.getApplicationContext<Application>()
         KeysConfigHelper.loadConfig(app)

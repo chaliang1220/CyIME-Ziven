@@ -22,19 +22,19 @@ unsafe fn from_c_str<'a>(ptr: *const c_char) -> Option<&'a str> {
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn cyime_string_free(ptr: *mut c_char) {
+pub unsafe extern "C" fn zime_string_free(ptr: *mut c_char) {
     if !ptr.is_null() {
         let _ = CString::from_raw(ptr);
     }
 }
 
 #[no_mangle]
-pub extern "C" fn cyime_core_version() -> *mut c_char {
+pub extern "C" fn zime_core_version() -> *mut c_char {
     to_c_string(CORE_VERSION.to_string())
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn cyime_phrases_load_json(user_dir: *const c_char) -> *mut c_char {
+pub unsafe extern "C" fn zime_phrases_load_json(user_dir: *const c_char) -> *mut c_char {
     let Some(dir) = from_c_str(user_dir) else {
         return ptr::null_mut();
     };
@@ -46,7 +46,7 @@ pub unsafe extern "C" fn cyime_phrases_load_json(user_dir: *const c_char) -> *mu
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn cyime_phrases_save_json(
+pub unsafe extern "C" fn zime_phrases_save_json(
     user_dir: *const c_char,
     phrases_json: *const c_char,
 ) -> i32 {
@@ -63,7 +63,7 @@ pub unsafe extern "C" fn cyime_phrases_save_json(
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn cyime_backup_export_json(
+pub unsafe extern "C" fn zime_backup_export_json(
     prefs_json: *const c_char,
     user_dir: *const c_char,
 ) -> *mut c_char {
@@ -77,7 +77,7 @@ pub unsafe extern "C" fn cyime_backup_export_json(
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn cyime_backup_import_json(
+pub unsafe extern "C" fn zime_backup_import_json(
     backup_json: *const c_char,
     user_dir: *const c_char,
     merge_phrases: i32,
@@ -94,7 +94,7 @@ pub unsafe extern "C" fn cyime_backup_import_json(
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn cyime_clipboard_profile_create(
+pub unsafe extern "C" fn zime_clipboard_profile_create(
     text: *const c_char,
     source: *const c_char,
 ) -> *mut c_char {
@@ -112,7 +112,7 @@ pub unsafe extern "C" fn cyime_clipboard_profile_create(
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn cyime_clipboard_profile_validate(
+pub unsafe extern "C" fn zime_clipboard_profile_validate(
     profile_json: *const c_char,
 ) -> *mut c_char {
     let Some(json) = from_c_str(profile_json) else {
@@ -134,7 +134,7 @@ pub unsafe extern "C" fn cyime_clipboard_profile_validate(
 }
 
 #[no_mangle]
-pub extern "C" fn cyime_clipboard_generate_pairing_code(length: u32) -> *mut c_char {
+pub extern "C" fn zime_clipboard_generate_pairing_code(length: u32) -> *mut c_char {
     match generate_pairing_code(length as usize) {
         Some(code) => to_c_string(code),
         None => ptr::null_mut(),
@@ -142,7 +142,7 @@ pub extern "C" fn cyime_clipboard_generate_pairing_code(length: u32) -> *mut c_c
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn cyime_clipboard_verify_basic_auth(
+pub unsafe extern "C" fn zime_clipboard_verify_basic_auth(
     auth_header: *const c_char,
     pairing_code: *const c_char,
 ) -> i32 {

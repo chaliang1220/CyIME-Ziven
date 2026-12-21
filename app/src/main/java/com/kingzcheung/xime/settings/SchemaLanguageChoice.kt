@@ -4,7 +4,7 @@ import android.content.Context
 
 /**
  * 导入的方案没写 `language:`（声笔 sbxm、sbyp 等）时，用户在设置里给它选的语言（GitHub #86）。
- * 只用于方案没声明、CyIME 也不认识的方案；方案自己写了语言时以方案为准。
+ * 只用于方案没声明、ZIME 也不认识的方案；方案自己写了语言时以方案为准。
  * 存在设置里，不改方案文件。中文合并键布局需要编译自己的拼写索引，其他字母布局、语音、手写直接按语言走。
  * 没选过时按方案名先猜一个（[guess]），选过的（包括「不指定」）为准。
  */
@@ -40,7 +40,7 @@ object SchemaLanguageChoice {
     }
 
     /**
-     * CyIME 自带或自己生成的方案（英文词典依赖、Easy English Nano、全拼漏键候选等）也没写语言，
+     * ZIME 自带或自己生成的方案（英文词典依赖、Easy English Nano、全拼漏键候选等）也没写语言，
      * 但不是用户导入的输入方案，不给选语言，也不列进「导入方案的语言」。
      */
     internal fun resolve(meta: SchemaMeta, appProvided: Boolean, chosen: () -> InputLanguage?): SchemaMeta = when {
@@ -49,7 +49,7 @@ object SchemaLanguageChoice {
         else -> applyTo(meta, chosen())
     }
 
-    /** 方案文件来自 APK（内置资源清单、assets/rime）或由 CyIME 生成。 */
+    /** 方案文件来自 APK（内置资源清单、assets/rime）或由 ZIME 生成。 */
     fun isAppProvided(context: Context, schemaId: String): Boolean =
         com.kingzcheung.xime.rime.RimeConfigHelper.isAppSchema(context, schemaId) || schemaId in rimeAssetSchemaIds(context)
 

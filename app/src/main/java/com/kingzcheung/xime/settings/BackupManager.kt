@@ -181,13 +181,13 @@ object BackupManager {
         if (relative.contains('/')) return false
         return relative.endsWith(".userdb.txt") ||
             (relative.startsWith("custom_phrase") && relative.endsWith(".txt")) ||
-            relative == "cyime_pins.txt" || relative == EnglishWordMemory.FILE_NAME || relative == EnglishWordMemory.DEMOTED_FILE_NAME ||
+            relative == "zime_pins.txt" || relative == EnglishWordMemory.FILE_NAME || relative == EnglishWordMemory.DEMOTED_FILE_NAME ||
             // 删掉的现算整句（同一串编码不再首选，SentenceBlockList）
             relative == SentenceBlockList.FILE_NAME ||
             // 设置页「删掉的候选」：旧版本长按删掉、现在还屏蔽着的候选（九键、26 键各一份）
-            relative == "t9-suppressed-v1.txt" || relative == "cyime-hidden-candidates.txt" ||
-            // 补充词库生成的 user_cyime_cells_* 由补充词库设置重建，不算个人词库
-            (relative.startsWith("user_") && !relative.startsWith("user_cyime_cells_") && relative.endsWith(".dict.yaml"))
+            relative == "t9-suppressed-v1.txt" || relative == "zime-hidden-candidates.txt" ||
+            // 补充词库生成的 user_zime_cells_* 由补充词库设置重建，不算个人词库
+            (relative.startsWith("user_") && !relative.startsWith("user_zime_cells_") && relative.endsWith(".dict.yaml"))
     }
 
     /** 列出本地备份要写入的文件：条目名 → 源文件（纯 JVM，便于单测）。 */
@@ -271,7 +271,7 @@ object BackupManager {
                 zos.putNextEntry(ZipEntry(name)); zos.write(bytes); zos.closeEntry()
             }
             val manifest = org.json.JSONObject()
-                .put("app", "CyIME")
+                .put("app", "ZIME")
                 .put("format", FORMAT_VERSION)
                 .put("versionName", BuildConfig.VERSION_NAME)
                 .put("versionCode", BuildConfig.VERSION_CODE)
@@ -316,14 +316,14 @@ object BackupManager {
         return java.io.ByteArrayOutputStream().also { writeLocalBackup(context, it, includePersonal, clipboard, typingStats) }.toByteArray()
     }
 
-    /** 从别处（WebDAV）下载的备份包：太大或不是 CyIME 备份时拒绝，和 [readBackup] 同一条规矩。 */
+    /** 从别处（WebDAV）下载的备份包：太大或不是 ZIME 备份时拒绝，和 [readBackup] 同一条规矩。 */
     fun checkDownloadedBackup(bytes: ByteArray): ByteArray {
         require(bytes.size <= MAX_ARCHIVE_BYTES) { "备份文件过大" }
-        require(isCyimeBackup(bytes)) { unrecognizedBackupMessage(bytes, downloaded = true) }
+        require(isZimeBackup(bytes)) { unrecognizedBackupMessage(bytes, downloaded = true) }
         return bytes
     }
 
-    /** 读取用户选择的备份包；不是 CyIME 备份时拒绝，避免把任意 zip 解进 rime 目录。 */
+    /** 读取用户选择的备份包；不是 ZIME 备份时拒绝，避免把任意 zip 解进 rime 目录。 */
     fun readBackup(context: Context, uri: Uri): Result<ByteArray> = runCatching {
         val bytes = context.contentResolver.openInputStream(uri)?.use { input ->
             val buffer = java.io.ByteArrayOutputStream()
@@ -338,7 +338,7 @@ object BackupManager {
             }
             buffer.toByteArray()
         } ?: error("无法读取所选文件")
-        require(isCyimeBackup(bytes)) { unrecognizedBackupMessage(bytes) }
+        require(isZimeBackup(bytes)) { unrecognizedBackupMessage(bytes) }
         bytes
     }
 
@@ -349,7 +349,7 @@ object BackupManager {
         detectJsonBackupKind(bytes) == PORTABLE_JSON_KIND
 
     /** 「跨端备份（JSON）」的类型名（[detectJsonBackupKind]）。 */
-    internal const val PORTABLE_JSON_KIND = "cyime-portable"
+    internal const val PORTABLE_JSON_KIND = "zime-portable"
 
     /**
      * 用户在「从备份恢复」里选的文件是不是那两种 JSON 备份（[KeySettingsBackup.FORMAT] / [PORTABLE_JSON_KIND]）；手机 ZIP 备份或认不出时 null。
@@ -398,13 +398,13 @@ object BackupManager {
 
     internal fun unrecognizedBackupMessage(bytes: ByteArray, downloaded: Boolean = false): String = when (detectJsonBackupKind(bytes)) {
         KeySettingsBackup.FORMAT ->
-            "所选文件是「自定义按键备份」（.cyime-keys.json），请使用下方「自定义按键备份 → 导入按键」恢复"
+            "所选文件是「自定义按键备份」（.zime-keys.json），请使用下方「自定义按键备份 → 导入按键」恢复"
         PORTABLE_JSON_KIND ->
             "所选文件是「跨端备份（JSON）」，请使用下方「跨端备份（JSON） → 导入 JSON」恢复"
-        else -> if (downloaded) "此文件不是有效的 CyIME 备份" else "所选文件不是 CyIME 备份"
+        else -> if (downloaded) "此文件不是有效的 ZIME 备份" else "所选文件不是 ZIME 备份"
     }
 
-    internal fun isCyimeBackup(bytes: ByteArray): Boolean = runCatching {
+    internal fun isZimeBackup(bytes: ByteArray): Boolean = runCatching {
         ZipInputStream(bytes.inputStream()).use { input ->
             generateSequence { input.nextEntry }.any { incomingEntry(it.name) == META_PREFIX + "settings.json" }
         }

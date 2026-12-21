@@ -8,8 +8,8 @@ import java.io.File
 
 /** Settings/deployment-only adapter. No work is added to the per-keystroke candidate path. */
 object CellDictionaryRime {
-    internal const val START = "# BEGIN CYIME CELL DICTIONARIES"
-    internal const val END = "# END CYIME CELL DICTIONARIES"
+    internal const val START = "# BEGIN ZIME CELL DICTIONARIES"
+    internal const val END = "# END ZIME CELL DICTIONARIES"
     private fun YamlMap.node(key: String): YamlNode? = entries.entries.firstOrNull { it.key.content == key }?.value
 
     fun supports(profile: InputProfile): Boolean = profile.language == InputLanguage.CHINESE &&
@@ -20,12 +20,12 @@ object CellDictionaryRime {
     internal fun usesStrokeCells(profile: InputProfile): Boolean = profile.language == InputLanguage.CHINESE &&
         profile.engineProfile is EngineProfile.Rime && profile.scheme == InputScheme.STROKE
 
-    /** 英文单词方案（cyime_english）：导入词库里的英文词直接挂 table_translator@cyime_cells_en，不依赖中文键盘的「分类词库英文候选」开关。 */
+    /** 英文单词方案（zime_english）：导入词库里的英文词直接挂 table_translator@zime_cells_en，不依赖中文键盘的「分类词库英文候选」开关。 */
     internal fun usesEnglishCells(profile: InputProfile): Boolean = profile.language == InputLanguage.ENGLISH &&
         profile.mode == InputMode.KEYBOARD && profile.engineProfile is EngineProfile.Rime &&
         profile.scheme == InputScheme.WORDS
 
-    internal fun packName(dictionary: String): String = "user_cyime_cells_" +
+    internal fun packName(dictionary: String): String = "user_zime_cells_" +
         CellDictionaryStore.digest(dictionary.toByteArray()).take(16)
 
     /** Add/remove only our marked append patch, retaining every existing pack and other setting. */
@@ -37,7 +37,7 @@ object CellDictionaryRime {
         require(beginCount == 0 || managed.containsMatchIn(original)) { "词库配置标记顺序损坏" }
         val base = original.replace(managed, "")
         if (pack == null) return base
-        require(pack.matches(Regex("user_cyime_cells_[a-f0-9]{16}")))
+        require(pack.matches(Regex("user_zime_cells_[a-f0-9]{16}")))
         val map = patchMap(base)
         require(map?.node("translator/packs/+") == null && map?.node("translator/packs/@next") == null) {
             "方案已自定义追加词库，暂不能自动合并；原配置已保留"
@@ -190,7 +190,7 @@ object CellDictionaryRime {
             }
             writes[File(rimeDir, "$pack.dict.yaml")] = buildString {
                 append("---\nname: $pack\nversion: \"$version\"\nsort: by_weight\nuse_preset_vocabulary: false\nimport_tables:\n")
-                ids.sorted().forEach { append("  - cyime_cells/cell_$it\n") }
+                ids.sorted().forEach { append("  - zime_cells/cell_$it\n") }
                 if (mainTable != null) append("  - ${CellWordUpdates.MAIN_TABLE}\n")
                 append("...\n")
             }
@@ -199,7 +199,7 @@ object CellDictionaryRime {
         // An imported list can be 40 MB: copied as a file unless online words extend it (only built-ins, which are small).
         val copies = linkedMapOf<File, File>()
         ids.sorted().forEach { id ->
-            val target = File(rimeDir, "cyime_cells/cell_$id.dict.yaml")
+            val target = File(rimeDir, "zime_cells/cell_$id.dict.yaml")
             if (updates.dictionaries[id].isNullOrEmpty()) copies[target] = store.dictionaryFile(id)
             else writes[target] = updates.extend(id, store.dictionaryFile(id).readText())
         }
@@ -210,7 +210,7 @@ object CellDictionaryRime {
         val strokeDictionary = File(rimeDir, "${StrokeCellDictionary.NAME}.dict.yaml")
         if (strokeCells) {
             StrokeCellDictionary.write(strokeDictionary, strokeTable, ids.sorted().flatMap {
-                listOf(File(rimeDir, "cyime_cells/cell_$it.dict.yaml"), store.strokeWordsFile(it)).filter(File::isFile)
+                listOf(File(rimeDir, "zime_cells/cell_$it.dict.yaml"), store.strokeWordsFile(it)).filter(File::isFile)
             })
         } else {
             strokeDictionary.delete()

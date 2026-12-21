@@ -21,7 +21,7 @@ import java.io.FileNotFoundException
  *   （[BuiltinModelCatalog.JAPANESE_DICTIONARY]、[BuiltinModelCatalog.JAPANESE_ENGINE]，Release `models` + 魔搭）。
  * 词库照旧解到 rime/azookey/dictionary（[JapaneseSchemas.installAzooKeyDictionary]，按内容哈希核对）。以前从安装包
  * 解出来的那份版本相同就直接用：用过日语的老用户升级后只差引擎，只下约 5 MB。
- * 日语翻译器（jni/cyime_azookey）找不到引擎、打不开词库时每 5 秒重试一次，下载好不用重启键盘；没好之前日语只显示罗马字。
+ * 日语翻译器（jni/zime_azookey）找不到引擎、打不开词库时每 5 秒重试一次，下载好不用重启键盘；没好之前日语只显示罗马字。
  */
 object JapanesePack {
     /** azooKey 词典的内容哈希：tasks-japanese.gradle.kts 的 azooKeyMergedDictionaryHash，词典换了两边和模型目录一起改。 */
@@ -29,7 +29,7 @@ object JapanesePack {
     private const val TAG = "JapanesePack"
     private const val LIBRARY = "libCyAzooKey.so"
     /** 日语翻译器从这个环境变量找下载的引擎（安装包里有的先用包里的）。 */
-    private const val LIBRARY_ENV = "CYIME_AZOOKEY_LIBRARY"
+    private const val LIBRARY_ENV = "ZIME_AZOOKEY_LIBRARY"
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private fun rimeDir(context: Context) = File(context.filesDir, "rime")
@@ -41,7 +41,7 @@ object JapanesePack {
 
     /** 词库已经解好，是这一版（从安装包解的、下载后解的都算）。 */
     private fun dictionaryUnpacked(context: Context): Boolean = runCatching {
-        File(rimeDir(context), "azookey/dictionary/.cyime-version").readText() == DICTIONARY_VERSION
+        File(rimeDir(context), "azookey/dictionary/.zime-version").readText() == DICTIONARY_VERSION
     }.getOrDefault(false)
 
     private fun engineBundled(context: Context): Boolean =

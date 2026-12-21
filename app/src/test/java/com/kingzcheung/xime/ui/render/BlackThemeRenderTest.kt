@@ -52,7 +52,7 @@ import java.io.File
 /**
  * 黑白主题：候选栏＋26 键、“布局 / 方案”面板；深浅色、玻璃开关。
  * 同一次运行先用 xime.custom.yaml 套上改前的深灰键色出“before”，再删掉出“after”（近黑键帽）。
- * 只在设了 CYIME_RENDER_OUT 时出图。
+ * 只在设了 ZIME_RENDER_OUT 时出图。
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], application = android.app.Application::class, qualifiers = "w1000dp-h900dp-xhdpi")
@@ -61,7 +61,7 @@ class BlackThemeRenderTest {
     @get:Rule val rule = createAndroidComposeRule<androidx.activity.ComponentActivity>()
 
     @Test fun renderBlackTheme() {
-        val out = System.getenv("CYIME_RENDER_OUT")
+        val out = System.getenv("ZIME_RENDER_OUT")
         assumeTrue(!out.isNullOrEmpty())
         val app = ApplicationProvider.getApplicationContext<Application>()
         val custom = File(app.filesDir, "rime/xime.custom.yaml").apply { parentFile?.mkdirs() }

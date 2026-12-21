@@ -117,7 +117,7 @@ class SplitJoinRenderTest {
     }
 
     private fun shot(label: String) {
-        val dir = System.getenv("CYIME_RENDER_OUT") ?: return
+        val dir = System.getenv("ZIME_RENDER_OUT") ?: return
         val board = rule.onNodeWithTag("board").fetchSemanticsNode().boundsInRoot
         val image = Bitmap.createBitmap(960, 460, Bitmap.Config.ARGB_8888)
         rule.runOnIdle {
@@ -363,7 +363,7 @@ class SplitJoinRenderTest {
             }
         }
         rule.waitForIdle()
-        System.getenv("CYIME_RENDER_OUT")?.let { dir ->
+        System.getenv("ZIME_RENDER_OUT")?.let { dir ->
             File(dir).mkdirs()
             val board = rule.onNodeWithTag("portrait-board").fetchSemanticsNode().boundsInRoot
             val image = Bitmap.createBitmap(800, 460, Bitmap.Config.ARGB_8888)

@@ -218,7 +218,7 @@ private fun CustomPhraseTabContent(
                 }
             }
         }
-        // 固定的词：长按候选「固定」「固定在第 N 位」的，和短语填了第几位的。同一份 cyime_pins.txt，在这里能取消。
+        // 固定的词：长按候选「固定」「固定在第 N 位」的，和短语填了第几位的。同一份 zime_pins.txt，在这里能取消。
         // 1.16：按输入方式分组，顶上一排筛选；只改显示，固定照旧按编码生效。
         val pinGroups = PinGroups.groups(uiState.pinRows)
         val pinFilter = pinFilterState.value.takeIf { it == PinGroups.FILTER_ALL || it == PinGroups.FILTER_CURRENT || it in pinGroups }

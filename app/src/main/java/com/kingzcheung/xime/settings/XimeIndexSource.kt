@@ -44,7 +44,7 @@ data class SchemesFetch(
  */
 object XimeIndexSource {
     private const val TAG = "XimeIndexSource"
-    private val defaultBaseUrls = CYIME_STORE_BASE_URLS
+    private val defaultBaseUrls = ZIME_STORE_BASE_URLS
 
     private var baseUrls: List<String> = defaultBaseUrls
     private var mirrors: List<String> = buildMirrors(defaultBaseUrls)
@@ -90,7 +90,7 @@ object XimeIndexSource {
                 // 全部镜像都失败
                 Result.success(SchemesFetch(
                     CuratedRimeSchemes.merge(emptyList()).map { XimeIndexParser.toItem(it, appVersion) },
-                    "CyIME 内置目录(远程索引暂不可用)",
+                    "ZIME 内置目录(远程索引暂不可用)",
                 ))
             } catch (e: Exception) {
                 Log.e(TAG, "fetchSchemes failed", e)
@@ -145,7 +145,10 @@ object XimeIndexSource {
         "funasr_asr", "tencent_asr", "volc_asr", "webdav_backup", "webdav_clipboard_sync", "ximed_sync",
         // 日语是语言，不是插件（12-14）：开关只在「语言与方案」，词库在「模型 › 语言」。已装的启动时收掉（JapanesePlugin.retireOnce）。
         "japanese",
-    ).mapTo(HashSet()) { "com.kingzcheung.xime.plugin.$it" }
+    ).mapTo(HashSet()) { "com.kingzcheung.xime.plugin.$it" }.apply {
+        // 上游目录里的旧 id，随包插件已改为 com.ziven.zime.plugin.transcribe。
+        add("com.cyletix.cyime.plugin.transcribe")
+    }
 
     /** 已下架的插件；老包的 manifest 里也有只写短 id（如 ai_translate）的。 */
     internal fun isRetiredPlugin(pluginId: String): Boolean =

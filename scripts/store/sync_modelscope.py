@@ -45,7 +45,7 @@ GITHUB_REPO = "Cyletix/CyIME"
 # 与 AppUpdateCatalog.MODELSCOPE_PAGE / apkName 相同。
 MODELSCOPE_PAGE = f"https://www.modelscope.cn/models/{REPO_ID}/files"
 APP_MANIFEST = "app/releases.json"
-APK_NAME = re.compile(r"^CyIME-\d+(?:\.\d+)*(-full)?-(.+)\.apk$")
+APK_NAME = re.compile(r"^ZIME-\d+(?:\.\d+)*(-full)?-(.+)\.apk$")
 ANDROID_TAG = re.compile(r"^v?(\d+\.\d+\.\d+)$")
 SHA = re.compile(r"[0-9a-fA-F]{64}")
 
@@ -110,13 +110,13 @@ def catalog_hash(name: str) -> str | None:
 
 def download(url: str, target: Path) -> None:
     target.parent.mkdir(parents=True, exist_ok=True)
-    req = urllib.request.Request(url, headers={"User-Agent": "cyime-store-sync"})
+    req = urllib.request.Request(url, headers={"User-Agent": "zime-store-sync"})
     with urllib.request.urlopen(req, timeout=600) as src, open(target, "wb") as dst:
         shutil.copyfileobj(src, dst)
 
 
 def fetch_json(url: str, headers: dict | None = None):
-    req = urllib.request.Request(url, headers={"User-Agent": "cyime-store-sync", **(headers or {})})
+    req = urllib.request.Request(url, headers={"User-Agent": "zime-store-sync", **(headers or {})})
     with urllib.request.urlopen(req, timeout=60) as src:
         return json.load(src)
 
@@ -169,7 +169,7 @@ def app_manifest(release: dict, apks: list[dict], earlier: list[dict] | None = N
     之前几版只带说明（body）不带安装包，App 照样挑版本号最大的这一版。"""
     tag = release["tag_name"]
     entries = [{
-        "tag_name": tag, "name": release.get("name") or f"CyIME {tag}", "draft": False, "prerelease": False,
+        "tag_name": tag, "name": release.get("name") or f"ZIME {tag}", "draft": False, "prerelease": False,
         "published_at": release.get("published_at"), "html_url": MODELSCOPE_PAGE,
         "github_url": release.get("html_url"), "body": release.get("body") or "",
         "assets": [{"name": a["name"], "size": a["size"], "digest": "sha256:" + a["sha256"],
@@ -177,7 +177,7 @@ def app_manifest(release: dict, apks: list[dict], earlier: list[dict] | None = N
     }]
     for r in earlier or []:
         entries.append({
-            "tag_name": r["tag_name"], "name": r.get("name") or f"CyIME {r['tag_name']}", "draft": False,
+            "tag_name": r["tag_name"], "name": r.get("name") or f"ZIME {r['tag_name']}", "draft": False,
             "prerelease": False, "published_at": r.get("published_at"), "html_url": MODELSCOPE_PAGE,
             "github_url": r.get("html_url"), "body": r["body"], "assets": [],
         })
@@ -222,7 +222,7 @@ def cmd_store(args) -> None:
     with tempfile.TemporaryDirectory() as tmp:
         staging = Path(tmp)
         shutil.copytree(STORE, staging / "store")
-        upload(staging, "sync store/ from CyIME main", args.dry_run)
+        upload(staging, "sync store/ from ZIME main", args.dry_run)
 
 
 def cmd_mirror(args) -> None:
@@ -291,13 +291,13 @@ def cmd_app(args) -> None:
                 print("GitHub", apk["github"])
             if not args.dry_run and (target.stat().st_size != apk["size"] or sha256(target) != apk["sha256"]):
                 sys.exit(f"{apk['name']} 和 GitHub Release 不一致，停止")
-        upload(staging, f"CyIME {tag} 安装包", args.dry_run)
+        upload(staging, f"ZIME {tag} 安装包", args.dry_run)
         # 安装包传完再写清单，App 不会先看到新版本却下不到文件。
         meta = Path(tmp) / "manifest"
         (meta / "app").mkdir(parents=True)
         (meta / APP_MANIFEST).write_text(json.dumps(app_manifest(release, apks, earlier_notes(tag)), ensure_ascii=False, indent=1) + "\n",
                                          encoding="utf-8")
-        upload(meta, f"CyIME {tag} 版本清单", args.dry_run)
+        upload(meta, f"ZIME {tag} 版本清单", args.dry_run)
     if not args.dry_run:
         print(f"国内下载页：{MODELSCOPE_PAGE}（app/{tag}/）")
 
@@ -312,7 +312,7 @@ def active_catalog_expectations() -> tuple[dict[str, str], dict[str, str]]:
             continue
         text = path.read_text(encoding="utf-8")
         text = text.replace('RELEASE + "', f'"{gh_rel}')
-        text = text.replace('DownloadMirrors.CYIME_MODELSCOPE + "', f'"{RESOLVE}')
+        text = text.replace('DownloadMirrors.ZIME_MODELSCOPE + "', f'"{RESOLVE}')
         # 按 ModelVersion( 分段，跳过 retired = true 的历史兼容条目
         parts = [m.start() for m in re.finditer(r"ModelVersion\(", text)]
         for i, start in enumerate(parts):
@@ -388,7 +388,7 @@ def cmd_check(args) -> None:
             for asset in release.get("assets", []):
                 url = asset["browser_download_url"]
                 try:
-                    req = urllib.request.Request(url, headers={"User-Agent": "cyime-store-sync", "Range": "bytes=0-0"})
+                    req = urllib.request.Request(url, headers={"User-Agent": "zime-store-sync", "Range": "bytes=0-0"})
                     with urllib.request.urlopen(req, timeout=60) as src:
                         ok = src.status in (200, 206)
                 except Exception as e:  # noqa: BLE001

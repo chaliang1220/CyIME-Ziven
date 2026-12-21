@@ -22,7 +22,7 @@ import java.util.concurrent.Executors
  *   在「打错的句子」页看过、勾选、点上传才发出去；上传完就从手机上删掉。
  * - 不记：无痕、密码框和不学习的输入框、剪贴板搜索、输入法自己的输入框、粘贴、语音、手写；
  *   像电话、卡号、验证码、邮箱、网址的句子（[TypoPrivacy]）。不记输入框前后文字、哪个应用、几点。
- * - 上传和贡献手写、贡献词库同一个接收端（魔搭），靠 `X-CyIME-Format` 区分；App 里不放任何密钥。
+ * - 上传和贡献手写、贡献词库同一个接收端（魔搭），靠 `X-ZIME-Format` 区分；App 里不放任何密钥。
  *
  * 打字路径上只做内存里的配对；写盘在后台线程。
  */
@@ -150,7 +150,7 @@ object TypoReports {
         val dir = File(context.filesDir, "typo_report_share").apply { mkdirs() }
         dir.listFiles()?.forEach { it.delete() }
         val date = SimpleDateFormat("yyyyMMdd", Locale.ROOT).format(Date())
-        return File(dir, "cyime_typo_report_${writerId(context)}_$date.jsonl").apply {
+        return File(dir, "zime_typo_report_${writerId(context)}_$date.jsonl").apply {
             writeText(encode(context, reports, appVersion), Charsets.UTF_8)
         }
     }

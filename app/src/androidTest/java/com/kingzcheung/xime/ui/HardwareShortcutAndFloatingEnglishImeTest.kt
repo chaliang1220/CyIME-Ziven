@@ -131,7 +131,7 @@ class HardwareShortcutAndFloatingEnglishImeTest {
             val schemas = SchemaManager.discoverSchemas(context).map { it.toSchemaInfo() }
             val compiled = schemas.filter { SchemaManager.isSchemaCompiled(context, it.schemaId) }
             val compiledIds = compiled.map { it.schemaId }.toSet()
-            val canonicalCompiledIds = CyimeInputDefaults.canonicalIds(
+            val canonicalCompiledIds = ZimeInputDefaults.canonicalIds(
                 compiledIds.toList(), schemas.map { it.schemaId }.toSet()
             ).toSet()
             assertTrue("Compiled Chinese pinyin is required", compiled.any { it.schemaId == "rime_ice" })

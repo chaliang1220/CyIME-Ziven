@@ -66,7 +66,7 @@ import java.io.File
 /**
  * 剪贴板自定义分组：分类栏里自带分类后面的分组、分组页的内容，以及长按记录后的「放入分组」菜单。
  * 手机和平板宽度、深浅色、玻璃各一张；记录全是假数据。
- * 只在设置了环境变量 CYIME_RENDER_OUT=<目录> 时出图（平时跳过）。
+ * 只在设置了环境变量 ZIME_RENDER_OUT=<目录> 时出图（平时跳过）。
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], application = android.app.Application::class, qualifiers = "w1400dp-h1600dp-hdpi")
@@ -143,7 +143,7 @@ class ClipboardGroupRenderTest {
             resume = ClipboardBoardPosition("group:g2", false, null, 0, 0, 0)) }
         rule.onNodeWithTag("clipboard-filter:group:g2").assertIsSelected().assertIsDisplayed()
         rule.onNodeWithTag("clipboard-card:text:3").assertIsDisplayed()
-        System.getenv("CYIME_RENDER_OUT")?.let { saveBoard(File(it, "clipboard-restored-group.png")) }
+        System.getenv("ZIME_RENDER_OUT")?.let { saveBoard(File(it, "clipboard-restored-group.png")) }
     }
 
     @Test fun moreButtonDoesNotPasteAndMultiSelectHidesIt() {
@@ -186,7 +186,7 @@ class ClipboardGroupRenderTest {
         rule.onNodeWithTag("clipboard-filter:ALL").assertIsSelected()
         rule.onNodeWithText(sample).assertIsDisplayed()
         assertEquals(null, manager.pendingBoardCopy.value)
-        System.getenv("CYIME_RENDER_OUT")?.let { saveBoard(File(it, "clipboard-system-copy.png")) }
+        System.getenv("ZIME_RENDER_OUT")?.let { saveBoard(File(it, "clipboard-system-copy.png")) }
     }
 
     @Test fun freshCopyEscapesRestoredImageTabEvenWhenRoomArrivesLater() {
@@ -202,7 +202,7 @@ class ClipboardGroupRenderTest {
         rule.onNodeWithTag("clipboard-filter:ALL").assertIsSelected()
         rule.onNodeWithTag("clipboard-card:text:999").assertIsDisplayed()
         assertEquals(null, remaining.value)
-        System.getenv("CYIME_RENDER_OUT")?.let { saveBoard(File(it, "clipboard-new-copy.png")) }
+        System.getenv("ZIME_RENDER_OUT")?.let { saveBoard(File(it, "clipboard-new-copy.png")) }
         rule.onNodeWithTag("clipboard-filter:IMAGE").performScrollTo().assertIsDisplayed().performTouchInput { click() }
         rule.onNodeWithTag("clipboard-filter:IMAGE").assertIsSelected()
     }
@@ -249,7 +249,7 @@ class ClipboardGroupRenderTest {
         rule.onNodeWithTag("clipboard-filter:UNGROUPED").assertIsSelected()
         key.assertIsDisplayed()
         assertEquals(top, key.fetchSemanticsNode().boundsInRoot.top, 2f)
-        System.getenv("CYIME_RENDER_OUT")?.let { saveBoard(File(it, "clipboard-reopen.png")) }
+        System.getenv("ZIME_RENDER_OUT")?.let { saveBoard(File(it, "clipboard-reopen.png")) }
         rule.onNodeWithTag("clipboard-latest").assertIsDisplayed()
         rule.runOnIdle { visible.value = false }
         rule.waitForIdle()
@@ -263,7 +263,7 @@ class ClipboardGroupRenderTest {
     }
 
     @Test fun renderGroups() {
-        val out = System.getenv("CYIME_RENDER_OUT")
+        val out = System.getenv("ZIME_RENDER_OUT")
         assumeTrue(!out.isNullOrEmpty())
         KeyboardThemes.initFromConfig(ApplicationProvider.getApplicationContext<Context>())
         val frame = mutableIntStateOf(0)

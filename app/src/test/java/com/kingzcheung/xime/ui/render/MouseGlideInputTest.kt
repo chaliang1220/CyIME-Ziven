@@ -86,7 +86,7 @@ class MouseGlideInputTest {
             points.drop(1).forEach { moveTo(it, 50) }
         }
         rule.runOnIdle { assertEquals(emptyList<String>(), commits.toList()) }
-        System.getenv("CYIME_RENDER_OUT")?.let { dir ->
+        System.getenv("ZIME_RENDER_OUT")?.let { dir ->
             val root = rule.activity.window.decorView
             val image = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
             rule.runOnIdle { root.draw(android.graphics.Canvas(image)) }

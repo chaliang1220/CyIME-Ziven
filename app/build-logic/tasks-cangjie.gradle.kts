@@ -2,11 +2,11 @@ import java.net.HttpURLConnection
 import java.net.URI
 import java.security.MessageDigest
 
-// 仓颉五代 table for the built-in cyime_cangjie schema: Jackchows/Cangjie5 (MIT, 五倉世紀 codes revised against
+// 仓颉五代 table for the built-in zime_cangjie schema: Jackchows/Cangjie5 (MIT, 五倉世紀 codes revised against
 // the official manuals) and McBopomofo's Taiwan corpus counts (MIT) for character and word weights, both pinned.
 // CyIME Windows builds the same table (one code table on both). The schema lives in
-// src/main/assets/rime_chinese/cyime_cangjie.schema.yaml; only the table is generated here.
-// 仓颉速成 (cyime_quick) gets its table from the same rows: each code cut to its first and last letter.
+// src/main/assets/rime_chinese/zime_cangjie.schema.yaml; only the table is generated here.
+// 仓颉速成 (zime_quick) gets its table from the same rows: each code cut to its first and last letter.
 val cangjieRevision = "c9b64e77951cba48bdfa5de8eaedd1a908666b9b"
 val cangjieTableSha = "9ef8b462ad0f7c70463307aa81c1110d28650b9cdbd76905d0f2362a362fcbcc"
 val mcBopomofoRevision = "18e2060dd5d0b511753ad79a8fe0d112e944f1af"
@@ -80,7 +80,7 @@ val prepareCangjieDictionary by tasks.registering {
                 else -> fields[0] to fields[1]
             }
         }.distinct()
-        // The table carries no frequencies; CyIME ships no essay.txt either. A character weighs its count in
+        // The table carries no frequencies; ZIME ships no essay.txt either. A character weighs its count in
         // McBopomofo's phrase.occ (the traditional text cangjie types) or its mainland weight scaled to the same
         // corpus size by 的, whichever is larger, so simplified forms rank as used (会 before the Japanese 伝 on
         // ommi). Weights are ×20; characters counted in neither come after, in the table's own order (symbols too)
@@ -100,11 +100,11 @@ val prepareCangjieDictionary by tasks.registering {
         }.entries.sortedWith(compareByDescending<Map.Entry<String, Long>> { it.value }.thenBy { it.key })
         val out = StringBuilder()
         out.append("# Rime dictionary\n# encoding: utf-8\n#\n")
-        out.append("# 仓颉五代码表，由 CyIME app/build-logic/tasks-cangjie.gradle.kts 生成，勿手改。\n")
+        out.append("# 仓颉五代码表，由 ZIME app/build-logic/tasks-cangjie.gradle.kts 生成，勿手改。\n")
         out.append("# 单字码：Jackchows/Cangjie5 $cangjieRevision Cangjie5.txt（MIT，朱邦復發明，倉頡之友·馬來西亞、\n")
         out.append("# 倉頡五代補完計劃修訂）。字频与词组：小麦注音 McBopomofo $mcBopomofoRevision Source/Data/phrase.occ（MIT）。\n")
         out.append("# 词组不写编码，由 librime 按下面的构词规则（取各字首尾码）编出。\n\n---\n")
-        out.append("name: cyime_cangjie\nversion: \"1.0-cyime1\"\nsort: by_weight\nuse_preset_vocabulary: false\n")
+        out.append("name: zime_cangjie\nversion: \"1.0-zime1\"\nsort: by_weight\nuse_preset_vocabulary: false\n")
         out.append("max_phrase_length: 5\ncolumns:\n  - text\n  - code\n  - weight\n")
         // x codes are alternative codes for hard characters, yyy and zx are symbols: words never take them.
         out.append("encoder:\n  exclude_patterns:\n    - '^x.*$'\n    - '^yyy.*$'\n    - '^z.*$'\n  rules:\n")
@@ -124,14 +124,14 @@ val prepareCangjieDictionary by tasks.registering {
             "Unexpected cangjie table: rows=${rows.size} counted=$counted words=${words.size}"
         }
         val root = cangjieAssetRoot.get().asFile.apply { mkdirs() }
-        File(root, "cyime_cangjie.dict.yaml").writeText(out.toString())
+        File(root, "zime_cangjie.dict.yaml").writeText(out.toString())
         // 速成: first and last letter of the 仓颉 code, single characters only. x codes (alternative codes of
         // hard characters), z and yyy (symbols) have no 速成 form; punctuation comes from the punctuation keys.
         val quick = StringBuilder()
         quick.append("# Rime dictionary\n# encoding: utf-8\n#\n")
-        quick.append("# 仓颉速成码表，由 CyIME app/build-logic/tasks-cangjie.gradle.kts 从 cyime_cangjie 的同一份单字码生成，勿手改。\n")
+        quick.append("# 仓颉速成码表，由 ZIME app/build-logic/tasks-cangjie.gradle.kts 从 zime_cangjie 的同一份单字码生成，勿手改。\n")
         quick.append("# 速成码取仓颉码的首尾两码；字频同仓颉。\n\n---\n")
-        quick.append("name: cyime_quick\nversion: \"1.0-cyime1\"\nsort: by_weight\nuse_preset_vocabulary: false\n")
+        quick.append("name: zime_quick\nversion: \"1.0-zime1\"\nsort: by_weight\nuse_preset_vocabulary: false\n")
         quick.append("columns:\n  - text\n  - code\n  - weight\n...\n\n")
         val quickPlace = HashMap<String, Int>()
         var quickRows = 0
@@ -143,7 +143,7 @@ val prepareCangjieDictionary by tasks.registering {
             quickRows++
         }
         check(quickRows > 25000) { "Unexpected quick table: rows=$quickRows" }
-        File(root, "cyime_quick.dict.yaml").writeText(quick.toString())
+        File(root, "zime_quick.dict.yaml").writeText(quick.toString())
     }
 }
 tasks.matching { it.name == "preBuild" }.configureEach { dependsOn(prepareCangjieDictionary) }

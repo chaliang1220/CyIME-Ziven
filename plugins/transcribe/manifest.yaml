@@ -1,8 +1,8 @@
 # =============================================
-# CyIME Lua 插件元数据（宿主用 YAML 解析）
+# ZIME Lua 插件元数据（宿主用 YAML 解析）
 # =============================================
 
-id: com.cyletix.cyime.plugin.transcribe
+id: com.ziven.zime.plugin.transcribe
 
 name: 录音转文字
 icon: "转"

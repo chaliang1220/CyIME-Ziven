@@ -680,7 +680,7 @@ an<Translation> T9DateTranslator::Query(const string& input,
                                         const Segment& segment) {
   // The setting covers every date/time source, including shortcuts and lunar dates.
   if (!enabled_ || input.empty() ||
-      engine_->context()->get_option("_cyime_datetime_off")) {
+      engine_->context()->get_option("_zime_datetime_off")) {
     return nullptr;
   }
 

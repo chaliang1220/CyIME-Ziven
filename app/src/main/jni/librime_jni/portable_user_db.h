@@ -4,7 +4,7 @@
 #include <rime/dict/user_db.h>
 #include <string>
 
-namespace cyime::portable {
+namespace zime::portable {
 
 // Called with the engine stopped. The fixed Android DB name is independent of both the selected
 // keyboard and the snapshot header. Only sync metadata needed by Rime travels with the picks.
@@ -64,4 +64,4 @@ inline bool Merge(const std::string& root, const std::string& local, const std::
     return db.CommitTransaction();
 }
 
-}  // namespace cyime::portable
+}  // namespace zime::portable

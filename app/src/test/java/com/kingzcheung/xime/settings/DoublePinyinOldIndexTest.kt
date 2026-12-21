@@ -19,9 +19,9 @@ class DoublePinyinOldIndexTest {
     fun oldDoublePinyinCorrectionIndexesAreRemovedWithTheirBuildFiles() {
         val rime = temp.newFolder("rime")
         val build = File(rime, "build").apply { mkdirs() }
-        val old = schema(rime, "cyime_edit_double_pinyin_mspy", "双拼纠错索引")
-        val oldBuilt = File(build, "cyime_edit_double_pinyin_mspy.prism.bin").apply { writeText("x") }
-        val oldCompiled = File(build, "cyime_edit_double_pinyin_mspy.schema.yaml").apply { writeText("x") }
+        val old = schema(rime, "zime_edit_double_pinyin_mspy", "双拼纠错索引")
+        val oldBuilt = File(build, "zime_edit_double_pinyin_mspy.prism.bin").apply { writeText("x") }
+        val oldCompiled = File(build, "zime_edit_double_pinyin_mspy.schema.yaml").apply { writeText("x") }
 
         DoublePinyinSchemes.retireOldCorrectionIndexes(rime, File(rime, "build"))
 
@@ -34,10 +34,10 @@ class DoublePinyinOldIndexTest {
     fun keepsCurrentIndexesAndFilesThatOnlyShareThePrefix() {
         val rime = temp.newFolder("rime")
         val build = File(rime, "build").apply { mkdirs() }
-        // 用户自己的方案碰巧也叫 cyime_edit_ 开头，名字不同：不动。
-        val own = schema(rime, "cyime_edit_mine", "我的方案")
-        val pause = schema(rime, "cyime_pause_double_pinyin_mspy", "双拼停顿纠错索引")
-        val ownBuilt = File(build, "cyime_edit_mine.prism.bin").apply { writeText("x") }
+        // 用户自己的方案碰巧也叫 zime_edit_ 开头，名字不同：不动。
+        val own = schema(rime, "zime_edit_mine", "我的方案")
+        val pause = schema(rime, "zime_pause_double_pinyin_mspy", "双拼停顿纠错索引")
+        val ownBuilt = File(build, "zime_edit_mine.prism.bin").apply { writeText("x") }
 
         DoublePinyinSchemes.retireOldCorrectionIndexes(rime, File(rime, "build"))
 
@@ -51,11 +51,11 @@ class DoublePinyinOldIndexTest {
     @Test
     fun enabledOldIndexesWhoseFilesAreGoneAreDropped() {
         val rime = temp.newFolder("rime")
-        schema(rime, "cyime_edit_double_pinyin_flypy", "双拼纠错索引")
-        schema(rime, "cyime_edit_mine", "我的方案")
+        schema(rime, "zime_edit_double_pinyin_flypy", "双拼纠错索引")
+        schema(rime, "zime_edit_mine", "我的方案")
         DoublePinyinSchemes.retireOldCorrectionIndexes(rime, File(rime, "build"))
-        val enabled = listOf("rime_ice", "cyime_edit_double_pinyin_flypy", "cyime_edit_double_pinyin_mspy", "cyime_edit_mine")
-        assertEquals(setOf("cyime_edit_double_pinyin_flypy", "cyime_edit_double_pinyin_mspy"),
+        val enabled = listOf("rime_ice", "zime_edit_double_pinyin_flypy", "zime_edit_double_pinyin_mspy", "zime_edit_mine")
+        assertEquals(setOf("zime_edit_double_pinyin_flypy", "zime_edit_double_pinyin_mspy"),
             DoublePinyinSchemes.staleOldIndexIds(enabled, rime))
     }
 

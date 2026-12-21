@@ -226,7 +226,7 @@ public final class MergedLetterProbe {
       // syllable IDs. This contract constrains Chinese phonetic candidates.
       if (row.length < 9 || row[8].isEmpty() || !row[5].equals(value[2]) ||
           !row[0].codePoints().anyMatch(c -> Character.UnicodeScript.of(c) == Character.UnicodeScript.HAN)) continue;
-      // e.g. zh -> 找bug (cyime_cn_en's zhaobug completion) uses the table's own code IDs.
+      // e.g. zh -> 找bug (zime_cn_en's zhaobug completion) uses the table's own code IDs.
       if (row[2].equals("completion") && row[0].chars().anyMatch(c ->
           (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'))) continue;
       found = true;

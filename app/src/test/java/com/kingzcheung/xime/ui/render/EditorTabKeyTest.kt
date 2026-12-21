@@ -80,7 +80,7 @@ class EditorTabKeyTest {
                     assertEquals(text, editor.text.toString())
                 }
             }
-            System.getenv("CYIME_RENDER_OUT")?.takeIf { it.isNotBlank() }?.let { out ->
+            System.getenv("ZIME_RENDER_OUT")?.takeIf { it.isNotBlank() }?.let { out ->
                 val root = rule.activity.window.decorView
                 val image = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
                 rule.runOnIdle { root.draw(Canvas(image)) }

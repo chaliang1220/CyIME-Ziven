@@ -36,7 +36,7 @@ class DownloadMirrorsTest {
             model.versions.flatMap { v -> v.files.map { DownloadMirrors.candidates(it.downloadUrl, it.mirrors, preferDomestic = true).first() } }
         }
         assertEquals(5, firsts.size)
-        assertTrue(firsts.toString(), firsts.all { it.startsWith(DownloadMirrors.CYIME_MODELSCOPE) })
+        assertTrue(firsts.toString(), firsts.all { it.startsWith(DownloadMirrors.ZIME_MODELSCOPE) })
     }
 
     @Test fun blankAndDuplicateAddressesAreDropped() {

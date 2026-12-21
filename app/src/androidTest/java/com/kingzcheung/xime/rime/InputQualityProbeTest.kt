@@ -41,7 +41,7 @@ class InputQualityProbeTest {
         // Librime validates dictionary checksums during deploy. Prisms/configs are rebuilt
         // for this fixture, so device-specific custom algebra cannot leak into the baseline.
         val compiled = File(fixture, "build").apply { mkdirs() }
-        for (dictionary in listOf("rime_ice", "melt_eng", "radical_pinyin", "cyime_t9_english")) {
+        for (dictionary in listOf("rime_ice", "melt_eng", "radical_pinyin", "zime_t9_english")) {
             for (suffix in listOf("table.bin", "reverse.bin")) {
                 val source = File(user, "build/$dictionary.$suffix")
                 if (source.isFile) source.copyTo(File(compiled, source.name))

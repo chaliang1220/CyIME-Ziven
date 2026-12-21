@@ -167,7 +167,7 @@ def reuse_engine(source, output, cache):
 def run_host(args):
     # Check both Windows backing disks and the Linux cache before allocating outputs.
     import importlib.util
-    spec = importlib.util.spec_from_file_location("cyime_storage_guard", REPO / "scripts/storage_guard.py")
+    spec = importlib.util.spec_from_file_location("zime_storage_guard", REPO / "scripts/storage_guard.py")
     guard = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(guard)
     guard.check_storage(REPO)
@@ -225,7 +225,7 @@ def run_host(args):
     commands = HostCommands(output / "commands.log")
     try:
         cache = (Path(args.host_cache).expanduser() if args.host_cache else
-                 DEFAULT_WINDOWS_CACHE if os.name == "nt" else Path.home() / ".cache/cyime-t9-host")
+                 DEFAULT_WINDOWS_CACHE if os.name == "nt" else Path.home() / ".cache/zime-t9-host")
         resources = output / "resources.zip"
         engine_from = getattr(args, "engine_from", None)
         if engine_from is not None:
@@ -298,7 +298,7 @@ def run_host(args):
             logged = commands.log.stat().st_size if commands.log.exists() else 0
             try:
                 commands.run([build.get("java", "java"), "-cp", str(classes) + os.pathsep + str(jar),
-                              "com.cyime.audit.ChatReplay", "--host", "--resources", resources,
+                              "com.zime.audit.ChatReplay", "--host", "--resources", resources,
                               "--lib-dir", library_dir, "--root", live_root, "--corpus", output / "fixture.json",
                               "--output", output / "replay.jsonl", "--modes", "continuous,paused",
                               "--key-delay-ms", args.key_delay_ms,

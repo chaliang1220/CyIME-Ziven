@@ -13,7 +13,7 @@ BUDGET = {"_说明": "注释键不算方案", "26键": {"min_keys": 20, "min_hit
 
 
 def line(total_ms, spec="hit", length=3):
-    return (f"D/CyIMELatency( 123): layout=qwerty len={length} inflight=0 trigger=up at=1 hold=30000 "
+    return (f"D/ZIMELatency( 123): layout=qwerty len={length} inflight=0 trigger=up at=1 hold=30000 "
             f"dispatch=2000 main=800 queue=600 bg=1500 engine=400 bgcpu=900 minflt=0 majflt=0 handoff=700 "
             f"apply=700 vsyncwait=2600 recompose=6000 layoutdraw=1200 render=9000 gpu=2800 "
             f"total={int(total_ms * 1000)} spec={spec} dropped=0 downAt=1 downTotal=60000 submitTotal=20000")

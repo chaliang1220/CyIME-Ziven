@@ -18,9 +18,9 @@ def rows(name):
 
 
 def main():
-    with gzip.open(DATA / "cyime_removed_words.txt.gz", "rt", encoding="utf-8") as lines:
+    with gzip.open(DATA / "zime_removed_words.txt.gz", "rt", encoding="utf-8") as lines:
         removed = set(lines.read().splitlines())
-    for path in DATA.glob("cyime_removed_*.txt"):
+    for path in DATA.glob("zime_removed_*.txt"):
         removed.update(path.read_text("utf-8").splitlines())
 
     phrases = set()

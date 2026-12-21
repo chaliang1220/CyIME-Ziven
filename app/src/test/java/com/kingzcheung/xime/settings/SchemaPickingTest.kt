@@ -10,7 +10,7 @@ import org.junit.Test
 class SchemaPickingTest {
     private fun info(id: String) = SchemaInfo(id, id, "", "", "")
     private val enabled = listOf("rime_ice", "t9_pinyin", "double_pinyin_flypy")
-    private val installed = (enabled + listOf("wubi86", "cyime_cangjie", "cyime_quick", "cyime_zhuyin", "stroke", "my_import"))
+    private val installed = (enabled + listOf("wubi86", "zime_cangjie", "zime_quick", "zime_zhuyin", "stroke", "my_import"))
         .map(::info)
 
     @Before fun builtInLayouts() {
@@ -42,10 +42,10 @@ class SchemaPickingTest {
         val offered = SchemaPicking.offered(installed, installed.map { it.schemaId } - "my_import")
         // 26 键：拼音、双拼、五笔、仓颉都能打；注音（大千）、笔画（笔画键盘）、九键拼音不在这一行，从布局一行进。
         val row = SchemaPicking.schemeRow(offered, info("rime_ice")).map { it.schemaId }
-        assertTrue(row.toString(), row.containsAll(listOf("rime_ice", "double_pinyin_flypy", "wubi86", "cyime_cangjie", "cyime_quick")))
-        assertTrue(row.toString(), row.none { it in listOf("cyime_zhuyin", "stroke", "t9_pinyin") })
+        assertTrue(row.toString(), row.containsAll(listOf("rime_ice", "double_pinyin_flypy", "wubi86", "zime_cangjie", "zime_quick")))
+        assertTrue(row.toString(), row.none { it in listOf("zime_zhuyin", "stroke", "t9_pinyin") })
         assertEquals(listOf("t9_pinyin"), SchemaPicking.schemeRow(offered, info("t9_pinyin")).map { it.schemaId })
-        assertEquals(listOf("cyime_zhuyin"), SchemaPicking.schemeRow(offered, info("cyime_zhuyin")).map { it.schemaId })
+        assertEquals(listOf("zime_zhuyin"), SchemaPicking.schemeRow(offered, info("zime_zhuyin")).map { it.schemaId })
         assertEquals(listOf("stroke"), SchemaPicking.schemeRow(offered, info("stroke")).map { it.schemaId })
         // 每一张卡片都能在当前布局上打：卡片对应的布局里有当前布局。
         for (current in offered) {
@@ -58,11 +58,11 @@ class SchemaPickingTest {
 
     /** 平板 11-23：新打开的五笔86、仓颉速成插到导入的小鹤音形前面。新打开的排在已打开的最后，别的先后不动。 */
     @Test fun newlyEnabledSchemesGoAfterTheOnesAlreadyOn() {
-        val full = listOf("rime_ice", "wubi86", "t9_pinyin", "cyime_quick", "flypy", "stroke")
+        val full = listOf("rime_ice", "wubi86", "t9_pinyin", "zime_quick", "flypy", "stroke")
         val before = listOf("rime_ice", "t9_pinyin", "flypy")
-        assertEquals(listOf("rime_ice", "t9_pinyin", "flypy", "wubi86", "cyime_quick", "stroke"),
+        assertEquals(listOf("rime_ice", "t9_pinyin", "flypy", "wubi86", "zime_quick", "stroke"),
             InputModes.orderWithNewLast(InputModes.orderWithNewLast(full, before, listOf("wubi86")),
-                before + "wubi86", listOf("cyime_quick")))
+                before + "wubi86", listOf("zime_quick")))
         assertEquals("已经打开的不动", full, InputModes.orderWithNewLast(full, before, listOf("flypy")))
     }
 }

@@ -25,7 +25,7 @@ class EnglishWordsSchemeTest {
         error("missing $rel")
     }
 
-    private val schemaFile by lazy { repoFile("src/main/assets/rime_chinese/cyime_english.schema.yaml") }
+    private val schemaFile by lazy { repoFile("src/main/assets/rime_chinese/zime_english.schema.yaml") }
     private val schema by lazy { schemaFile.readText() }
     private val words = SchemaInfo(InputModes.ENGLISH_WORDS, "英文单词", "", "", "")
     private val chinese = SchemaInfo("rime_ice", "雾凇拼音", "", "", "")
@@ -73,11 +73,11 @@ class EnglishWordsSchemeTest {
     }
 
     @Test fun `words scheme is listed but never enabled by default`() {
-        assertTrue(InputModes.ENGLISH_WORDS in CyimeInputDefaults.listedWhenOff)
-        assertFalse(InputModes.ENGLISH_WORDS in CyimeInputDefaults.firstDefaults(freshInstall = true))
-        assertFalse(InputModes.ENGLISH_WORDS in CyimeInputDefaults.firstDefaults(freshInstall = false))
-        assertFalse(InputModes.ENGLISH_WORDS in CyimeInputDefaults.dependencies)
-        assertTrue(CyimeInputDefaults.visibleSchema(InputModes.ENGLISH_WORDS, setOf(InputModes.ENGLISH_WORDS)))
+        assertTrue(InputModes.ENGLISH_WORDS in ZimeInputDefaults.listedWhenOff)
+        assertFalse(InputModes.ENGLISH_WORDS in ZimeInputDefaults.firstDefaults(freshInstall = true))
+        assertFalse(InputModes.ENGLISH_WORDS in ZimeInputDefaults.firstDefaults(freshInstall = false))
+        assertFalse(InputModes.ENGLISH_WORDS in ZimeInputDefaults.dependencies)
+        assertTrue(ZimeInputDefaults.visibleSchema(InputModes.ENGLISH_WORDS, setOf(InputModes.ENGLISH_WORDS)))
     }
 
     @Test fun `switching to English follows the chosen scheme`() {
@@ -146,27 +146,27 @@ class EnglishWordsSchemeTest {
         assertFalse(processors.contains("recognizer"))
         assertTrue(processors.contains("speller") && processors.contains("selector") && processors.contains("express_editor"))
         // 整词和补全两个翻译器，同一个词典。
-        assertEquals(2, Regex("""(?m)^  dictionary: cyime_english$""").findAll(schema).count())
+        assertEquals(2, Regex("""(?m)^  dictionary: zime_english$""").findAll(schema).count())
         assertTrue(schema.contains("    - table_translator\n    - table_translator@completion\n"))
         // 标点半角（组字时先上屏首选再出标点）。
         val half = schema.substringAfter("  half_shape:")
         for (p in listOf(",", ".", "?", "!", "'")) assertTrue(p, half.contains("    \"$p\": \"$p\""))
-        assertEquals("cyime_english", KeysConfigHelper.parseSchemaBindingsYamlText(repoFile("src/main/assets/xime.yaml").readText())
+        assertEquals("zime_english", KeysConfigHelper.parseSchemaBindingsYamlText(repoFile("src/main/assets/xime.yaml").readText())
             .entries.single { it.value == "qwerty_en" }.key)
     }
 
     @Test fun `lua modules named by the schema are bundled`() {
         val modules = Regex("""lua_(?:translator|filter)@\*(\w+)""").findAll(schema).map { it.groupValues[1] }.toList()
-        assertEquals(listOf("cyime_en_memory", "cyime_english_words"), modules)
-        // cyime_en_memory 和雾凇共用（构建时拷进 rime_ice/lua）；单词方案自己的过滤器随中文资源装。
-        repoFile("data/cyime_en_memory.lua")
-        val filter = repoFile("src/main/assets/rime_chinese/lua/cyime_english_words.lua").readText()
-        assertTrue(filter.contains("func = cyime_english_words"))
+        assertEquals(listOf("zime_en_memory", "zime_english_words"), modules)
+        // zime_en_memory 和雾凇共用（构建时拷进 rime_ice/lua）；单词方案自己的过滤器随中文资源装。
+        repoFile("data/zime_en_memory.lua")
+        val filter = repoFile("src/main/assets/rime_chinese/lua/zime_english_words.lua").readText()
+        assertTrue(filter.contains("func = zime_english_words"))
         assertTrue(filter.contains("Candidate(\"raw\""))
     }
 
     @Test fun `generated dictionary ranks common words and keeps spellings`() {
-        val dict = repoFile("build/generated/chinese-assets/rime_ice/cyime_english.dict.yaml").readLines()
+        val dict = repoFile("build/generated/chinese-assets/rime_ice/zime_english.dict.yaml").readLines()
         val rows = dict.dropWhile { it.trim() != "..." }.drop(1).map { it.split('\t') }.filter { it.size == 3 }
         assertTrue(rows.size > 20000)
         val weight = rows.associate { (it[0] + "\t" + it[1]) to it[2].toInt() }

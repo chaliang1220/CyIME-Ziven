@@ -28,7 +28,7 @@ class DoublePinyinCapitalsTest {
     @Test fun mergedKeysT9AndImportedSchemesKeepTheirOwnCaseRules() {
         for (id in listOf("double_pinyin_flypy_14jian", DoublePinyinScheme.t9Id("double_pinyin_flypy"),
             DoublePinyinScheme.LXSQ17_ID, DoublePinyinScheme.layoutVariantId("double_pinyin_flypy", "custom17"),
-            "pinyin_14jian", "t9_pinyin", "flypy", "jaroomaji", "cyime_zhuyin")) {
+            "pinyin_14jian", "t9_pinyin", "flypy", "jaroomaji", "zime_zhuyin")) {
             assertFalse(id, InputUIState(currentSchemaId = id).typesEnglishCapitals())
         }
         val imported = InputProfiles.describe("third_party", scheme = InputScheme.DOUBLE_PINYIN,

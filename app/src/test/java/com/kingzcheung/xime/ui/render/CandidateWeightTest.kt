@@ -42,7 +42,7 @@ class CandidateWeightTest {
     }
 
     private fun save(name: String) {
-        val dir = System.getenv("CYIME_RENDER_OUT") ?: return
+        val dir = System.getenv("ZIME_RENDER_OUT") ?: return
         val rect = rule.onNodeWithTag("weight-sample").fetchSemanticsNode().boundsInWindow
         rule.runOnIdle {
             val view = rule.activity.window.decorView

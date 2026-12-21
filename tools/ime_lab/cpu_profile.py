@@ -1,7 +1,7 @@
 """Which code the keyboard's CPU goes to, by thread and function, sampled on the device with simpleperf.
 
 energy_bench.py says how much CPU each state costs and which thread spends it. This says which functions: it records
-the call stack of every thread of CyIME's processes about a thousand times per second of CPU while a scenario runs
+the call stack of every thread of ZIME's processes about a thousand times per second of CPU while a scenario runs
 
   type        keyboard up, the same pinyin words as energy_bench at a fixed pace (cleared, nothing committed)
   idle_shown  keyboard up, nobody touches it
@@ -28,7 +28,7 @@ Run it under the guarded runner, after reading <notes>/Project/Agent状态同步
       --layouts tools/demo_typer/layouts/sm-x800.json --layout cn26 \\
       --host-cmd "am start -n md.obsidian/.MainActivity" --host-window md.obsidian \\
       --interval 50 --out D:/CyIME-Data/eval/cpu-profile-<date>
-The text field should be another app's: CyIME's own test field lives in the keyboard's process and its redrawing
+The text field should be another app's: ZIME's own test field lives in the keyboard's process and its redrawing
 would be counted as the keyboard's.
 """
 import argparse
@@ -46,7 +46,7 @@ import energy_bench as eb  # noqa: E402  (scenarios, typing, device info)
 import perf_cost_bench as pcb  # noqa: E402
 
 PACKAGE = pcb.PACKAGE
-REMOTE = "/data/local/tmp/cyime-perf.data"
+REMOTE = "/data/local/tmp/zime-perf.data"
 
 
 def adb(serial, *args, check=True):
@@ -69,7 +69,7 @@ def finish_recording(serial, recorder, seconds):
         raise SystemExit("simpleperf did not finish; nothing recorded")
     listed = adb(serial, "shell", f"ls -l {REMOTE}", check=False)
     if recorder.returncode != 0 or REMOTE not in listed:
-        raise SystemExit("simpleperf could not record CyIME (a package without the profileable flag cannot be sampled "
+        raise SystemExit("simpleperf could not record ZIME (a package without the profileable flag cannot be sampled "
                          f"from adb; it needs a 装到我的设备 build made after 2026-11-22):\n{output.strip()}")
     return output
 
@@ -158,7 +158,7 @@ def main():
     args = parser.parse_args()
     os.makedirs(args.out, exist_ok=True)
     if pcb.guarded.current_ime(args.serial) != pcb.guarded.IME:
-        raise SystemExit("CyIME is not the default keyboard")
+        raise SystemExit("ZIME is not the default keyboard")
     adb(args.serial, "push", "-q", args.dex, pcb.INJECT_DEX)
     keys = pcb.keys_for(args.layouts, args.layout)
     switches = eb.switch_states(args.serial)
@@ -184,7 +184,7 @@ def main():
     finally:
         adb(args.serial, "shell", f"rm -f {REMOTE}", check=False)
         if pcb.guarded.current_ime(args.serial) != pcb.guarded.IME and not pcb.guarded.select_ime(args.serial):
-            print("WARNING: CyIME is not the default keyboard again; set it by hand", file=sys.stderr)
+            print("WARNING: ZIME is not the default keyboard again; set it by hand", file=sys.stderr)
 
 
 if __name__ == "__main__":

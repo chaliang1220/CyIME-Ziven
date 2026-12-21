@@ -77,10 +77,10 @@ class RimePathsTest {
 
     @Test fun `清理旧的双拼纠错索引只动正在编的`() {
         separate()
-        File(rime, "cyime_edit_old.schema.yaml").writeText("schema:\n  name: 双拼纠错索引\n")
-        inBoth("cyime_edit_old.prism.bin")
+        File(rime, "zime_edit_old.schema.yaml").writeText("schema:\n  name: 双拼纠错索引\n")
+        inBoth("zime_edit_old.prism.bin")
         DoublePinyinSchemes.retireOldCorrectionIndexes(rime, RimePaths.candidateBuild(app))
-        assertOnlyCandidateLost("cyime_edit_old.prism.bin")
+        assertOnlyCandidateLost("zime_edit_old.prism.bin")
     }
 
     @Test fun `键盘问方案编好没有，只看正在用的`() {

@@ -333,13 +333,13 @@ class SchemaPackageSafetyTest {
         assertEquals(listOf("a.dict.yaml"), installed)
     }
 
-    // #1139：包里的 default.yaml 不覆盖 CyIME 的，只抽出标点表另存成包自己的文件，包里方案从它读；随包卸载。
+    // #1139：包里的 default.yaml 不覆盖 ZIME 的，只抽出标点表另存成包自己的文件，包里方案从它读；随包卸载。
     @Test fun packagePunctuationIsKeptBesideAndRemovedWithThePackage() = runBlocking {
         val defaults = "schema_list:\n  - schema: lince\nswitcher:\n  hotkeys: [F4]\npunctuator:\n  half_shape:\n    '/' : '/'\n"
         val schema = "schema:\n  schema_id: lince\n  name: L\npunctuator:\n  half_shape:\n    __include: default:/punctuator/half_shape\n"
         write("default.yaml", "ours")
         zipPackage("import_full", "lince.schema.yaml" to schema, "default.yaml" to defaults,
-            // 包自己带的同名文件不收：这个名字只给 CyIME 抽出来的标点表用。
+            // 包自己带的同名文件不收：这个名字只给 ZIME 抽出来的标点表用。
             PackageDefaults.fileName("import_other") to "punctuator:\n  half_shape:\n    '/' : 'X'\n")
         val result = SchemaManager.installPackageFromMarketDir(context, "import_full", "lince", switchEnabled = false)
         assertTrue(result.failureReason, result.success)
@@ -355,7 +355,7 @@ class SchemaPackageSafetyTest {
         assertFalse(kept.exists())
         PackageDefaults.sync(context)
         assertFalse("卸载后不留指向已删文件的补丁", custom.exists() && custom.readText().contains(PackageDefaults.START))
-        // 只有方案列表、没有标点的 default.yaml（CyIME 专用包就是这样）不另存。
+        // 只有方案列表、没有标点的 default.yaml（ZIME 专用包就是这样）不另存。
         zipPackage("import_list", "other.schema.yaml" to "schema:\n  schema_id: other\n  name: O\n",
             "default.yaml" to "schema_list:\n  - schema: other\n")
         assertTrue(SchemaManager.installPackageFromMarketDir(context, "import_list", "other", switchEnabled = false).success)
@@ -371,15 +371,15 @@ class SchemaPackageSafetyTest {
         val asked = SchemaManager.installPackageFromMarketDir(context, "import_b", "b", switchEnabled = false)
         assertFalse(asked.success)
         assertEquals(listOf("lince 的标点表"), asked.conflicts.map { it.fileName })
-        assertTrue(File(rime, "lince.custom.yaml").readText().contains("cyime_pkgdefault_import_a:"))
+        assertTrue(File(rime, "lince.custom.yaml").readText().contains("zime_pkgdefault_import_a:"))
         val replaced = SchemaManager.installPackageFromMarketDir(context, "import_b", "b", switchEnabled = false,
             replaceConflictingFiles = true)
         assertTrue(replaced.failureReason, replaced.success)
-        assertTrue(File(rime, "lince.custom.yaml").readText().contains("cyime_pkgdefault_import_b:"))
+        assertTrue(File(rime, "lince.custom.yaml").readText().contains("zime_pkgdefault_import_b:"))
         // 卸载后改回原来那个包的。
         assertTrue(uninstall("import_b").success)
         PackageDefaults.sync(context)
-        assertTrue(File(rime, "lince.custom.yaml").readText().contains("cyime_pkgdefault_import_a:"))
+        assertTrue(File(rime, "lince.custom.yaml").readText().contains("zime_pkgdefault_import_a:"))
 
         zipPackage("import_ref", "other.schema.yaml" to schema.replace("lince", "other"),
             "default.yaml" to "punctuator:\n  half_shape:\n    __include: elsewhere:/x\n")

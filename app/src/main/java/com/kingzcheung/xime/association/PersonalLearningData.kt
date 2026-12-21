@@ -27,7 +27,7 @@ data class PersonalLearningData(
         fun sequences(rows: List<LearnedSequence>) = JSONArray().apply {
             rows.forEach { put(JSONObject().put("tokens", JSONArray(it.tokens)).put("count", it.count)) }
         }
-        return JSONObject().put("format", "cyime-personal-learning").put("version", 1)
+        return JSONObject().put("format", "zime-personal-learning").put("version", 1)
             .put("bigrams", sequences(bigrams)).put("trigrams", sequences(trigrams))
             .put("recentInputs", JSONArray(recentInputs))
             .put("profile", JSONObject().put("name", profileName).put("entries", JSONArray().apply {
@@ -56,7 +56,7 @@ data class PersonalLearningData(
             JSONObject().put("context", it.context).put("text", it.text).put("count", it.count).toString()
         }, "  ")
         return buildString {
-            append("{\n  \"format\": \"cyime-personal-learning\",\n  \"version\": 1,\n")
+            append("{\n  \"format\": \"zime-personal-learning\",\n  \"version\": 1,\n")
             append("  \"bigrams\": ").append(sequences(bigrams)).append(",\n")
             append("  \"trigrams\": ").append(sequences(trigrams)).append(",\n")
             append("  \"recentInputs\": ").append(JSONArray(recentInputs).toString()).append(",\n")
@@ -260,7 +260,7 @@ data class PersonalLearningData(
             require(lenient || text.toByteArray(Charsets.UTF_8).size <= MAX_BYTES) { "学习文件超过 32 MB" }
             val root = JSONObject(text)
             if (root.has("format")) {
-                if (root.optString("format") != "cyime-personal-learning") throw NotLearningFileException()
+                if (root.optString("format") != "zime-personal-learning") throw NotLearningFileException()
                 require(root.getInt("version") == 1) { "不支持的学习文件格式" }
             }
             if (!root.has("bigrams") || !root.has("trigrams")) throw NotLearningFileException()

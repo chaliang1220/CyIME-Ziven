@@ -186,7 +186,7 @@ static int count_words(const char* train, const char* valid, const char* dir,
     });
     auto table = output("words.tsv");
     I rows = 0;
-    table << "# cyime-dict-word-continuations-v1\n";
+    table << "# zime-dict-word-continuations-v1\n";
     for (auto& g : groups)
       for (auto p : g.top)
         if (p.n) {

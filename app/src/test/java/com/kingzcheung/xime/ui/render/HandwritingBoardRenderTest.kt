@@ -20,7 +20,7 @@ import java.io.File
 
 /**
  * 「贡献手写样本」页的画板：浅色主题下画板要跟页面分得开（11-03 平板上灰底灰页看不清）。
- * 浅色、深色各一张 handwriting-board-<theme>.png。只在设置了 CYIME_RENDER_OUT 时出图。
+ * 浅色、深色各一张 handwriting-board-<theme>.png。只在设置了 ZIME_RENDER_OUT 时出图。
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], application = android.app.Application::class, qualifiers = "w400dp-h860dp-xhdpi")
@@ -29,7 +29,7 @@ class HandwritingBoardRenderTest {
     @get:Rule val rule = createAndroidComposeRule<androidx.activity.ComponentActivity>()
 
     @Test fun renderContributionBoard() {
-        val out = System.getenv("CYIME_RENDER_OUT")
+        val out = System.getenv("ZIME_RENDER_OUT")
         assumeTrue(!out.isNullOrEmpty())
         val context = ApplicationProvider.getApplicationContext<Context>()
         KeyboardThemes.initFromConfig(context)

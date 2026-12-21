@@ -8,18 +8,18 @@ package com.kingzcheung.xime.settings
  */
 object CellDictionaryEnglish {
     enum class Kind(val dictionary: String, val translator: String, val options: String) {
-        ALPHABETIC("user_cyime_cells_en26", "table_translator",
+        ALPHABETIC("user_zime_cells_en26", "table_translator",
             "enable_sentence: false, enable_user_dict: false, initial_quality: 1.1, comment_format: [\"xform/.*//\"]"),
-        MERGED("user_cyime_cells_en14", "t9_english_translator",
+        MERGED("user_zime_cells_en14", "t9_english_translator",
             "enable_completion: false, enable_sentence: false, enable_user_dict: false, initial_quality: -1, " +
                 "comment_format: [], completion_limit: 3, completion_keys: \"QETUOADGJZCBlm\""),
-        // Nine keys: quality above ordinary Chinese words; cyime_candidate_policy keeps it off the first place.
-        T9("user_cyime_cells_en9", "t9_english_translator",
+        // Nine keys: quality above ordinary Chinese words; zime_candidate_policy keeps it off the first place.
+        T9("user_zime_cells_en9", "t9_english_translator",
             "enable_completion: false, enable_sentence: false, enable_user_dict: false, initial_quality: 1.0, " +
                 "comment_format: [], digit_suffixes: false, completion_limit: 3"),
     }
 
-    const val NAMESPACE = "cyime_cells_en"
+    const val NAMESPACE = "zime_cells_en"
     private const val DIGITS = "22233344455566677778889999"
     private const val KEYS14 = "ABCDEDGGUJJlmBOOQEATUCQZTZ"
 
@@ -44,14 +44,14 @@ object CellDictionaryEnglish {
     }
 
     fun dictionary(kind: Kind, words: Collection<String>): String = buildString {
-        append("# English words of imported dictionaries; managed by CyIME\n---\nname: ${kind.dictionary}\n")
+        append("# English words of imported dictionaries; managed by ZIME\n---\nname: ${kind.dictionary}\n")
         append("version: \"1\"\nsort: by_weight\n...\n")
         words.distinct().forEach { word -> code(kind, word)?.let { append(word).append('\t').append(it).append("\t100\n") } }
     }
 
-    /** Compilation-only schema, like cyime_k14_english: Rime builds a table's prism through a schema. */
+    /** Compilation-only schema, like zime_k14_english: Rime builds a table's prism through a schema. */
     fun schema(kind: Kind): String = """
-        |# Internal compilation dependency of imported English words; not an input mode. Managed by CyIME.
+        |# Internal compilation dependency of imported English words; not an input mode. Managed by ZIME.
         |schema:
         |  schema_id: ${kind.dictionary}
         |  name: 导入词库英文依赖
@@ -72,7 +72,7 @@ object CellDictionaryEnglish {
     /**
      * Patch lines adding the table to a schema (inside CellDictionaryRime's marked block); null when the
      * schema's own patch already uses every key a line could take. A YAML map cannot hold the same key twice,
-     * so a list another patch already appends to with `/+` (CyIME's own custom-phrase translator does) gets
+     * so a list another patch already appends to with `/+` (ZIME's own custom-phrase translator does) gets
      * this table through `/@next` instead.
      */
     fun patchLines(kind: Kind, taken: (String) -> Boolean = { false }): List<String>? {

@@ -104,7 +104,7 @@ class NineKeyNeighborsTest {
         return out
     }
 
-    /** A plain 3×3 grid gives the schema's fixed table (t9_pinyin translator/cyime_merged_key_neighbors). */
+    /** A plain 3×3 grid gives the schema's fixed table (t9_pinyin translator/zime_merged_key_neighbors). */
     @Test fun plainGridIsTheFixedTable() {
         val fixed = "2:35;3:26;4:57;5:2468;6:359;7:48;8:579;9:68".split(';').associate { it[0] to it.substringAfter(':').toSet() }
         val sent = publishOf(grid())

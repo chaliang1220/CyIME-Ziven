@@ -7,7 +7,7 @@ index 6ca704e..f9698b8 100644
  static void lua_init(lua_State *L) {
  
 -  const auto user_dir = COMPAT<rime::Deployer>::get_user_data_dir();
-+  // CyIME: scripts come only from the deployed set in use (the shared data directory), never from the files being
++  // ZIME: scripts come only from the deployed set in use (the shared data directory), never from the files being
 +  // edited in the user data directory: scripts and the compiled schemas that call them must be of one version.
    const auto shared_dir = COMPAT<rime::Deployer>::get_shared_data_dir();
  
@@ -64,7 +64,7 @@ index 4413397..16ff3ac 100644
 -      U &deployer = Service::instance().deployer();
 -      auto user_path = deployer.user_data_dir;
 -      auto shared_path = deployer.shared_data_dir;
-+      // CyIME: only the deployed set in use, as in librime's simplifier.
++      // ZIME: only the deployed set in use, as in librime's simplifier.
 +      auto shared_path = Service::instance().deployer().shared_data_dir;
        try{
 -        return T((user_path / "opencc" / filename).u8string());
@@ -93,7 +93,7 @@ index 69cf24a..3b45f54 100644
  template<typename T>
  struct COMPAT<T, void_t<decltype(std::declval<T>().user_data_dir.string())>> {
    static an<ReverseDb> new_ReverseDb(const std::string &file) {
-+    // CyIME: only the deployed set in use, as the scripts that open it.
++    // ZIME: only the deployed set in use, as the scripts that open it.
      T &deployer = Service::instance().deployer();
 -
 -    path target_path = deployer.user_data_dir / file;
