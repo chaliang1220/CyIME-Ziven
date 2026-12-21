@@ -30,8 +30,8 @@ import java.io.File
 class ModelDetailDeleteTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
     private val app get() = ApplicationProvider.getApplicationContext<Application>()
-    private val modelId = "words-ru"
-    private val wordList get() = File(ModelStorage.getModelDir(app, modelId), "cyime-words-ru-v1.txt")
+    private val modelId = "words-ko"
+    private val wordList get() = File(ModelStorage.getModelDir(app, modelId), "cyime-words-ko-v1.txt")
 
     @Before fun setup() {
         File(app.filesDir, "rime/xime.custom.yaml").apply {
@@ -41,7 +41,7 @@ class ModelDetailDeleteTest {
         KeyboardThemes.initFromConfig(app)
         // 直接写语言开关，不走 LanguagePreferences.save（那会顺带排下载和部署）。
         SettingsPreferences.getPrefsPublic(app).edit()
-            .putStringSet(LanguagePreferences.KEY, setOf("zh", "en", "ru")).commit()
+            .putStringSet(LanguagePreferences.KEY, setOf("zh", "en", "ko")).commit()
     }
 
     @After fun cleanUp() {
@@ -62,8 +62,8 @@ class ModelDetailDeleteTest {
         rule.waitUntil(10_000) { rule.onAllNodesWithTag("model-detail-delete").fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithTag("model-detail-delete").performScrollTo().performClick()
         rule.onNodeWithText("删除模型").assertIsDisplayed()
-        // 俄语开着：打俄语时词表会自动重新下载，确认框里说清楚。
-        rule.onNodeWithText("俄语还开着", substring = true).assertIsDisplayed()
+        // 韩语开着：打韩语时词表会自动重新下载，确认框里说清楚。
+        rule.onNodeWithText("韩语还开着", substring = true).assertIsDisplayed()
         rule.onNodeWithTag("model-delete-confirm").performClick()
         rule.waitUntil(10_000) { rule.onAllNodesWithTag("model-detail-delete").fetchSemanticsNodes().isEmpty() }
         assertFalse(wordList.exists())
@@ -89,7 +89,7 @@ class ModelDetailDeleteTest {
     }
 
     @Test fun reDownloadNoteOnlyWhenTheLanguageIsOn() {
-        assertEquals("俄语还开着，打俄语时会重新下载。", modelDeleteNote(app, modelId))
+        assertEquals("韩语还开着，打韩语时会重新下载。", modelDeleteNote(app, modelId))
         SettingsPreferences.getPrefsPublic(app).edit()
             .putStringSet(LanguagePreferences.KEY, setOf("zh", "en")).commit()
         assertNull(modelDeleteNote(app, modelId))

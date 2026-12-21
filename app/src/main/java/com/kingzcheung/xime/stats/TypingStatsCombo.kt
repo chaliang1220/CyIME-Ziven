@@ -13,7 +13,7 @@ data class TypingStatsCombo(val id: String, val label: String) {
 
         /**
          * 由当前状态拼出一种输入方式。参数都是内置 ID 和名称，调用方负责把自建布局标成 [customLayout]。
-         * [lettersDirect] 为真时（英文、西班牙语）方案就是「直接输入」，名字里不写方案。
+         * [lettersDirect] 为真时（英文、韩语）方案就是「直接输入」，名字里不写方案。
          * [asciiInOtherLanguage] 为真时是在中文等语言里切到英文打的字母：记到「英文」那一行，不算进中文的字数和码长。
          */
         fun of(
@@ -45,10 +45,10 @@ data class TypingStatsCombo(val id: String, val label: String) {
             }
         }
 
-        /** 各语言自己的 26 键（qwerty_en、qwerty_spanish……）是同一种布局，合成 qwerty。 */
+        /** 各语言自己的 26 键（qwerty_en、qwerty_japanese……）是同一种布局，合成 qwerty。 */
         private fun normalizeLayout(id: String): String {
             val c = clean(id)
-            return if (c == "qwerty_en" || c == "qwerty_japanese" || c == "qwerty_spanish" || c == "qwerty_cangjie") "qwerty" else c
+            return if (c == "qwerty_en" || c == "qwerty_japanese" || c == "qwerty_cangjie") "qwerty" else c
         }
 
         private fun clean(id: String): String =
@@ -60,6 +60,6 @@ data class TypingStatsCombo(val id: String, val label: String) {
 
         /** 拉丁字母语言的字数其实是字母数，写「字母」；其他写「字」。 */
         fun countUnit(id: String): String =
-            if (id.startsWith("kb/en/") || id.startsWith("kb/es/") || id == "hw/en" || id == "hw/es") "字母" else "字"
+            if (id.startsWith("kb/en/") || id == "hw/en") "字母" else "字"
     }
 }

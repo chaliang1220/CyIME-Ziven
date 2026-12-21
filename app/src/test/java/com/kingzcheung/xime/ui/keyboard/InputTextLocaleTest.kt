@@ -19,7 +19,7 @@ class InputTextLocaleTest {
         assertEquals("ja-JP", inputTextLocaleTag(InputLanguage.JAPANESE, InputScheme.ROMAJI, false))
         assertEquals("ko-KR", inputTextLocaleTag(InputLanguage.KOREAN, InputScheme.DIRECT, false))
         assertNull("字母语言跟系统走", inputTextLocaleTag(InputLanguage.ENGLISH, InputScheme.DIRECT, false))
-        assertNull(inputTextLocaleTag(InputLanguage.FRENCH, InputScheme.DIRECT, false))
+        assertNull(inputTextLocaleTag(InputLanguage.UNSPECIFIED, InputScheme.DIRECT, false))
     }
 
     private val zhCN = listOf(java.util.Locale.forLanguageTag("zh-CN"))

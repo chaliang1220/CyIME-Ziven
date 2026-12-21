@@ -274,8 +274,6 @@ class PredictionManager(
             val language = completionLanguage()
             val letters = com.kingzcheung.xime.settings.LetterLanguage.of(language)
             val complete = SettingsPreferences.isDirectWordCompletionEnabled(context)
-            // 带撇号的词（l'e、what'）：法语、意大利语按撇号后面那段补，英文出缩写，见 ApostropheCompletion。
-            // 马来语：叠词 kanak- 补 kanak-kanak，马来语词不够时补英文，见 MalayCompletion。
             // 直接输入的单词补全关着时不读补全词表。
             // 「英文出短语」是单独的开关，照它自己的。
             val words = when {
@@ -283,16 +281,9 @@ class PredictionManager(
                     AssociationService.getEnglishKeyboardWords(context, text, limit, complete, englishOptions, previousWord)
                 !complete -> emptyList()
                 letters == null -> AssociationService.getEnglishKeyboardWords(context, text, limit, englishOptions = false)
-                letters == com.kingzcheung.xime.settings.LetterLanguage.MALAY && '\'' !in text ->
-                    com.kingzcheung.xime.association.MalayCompletion.complete(text, limit,
-                        { com.kingzcheung.xime.association.WordCompletion.complete(context, letters, it, limit,
-                            correct = englishOptions && com.kingzcheung.xime.association.AssociationService.typoCorrectionOn(context)) },
-                        { prefix, count -> AssociationService.getEnglishKeyboardWords(context, prefix, count, englishOptions = false) })
-                // 法德西意俄越等：补全不出、打的也不是词时，按同一套纠错原则给改对的词（「拼错时给正确的词」，见 TypoCorrection）。
-                else -> com.kingzcheung.xime.association.ApostropheCompletion.complete(text, letters.language) {
-                    com.kingzcheung.xime.association.WordCompletion.complete(context, letters, it, limit,
-                        correct = englishOptions && com.kingzcheung.xime.association.AssociationService.typoCorrectionOn(context))
-                }
+                // 韩语：补全不出、打的也不是词时，按同一套纠错原则给改对的词（「拼错时给正确的词」，见 TypoCorrection）。
+                else -> com.kingzcheung.xime.association.WordCompletion.complete(context, letters, text, limit,
+                    correct = englishOptions && com.kingzcheung.xime.association.AssociationService.typoCorrectionOn(context))
             }
             // 候选栏第一个已经是打的原词（showsTypedEnglishWord），补全里同样的词不再放（12-14 平板：dog dog 🐕、ot 出两次）。
             // 词表里本身有这个词时补全会把它也列出来（trie 的整词节点），所以在这里统一去掉，表情的位置照第三算。

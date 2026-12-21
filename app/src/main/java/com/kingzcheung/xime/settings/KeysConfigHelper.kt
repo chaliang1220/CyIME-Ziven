@@ -713,13 +713,9 @@ object KeysConfigHelper {
 
     /** 合并键方案（pinyin_14jian 等）对应的 xime.yaml 键盘 section，非合并键方案返回 null。 */
     internal fun mergedSectionForSchema(schemaId: String): String? =
-        chosenSection(schemaId) ?: resolveMergedSection(schemaId, _schemaSectionBindings) ?: generatedSection(schemaId)
+        resolveMergedSection(schemaId, _schemaSectionBindings) ?: generatedSection(schemaId)
 
-    /** 语言换用的另一套键盘（法语 AZERTY，[LetterLayouts.chosenSection]）；没选或那个 section 没读到时 null。 */
-    private fun chosenSection(schemaId: String): String? = LetterLanguage.ofSchema(schemaId)
-        ?.let { LetterLayouts.chosenSection(it.language) }?.takeIf { it in _mergedRows }
-
-    /** 方案自己在 xime.yaml / xime.custom.yaml 里绑的 section，不看语言另选的键盘。 */
+    /** 方案自己在 xime.yaml / xime.custom.yaml 里绑的 section。 */
     fun ownSectionForSchema(schemaId: String): String? = _schemaSectionBindings[schemaId]
 
     /**
@@ -759,7 +755,7 @@ object KeysConfigHelper {
         bindings[schemaId]?.takeIf { it !in CODE_LAYOUT_SECTIONS }
 
     /** 查询方案声明的键盘 section（任意类型，含代码布局），未声明返回 null。 */
-    fun boundSectionForSchema(schemaId: String): String? = chosenSection(schemaId) ?: _schemaSectionBindings[schemaId]
+    fun boundSectionForSchema(schemaId: String): String? = _schemaSectionBindings[schemaId]
         ?: "t9".takeIf { DoublePinyinSchemes.isT9(schemaId) } ?: generatedSection(schemaId)
 
     /**
@@ -1060,9 +1056,7 @@ object KeysConfigHelper {
             // 代码布局 section（t9/stroke）无行数据，走各自的专属配置解析，不在此加载
             val mergedRowsMap = mutableMapOf<String, List<List<String>>>()
             val mergedGesturesMap = mutableMapOf<String, Map<String, KeyGestureConfig>>()
-            // 语言自带的另一套键盘（法语 AZERTY）不绑方案，也一起读，选了就能用。
-            for (section in (_schemaSectionBindings.values.filter { it !in CODE_LAYOUT_SECTIONS } +
-                    LetterLayouts.sectionLayoutIds).distinct()) {
+            for (section in _schemaSectionBindings.values.filter { it !in CODE_LAYOUT_SECTIONS }.distinct()) {
                 parseLayoutSection(context, section)?.let { mergedRowsMap[section] = it }
                 mergedGesturesMap[section] = parseGesturesSection(context, section)
             }

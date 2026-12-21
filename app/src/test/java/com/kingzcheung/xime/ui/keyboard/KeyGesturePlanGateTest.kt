@@ -278,9 +278,7 @@ class KeyGesturePlanGateTest {
         }
     }
 
-    /** 德语、韩语的长按本来就打字（ü、ㅃ）：角标方式怎么选，长按都先出字母。 */
-    @Test fun germanPagesMatchTheKeyboard() { checkLetters(SlideKeyboard.OTHER_LETTERS, "w", "german") }
-
+    /** 韩语的长按本来就打字（ㅃ）：角标方式怎么选，长按都先出字母。 */
     @Test fun koreanPagesMatchTheKeyboard() { checkLetters(SlideKeyboard.OTHER_LETTERS, "ㅂ", "korean") }
 
     /** 发给效果图的那张表：每个布局举例的键、角标、左右字母，和不用切过去就读得到。 */
@@ -312,8 +310,8 @@ class KeyGesturePlanGateTest {
             val both = merged.shownLayout(id, listOf(id, "pinyin_14jian"))
             assertTrue(id, KeySlide.KEY_LETTERS in both.offered && KeySlide.KEY_LETTERS !in both.features)
         }
-        // 滑行只有英文直接输入能用：德语、韩语键盘上开着也不起作用，英文键盘照列。
-        for (id in listOf("german", "korean")) {
+        // 滑行只有英文直接输入能用：韩语键盘上开着也不起作用，英文键盘照列。
+        for (id in listOf("korean")) {
             val shown = SlideKeyboard.OTHER_LETTERS.shownLayout(id, listOf(id))
             assertEquals(id, shown.schemaId)
             assertTrue(id, KeySlide.GLIDE !in shown.features && KeySlide.GLIDE in shown.offered)

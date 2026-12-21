@@ -207,13 +207,6 @@ object VoiceTextCorrectionApi {
             InputLanguage.JAPANESE -> "Japanese"
             InputLanguage.ENGLISH -> "English"
             InputLanguage.KOREAN -> "Korean"
-            InputLanguage.SPANISH -> "Spanish"
-            InputLanguage.GERMAN -> "German"
-            InputLanguage.FRENCH -> "French"
-            InputLanguage.ITALIAN -> "Italian"
-            InputLanguage.RUSSIAN -> "Russian"
-            InputLanguage.VIETNAMESE -> "Vietnamese"
-            InputLanguage.MALAY -> "Malay"
             InputLanguage.UNSPECIFIED -> null
         }
         return if (langLabel == null) BASE_SYSTEM_PROMPT

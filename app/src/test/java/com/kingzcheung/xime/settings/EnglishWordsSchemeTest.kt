@@ -45,12 +45,12 @@ class EnglishWordsSchemeTest {
         assertTrue(profile.capabilities.editablePinyin)
         assertTrue(profile.capabilities.caseSensitiveCode)
         assertFalse(profile.typesLettersDirectly)
-        // 直接输入照旧逐字上屏，中文、西班牙语不变。
+        // 直接输入照旧逐字上屏，中文、韩语不变。
         val direct = InputProfiles.describe(InputModes.ENGLISH)
         assertEquals(InputScheme.DIRECT, direct.scheme)
         assertTrue(direct.typesLettersDirectly)
         assertFalse(direct.capabilities.editablePinyin)
-        assertTrue(InputProfiles.describe("spanish").typesLettersDirectly)
+        assertTrue(InputProfiles.describe("korean").typesLettersDirectly)
         assertFalse(InputProfiles.describe("rime_ice").typesLettersDirectly)
         assertFalse(InputProfiles.describe("rime_ice").capabilities.caseSensitiveCode)
         // 英文选的字母排列（Colemak 等）两种英文方案都用。

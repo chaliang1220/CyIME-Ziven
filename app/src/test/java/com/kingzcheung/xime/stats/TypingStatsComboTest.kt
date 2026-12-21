@@ -22,10 +22,11 @@ class TypingStatsComboTest {
         // 九键双拼和 26 键双拼是两种
         assertEquals("kb/zh/double_pinyin/t9", combo(Source.T9, scheme = "double_pinyin", schemeName = "双拼", layout = "t9", layoutName = "九键").id)
         assertEquals("kb/zh/double_pinyin/qwerty", combo(Source.DOUBLE_PINYIN, scheme = "double_pinyin", schemeName = "双拼").id)
-        // 各语言自己的 26 键合成一种；英文、西班牙语不写方案
+        // 各语言自己的 26 键合成一种；英文、韩语不写方案
         assertEquals(TypingStatsCombo("kb/en/direct/qwerty", "英文 · 26键"),
             combo(Source.ENGLISH, "en", "英文", "direct", "直接输入", "qwerty_en", direct = true))
-        assertEquals("kb/es/direct/qwerty", combo(Source.ENGLISH, "es", "西班牙语", "direct", "直接输入", "qwerty_spanish", direct = true).id)
+        assertEquals("kb/ja/romaji/qwerty", combo(Source.ENGLISH, "ja", "日语", "romaji", "罗马字", "qwerty_japanese", "26键").id)
+        assertEquals("kb/ko/direct/dubeolsik_korean", combo(Source.ENGLISH, "ko", "韩语", "direct", "直接输入", "dubeolsik_korean", "두벌식", direct = true).id)
         // 内置字母布局记名字
         assertEquals(TypingStatsCombo("kb/en/direct/colemak", "英文 · Colemak"),
             combo(Source.ENGLISH, "en", "英文", "direct", "直接输入", "colemak", "Colemak", direct = true))

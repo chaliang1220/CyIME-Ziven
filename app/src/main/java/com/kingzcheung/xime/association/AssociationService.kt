@@ -157,7 +157,7 @@ object AssociationService {
         val spell = correcting && prefix.length >= TypoCorrection.MIN_LENGTH && prefix.all { it in 'a'..'z' || it in 'A'..'Z' }
         if (!completeWords && !spell) return if (capitalI) listOf("I") else emptyList()
         // 打了撇号（what'、don'）：词表里没有撇号，补全从缩写表里找对得上的（what's、don't）。
-        if (ApostropheCompletion.APOSTROPHE in prefix) {
+        if ('\'' in prefix) {
             if (!initialize(context)) return emptyList()
             val table = contractions ?: return emptyList()
             return EnglishContractionCompletion.withApostrophe(prefix, table.forms(), topK)

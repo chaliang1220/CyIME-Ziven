@@ -93,6 +93,6 @@ class SchemaLanguageChoiceTest {
         assertFalse(InputLanguage.UNSPECIFIED in choices)
         assertTrue(choices.none { it.typesLettersDirectly })
         // 存着一个直接打字母的语言（比如旧数据）时不生效，按没选处理（汉字名当中文）。
-        assertEquals(InputLanguage.CHINESE, SchemaLanguageChoice.applyTo(schema("sbyp"), InputLanguage.GERMAN).language)
+        assertEquals(InputLanguage.CHINESE, SchemaLanguageChoice.applyTo(schema("sbyp"), InputLanguage.KOREAN).language)
     }
 }

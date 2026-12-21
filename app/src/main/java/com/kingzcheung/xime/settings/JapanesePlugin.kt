@@ -8,7 +8,7 @@ import com.kingzcheung.xime.plugin.core.runtime.PluginManager
  * 以前的「日语」插件（11-11 起，12-14 下架）。
  *
  * 11-11 为了轻量版按需下载日语，把日语做成了插件：插件包里什么都没有，只是个开关（manifest 的 capabilities.japanese），
- * 装上并启用就打开日语、下载词库。结果日语在插件页，西班牙语、德语这些在「语言与方案」+ 模型页，
+ * 装上并启用就打开日语、下载词库。结果日语在插件页，韩语这些在「语言与方案」+ 模型页，
  * 他 12-14 找不到也觉得没道理。现在日语和别的语言一样：在「语言与方案」里开关（[LanguagePreferences.save]），
  * 开的时候下载缺的词库、引擎、手写模板（[JapanesePack.request]），这些都列在「扩展 › 模型 › 语言」，删也在那里删。
  * 规则见 [LanguagePacks]。

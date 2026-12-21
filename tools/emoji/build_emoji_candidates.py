@@ -2,7 +2,7 @@
 
     uv run python tools/emoji/build_emoji_candidates.py [--cldr <放 annotations-<语言>.xml 的目录>]
 
-12-14：中文候选里有表情（雾凇表，最多一个、最早第三），英文、西德法意俄越马来韩没有，「中文有的英文没有」。
+12-14：中文候选里有表情（雾凇表，最多一个、最早第三），英文、韩语没有，「中文有的英文没有」。
 数据和表情面板搜索同一份：Unicode CLDR release-49 common/annotations/<语言>.xml（Unicode License v3）。
 每个词最多给一个表情（同中文候选的规矩）：
 - 有表情的读名（type="tts"）正好是这个词：取它（dog → 🐕）；几个都是时取 emoji-test 顺序里最前的。
@@ -31,7 +31,7 @@ RIME_JSON = """{
   "conversion_chain": [ { "dict": { "type": "text", "file": "cyime_emoji_en.txt" } } ]
 }
 """
-LANGUAGES = ["en", "es", "de", "fr", "it", "ru", "vi", "ms", "ko"]
+LANGUAGES = ["en", "ko"]
 FREQUENCY = ROOT / "app/data/emoji_frequency_unicode.tsv"
 COMMON_GROUP = 10
 ANNOTATION = re.compile(r'<annotation cp="([^"]+)"( type="tts")?(?: draft="[^"]*")?>([^<]*)</annotation>')

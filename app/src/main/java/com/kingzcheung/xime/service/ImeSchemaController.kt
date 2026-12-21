@@ -183,7 +183,7 @@ internal class ImeSchemaController(private val service: XimeInputMethodService) 
         service.editorInputPolicy.choose(service.rimeEngine.isAsciiMode(), targetSchema)
         service.sessionController.persistSchemaOption("ascii_mode", service.rimeEngine.isAsciiMode())
         // 换了方案就在这里先取好新方案名，和退出英文同一帧换上：以前名字要等 updateSchemaName 在后台读完，
-        // 从英文切到意大利语时空格先闪一下旧的「中文26键」（11-09）。
+        // 从英文切到韩语时空格先闪一下旧的「中文26键」（11-09）。
         val switchedName = if (changesSchema) service.rimeEngine.getCurrentSchema().let { id ->
             SchemaManager.getSchemaDisplayName(service, id) ?: id } else null
         withContext(Dispatchers.Main) {
@@ -894,7 +894,7 @@ internal class ImeSchemaController(private val service: XimeInputMethodService) 
                 val targetLanguage = InputModes.languageOf(schemaId, service.uiState.value.schemas)
                 if (targetLanguage !in LanguagePreferences.enabled(service)) return@postRimeJob
                 // 长按语言列表换语言：和语言键一样先结束没打完的拼音，不留在新键盘的候选栏里（12-07 平板：
-                // 中文打着 bu ga 选德语，德语键盘上方还挂着「不尴 不大」；越南语的 qweas 带回了中文 14 键）。
+                // 中文打着 bu ga 选韩语，韩语键盘上方还挂着「不尴 不大」）。
                 // 同一语言里换布局不动。
                 if (targetLanguage != currentLanguage() && !finishInputBeforeLanguageChange()) return@postRimeJob
                 val englishSource = if (targetLanguage == InputLanguage.ENGLISH)

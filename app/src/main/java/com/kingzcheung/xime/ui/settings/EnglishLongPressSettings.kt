@@ -40,7 +40,7 @@ internal fun EnglishLongPressSettings() {
     var settings by remember(saved) { mutableStateOf(saved) }
     SettingsSection(title = "英文长按弹出", content = {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("英文键盘长按字母弹出的一排里有什么。大小写总在，下面勾几类就多几类。中文键盘和西班牙、德、法等语言键盘不受影响。",
+            Text("英文键盘长按字母弹出的一排里有什么。大小写总在，下面勾几类就多几类。中文键盘和韩语等语言键盘不受影响。",
                 style = MaterialTheme.typography.bodySmall)
             // 长按弹不弹列表是上面「按键角标的符号和数字」三选一管的（英文滑行开着时也弹），这里写明，免得勾了以为没用。
             if (!settings.letterLongPressMenu && !settings.glideTyping) Text(

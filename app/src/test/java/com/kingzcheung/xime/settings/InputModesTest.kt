@@ -62,12 +62,12 @@ class InputModesTest {
         assertEquals(listOf(InputLanguage.CHINESE, InputLanguage.ENGLISH, InputLanguage.JAPANESE) +
             LetterLanguage.entries.map { it.language }, InputModes.languageOrder(emptyList()))
         // A saved order from older versions put Japanese before English; switching Japanese on moves it last.
-        // 未开启的西班牙、德、法、俄、韩语只占排位，开启时会再排到最后。
+        // 未开启的韩语只占排位，开启时会再排到最后。
         val letters = LetterLanguage.entries.map { it.language.id }
         assertEquals(listOf("zh", "en") + letters + "ja", InputModes.orderWithLanguageLast(listOf("zh", "ja", "en"), InputLanguage.JAPANESE))
-        // 德语后开启，同样排到已开启语言后面。
-        assertEquals(listOf("zh", "en", "ja") + (letters - "de") + "de",
-            InputModes.orderWithLanguageLast(listOf("zh", "en", "ja"), InputLanguage.GERMAN))
+        // 韩语后开启，同样排到已开启语言后面。
+        assertEquals(listOf("zh", "en", "ja") + (letters - "ko") + "ko",
+            InputModes.orderWithLanguageLast(listOf("zh", "en", "ja"), InputLanguage.KOREAN))
     }
 
     /** 没排过序时字母排列（Colemak、Cyletix10、Typewise、QWJRTK、自定义）排在其他方案后面，排过的不动。 */
@@ -107,8 +107,8 @@ class InputModesTest {
         assertEquals(listOf(zh, en, ja), InputLanguage.supported.take(3))
         assertEquals(listOf(zh, en, ja, InputLanguage.KOREAN), InputLanguage.speech)
         val fresh = InputModes.languageRank(emptyList())
-        assertEquals(listOf(zh, en, ja, InputLanguage.SPANISH, InputLanguage.UNSPECIFIED),
-            listOf(InputLanguage.UNSPECIFIED, ja, InputLanguage.SPANISH, en, zh).sortedBy(fresh))
+        assertEquals(listOf(zh, en, ja, InputLanguage.KOREAN, InputLanguage.UNSPECIFIED),
+            listOf(InputLanguage.UNSPECIFIED, ja, InputLanguage.KOREAN, en, zh).sortedBy(fresh))
         val dragged = InputModes.languageRank(listOf("ja", "zh"))
         assertEquals(listOf(ja, zh, en), listOf(en, zh, ja).sortedBy(dragged))
         assertEquals(listOf("中文", "英文", "日语"), InputModes.languageChoices(modes, "rime_ice", emptyMap()).map { it.name })

@@ -9,18 +9,18 @@ class LanguageRowsTest {
 
     @Test
     fun justTurnedOffLanguageAppearsOnce() {
-        // 关掉西班牙语后的那一帧：拖动顺序还没更新，仍含 es。
-        val staleOrder = listOf("zh", "en", "es", "de")
-        val enabled = setOf(InputLanguage.CHINESE, InputLanguage.ENGLISH, InputLanguage.GERMAN, InputLanguage.UNSPECIFIED)
+        // 关掉韩语后的那一帧：拖动顺序还没更新，仍含 ko。
+        val staleOrder = listOf("zh", "en", "ko", "ja")
+        val enabled = setOf(InputLanguage.CHINESE, InputLanguage.ENGLISH, InputLanguage.JAPANESE, InputLanguage.UNSPECIFIED)
         val rows = languageRows(staleOrder, enabled)
         assertEquals(rows.distinct(), rows)
         assertEquals(all.toSet(), rows.toSet())
-        assertEquals(listOf("zh", "en", "de"), rows.take(3))
+        assertEquals(listOf("zh", "en", "ja"), rows.take(3))
     }
 
     @Test
     fun everyLanguageTurnedOffOneByOneStaysUnique() {
-        val order = listOf("zh", "ja", "en", "es", "de", "fr", "it", "ru", "ko", "vi", "ms").filter { it in all }
+        val order = listOf("zh", "ja", "en", "ko")
         order.filter { it != "en" }.forEach { off ->
             val enabled = InputLanguage.supported.filter { it.id != off }.toSet()
             val rows = languageRows(order, enabled)
@@ -31,13 +31,14 @@ class LanguageRowsTest {
 
     @Test
     fun unusedLetterLanguagesFoldUnderMoreLanguages() {
-        val enabled = setOf(InputLanguage.CHINESE, InputLanguage.ENGLISH, InputLanguage.FRENCH, InputLanguage.UNSPECIFIED)
-        val rows = languageRows(listOf("zh", "en", "fr"), enabled)
+        val enabled = setOf(InputLanguage.CHINESE, InputLanguage.ENGLISH, InputLanguage.UNSPECIFIED)
+        val rows = languageRows(listOf("zh", "en", "ko"), enabled)
         val folded = foldedLanguages(rows, enabled)
-        // 开着的法语、中文、日语（没开也列出）不收；没开的其他字母语言收进去。
-        assertEquals(false, "fr" in folded)
+        // 开着的、以及非字母语言的中文、日语都不收；没开的韩语收进去。
+        assertEquals(false, "zh" in folded)
+        assertEquals(false, "en" in folded)
         assertEquals(false, "ja" in folded)
-        assertEquals(true, "es" in folded && "ru" in folded)
+        assertEquals(true, "ko" in folded)
         val closed = languageListRows(rows, enabled, moreOpen = false)
         assertEquals(MORE_LANGUAGES_ROW, closed.last())
         assertEquals(rows.filterNot { it in folded }, closed.dropLast(1))

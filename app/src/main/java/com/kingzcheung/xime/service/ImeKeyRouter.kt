@@ -1218,7 +1218,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
         SettingsPreferences.getPrefsPublic(service).getBoolean(EnglishAutoSpace.PUNCTUATION_PREF_KEY, false)
 
     /**
-     * 英文标点后自动加空格（默认关）：英文、西班牙语屏幕键盘在字母后面打 , . ? ! : ; 时上屏“标点+空格”，
+     * 英文标点后自动加空格（默认关）：英文、韩语屏幕键盘在字母后面打 , . ? ! : ; 时上屏“标点+空格”，
      * 补的空格按 [EnglishAutoSpace] 的规则只管下一个键。返回 true 表示已上屏；
      * 中文、日文、实体键盘、数字键盘、网址/邮箱/密码/数字框、终端、有选区或在组字时都返回 false，照常处理。
      */
@@ -1259,7 +1259,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
             SettingsPreferences.getPrefsPublic(service).getBoolean(EnglishAutoSpace.PREF_KEY, false)
     }
 
-    /** 「首字母大写」：英文和西、德、法、意、俄语键盘都按这一个开关（日语英数、密码、终端等除外）。 */
+    /** 「首字母大写」：英文和韩语键盘都按这一个开关（日语英数、密码、终端等除外）。 */
     private fun capitalizeEnglishHere(): Boolean {
         val state = service.uiState.value
         if (state.inputTarget.isInternal || service.editorInputPolicy.field.scoped || service.isSecretEditor() ||
@@ -2064,10 +2064,10 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
             val english = service.uiState.value.let {
                 it.isAsciiMode || it.inputProfile.typesLettersDirectly
             }
-            // 打单词时的撇号（what's、l'eau）、马来语叠词的连字符（kanak-kanak）接进这个词；没在打词时照旧走下面的标点。
-            if (english && hardwareEvent == null && (key == WORD_APOSTROPHE || key == WORD_HYPHEN || key.length == 1 && key[0] in '0'..'9') &&
+            // 打单词时的撇号（what's）接进这个词；没在打词时照旧走下面的标点。
+            if (english && hardwareEvent == null && (key == WORD_APOSTROPHE || key.length == 1 && key[0] in '0'..'9') &&
                 commitWordContinuation(key)) return@command
-            // 西班牙、德、法、俄语键盘上 ñ、ä、é、й 这些也是字母：同样逐字上屏、参与补全。
+            // 韩语键盘上的 ㄱ ㅏ 这些也是字母：同样逐字上屏、参与补全。
             val letterLanguage = service.uiState.value.let {
                 if (it.isAsciiMode) null else com.kingzcheung.xime.settings.LetterLanguage.of(it.inputProfile.language)
             }
@@ -2086,23 +2086,8 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                             ?.toString() == current.glidedWord
                     // Japanese 英数 follows 全角／半角, so full-width letters can be typed directly.
                     val fullWidthLetter = service.textCommit.isJapaneseProfile() && service.textCommit.isFullWidthPunctuation()
-                    // 西、德、法、意、俄语键盘和英文同一个「首字母大写」开关（以前只有英文会自动大写）；韩文没有大小写。
+                    // 韩语键盘和英文同一个「首字母大写」开关（以前只有英文会自动大写）；韩文没有大小写。
                     val autoCaps = hardwareEvent == null && !isShifted && !ExplicitLowercase.consume(key) && capitalizeEnglishHere()
-                    // 越南语 Telex：这个字母给光标前的词加声调或变音（vieet → viêt），换掉光标前的词；只是追加字母时照常往下走。
-                    if (letterLanguage == com.kingzcheung.xime.settings.LetterLanguage.VIETNAMESE && !afterGlide && !fullWidthLetter) {
-                        val typed = if (isShifted || autoCaps) key.uppercase().takeIf { it.length == 1 } ?: key else key.lowercase()
-                        val word = current.pendingEnglishText
-                        val telex = vietnameseTelex.type(word, typed[0])
-                        if (telex != word + typed) {
-                            if (service.replaceBeforeCursor(word, telex)) {
-                                val replaced = current.copy(pendingEnglishText = telex, glidedWord = "")
-                                service.candidateState.value = replaced
-                                return@withEditor replaced
-                            }
-                            // 光标前已经不是这个词（点了别处、宿主改了文字）：从这个字母重新开始。
-                            vietnameseTelex.reset()
-                        }
-                    }
                     val next = commitEnglishLetter(current, key, isShifted || autoCaps,
                         service::supportsEnglishCandidateReplace, afterGlide = afterGlide,
                         completionOn = SettingsPreferences.isDirectWordCompletionEnabled(service)) {
@@ -2400,7 +2385,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                     val engineInput = service.rimeEngine.getInput()
                     // UI publication may lag the FIFO. Enter consumes unfinished input;
                     // only a subsequent, idle Enter may invoke the editor action.
-                    // 西班牙语的字母已逐字上屏，没有可提交的输入：回车照常换行或执行动作。
+                    // 韩语的字母已逐字上屏，没有可提交的输入：回车照常换行或执行动作。
                     if (engineInput.isNotEmpty() || candState.isComposing ||
                         (!state.isAsciiMode && !state.inputProfile.typesLettersDirectly &&
                             candState.pendingEnglishText.isNotEmpty())) {
@@ -2566,7 +2551,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                         val enabledLanguages = com.kingzcheung.xime.settings.LanguagePreferences.enabled(service)
                         val nativeLanguageEnabled = schemaLanguage in enabledLanguages
                         val optimisticTarget = if (nativeLanguageEnabled) !state.isAsciiMode else true
-                        // 德语这类语言上点语言键是回排第一的语言（不是英文）：不先把界面翻成英文，等切完再换。
+                        // 韩语这类语言上点语言键是回排第一的语言（不是英文）：不先把界面翻成英文，等切完再换。
                         val goesHome = !state.isAsciiMode && com.kingzcheung.xime.settings.LanguageSwitchPreferences.homeFrom(
                             schemaLanguage, com.kingzcheung.xime.settings.InputModes.languageOrder(service), enabledLanguages) != null
                         if (!goesHome) withEditor {
@@ -3184,9 +3169,6 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
     }
     /** 当前韩语音节是否位于宿主 InputConnection 组合区。 */
     internal val isHangulComposingSpanActive: Boolean get() = hangul.inComposingSpan
-    /** 越南语 Telex 正在打的词按下的原样字母，见 [VietnameseTelex]。 */
-    private val vietnameseTelex = VietnameseTelex()
-
     /** 主线程结束韩语音节组合；切换输入框、提交符号/粘贴、点击候选补全、光标离开时调用。 */
     internal fun finishHangulComposition(finishSpan: Boolean = true) {
         if (!hangul.isActive) return

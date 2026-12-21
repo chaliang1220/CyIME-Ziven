@@ -23,7 +23,7 @@ class LayoutFeatureMatrixTest {
     /** 每种布局一个代表，内置、自建、合并键、导入的都在里面。 */
     private val samples = listOf(
         Sample("26键", InputLayout.QWERTY),
-        Sample("各语言字母键盘(AZERTY 等)", InputLayout("azerty_french", "AZERTY", LayoutKind.ALPHABETIC)),
+        Sample("各语言字母键盘(日语、韩语)", InputLayout("qwerty_japanese", "26键", LayoutKind.ALPHABETIC)),
         Sample("自建单字母排列", InputLayout(customId, "自建", LayoutKind.ALPHABETIC)),
         Sample("九键", InputLayout.T9),
         Sample("14键", InputLayout.MERGED14),
@@ -42,11 +42,7 @@ class LayoutFeatureMatrixTest {
     /** xime.yaml 里每个键盘段归哪个样例。新加的段不在这里，测试失败。 */
     private val builtInSections = mapOf(
         "qwerty" to "26键", "qwerty_en" to "26键", "qwerty_cangjie" to "26键",
-        "qwerty_japanese" to "各语言字母键盘(AZERTY 等)", "qwerty_spanish" to "各语言字母键盘(AZERTY 等)",
-        "qwerty_german" to "各语言字母键盘(AZERTY 等)", "qwerty_french" to "各语言字母键盘(AZERTY 等)",
-        "azerty_french" to "各语言字母键盘(AZERTY 等)", "qwerty_italian" to "各语言字母键盘(AZERTY 等)",
-        "qwerty_vietnamese" to "各语言字母键盘(AZERTY 等)", "qwerty_malay" to "各语言字母键盘(AZERTY 等)",
-        "jcuken_russian" to "各语言字母键盘(AZERTY 等)", "dubeolsik_korean" to "各语言字母键盘(AZERTY 等)",
+        "qwerty_japanese" to "各语言字母键盘(日语、韩语)", "dubeolsik_korean" to "各语言字母键盘(日语、韩语)",
         "qwerty_14" to "14键", "qwerty_17" to "17键", "qwerty_18" to "18键", "qwerty_lxsq17" to "乱序十七",
         "zhuyin" to "注音", "japanese_kana" to "假名九键", "t9" to "九键", "stroke" to "笔画", "handwriting" to "手写",
     )

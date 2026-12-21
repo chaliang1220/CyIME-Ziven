@@ -51,8 +51,8 @@ class EnglishDirectOptionsIntegrationTest {
         SettingsPreferences.setDirectWordCompletionEnabled(app, true)
         assertTrue("hello" in manager.getDirectWordSuggestions("hel", true, 20))
         assertFalse("the" in AssociationService.getEnglishKeyboardWords(app, "teh", 10, englishOptions = false))
-        val malay = PredictionManager(app, this, {}, completionLanguage = { InputLanguage.MALAY })
-        assertFalse("the" in malay.getDirectWordSuggestions("teh", true))
+        val korean = PredictionManager(app, this, {}, completionLanguage = { InputLanguage.KOREAN })
+        assertFalse("the" in korean.getDirectWordSuggestions("teh", true))
     }
 
     @Test fun typedCandidateClickAndShortcutKeepTheirDisplayedIndices() = runBlocking<Unit> {
@@ -107,6 +107,6 @@ class EnglishDirectOptionsIntegrationTest {
         for (variation in listOf(InputType.TYPE_TEXT_VARIATION_URI, InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS,
                 InputType.TYPE_TEXT_VARIATION_PASSWORD)) assertFalse(allowed(true, type = InputType.TYPE_CLASS_TEXT or variation))
         assertFalse(allowed(false, chinese.copy(language = InputLanguage.ENGLISH, scheme = com.kingzcheung.xime.settings.InputScheme.WORDS)))
-        assertFalse(allowed(false, chinese.copy(language = InputLanguage.MALAY, scheme = com.kingzcheung.xime.settings.InputScheme.DIRECT)))
+        assertFalse(allowed(false, chinese.copy(language = InputLanguage.KOREAN, scheme = com.kingzcheung.xime.settings.InputScheme.DIRECT)))
     }
 }

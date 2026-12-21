@@ -26,9 +26,9 @@ class AutomaticPreparationTest {
         assertTrue(messages.any { "缺少词典索引" in it && "3 秒后自动重试" in it })
     }
     @Test fun noticeNamesWhatIsBeingPrepared() {
-        // 中文早已编译好，只开了德语、法语：不能说「准备中文输入」。
-        assertEquals("正在准备德语、法语输入，请稍候…",
-            preparingMessage(listOf(InputLanguage.GERMAN, InputLanguage.FRENCH, InputLanguage.GERMAN), firstTime = false))
+        // 中文早已编译好，只开了日语、韩语：不能说「准备中文输入」。
+        assertEquals("正在准备日语、韩语输入，请稍候…",
+            preparingMessage(listOf(InputLanguage.JAPANESE, InputLanguage.KOREAN, InputLanguage.JAPANESE), firstTime = false))
         assertEquals("正在更新输入方案，请稍候…", preparingMessage(emptyList(), firstTime = false))
         assertEquals("正在更新输入方案，请稍候…", preparingMessage(listOf(InputLanguage.UNSPECIFIED), firstTime = false))
         // 新装或中文方案本身缺编译结果时，确实是在准备中文。

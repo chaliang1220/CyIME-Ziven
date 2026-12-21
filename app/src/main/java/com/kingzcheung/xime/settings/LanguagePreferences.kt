@@ -81,14 +81,14 @@ object LanguagePreferences {
             val fallback = nativeSchema(current, SchemaManager.getEnabledSchemas(context), next)
             SettingsPreferences.setCurrentSchema(context, fallback)
         }
-        // 只有启用的方案列表真的变了（开关日语、德语等自带方案的语言）才需要重新部署。
+        // 只有启用的方案列表真的变了（开关日语、韩语等语言）才需要重新部署。
         // 开关中文、或方案本来就在列表里时，只改语言键轮换的语言，不让键盘重新「准备」一遍。
         val schemasChanged = SchemaManager.getEnabledSchemas(context) != schemasBefore
         if (schemasChanged) SettingsPreferences.setDeploymentDone(context, false)
         SettingsPreferences.getPrefsPublic(context).edit().putStringSet(KEY, next.map { it.id }.toSet()).commit()
         if (schemasChanged) scope.launch {
             com.kingzcheung.xime.rime.RimeConfigHelper.prepareAutomatically(context.applicationContext)
-            // 键盘自己的那次刷新可能早于编译完成，读到的方案列表里还没有新语言：开了意大利语、准备完了，
+            // 键盘自己的那次刷新可能早于编译完成，读到的方案列表里还没有新语言：开了韩语、准备完了，
             // 语言键还是只有中英，要关掉再开才出现（11-09）。准备完再通知键盘重读一次。
             SettingsPreferences.getPrefsPublic(context).edit().putLong(SCHEMAS_READY_KEY, System.currentTimeMillis()).apply()
         }

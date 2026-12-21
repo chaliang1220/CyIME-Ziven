@@ -67,12 +67,12 @@ class CandidateEmojiSchemaTest {
         assertTrue(File(root, "emoji.txt").readLines().any { it.startsWith("悬浮\t") })
     }
 
-    /** 英文、西德法意俄越马来韩、日语候选里的表情（tools/emoji/build_emoji_candidates.py）同一条门槛。 */
+    /** 英文、韩语、日语候选里的表情（tools/emoji/build_emoji_candidates.py）同一条门槛。 */
     @Test fun otherLanguagesCandidateEmojiAreCommonOnes() {
         val group = File("data/emoji_frequency_unicode.tsv").readLines().filter { it.isNotBlank() && !it.startsWith("#") }
             .associate { it.substringAfter('\t').replace("\uFE0F", "") to it.substringBefore('\t').toInt() }
         val tables = File("src/main/assets/emoji").listFiles { f -> f.name.startsWith("emoji_candidates_") }!!.toList()
-        assertTrue(tables.size >= 9)
+        assertTrue(tables.size == 2)
         val emoji = tables.flatMap { table -> table.readLines().filter { '\t' in it }.map { it.substringAfter('\t') } } +
             listOf("cyime_emoji_en.txt", "cyime_emoji_ja.txt").flatMap { name ->
                 File("src/main/assets/rime_chinese/opencc/$name").readLines().filter { '\t' in it }

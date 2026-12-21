@@ -5,7 +5,7 @@ package com.kingzcheung.xime.settings
  * [LayoutFeatures] 管「哪种键盘布局」，这里管另一维「哪种语言、候选从哪来」；两张表一起才是全部。
  *
  * 规矩（和布局那张一样）：
- * 1. 候选栏功能默认对所有语言都开，中文有的英文、法德西意俄越马来、日语、韩语都要有。
+ * 1. 候选栏功能默认对所有语言都开，中文有的英文、日语、韩语都要有。
  * 2. 功能要语言有什么数据，写在 [LanguageFeature.needs]（词表、前后词表），从语言实际带的数据推出来（[LanguageTraits.of]），
  *    不按语言名字开关：以后加的语言有词表就自动有纠错、有前后词表就自动有下一词。
  * 3. 真做不了或还没做的，在 [LanguageFeatures.exceptions] 写一条：哪个功能、哪种语言、为什么、是不是待办。
@@ -40,7 +40,7 @@ enum class LanguageNeed(val text: String, val met: (LanguageTraits) -> Boolean) 
 enum class CandidateRoute(val title: String) {
     /** 引擎组字、选词上屏：中文各方案、日语、英文单词方案。 */
     ENGINE("引擎组字"),
-    /** 字母直接上屏、上面给补全词：英文、西德法意俄越马来、韩语。 */
+    /** 字母直接上屏、上面给补全词：英文、韩语。 */
     DIRECT("直接上屏 + 补全"),
 }
 
@@ -59,7 +59,7 @@ data class LanguageTraits(
 
     companion object {
         /** 带了词→表情表的语言（tools/emoji/build_emoji_candidates.py 的 LANGUAGES；LanguageFeatureMatrixTest 对着 assets 查）。 */
-        val EMOJI_TABLES = setOf("en", "es", "de", "fr", "it", "ru", "vi", "ms", "ko")
+        val EMOJI_TABLES = setOf("en", "ko")
 
         /** 英文随包带补全词表和前后词表；别的直接上屏语言看 [LetterLanguage.wordsModel]。 */
         fun of(language: InputLanguage, route: CandidateRoute): LanguageTraits = when (route) {

@@ -17,30 +17,26 @@ class LanguageSwitchPreferencesTest {
         assertEquals(ja, LanguageSwitchPreferences.target(en, ja, options, listOf(zh, en, ja), all))
     }
 
-    /** 12-07：开了全部语言、从列表进了德语或越南语后，语言键只在它和英文之间来回，回不到中文。 */
+    /** 12-07：开了全部语言、从列表进了韩语后，语言键只在它和英文之间来回，回不到中文。 */
     @Test fun defaultReturnsFromALetterLanguageToTheFirstLanguageNotEnglish() {
         val options = LanguageSwitchOptions()
-        val de = InputLanguage.GERMAN
-        val vi = InputLanguage.VIETNAMESE
-        val ru = InputLanguage.RUSSIAN
-        val order = listOf(zh, en, ja, de, vi, ru)
-        val available = setOf(zh, en, ja, de, vi, ru)
-        assertEquals(zh, LanguageSwitchPreferences.target(de, de, options, order, available))
-        assertEquals(zh, LanguageSwitchPreferences.target(vi, vi, options, order, available))
-        assertEquals(zh, LanguageSwitchPreferences.target(ru, ru, options, order, available))
+        val ko = InputLanguage.KOREAN
+        val order = listOf(zh, en, ja, ko)
+        val available = setOf(zh, en, ja, ko)
+        assertEquals(zh, LanguageSwitchPreferences.target(ko, ko, options, order, available))
         // 从中文出发照旧是中文 ↔ 英文；从英文回进英文之前的语言。
         assertEquals(en, LanguageSwitchPreferences.target(zh, zh, options, order, available))
         assertEquals(zh, LanguageSwitchPreferences.target(en, zh, options, order, available))
-        assertEquals(de, LanguageSwitchPreferences.target(en, de, options, order, available))
+        assertEquals(ko, LanguageSwitchPreferences.target(en, ko, options, order, available))
         // 日语保持和英文互切（原有约定）。
         assertEquals(en, LanguageSwitchPreferences.target(ja, ja, options, order, available))
     }
 
     @Test fun letterLanguageThatIsFirstOrAloneStillSwitchesWithEnglish() {
         val options = LanguageSwitchOptions()
-        val de = InputLanguage.GERMAN
-        assertEquals(en, LanguageSwitchPreferences.target(de, de, options, listOf(de, en, zh), setOf(de, en, zh)))
-        assertEquals(en, LanguageSwitchPreferences.target(de, de, options, listOf(zh, en, de), setOf(de, en)))
+        val ko = InputLanguage.KOREAN
+        assertEquals(en, LanguageSwitchPreferences.target(ko, ko, options, listOf(ko, en, zh), setOf(ko, en, zh)))
+        assertEquals(en, LanguageSwitchPreferences.target(ko, ko, options, listOf(zh, en, ko), setOf(en, ko)))
         assertNull(LanguageSwitchPreferences.homeFrom(InputLanguage.UNSPECIFIED, listOf(zh, en), setOf(zh, en, InputLanguage.UNSPECIFIED)))
     }
 
@@ -87,49 +83,49 @@ class LanguageSwitchPreferencesTest {
         assertFalse(en in choices)
         assertEquals(zh, choices.first())
         assertEquals(InputLanguage.supported.filterNot { it == en }.toSet(), choices.toSet())
-        if (InputLanguage.SPANISH in InputLanguage.supported) assertTrue(InputLanguage.SPANISH in choices)
+        if (InputLanguage.KOREAN in InputLanguage.supported) assertTrue(InputLanguage.KOREAN in choices)
     }
 
-    @Test fun specificSpanishAndEnglishSwitchesBothWays() {
-        val es = InputLanguage.SPANISH
-        val options = LanguageSwitchOptions(LanguageSwitchMode.SPECIFIC_ENGLISH, es)
-        val available = setOf(zh, en, es)
-        assertEquals(es, LanguageSwitchPreferences.target(zh, zh, options, listOf(zh, en, es), available))
-        assertEquals(en, LanguageSwitchPreferences.target(es, es, options, listOf(zh, en, es), available))
-        assertEquals(es, LanguageSwitchPreferences.target(en, zh, options, listOf(zh, en, es), available))
+    @Test fun specificKoreanAndEnglishSwitchesBothWays() {
+        val ko = InputLanguage.KOREAN
+        val options = LanguageSwitchOptions(LanguageSwitchMode.SPECIFIC_ENGLISH, ko)
+        val available = setOf(zh, en, ko)
+        assertEquals(ko, LanguageSwitchPreferences.target(zh, zh, options, listOf(zh, en, ko), available))
+        assertEquals(en, LanguageSwitchPreferences.target(ko, ko, options, listOf(zh, en, ko), available))
+        assertEquals(ko, LanguageSwitchPreferences.target(en, zh, options, listOf(zh, en, ko), available))
     }
 
     @Test fun specificPairSwitchesBetweenTwoLanguagesWithoutEnglish() {
-        val ita = InputLanguage.ITALIAN
-        val options = LanguageSwitchOptions(LanguageSwitchMode.SPECIFIC_PAIR, zh, ita)
-        val available = setOf(zh, en, ita)
-        val order = listOf(zh, en, ita)
-        assertEquals(ita, LanguageSwitchPreferences.target(zh, zh, options, order, available))
-        assertEquals(zh, LanguageSwitchPreferences.target(ita, ita, options, order, available))
+        val partner = InputLanguage.JAPANESE
+        val options = LanguageSwitchOptions(LanguageSwitchMode.SPECIFIC_PAIR, zh, partner)
+        val available = setOf(zh, en, partner)
+        val order = listOf(zh, en, partner)
+        assertEquals(partner, LanguageSwitchPreferences.target(zh, zh, options, order, available))
+        assertEquals(zh, LanguageSwitchPreferences.target(partner, partner, options, order, available))
         // 在英文里按语言键：回到第一种语言。
         assertEquals(zh, LanguageSwitchPreferences.target(en, zh, options, order, available))
     }
 
     @Test fun specificPairFallsBackToEnglishWhenThePartnerIsMissing() {
-        val ita = InputLanguage.ITALIAN
+        val partner = InputLanguage.JAPANESE
         // 没选另一种、另一种没开、或和第一种相同：照「指定语言与英文切换」。
-        for (partner in listOf(null, ita, zh)) {
-            val options = LanguageSwitchOptions(LanguageSwitchMode.SPECIFIC_PAIR, zh, partner)
-            assertEquals("$partner", en, LanguageSwitchPreferences.target(zh, zh, options, listOf(zh, en), setOf(zh, en)))
-            assertEquals("$partner", zh, LanguageSwitchPreferences.target(en, zh, options, listOf(zh, en), setOf(zh, en)))
+        for (missing in listOf(null, partner, zh)) {
+            val options = LanguageSwitchOptions(LanguageSwitchMode.SPECIFIC_PAIR, zh, missing)
+            assertEquals("$missing", en, LanguageSwitchPreferences.target(zh, zh, options, listOf(zh, en), setOf(zh, en)))
+            assertEquals("$missing", zh, LanguageSwitchPreferences.target(en, zh, options, listOf(zh, en), setOf(zh, en)))
         }
-        assertNull(LanguageSwitchPreferences.target(en, zh, LanguageSwitchOptions(LanguageSwitchMode.SPECIFIC_PAIR, zh, ita),
+        assertNull(LanguageSwitchPreferences.target(en, zh, LanguageSwitchOptions(LanguageSwitchMode.SPECIFIC_PAIR, zh, partner),
             listOf(en), setOf(en)))
     }
 
     @Test fun pairChoiceKeepsTheOldStoredModes() {
-        val ita = InputLanguage.ITALIAN
+        val partner = InputLanguage.JAPANESE
         // 「当前语言 ↔ 英文」就是原来的默认，存的值不变。
         assertEquals(LanguageSwitchOptions(), LanguageSwitchPreferences.pair(null, en))
-        assertEquals(LanguageSwitchOptions(), LanguageSwitchPreferences.pair(null, ita))
+        assertEquals(LanguageSwitchOptions(), LanguageSwitchPreferences.pair(null, partner))
         assertEquals(LanguageSwitchOptions(LanguageSwitchMode.SPECIFIC_ENGLISH, ja), LanguageSwitchPreferences.pair(ja, en))
         assertEquals(LanguageSwitchOptions(LanguageSwitchMode.SPECIFIC_ENGLISH, ja), LanguageSwitchPreferences.pair(ja, ja))
-        assertEquals(LanguageSwitchOptions(LanguageSwitchMode.SPECIFIC_PAIR, zh, ita), LanguageSwitchPreferences.pair(zh, ita))
+        assertEquals(LanguageSwitchOptions(LanguageSwitchMode.SPECIFIC_PAIR, zh, partner), LanguageSwitchPreferences.pair(zh, partner))
     }
 
     @Test fun switchingLanguageDoesNotOverrideSelectedSchemeOrLayout() {

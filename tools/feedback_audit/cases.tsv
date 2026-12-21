@@ -25,7 +25,6 @@ dict-formats	万象、雾凇词表导入	带调拼音及 Rime 表头、重复、
 model	自训候选模型收益	相同语料、词库、初始学词状态，比较开关模型的逐键首选、目标名次、停顿与耗时。	-	model	重算 11 月 5 日存档的两份模型结果；仍需对用户当前模型、当前改动及分类词库的质量与速度另行比较。
 wubi	五笔拼音反查	每个内置五笔方案经软键盘输入反查前缀再输入拼音，候选标五笔码并能上屏。	-	wubi	资源声明只证明配置，尚缺软键盘输入前缀和提交结果。
 shape23	形码次选和三选（后排）	选第二、三项提交相应候选；候选不足时以及原编码键的行为保持。	-	-	待设计键位及开关。
-spanish	西班牙语语音（后排）	选择西语，识别 hola 并保持语言；无合适模型时给出提示。	SpeechLanguagesTest	-	语言边界用例不证明有可用西语识别器。
 right-close	右侧按钮改收键盘（待定）	默认仍能展开；选收键盘后，另一个可发现的入口能进入展开候选。	CandidateBarFeedbackTest	-	替代入口未定。
 caps	找不到英文句首大写	从设置搜索进入开关；开启在空框和句末后自动大写，关闭保持小写，手动 Shift 可用。	ReportedBehaviorTest.sentenceCapitalizationIsFindable,KeyboardShiftStateTest,EnglishLiteralInputTest.sentenceCapsHonorsParagraphResponsesWithoutRequestingWordCapitalization,GlidePairCorrectionTest	-	平板实际设置开关及 Android 文本框已验证；日常版待更新。
 bottom-punctuation	底排副标点固定上滑	点按输入主标点，上滑输入副标点，反转全局方向和长按模式也可上滑；关闭开关恢复原方向。	SymbolInputModeTest,QwertyRowOptionsTest	-	平板隔离窗口验证点按、上滑、长按、反向设置和逗号键分词；日常版待更新。

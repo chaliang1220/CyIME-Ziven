@@ -40,7 +40,7 @@ internal fun LanguageKeySwitchSettings(
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         options = LanguageSwitchPreferences.read(context)
     }
-    // 列出所有非英文语言（原来写死只有中文、日语，西班牙语等选不到）；此刻能选的只是已启用且方案已准备好的。
+    // 列出所有非英文语言（原来写死只有中文、日语，韩语等选不到）；此刻能选的只是已启用且方案已准备好的。
     val choices = LanguageSwitchPreferences.specificChoices(languageOrder)
     val nativeLanguages by produceState<List<InputLanguage>>(emptyList(), context, schemas, languageOrder) {
         value = withContext(Dispatchers.IO) {
@@ -82,7 +82,7 @@ internal fun LanguageKeySwitchSettings(
                 contentDescription = if (expanded) "收起语言键切换方式" else "展开语言键切换方式")
         }
         if (expanded) Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(if (pairMode && pairFirst == null) "点语言键切换，长按打开语言列表。从列表换到德语、俄语这类字母语言后，点语言键回到排第一的语言"
+            Text(if (pairMode && pairFirst == null) "点语言键切换，长按打开语言列表。从列表换到韩语这类字母语言后，点语言键回到排第一的语言"
                 else "点语言键切换，长按打开语言列表",
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Column(Modifier.selectableGroup()) {

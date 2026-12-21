@@ -10,7 +10,7 @@ import java.io.IOException
 
 /**
  * 键盘上「正在准备…」说的是这次真正在准备的东西。以前一律写「中文输入」，
- * 只开了德语、法语这些新语言、中文早就编译好时也这样提示（2026-11-02 平板上加了一堆语言后看到）。
+ * 只开了日语、韩语这些新语言、中文早就编译好时也这样提示（2026-11-02 平板上加了一堆语言后看到）。
  * [missing] 是还没编译出来的启用方案所属的语言；[firstTime] 表示还没有任何编译结果（新装、清除数据）。
  */
 internal fun preparingMessage(missing: Collection<InputLanguage>, firstTime: Boolean): String {

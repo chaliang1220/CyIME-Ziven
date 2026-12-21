@@ -4,7 +4,7 @@ import android.content.Context
 
 internal enum class LanguageSwitchMode(val id: String) {
     CURRENT_ENGLISH("current_english"), CYCLE("cycle"), SPECIFIC_ENGLISH("specific_english"),
-    /** 指定的两种语言互切（如中文 ↔ 意大利语，不经过英文）；用户 11-09 收到的建议，要自己选才生效。 */
+    /** 指定的两种语言互切（如中文 ↔ 日语，不经过英文）；用户 11-09 收到的建议，要自己选才生效。 */
     SPECIFIC_PAIR("specific_pair")
 }
 
@@ -37,7 +37,7 @@ internal object LanguageSwitchPreferences {
     }
 
     /**
-     * 「指定语言与英文切换」列出的语言：每种已支持的非英文语言都列出（中文、日语、西班牙语……），按语言顺序，
+     * 「指定语言与英文切换」列出的语言：每种已支持的非英文语言都列出（中文、日语、韩语），按语言顺序，
      * 没在顺序里的（未启用的）排在后面。哪些此刻能选由设置页按启用和方案就绪另外判断，不在这里漏掉语言。
      */
     fun specificChoices(order: List<InputLanguage>): List<InputLanguage> = (order + InputLanguage.supported).distinct()
@@ -60,7 +60,7 @@ internal object LanguageSwitchPreferences {
         overrideMode?.let { LanguageSwitchOptions(it) } ?: configured
 
     /**
-     * 「当前语言 ↔ 英文」时，在德语、越南语、俄语这类逐字上屏的语言上点语言键，先回排第一的语言（一般是中文），
+     * 「当前语言 ↔ 英文」时，在韩语这类逐字上屏的语言上点语言键，先回排第一的语言（一般是中文），
      * 不再和英文互切：12-07 他开了全部语言，从语言列表进了别的语言后，语言键只在那种语言和英文之间来回，
      * 键盘一直是字母、回不到中文。排第一的就是这种语言、或没有别的语言时返回 null，照旧和英文互切；
      * 日语、导入的未标注语言不在此列，仍是和英文互切。

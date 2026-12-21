@@ -200,7 +200,7 @@ object PersonalDictManager {
         // 仓颉：短语的拼音码在仓颉里是别的字的码（nh 是 弓竹），会抢在码表前面，不挂短语。
         // 注音换成大千键码另存一份，见 [keyedPhrases]。
         if (InputProfiles.describe(schemaId).scheme == InputScheme.CANGJIE) return
-        // 西班牙、德、法、俄、韩语的字母不进 Rime，中文短语挂上去也用不到。
+        // 韩语的字母不进 Rime，中文短语挂上去也用不到。
         if (LetterLanguage.ofSchema(schemaId) != null) return
         // 个人词库合并规则已移除：清理旧版本写入的 merged 词典引用，
         // 让 librime 按 schema 原声明编译原始词典名（如 pinyin_simp.table.bin），

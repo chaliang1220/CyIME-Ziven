@@ -22,7 +22,7 @@ class KeyCornersTest {
     /** 和 LayoutFeatureMatrixTest 同一批代表布局里带键上滑动选择的那些（注音、假名、笔画、手写、数字键盘没有这项选择）。 */
     private val samples = listOf(
         Sample("26键", InputLayout.QWERTY),
-        Sample("各语言字母键盘", InputLayout("azerty_french", "AZERTY", LayoutKind.ALPHABETIC)),
+        Sample("各语言字母键盘", InputLayout("qwerty_japanese", "26键", LayoutKind.ALPHABETIC)),
         Sample("自建单字母排列", InputLayout(customId, "自建", LayoutKind.ALPHABETIC), custom = true),
         Sample("九键", InputLayout.T9),
         Sample("14键", InputLayout.MERGED14),

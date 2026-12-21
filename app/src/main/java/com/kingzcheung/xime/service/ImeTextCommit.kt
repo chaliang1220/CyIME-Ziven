@@ -173,7 +173,7 @@ internal class ImeTextCommit(private val service: XimeInputMethodService) {
      * 先结束当前候选，再提交字面内容；手势预览不走此入口。
      */
     internal fun isFullWidthPunctuation(): Boolean {
-        // 全角/半角只作用于中文与日文：英文（ASCII）模式和西班牙、德、法、俄、韩语始终输出半角标点。
+        // 全角/半角只作用于中文与日文：英文（ASCII）模式和韩语始终输出半角标点。
         // 日文的英数模式除外：全角英数、全角空格是日文输入的常用写法，跟随用户的选择。
         if (service.uiState.value.isAsciiMode && !isJapaneseProfile()) return false
         // 英文单词方案（cyime_english）不是 ascii 模式，也是英文，同样只出半角（11-12 反馈：英文键盘被自动转成全角）。
@@ -251,9 +251,8 @@ internal class ImeTextCommit(private val service: XimeInputMethodService) {
             val output = if (emailDomain && literal in EmailSuffixes.DOTS) "." else paired
             // 角标、符号面板打的标点同样跟英文选词后自动补的空格换位置（默认关）。
             if (service.keyRouter.englishAutoSpace.isArmed && service.keyRouter.consumeEnglishAutoSpace(literal)) return@literal
-            // 角标、长按、标点键打的撇号：正在打英文（西、德、法、意、马来）词时接进这个词（what's、l'eau），补全接着出；
-            // 马来语的连字符同样接进词里（kanak-kanak）。
-            if (!hardware && !emailDomain && (literal == WORD_APOSTROPHE || literal == WORD_HYPHEN || isComposingDigit(literal)) &&
+            // 角标、长按、标点键打的撇号：正在打英文词时接进这个词（what's），补全接着出。
+            if (!hardware && !emailDomain && (literal == WORD_APOSTROPHE || isComposingDigit(literal)) &&
                 service.keyRouter.commitWordContinuation(literal)) return@literal
             // 英文标点后自动加空格（默认关）：只管屏幕键盘，成对符号不在其中。
             if (!hardware && !emailDomain && paired == literal && service.keyRouter.commitEnglishPunctuationSpace(literal)) return@literal

@@ -11,7 +11,7 @@ import android.content.Context
 object SchemaLanguageChoice {
     private const val PREFIX = "schema_language_"
 
-    /** 能选的语言。英文和西班牙、德、法、俄、韩语直接打字母、不经过 Rime 方案，不列。 */
+    /** 能选的语言。英文和韩语直接打字母、不经过 Rime 方案，不列。 */
     val choices: List<InputLanguage>
         get() = InputLanguage.supported.filter { it != InputLanguage.ENGLISH && !it.typesLettersDirectly }
 

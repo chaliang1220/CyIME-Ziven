@@ -12,8 +12,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * 一种语言的补全词表：[words] 按词频从高到低（tools/wordlists/build_words.py 生成）。
- * 打字不用打重音和变音：cancion 给出 canción、uber 给出 über、strasse 给出 Straße、еще 给出 ещё、nguoi 给出 người；
- * 打了重音的那一位只认这个重音（越南语打了变音还没打声调时，带声调的也算：viê 给出 việt）。
+ * 韩语把音节拆成两벌식键盘上的键来比：打 안녕핫 补 안녕하세요，按错一个键也给改对的词。
  */
 internal class WordLexicon(private val words: List<String>) {
     /** 词的下标按去重音小写排好，前缀查找用二分。 */
@@ -27,21 +26,18 @@ internal class WordLexicon(private val words: List<String>) {
     }
 
     /**
-     * 打到一半的 [typed] 可以补成的词，最多 [limit] 个：去掉重音后整词一样的排前面（esta → está），
+     * 打到一半的 [typed] 可以补成的词，最多 [limit] 个：折成键后整词一样的排前面，
      * 再按词频排补全。不含与 [typed] 完全相同的词（它已经在候选栏第一个）。首字母大写时候选也大写。
      */
     fun complete(typed: String, limit: Int): List<String> {
         if (typed.isEmpty() || limit <= 0) return emptyList()
         val prefix = fold(typed)
-        val lower = typed.lowercase()
         val exact = mutableListOf<Int>()
         val longer = mutableListOf<Int>()
         var position = lowerBound(prefix)
         while (position < keys.size && keys[position].startsWith(prefix)) {
             val index = byKey[position]
-            if (keepsTypedAccents(lower, words[index].lowercase())) {
-                if (keys[position].length == prefix.length) exact += index else longer += index
-            }
+            if (keys[position].length == prefix.length) exact += index else longer += index
             position++
         }
         exact.sort()
@@ -52,7 +48,7 @@ internal class WordLexicon(private val words: List<String>) {
 
     /**
      * 「拼错时给正确的词」：[typed] 本身不是词时，按同一套纠错原则（[TypoCorrection]：这块键盘上的键距 + 词频）给只差一处的词
-     * 和拆开的连写词，和英文是同一段代码，只是这里没有上文表（只按词频）。比对用去重音小写（打 cancoin 给 canción），
+     * 和拆开的连写词，和英文是同一段代码，只是这里没有上文表（只按词频）。比对用折成键盘键后的写法，
      * 给出的词照 [cased] 跟着打的大小写。带分数（nat，小的在前）。
      */
     fun corrections(typed: String, limit: Int, distance: TypoCorrection.KeyDistance): List<Pair<String, Double>> {
@@ -95,7 +91,7 @@ internal class WordLexicon(private val words: List<String>) {
         return TypoCorrection.merge(completions, fixes, limit) { word -> rankOf(fold(word))?.let { TypoCorrection.rankCost(it.second) } }
     }
 
-    /** 去重音小写正好是 [key] 的词里最常用的一个和它的词频名次；没有时为 null。 */
+    /** 折成键盘键后正好是 [key] 的词里最常用的一个和它的词频名次；没有时为 null。 */
     private fun rankOf(key: String): Pair<String, Int>? {
         val position = lowerBound(key)
         if (position >= keys.size || keys[position] != key) return null
@@ -103,7 +99,7 @@ internal class WordLexicon(private val words: List<String>) {
         return words[index] to index
     }
 
-    /** 纠错时可以换上、插进去的字母：这种语言词表里出现的字母（去重音后）。 */
+    /** 纠错时可以换上、插进去的字母：这种语言词表里出现的字母（折成键盘键后）。 */
     private val alphabet: String by lazy {
         keys.flatMapTo(sortedSetOf()) { key -> key.filter { it.isLetter() }.toList() }.joinToString("")
     }
@@ -127,17 +123,14 @@ internal class WordLexicon(private val words: List<String>) {
         private const val SINGLE_LETTER_SCAN = 1000
         private const val LEARNED_POOL = 30
         private fun foldChar(char: Char): String = when (char) {
-            'á', 'à', 'â', 'ä', 'ã', 'å' -> "a"; 'é', 'è', 'ê', 'ë' -> "e"; 'í', 'ì', 'î', 'ï' -> "i"
-            'ó', 'ò', 'ô', 'ö', 'õ' -> "o"; 'ú', 'ù', 'û', 'ü' -> "u"; 'ñ' -> "n"; 'ç' -> "c"; 'ÿ' -> "y"
-            'ß' -> "ss"; 'œ' -> "oe"; 'æ' -> "ae"; 'ё' -> "е"
             in '\uAC00'..'\uD7A3' -> hangulKeys(char)
-            else -> COMPOUND_JAMO[char] ?: VIETNAMESE_BASE[char]?.toString() ?: char.toString()
+            else -> COMPOUND_JAMO[char] ?: char.toString()
         }
 
         /**
-         * 韩语（12-14）：一个音节拆成两벌식键盘上打它的键（한 → ㅎㅏㄴ、과 → ㄱㅗㅏ、없 → ㅇㅓㅂㅅ），补全和纠错都按键比：
+         * 一个音节拆成两벌식键盘上打它的键（한 → ㅎㅏㄴ、과 → ㄱㅗㅏ、없 → ㅇㅓㅂㅅ），补全和纠错都按键比：
          * 打到一半时最后一个音节常带着下一个音节的声母（안녕핫 → ㅇㅏㄴㄴㅕㅇㅎㅏㅅ），照样补出 안녕하세요；
-         * 按偏也是一个键一个键算距离，和别的语言同一套（[TypoCorrection]）。
+         * 按偏也是一个键一个键算距离，和英文同一套（[TypoCorrection]）。
          */
         private fun hangulKeys(syllable: Char): String {
             val index = syllable.code - 0xAC00
@@ -159,51 +152,7 @@ internal class WordLexicon(private val words: List<String>) {
             'ㄳ' to "ㄱㅅ", 'ㄵ' to "ㄴㅈ", 'ㄶ' to "ㄴㅎ", 'ㄺ' to "ㄹㄱ", 'ㄻ' to "ㄹㅁ", 'ㄼ' to "ㄹㅂ", 'ㄽ' to "ㄹㅅ",
             'ㄾ' to "ㄹㅌ", 'ㄿ' to "ㄹㅍ", 'ㅀ' to "ㄹㅎ", 'ㅄ' to "ㅂㅅ")
 
-        /** 韩文音节和两个键打的韩文字母：拆成键比，不算「打了重音」。 */
-        private fun isHangul(char: Char): Boolean = char in '\uAC00'..'\uD7A3' || char in COMPOUND_JAMO
-
-        /** 越南语带声调、变音的字母（小写，上面已有的 á à â ã 这些除外）→ 底下的拉丁字母。 */
-        private val VIETNAMESE_BASE: Map<Char, Char> = buildMap {
-            for (char in VIETNAMESE_TONED + "ăâêôơưđ") {
-                val base = if (char == 'đ') 'd' else java.text.Normalizer.normalize(char.toString(), java.text.Normalizer.Form.NFD)[0]
-                put(char, base)
-            }
-        }
-
-        /** 越南语元音（含变音）各带五个声调，NFC。 */
-        private const val VIETNAMESE_TONED = "áàảãạắằẳẵặấầẩẫậéèẻẽẹếềểễệíìỉĩịóòỏõọốồổỗộớờởỡợúùủũụứừửữựýỳỷỹỵ"
-
-        /** 越南语带声调的字母去掉声调，变音留着（ệ → ê、ữ → ư）；不是这些字母原样返回。 */
-        private fun withoutVietnameseTone(char: Char): Char {
-            if (char !in VIETNAMESE_TONED) return char
-            val parts = java.text.Normalizer.normalize(char.toString(), java.text.Normalizer.Form.NFD)
-                .filter { it !in "\u0300\u0301\u0303\u0309\u0323" }
-            return java.text.Normalizer.normalize(parts, java.text.Normalizer.Form.NFC)[0]
-        }
-
         fun fold(text: String): String = buildString(text.length) { for (char in text.lowercase()) append(foldChar(char)) }
-
-        /**
-         * 打了重音（或 ñ、ß、ё）的位置，词在这一位必须是同一个字母；没打重音的位置哪个都行。
-         * 位置按去重音后的字符算：ß 占两位（ss），strasse 和 straße 对得上。
-         */
-        private fun keepsTypedAccents(typed: String, word: String): Boolean {
-            val starts = HashMap<Int, Char>(word.length * 2)
-            var offset = 0
-            for (char in word) {
-                starts[offset] = char
-                offset += foldChar(char).length
-            }
-            offset = 0
-            for (char in typed) {
-                val folded = foldChar(char)
-                val inWord = starts[offset]
-                if (folded != char.toString() && !isHangul(char) && inWord != char &&
-                    (inWord == null || withoutVietnameseTone(inWord) != char)) return false
-                offset += folded.length
-            }
-            return true
-        }
 
         /** Cancion → Canción，CANC → CANCIÓN；词表里本来大写的（Madrid、Haus）保持大写。 */
         fun cased(word: String, typed: String): String = when {

@@ -61,7 +61,6 @@
   "app/src/main/java/com/kingzcheung/xime/service/ImeSchemaController.kt": 1,
   "app/src/main/java/com/kingzcheung/xime/service/ImeSessionController.kt": 1,
   "app/src/main/java/com/kingzcheung/xime/service/LiveToolBar.kt": 1,
-  "app/src/main/java/com/kingzcheung/xime/service/VietnameseTelex.kt": 1,
   "app/src/main/java/com/kingzcheung/xime/service/VoiceTextNormalizer.kt": 1,
   "app/src/main/java/com/kingzcheung/xime/service/XimeInputMethodService.kt": 4,
   "app/src/main/java/com/kingzcheung/xime/settings/ChineseSchemas.kt": 1,
