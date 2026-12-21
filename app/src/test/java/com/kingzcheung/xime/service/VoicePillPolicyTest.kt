@@ -26,7 +26,7 @@ class VoicePillPolicyTest {
             VoiceSessionEnd.FIELD_CLEARED, VoiceSessionEnd.FOCUS_LEAVES,
             VoiceSessionEnd.FOCUS_TO_OTHER_FIELD, VoiceSessionEnd.SENSITIVE_FIELD, VoiceSessionEnd.HOME,
             VoiceSessionEnd.APP_SWITCH, VoiceSessionEnd.SCREEN_OFF, VoiceSessionEnd.ROTATION,
-            VoiceSessionEnd.SWITCH_KEYBOARD, VoiceSessionEnd.OPEN_CAPTIONS)) {
+            VoiceSessionEnd.SWITCH_KEYBOARD)) {
             assertFalse(end.name, voiceKeepsListeningAfter(end))
         }
     }

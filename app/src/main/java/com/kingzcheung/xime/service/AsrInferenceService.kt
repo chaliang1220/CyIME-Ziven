@@ -9,19 +9,10 @@ import android.os.SystemClock
 import com.kingzcheung.xime.speech.AsrMemoryPressure
 import com.kingzcheung.xime.speech.AsrModelManager
 import com.kingzcheung.xime.speech.LocalSpeechSession
-import com.kingzcheung.xime.speech.CaptionDictationArbiter
 import com.kingzcheung.xime.speech.ResidentSpeechSessionOwner
 import com.kingzcheung.xime.speech.SherpaSpeechEngine
-import com.kingzcheung.xime.speech.SpeechBoundary
 import com.kingzcheung.xime.speech.SpeechModelSelection
 import com.kingzcheung.xime.speech.SpeechTuningRecorder
-import com.kingzcheung.xime.speech.caption.KnownVoices
-import com.kingzcheung.xime.speech.SherpaQwen3Recognizer
-import com.kingzcheung.xime.speech.ThirdPassGate
-import com.kingzcheung.xime.speech.caption.CaptionCorrector
-import com.kingzcheung.xime.speech.caption.CaptionSpeechSession
-import com.kingzcheung.xime.speech.caption.EmbeddingSource
-import com.kingzcheung.xime.speech.caption.SpeakerTracker
 import com.kingzcheung.xime.util.FileLogger
 import com.kingzcheung.xime.settings.InputLanguage
 import java.util.concurrent.ConcurrentHashMap
@@ -29,10 +20,6 @@ import java.util.concurrent.atomic.AtomicLong
 
 /** Model weights and both decode workers live in :asr, never on the keyboard UI thread. */
 class AsrInferenceService : Service() {
-    companion object {
-        /** Bind with this action to get the live-caption contract instead of dictation. */
-        const val ACTION_CAPTION = "com.kingzcheung.xime.service.CAPTION"
-    }
     private val lock = Any()
     private val idleHandler = Handler(Looper.getMainLooper())
     private val sessions = ResidentSpeechSessionOwner().also { owner ->
@@ -62,26 +49,14 @@ class AsrInferenceService : Service() {
     // Opt-in only; keyed by the client's session binder, like pushed PCM.
     private val recorders = ConcurrentHashMap<IBinder, SpeechTuningRecorder>()
     private val generation = AtomicLong()
-    // Captions and dictation share one engine slot; the keyboard mic wins, automatic captions wait.
-    private val arbiter = CaptionDictationArbiter<ICaptionCallback>(sessions) { it.asBinder() }
-    private val captionOwner get() = arbiter.captionOwner
-    private val captionGeneration = AtomicLong()
-    private val speakerTracker = SpeakerTracker()
-    private val embeddingSource = EmbeddingSource { samples -> embed(samples) }
-    private var speakerExtractor: com.k2fsa.sherpa.onnx.SpeakerEmbeddingExtractor? = null
-    private var speakerModelPath: String? = null
     private val idleRelease = Runnable {
         synchronized(lock) {
-            if (!keepAlive && captionOwner == null) {
-                sessions.release(onlyIfIdle = true)
-                if (sessions.isIdle) releaseSpeakerModel()
-            }
+            if (!keepAlive) sessions.release(onlyIfIdle = true)
         }
     }
-    // 字幕模式开着时自己要用 SenseVoice，不在阶梯里卸掉。
     private val refinerRelease = Runnable {
         synchronized(lock) {
-            if (captionOwner == null) sessions.releaseRefinementIfIdle {
+            sessions.releaseRefinementIfIdle {
                 FileLogger.i("AsrInferenceService", "idle ladder: second pass released, streaming model kept")
             }
         }
@@ -90,51 +65,6 @@ class AsrInferenceService : Service() {
     private fun cancelIdleRelease() {
         idleHandler.removeCallbacks(idleRelease)
         idleHandler.removeCallbacks(refinerRelease)
-    }
-
-    private fun embed(samples: FloatArray): FloatArray? {
-        val extractor = synchronized(lock) { speakerExtractor } ?: return null
-        val stream = extractor.createStream()
-        try {
-            stream.acceptWaveform(samples, 16000)
-            stream.inputFinished()
-            return if (extractor.isReady(stream)) extractor.compute(stream) else null
-        } finally { stream.release() }
-    }
-
-    private fun seedKnownVoices() {
-        for (voice in KnownVoices.list(this)) KnownVoices.print(this, voice.id)?.let { speakerTracker.seedKnown(voice.id, it) }
-    }
-
-    /** The holder's voiceprint: 192 floats in app-private storage, never backed up or uploaded. */
-    private fun selfPrintFile() = java.io.File(java.io.File(filesDir, "speaker").apply { mkdirs() }, "self.f32")
-    private fun readSelfPrint(): FloatArray? = runCatching {
-        val bytes = selfPrintFile().takeIf { it.isFile }?.readBytes() ?: return null
-        val buffer = java.nio.ByteBuffer.wrap(bytes).order(java.nio.ByteOrder.LITTLE_ENDIAN)
-        FloatArray(bytes.size / 4) { buffer.float }
-    }.getOrNull()
-    private fun writeSelfPrint(print: FloatArray) {
-        val buffer = java.nio.ByteBuffer.allocate(print.size * 4).order(java.nio.ByteOrder.LITTLE_ENDIAN)
-        print.forEach(buffer::putFloat)
-        val file = selfPrintFile()
-        val temp = java.io.File(file.parentFile, "self.f32.tmp")
-        temp.writeBytes(buffer.array())
-        temp.renameTo(file)
-    }
-
-    private fun loadSpeakerModel(path: String) = synchronized(lock) {
-        if (speakerModelPath == path && speakerExtractor != null) return@synchronized
-        releaseSpeakerModel()
-        // No AssetManager: the model lives in filesDir, like the recognizers.
-        speakerExtractor = com.k2fsa.sherpa.onnx.SpeakerEmbeddingExtractor(
-            config = com.k2fsa.sherpa.onnx.SpeakerEmbeddingExtractorConfig(model = path, numThreads = 1))
-        speakerModelPath = path
-    }
-
-    private fun releaseSpeakerModel() = synchronized(lock) {
-        try { speakerExtractor?.release() } catch (_: Exception) { }
-        speakerExtractor = null
-        speakerModelPath = null
     }
 
     private fun scheduleRelease() {
@@ -163,13 +93,7 @@ class AsrInferenceService : Service() {
         }
         private fun startSession(modelId: String, language: InputLanguage?, callback: IInferenceAsrCallback): Boolean {
             com.kingzcheung.xime.speech.TranscribeArbiter.setKeyboardBusy(true)
-            arbiter.dictationStarting()?.let { yielded ->
-                captionGeneration.incrementAndGet()
-                sessions.cancel(yielded.asBinder())
-                try { yielded.onHold(true) } catch (_: Exception) { }
-            }
-            try { return startDictation(modelId, language, callback) }
-            finally { arbiter.dictationStartDone(); resumeHeldCaption() }
+            return startDictation(modelId, language, callback)
         }
         private fun startDictation(modelId: String, language: InputLanguage?, callback: IInferenceAsrCallback): Boolean {
             cancelIdleRelease()
@@ -254,7 +178,6 @@ class AsrInferenceService : Service() {
                 lastDictation?.let { com.kingzcheung.xime.speech.OptimizedEncoder.prepareLater(this@AsrInferenceService, it) }
             } ?: ""
             recorders.remove(session)?.close("stop", text)
-            resumeHeldCaption()
             return text
         }
         override fun cancelAsr(session: IBinder) {
@@ -263,7 +186,6 @@ class AsrInferenceService : Service() {
             if (sessions.cancel(session)) generation.compareAndSet(token, token + 1)
             recorders.remove(session)?.close("cancel", "")
             scheduleRelease()
-            resumeHeldCaption()
         }
         override fun releaseAsr(session: IBinder) {
             FileLogger.d("AsrInferenceService", "release generation=${generation.get()} idle=${sessions.isIdle}")
@@ -273,7 +195,6 @@ class AsrInferenceService : Service() {
                 cancelIdleRelease()
             }
             if (sessions.isIdle) com.kingzcheung.xime.speech.TranscribeArbiter.setKeyboardBusy(false)
-            resumeHeldCaption()
         }
         override fun setSaveTuningAudio(enabled: Boolean) {
             saveTuningAudio = enabled
@@ -290,14 +211,14 @@ class AsrInferenceService : Service() {
             catch (_: Exception) { return }
             if (!AsrMemoryPressure.isTight(memory.availMem, memory.threshold, memory.totalMem, memory.lowMemory)) return
             synchronized(lock) {
-                if (captionOwner != null || !sessions.isIdle) return
+                if (!sessions.isIdle) return
                 FileLogger.w("AsrInferenceService", "keyboard hidden, memory tight (avail=${memory.availMem shr 20} MB " +
                     "threshold=${memory.threshold shr 20} MB total=${memory.totalMem shr 20} MB): releasing voice models")
                 releaseIdleModels()
             }
         }
         override fun releaseIdleModelsNow(): Boolean = synchronized(lock) {
-            if (captionOwner != null || !sessions.isIdle) return false
+            if (!sessions.isIdle) return false
             FileLogger.i("AsrInferenceService", "release requested from settings: releasing voice models")
             releaseIdleModels()
             true
@@ -327,144 +248,14 @@ class AsrInferenceService : Service() {
             if (sessions.isIdle) scheduleRelease()
         }
     }
-    /** Dictation is over: captions put on hold for it start again (they restart themselves). */
-    private fun resumeHeldCaption() {
-        val held = arbiter.takeResumable() ?: return
-        try { held.onHold(false) } catch (_: Exception) { }
-    }
-
-    /** 「二次校正」用的 Qwen3-ASR 目录（字幕页在 start 前设好）；空 = 不校正。 */
-    @Volatile private var correctionDir = ""
-
-    /** 字幕二次校正：日语不校（Qwen3 在日语会议上比 SenseVoice 差，12-07 实测 63% vs 48%）。 */
-    private fun captionCorrector(languageId: String): CaptionCorrector? {
-        val dir = java.io.File(correctionDir.ifEmpty { return null })
-        if (languageId == "ja" || !dir.isDirectory) return null
-        val hotwords = SherpaQwen3Recognizer.defaultHotwords(this)
-        val power = getSystemService(POWER_SERVICE) as? android.os.PowerManager
-        return CaptionCorrector(
-            open = {
-                val qwen = SherpaQwen3Recognizer(dir, hotwords = hotwords, numThreads = 3)
-                object : CaptionCorrector.Recognizer {
-                    override fun decode(samples: FloatArray) = qwen.decode(samples)
-                    override fun close() = qwen.close()
-                }
-            },
-            gate = ThirdPassGate.forContext(this),
-            tooHot = {
-                com.kingzcheung.xime.platform.AndroidPlatform.thermalStatus && power != null &&
-                    power.currentThermalStatus >= android.os.PowerManager.THERMAL_STATUS_SEVERE
-            },
-        )
-    }
-
-    private val captionBinder = object : ICaptionService.Stub() {
-        override fun setCorrection(modelDir: String) { correctionDir = modelDir }
-        override fun start(modelId: String, speakerModelPath: String, callback: ICaptionCallback): Boolean =
-            startLanguage(modelId, "zh", speakerModelPath, callback)
-        override fun startLanguage(modelId: String, languageId: String, speakerModelPath: String, callback: ICaptionCallback): Boolean {
-            cancelIdleRelease()
-            val token = captionGeneration.incrementAndGet()
-            val owner = callback.asBinder()
-            // Claimed before the model load, so dictation sees captions from the start.
-            if (!arbiter.claimCaption(callback)) {
-                try { callback.onHold(true) } catch (_: Exception) { }
-                // Dictation may have ended between the check and the hold.
-                resumeHeldCaption()
-                return false
-            }
-            return try {
-                // The language is the user's choice on the caption page, never auto-detected: detection
-                // turned accented Mandarin into Japanese. Japanese is ReazonSpeech Zipformer alone (user
-                // 2026-10-21: no SenseVoice pass, it still wrote other languages); English is SenseVoice in English.
-                val manager = AsrModelManager(this@AsrInferenceService)
-                val base = manager.selection(modelId, null)
-                val selection = when (languageId) {
-                    "ja" -> base.copy(secondDir = null, recognitionLanguage = "ja")
-                    "en" -> base.copy(recognitionLanguage = "en")
-                    else -> base.copy(recognitionLanguage = "zh")
-                }
-                check(selection.ready) { "所选语音模型尚未完整下载" }
-                val tracker = if (speakerModelPath.isNotEmpty() && java.io.File(speakerModelPath).isFile) {
-                    loadSpeakerModel(speakerModelPath)
-                    readSelfPrint()?.let(speakerTracker::seedSelf)
-                    seedKnownVoices()
-                    speakerTracker
-                } else null
-                val listener = object : CaptionSpeechSession.Listener {
-                    override fun onSegment(id: Long, text: String, startMs: Long, endMs: Long, boundary: SpeechBoundary, confirmed: Boolean, event: String) {
-                        if (captionGeneration.get() == token) try { callback.onSegment(id, text, startMs, endMs, boundary.ordinal, confirmed, event) } catch (_: Exception) { }
-                    }
-                    override fun onSpeaker(id: Long, speakerId: Int, confident: Boolean) {
-                        if (captionGeneration.get() == token) try { callback.onSpeaker(id, speakerId, confident) } catch (_: Exception) { }
-                    }
-                    override fun onError(message: String) {
-                        if (captionGeneration.get() == token) try { callback.onError(message) } catch (_: Exception) { }
-                    }
-                }
-                val startedAt = SystemClock.elapsedRealtime()
-                val ready = sessions.start(selection.key,
-                    createEngine = { SherpaSpeechEngine(this@AsrInferenceService, selection) },
-                    createSession = { engine -> CaptionSpeechSession(engine, tracker, tracker?.let { embeddingSource }, listener,
-                        corrector = captionCorrector(languageId)) },
-                    owner = owner, isActive = { captionGeneration.get() == token })
-                FileLogger.i("AsrInferenceService", "caption start ready=$ready speaker=${tracker != null} totalMs=${SystemClock.elapsedRealtime() - startedAt}")
-                if (ready) {
-                    try { owner.linkToDeath({ if (captionOwner == owner) { arbiter.dropCaption(owner); sessions.cancel(owner); scheduleRelease() } }, 0) } catch (_: Exception) { }
-                } else { releaseCaptionClaim(owner, token); scheduleRelease() }
-                ready
-            } catch (e: Exception) {
-                releaseCaptionClaim(owner, token)
-                FileLogger.e("AsrInferenceService", "caption start failed", e)
-                if (captionGeneration.get() == token) try { callback.onError(e.message ?: "离线语音模型加载失败") } catch (_: Exception) { }
-                scheduleRelease()
-                false
-            } catch (e: LinkageError) {
-                releaseCaptionClaim(owner, token)
-                if (captionGeneration.get() == token) try { callback.onError("识别运行库无法加载：${e.message}") } catch (_: Exception) { }
-                scheduleRelease()
-                false
-            }
-        }
-        private fun dropCaption(session: IBinder) = arbiter.dropCaption(session)
-        private fun releaseCaptionClaim(owner: IBinder, token: Long) = arbiter.releaseClaim(owner) { captionGeneration.get() == token }
-        override fun push(session: IBinder, audioData: ByteArray) = sessions.acceptPcm(audioData, session)
-        override fun isHeld(session: IBinder): Boolean = arbiter.isHeld(session)
-        override fun stop(session: IBinder) {
-            dropCaption(session)
-            sessions.finish(session) { scheduleRelease() }
-        }
-        override fun cancel(session: IBinder) {
-            if (sessions.cancel(session)) captionGeneration.incrementAndGet()
-            dropCaption(session)
-            scheduleRelease()
-        }
-        override fun mergeSpeakers(from: Int, into: Int): Boolean = speakerTracker.merge(from, into).isNotEmpty() || from in speakerTracker.speakerIds
-        override fun reassignSegment(segmentId: Long, speakerId: Int) = speakerTracker.reassign(segmentId, speakerId)
-        override fun setSpeakerIgnored(speakerId: Int, ignored: Boolean) = speakerTracker.setIgnored(speakerId, ignored)
-        override fun setSpeakerNamed(speakerId: Int, named: Boolean) = speakerTracker.setNamed(speakerId, named)
-        override fun setStrictness(level: Int) = speakerTracker.setStrictness(level)
-        override fun setPeopleCount(count: Int) { speakerTracker.maxPeople = count }
-        override fun resetSpeakers() { speakerTracker.reset(); readSelfPrint()?.let(speakerTracker::seedSelf); seedKnownVoices() }
-        override fun rememberSpeaker(speakerId: Int, name: String): Int {
-            val context = this@AsrInferenceService
-            val id = if (KnownVoices.isKnown(speakerId)) speakerId else KnownVoices.nextId(context)
-            val print = speakerTracker.remember(speakerId, id) ?: return -1
-            KnownVoices.save(context, id, name, print)
-            return id
-        }
-        override fun forgetSpeaker(knownId: Int) { speakerTracker.forget(knownId); KnownVoices.remove(this@AsrInferenceService, knownId) }
-        override fun markSelf(speakerId: Int) { speakerTracker.markSelf(speakerId)?.let(::writeSelfPrint) }
-        override fun forgetSelf() { speakerTracker.forgetSelf(); selfPrintFile().delete() }
-    }
     /**
      * 系统缺内存时按阶梯提前释放：先卸 SenseVoice 第二遍，内存很紧或进程进了后台列表再全部卸掉。
-     * 正在说话或字幕模式开着时一律不动。
+     * 正在说话时一律不动。
      */
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
         synchronized(lock) {
-            if (captionOwner != null || !sessions.isIdle) return
+            if (!sessions.isIdle) return
             val all = level == android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL ||
                 level >= android.content.ComponentCallbacks2.TRIM_MEMORY_BACKGROUND
             val refiner = !all && level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW
@@ -475,21 +266,17 @@ class AsrInferenceService : Service() {
         }
     }
 
-    /** 调用方持有 [lock]，且已确认没在说话、字幕没开。 */
+    /** 调用方持有 [lock]，且已确认没在说话。 */
     private fun releaseIdleModels() {
         cancelIdleRelease()
         sessions.release(onlyIfIdle = true)
-        releaseSpeakerModel()
     }
 
-    override fun onBind(intent: Intent): IBinder = if (intent.action == ACTION_CAPTION) captionBinder else binder
+    override fun onBind(intent: Intent): IBinder = binder
     override fun onDestroy() {
         generation.incrementAndGet()
-        captionGeneration.incrementAndGet()
-        arbiter.clear()
         cancelIdleRelease()
         sessions.release()
-        releaseSpeakerModel()
         residencyCallbacks.kill()
         super.onDestroy()
     }

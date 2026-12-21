@@ -7,8 +7,6 @@ object BuiltinModelCatalog {
     // Firefox Translations (MPL-2.0). Files pinned to Mozilla Remote Settings translations-models-v2
     // decompressedHash/decompressedSize. DownloadMirrors also provides the domestic hf-mirror.com route.
     private const val FIREFOX = "https://huggingface.co/midudev/firefox-translations/resolve/6f6acd72c26975a06a8e61b72d1fbacbd184c23f/"
-    const val SPEAKER_MODEL = "speaker-campplus-zh"
-    const val SPEAKER_MODEL_FILE = "3dspeaker_speech_campplus_sv_zh-cn_16k-common.onnx"
     /** 拍照识别（PP-OCRv5 mobile）。轻量版不带，第一次拍照识别时下载；带模型的安装包仍内置在 assets/ocr/ppocr-v5。 */
     const val OCR_MODEL = "ocr-ppocr-v5"
     /** 拍照识别引擎（OpenCV 原生库）。轻量版不带，和拍照识别模型一起下载（ocr/OcrEngine.kt）。 */
@@ -124,14 +122,6 @@ object BuiltinModelCatalog {
                 files = listOf(
                     ModelFile("cyime_gloss-v12.tsv", "https://github.com/Cyletix/CyIME/releases/download/models/cyime_gloss-v12.tsv", "46ad175c5ea63cf1d9de5999aa615dbaf09a5689e71dc7d20c17e177fd22e761", 2747059L,
                         mirrors = listOf(DownloadMirrors.CYIME_MODELSCOPE + "cyime_gloss-v12.tsv")),
-                )))),
-        // 字幕模式分说话人用的声纹模型（3D-Speaker CAM++ 中文，sherpa-onnx 导出，Apache-2.0）；不是语音识别模型。
-        ModelInfo(SPEAKER_MODEL, "声纹模型 · 中文", "字幕模式用来区分不同说话人。", ModelCategory.SPEAKER,
-            versions = listOf(ModelVersion(version = "v1.0", size = "27.0 MB",
-                files = listOf(
-                    // 上游 Release 标签就拼作 recongition；字面量写全，打包脚本按文本解析目录。
-                    ModelFile("3dspeaker_speech_campplus_sv_zh-cn_16k-common.onnx", "https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/3dspeaker_speech_campplus_sv_zh-cn_16k-common.onnx", "f682b514c05d947ee3fa91cd6ec6c5c7543479a128373fa29b1faedccd21fd11", 28281138L,
-                        mirrors = listOf(DownloadMirrors.CYIME_MODELSCOPE + "3dspeaker_speech_campplus_sv_zh-cn_16k-common.onnx")),
                 )))),
         // 2026-11-03 起不再提供下载：中文边说边出字用 Paraformer，定稿用 SenseVoice / X-ASR（效果更好）。
         // 已经下载、正在用的照旧能用；条目留着，模型管理里可以删。

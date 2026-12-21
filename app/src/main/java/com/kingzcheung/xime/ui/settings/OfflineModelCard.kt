@@ -36,7 +36,6 @@ internal fun OfflineModelCard() {
     var ready by remember { mutableStateOf(emptySet<String>()) }
     var plans by remember { mutableStateOf(emptyMap<InputLanguage, com.kingzcheung.xime.speech.SpeechPlan?>()) }
     var refineReady by remember { mutableStateOf(false) }
-    var captionsRefined by remember { mutableStateOf(false) }
     // 手动指定（他 12-14 22:47：「我现在根本不知道哪个场景用哪个模型好，我必须自己试过 测试过才知道结果」）：
     // 每个场景默认「自动」，也可以指定一个组合来试；每一项后面小字写表里的实测数（错字率、速度）。
     var choiceVersion by remember { mutableStateOf(0) }
@@ -53,7 +52,6 @@ internal fun OfflineModelCard() {
         }
         plans = withContext(Dispatchers.IO) { listOf(InputLanguage.CHINESE, InputLanguage.JAPANESE).associateWith { manager.plannedDictation(it) } }
         refineReady = withContext(Dispatchers.IO) { runCatching { manager.isQwen3Ready() }.getOrDefault(false) }
-        captionsRefined = withContext(Dispatchers.IO) { manager.captionRefinerDir("zh") != null }
     }
     LaunchedEffect(models, downloads, choiceVersion) {
         withContext(Dispatchers.IO) {
@@ -67,9 +65,8 @@ internal fun OfflineModelCard() {
                     .filter { !it.startsWith("zipformer:") || manager.choiceDownloaded(it) }
                     .map { ChoiceRow(it, SpeechPlanner.label(it), manager.choiceDownloaded(it), manager.choiceNumbers(it, code)) }
             }
-            qwen = listOf(SpeechScenario.FILE, SpeechScenario.CAPTION).associateWith { manager.manualQwen(it) }
-            // 千问在这两条路径上都是经把关器替换、不和 SenseVoice 融合，所以「用」那一项按不融合取数；字幕的初稿
-            // （流式 + SenseVoice）是逐处融合的，录音转文字的初稿走旧的把关器、不融合。
+            qwen = listOf(SpeechScenario.FILE).associateWith { manager.manualQwen(it) }
+            // 录音转文字的初稿走旧的把关器、不融合，所以「用」那一项按不融合取数。
             qwenNumbers = QWEN_ROWS.associate { it.scenario to (manager.pathNumbers(it.scenario, it.off, it.offFused) to manager.pathNumbers(it.scenario, it.on, false)) }
         }
     }
@@ -109,21 +106,19 @@ internal fun OfflineModelCard() {
                 Spacer(Modifier.height(8.dp))
             }
         }
-        // 千问（精修）：录音转文字整段精修；字幕要不要也精修由调度器按这台手机的实测速度定，不给开关（speech-arch-1214）。
+        // 千问（精修）：录音转文字整段精修。
         SettingsSection(title = "录音转文字") {
             Column(Modifier.fillMaxWidth().settingsSearchAnchor("精修语音包").testTag("speech-refine-row")
                 .padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text("精修", style = MaterialTheme.typography.bodyLarge)
-                Text(when {
-                    !refineReady -> "录音转文字先出初稿，下载后再整段听一遍、改掉错字。不影响平时语音输入"
-                    captionsRefined -> "已下载：录音转文字和实时字幕都会再听一遍、改掉错字"
-                    else -> "已下载：录音转文字会整段再听一遍、改掉错字。这台手机算不过来实时字幕，字幕不用它"
-                }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(if (!refineReady) "录音转文字先出初稿，下载后再整段听一遍、改掉错字。不影响平时语音输入"
+                    else "已下载：录音转文字会整段再听一遍、改掉错字。",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (!refineReady) Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                 ModelDownloadAction(SpeechModelCatalog.QWEN3_ASR_06B, downloads) { download(SpeechModelCatalog.QWEN3_ASR_06B) }
             }
-            // 千问再听一遍：录音转文字、实时字幕各自可以指定用或不用；自动 = 按实测（这种语言千问更准、手机算得过来才用）。
+            // 千问再听一遍：录音转文字可以指定用或不用；自动 = 按实测（这种语言千问更准、手机算得过来才用）。
             QWEN_ROWS.forEach { group ->
                 val value = qwen[group.scenario]
                 Column(Modifier.fillMaxWidth().then(if (group.scenario == SpeechScenario.FILE) Modifier.settingsSearchAnchor("千问再听一遍") else Modifier)
@@ -152,8 +147,7 @@ internal class ChoiceRow(val id: String, val label: String, val downloaded: Bool
 internal class QwenRow(val scenario: SpeechScenario, val title: String, val off: String, val offFused: Boolean, val on: String)
 
 internal val QWEN_ROWS = listOf(
-    QwenRow(SpeechScenario.FILE, "录音转文字的千问再听", "paraformer:sensevoice", false, "paraformer:sensevoice,qwen3"),
-    QwenRow(SpeechScenario.CAPTION, "实时字幕的千问再听", "paraformer:sensevoice", true, "paraformer:sensevoice,qwen3"))
+    QwenRow(SpeechScenario.FILE, "录音转文字的千问再听", "paraformer:sensevoice", false, "paraformer:sensevoice,qwen3"))
 
 /** 单选的一行：标题 + 小字。 */
 @Composable

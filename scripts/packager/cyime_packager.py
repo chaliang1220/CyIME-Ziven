@@ -47,8 +47,7 @@ PUBLIC_FORBIDDEN_PREFIXES = ("assets/rime_chinese/cylm_",)
 PUBLIC_FORBIDDEN_REFERENCES = ("cyime_gloss-v9",)
 # The bundled-model (full) edition is the elder package; docs/development/elder-pack-spec.md is its checklist.
 # 智能联想 11-02 起只用内置 n-gram 联想表，不再带联想模型。
-ELDER_MODELS = {"ochwpro", "paraformer-zh-en-int8",
-                "sensevoice-multilingual-int8", "speaker-campplus-zh"}
+ELDER_MODELS = {"ochwpro", "paraformer-zh-en-int8", "sensevoice-multilingual-int8"}
 ELDER_FORBIDDEN = re.compile(r"^assets/.*(rime_japanese/|jaroomaji|japanese|zipformer|_ja[-_./]|kana)", re.I)
 
 
@@ -97,10 +96,6 @@ def friend_violations(names: list[str], t9_sha256: str | None, public_sha256: st
         problems.append("九键模型不是模型总览里的当前最佳公开模型（best_public）")
     if t9_sha256 and t9_sha256 == private_sha256:
         problems.append("朋友包不能带私人模型")
-    # The separate caption launcher must ship disabled (android:enabled=false) so no extra home icon appears.
-    caption = manifest_tree.split("CaptionLauncher", 1)
-    if len(caption) < 2 or not re.search(r"android:enabled\([^)]*\)=\(type 0x12\)0x0\b", caption[1].split("E: ", 1)[0]):
-        problems.append("字幕桌面图标默认没有关闭")
     return problems
 DICT_DIR = "app/src/main/assets/cell_dictionaries"
 PRIVATE_DIRS = (".codex-artifacts", ".git")
@@ -1011,7 +1006,7 @@ class Packager(ad.Delivery):
                 problems = friend_violations(names, t9, ad.digest(public) if public else None,
                                              ad.digest(private) if private else None,
                                              self.r.run([self.aapt, "dump", "xmltree", path, "AndroidManifest.xml"]))
-                spec, ok = "friend-pack-spec.md", "朋友包检查通过：日语资源在、默认不开，字幕桌面图标默认关，内置模型齐全，九键为公开当前最佳模型。"
+                spec, ok = "friend-pack-spec.md", "朋友包检查通过：日语资源在、默认不开，内置模型齐全，九键为公开当前最佳模型。"
             if problems:
                 raise DeliveryError(f"安装包不符合 docs/development/{spec}：" + "；".join(problems))
             say("[VERIFY] " + ok)

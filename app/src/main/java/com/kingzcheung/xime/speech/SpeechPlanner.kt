@@ -4,7 +4,7 @@ import org.json.JSONObject
 
 /** 用户只选场景（speech-arch-1214）；模型和处理阶段由 [SpeechPlanner] 按调度表定。 */
 internal enum class SpeechScenario(val id: String) {
-    DICTATION("dictation"), CONTINUOUS("continuous"), CAPTION("caption"), MEETING("meeting"), FILE("file"), TRANSLATE("translate")
+    DICTATION("dictation"), CONTINUOUS("continuous"), MEETING("meeting"), FILE("file"), TRANSLATE("translate")
 }
 
 internal enum class DeviceTier(val id: String) { PHONE("phone"), PC("pc") }
@@ -223,7 +223,7 @@ internal object SpeechPlanner {
     }
 
     /**
-     * 小字，几种语言并排（设置页不分语言的那几项用）：[canFuse] = 这条路径上有没有逐处融合（安卓录音转文字、字幕的千问
+     * 小字，几种语言并排（设置页不分语言的那几项用）：[canFuse] = 这条路径上有没有逐处融合（安卓录音转文字的千问
      * 走的是把关器替换，不是融合，传 false），错字率按实际走的路径取：没有融合就是最后一个模型单独的数。
      */
     fun numbersByLanguage(policy: SpeechPolicy, scenario: SpeechScenario, id: String, canFuse: Boolean, tier: DeviceTier,

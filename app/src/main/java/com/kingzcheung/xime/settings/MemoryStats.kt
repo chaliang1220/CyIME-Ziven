@@ -37,7 +37,7 @@ object MemoryStats {
     /** 进程名 → 给人看的叫法；排序也按这个顺序（键盘在前）。 */
     fun title(packageName: String, processName: String): String = when (processName.removePrefix(packageName)) {
         "" -> "键盘与设置"
-        VOICE_SUFFIX -> "语音与字幕"
+        VOICE_SUFFIX -> "语音"
         ":inference" -> "AI 模型"
         ":ocr" -> "文字识别"
         else -> processName.substringAfterLast(':')

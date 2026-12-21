@@ -14,7 +14,7 @@ import kotlinx.coroutines.withContext
 /**
  * 「录音转文字」宿主能力插件（manifest `capabilities.transcribe: true`）。
  *
- * 与「字幕」同一架构：插件包仅声明能力开关，长录音边录边转写、音视频文件解码与
+ * 插件包仅声明能力开关，长录音边录边转写、音视频文件解码与
  * 多阶段渐进识别（Paraformer → SenseVoice → Qwen3-ASR 0.6B）全部在宿主本地运行。
  * 插件安装并启用时才放出键盘菜单「录音转文字」、语音设置入口和可选桌面图标；停用或卸载即收起入口。
  */

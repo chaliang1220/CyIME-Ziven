@@ -23,7 +23,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.twotone.Archive
-import androidx.compose.material.icons.twotone.ClosedCaption
 import androidx.compose.material.icons.twotone.CloudDownload
 import androidx.compose.material.icons.twotone.DataObject
 import androidx.compose.material.icons.twotone.Description
@@ -433,8 +432,6 @@ private fun categoryIcon(id: String): ImageVector = when (id) {
     StorageStats.ID_SPEECH_TUNING -> Icons.TwoTone.GraphicEq
     StorageStats.ID_PERSONAL_HANDWRITING -> Icons.TwoTone.Draw
     StorageStats.ID_HANDWRITING_SAMPLES -> Icons.TwoTone.Draw
-    StorageStats.ID_SAVED_CAPTIONS -> Icons.TwoTone.ClosedCaption
-    StorageStats.ID_SPEAKER -> Icons.TwoTone.RecordVoiceOver
     StorageStats.ID_DEV_EXPORTS -> Icons.TwoTone.Folder
     StorageStats.ID_SCHEMA_CACHE -> Icons.TwoTone.CloudDownload
     StorageStats.ID_SCHEMAS -> Icons.TwoTone.Description
@@ -455,12 +452,8 @@ private fun clearConfirmText(id: String): String = when (id) {
         "删除导入本机的个人手写与公式模型？删除后将回退到内置或已下载模型。"
     StorageStats.ID_HANDWRITING_SAMPLES ->
         "删除本机录制的手写训练样本与外置题库？已导出的样本不受影响，日常手写识别不受影响。"
-    StorageStats.ID_SAVED_CAPTIONS ->
-        "删除应用私有目录中保存的实时字幕记录？系统「下载」公共目录中的文件不受影响。"
     StorageStats.ID_DEV_EXPORTS ->
         "清理外部目录中的导出快照与临时数据？不影响当前生效的词库和设置。"
-    StorageStats.ID_SPEAKER ->
-        "删除实时字幕保存的说话人声纹特征？之后开启区分说话人时会重新建立。"
     StorageStats.ID_SCHEMA_CACHE ->
         "清除输入方案编译缓存？不影响词库和自定义配置，下次启动自动重建。"
     StorageStats.ID_MARKET_PACKAGES ->

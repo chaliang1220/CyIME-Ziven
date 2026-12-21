@@ -5,8 +5,8 @@ import android.graphics.Bitmap
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.twotone.ClosedCaption
 import androidx.compose.material.icons.twotone.Dialpad
+import androidx.compose.material.icons.twotone.Translate
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.getBoundsInRoot
@@ -40,7 +40,7 @@ class SettingsToggleGapRenderTest {
 
     private val rows = listOf(
         "用九键打字" to "九键按整句常用说法组词，长句更容易一次打对；需要九键整句组词模型",
-        "用字幕" to "开会、和听力不好的人说话时，把别人说的话实时显示在屏幕上，并分清是谁说的",
+        "繁体输出" to "打出来的中文自动转成繁体字，候选、上屏和自定义短语都跟着变，适合需要繁体字的场合",
     )
 
     @Test fun descriptionEndsBeforeTheSwitch() {
@@ -53,7 +53,7 @@ class SettingsToggleGapRenderTest {
                     SettingsSection(title = "其他用法") {
                         SettingsToggleItem(icon = Icons.TwoTone.Dialpad, title = rows[0].first, subtitle = rows[0].second,
                             checked = true, onCheckedChange = {})
-                        SettingsToggleItem(icon = Icons.TwoTone.ClosedCaption, title = rows[1].first, subtitle = rows[1].second,
+                        SettingsToggleItem(icon = Icons.TwoTone.Translate, title = rows[1].first, subtitle = rows[1].second,
                             checked = false, onCheckedChange = {})
                     }
                 }

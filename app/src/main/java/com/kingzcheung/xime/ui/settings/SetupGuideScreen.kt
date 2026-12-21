@@ -72,7 +72,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * 按设备推荐配置：首次设置完成后出现一次，之后从设置首页「系统」组进入。
- * 先问打字习惯（全拼／双拼哪一种／五笔、26 键／14 键／九键、分不清的读音）和用法（语音、字幕），再按设备情况给出
+ * 先问打字习惯（全拼／双拼哪一种／五笔、26 键／14 键／九键、分不清的读音）和用法（语音），再按设备情况给出
  * 打字方式要改的几项和要留、要下载、可以删的模型，全部用白话说明；只有点了“按推荐设置”才改设置和删文件。
  *
  * 引导页原则（用户 10-30）：字要大，选项卡要大，选中的那个一目了然（底色、粗边框、打勾三样一起变），
@@ -530,22 +530,8 @@ private fun AnswerSection(facts: SetupFacts, answers: SetupAnswers, onAnswers: (
     GuideQuestion("语音输入模式", listOf(
         Triple(VoiceUse.OFTEN, "边说边出字", "说话时实时显示文字，停顿后自动纠错并添加标点"),
         Triple(VoiceUse.SOMETIMES, "停顿后出字", "说完一句后显示带标点的识别结果，模型占用空间较小"),
-        Triple(VoiceUse.NEVER, "不用语音", "关闭语音输入，仅保留字幕所需的语音模型"),
+        Triple(VoiceUse.NEVER, "不用语音", "关闭语音输入，移除语音模型"),
     ), answers.voice, "setup-voice") { onAnswers(answers.copy(voice = it)) }
-    val speaker = facts.sizes[BuiltinModelCatalog.SPEAKER_MODEL]?.takeIf { it > 0 }?.let { "(${SetupGuidePlanner.mbText(it)})" }.orEmpty()
-    val icon = when {
-        !facts.captionIconChangeable -> "保留桌面上的「字幕」快捷方式"
-        facts.usesCaption -> "桌面已添加「字幕」快捷方式"
-        else -> "添加「字幕」桌面快捷方式，需在系统提示中确认"
-    }
-    GuideQuestion("是否启用字幕？", listOf(
-        Triple(true, "用字幕", "$icon。也可从键盘菜单打开字幕。将保留说话人识别模型$speaker"),
-        Triple(false, "不用字幕", (if (facts.captionIconChangeable) "不添加桌面快捷方式，已有图标将变灰，可长按移除。" else "") +
-            "将删除说话人识别模型。可在“设置 → 扩展 → 插件”重新安装「字幕」。"),
-    ), answers.caption, "setup-caption",
-        note = "「字幕」把身边的人说的话实时变成大字，适合开会、上课或和听力不好的人交流。") {
-        onAnswers(answers.copy(caption = it))
-    }
     // 用户 11-04：有人被几百兆吓退、内存不够。选了就只留必需的；默认照上次的回答，没答过是“没有”。
     GuideQuestion("内存使用偏好", listOf(
         Triple(true, "优先节省内存", "仅保留必要模型，使用轻量版整句模型，语音空闲后尽快释放内存"),

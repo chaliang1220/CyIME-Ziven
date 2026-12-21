@@ -1,14 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?><!--
    API 31+ backup and device-transfer rules (API 30- use backup_rules.xml).
-   Caption-mode voiceprints and transcripts (other people's speech) never leave the device:
-   excluded from both cloud backup and device-to-device transfer. Clipboard history and pins
-   (accounts, passwords, addresses) and the Windows pairing keys are excluded the same way.
+   Clipboard history and pins (accounts, passwords, addresses) and the Windows pairing keys
+   never leave the device: excluded from both cloud backup and device-to-device transfer.
 -->
 <data-extraction-rules>
     <cloud-backup>
-        <exclude domain="file" path="speaker" />
-        <exclude domain="file" path="caption" />
-        <exclude domain="file" path="caption_tuning" />
         <exclude domain="file" path="clipboard_images" />
         <exclude domain="database" path="clipboard.db" />
         <exclude domain="database" path="clipboard.db-wal" />
@@ -24,9 +20,6 @@
         <exclude domain="sharedpref" path="webdav_sync.xml" />
     </cloud-backup>
     <device-transfer>
-        <exclude domain="file" path="speaker" />
-        <exclude domain="file" path="caption" />
-        <exclude domain="file" path="caption_tuning" />
         <exclude domain="file" path="clipboard_images" />
         <exclude domain="database" path="clipboard.db" />
         <exclude domain="database" path="clipboard.db-wal" />

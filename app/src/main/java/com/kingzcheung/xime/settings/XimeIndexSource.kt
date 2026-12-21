@@ -159,7 +159,7 @@ object XimeIndexSource {
 
     /**
      * 线上目录补上安装包自带的插件：线上没有的整条补上；随包版本更新时用随包那条，线上独有的旧版本留在后面。
-     * 国内先读魔搭，魔搭目录没同步时翻译、字幕这些随包插件照样能在市场里找到、离线装上（11-09）。
+     * 国内先读魔搭，魔搭目录没同步时翻译这些随包插件照样能在市场里找到、离线装上（11-09）。
      */
     internal fun withBundledPlugins(remote: PluginsDirectIndex, bundled: PluginsDirectIndex): PluginsDirectIndex {
         val byId = remote.plugins.associateBy { it.id }

@@ -313,7 +313,7 @@ class BackupManagerTest {
             mapOf(
                 "${BackupManager.META_PREFIX}manifest.json" to """{"format":2}""",
                 "${BackupManager.META_PREFIX}settings.json" to """{"dark_mode":{"t":"b","v":true}}""",
-                "${BackupManager.META_PREFIX}prefs/caption_mode.json" to """{"font":{"t":"i","v":2}}""",
+                "${BackupManager.META_PREFIX}prefs/handwriting.json" to """{"font":{"t":"i","v":2}}""",
                 "${BackupManager.META_PREFIX}files/custom-keyboard-layouts.json" to "[]",
                 "${BackupManager.META_PREFIX}files/learning-profiles/abc.json" to "{}",
                 "rime.userdb/CURRENT" to "MANIFEST-1"
@@ -323,7 +323,7 @@ class BackupManagerTest {
         val result = restore(filesDir, bytes)
 
         assertTrue(result.exceptionOrNull()?.toString(), result.isSuccess)
-        assertEquals(setOf("kime_settings", "caption_mode"), restoredPrefs.keys)
+        assertEquals(setOf("kime_settings", "handwriting"), restoredPrefs.keys)
         assertEquals("[]", File(filesDir, "custom-keyboard-layouts.json").readText())
         assertEquals("{}", File(filesDir, "learning-profiles/abc.json").readText())
         assertEquals("MANIFEST-1", File(filesDir, "rime/rime.userdb/CURRENT").readText())
@@ -499,7 +499,7 @@ class BackupManagerTest {
         val bytes = zipOfText(linkedMapOf(
             newer + "manifest.json" to """{"format":2}""",
             newer + "settings.json" to """{"input_mode_order":{"t":"s","v":"rime_ice\n${NewerBackupNames.ENGLISH_MODE_ID}"}}""",
-            newer + "prefs/caption_mode.json" to """{"font":{"t":"i","v":2}}""",
+            newer + "prefs/handwriting.json" to """{"font":{"t":"i","v":2}}""",
             newer + "files/custom-keyboard-layouts.json" to "[]",
             newer + "cells/state.json" to """{"installed":[]}""",
             NewerBackupNames.KEYBOARD_CUSTOM_FILE to "patch: {}",
@@ -509,7 +509,7 @@ class BackupManagerTest {
         val result = restore(filesDir, bytes)
 
         assertTrue(result.exceptionOrNull()?.toString(), result.isSuccess)
-        assertEquals(setOf("kime_settings", "caption_mode"), restoredPrefs.keys)
+        assertEquals(setOf("kime_settings", "handwriting"), restoredPrefs.keys)
         assertEquals("rime_ice\n${InputModes.ENGLISH}",
             org.json.JSONObject(restoredPrefs.getValue("kime_settings")).getJSONObject("input_mode_order").getString("v"))
         assertEquals("[]", File(filesDir, "custom-keyboard-layouts.json").readText())
@@ -588,11 +588,11 @@ class BackupManagerTest {
         val newZip = zipOfText(linkedMapOf(
             BackupManager.META_PREFIX + "manifest.json" to """{"format":2,"keySettingsSnapshot":1}""",
             BackupManager.META_PREFIX + "settings.json" to canonicalSettings,
-            BackupManager.META_PREFIX + "prefs/caption_mode.json" to """{"font":{"t":"i","v":2}}""",
+            BackupManager.META_PREFIX + "prefs/handwriting.json" to """{"font":{"t":"i","v":2}}""",
         ))
         assertTrue(restore(filesNew, newZip).isSuccess)
         assertEquals(true, restoredReplaceKeys["kime_settings"])
-        assertEquals(false, restoredReplaceKeys["caption_mode"])
+        assertEquals(false, restoredReplaceKeys["handwriting"])
 
         restoredPrefs.clear()
         restoredReplaceKeys.clear()

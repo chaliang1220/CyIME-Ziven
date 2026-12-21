@@ -87,7 +87,6 @@ class AsrModelManager(private val context: Context) {
     fun getAsrModels(): List<AsrModelInfo> {
         val fromIndex = ModelManager.getModelsByCategory(ModelCategory.ASR)
             .map { toAsrModelInfo(it) }
-        // The speech catalog is for recognizers only; a speaker (voiceprint) entry must never become a fake ASR model.
         return (fromIndex + SpeechModelCatalog.models.filter { it.category == ModelCategory.ASR }.map(::toAsrModelInfo) + DEFAULT_MODEL)
             .distinctBy { it.id }.sortedBy { SpeechModelSelection.primaryIds.indexOf(it.id).let { order -> if (order < 0) Int.MAX_VALUE else order } }
     }
@@ -245,7 +244,7 @@ class AsrModelManager(private val context: Context) {
         else { require(id in dictationChoices(language)) { "不支持的组合：$id" }; preferences.edit().putString(key, id).apply() }
     }
 
-    /** 录音转文字、实时字幕要不要千问再听一遍：[QWEN_ON] / [QWEN_OFF]；null = 自动（按调度表）。 */
+    /** 录音转文字要不要千问再听一遍：[QWEN_ON] / [QWEN_OFF]；null = 自动（按调度表）。 */
     internal fun manualQwen(scenario: SpeechScenario): String? =
         preferences.getString(KEY_CHOICE + scenario.id, null)?.takeIf { it == QWEN_ON || it == QWEN_OFF }
 
@@ -275,18 +274,6 @@ class AsrModelManager(private val context: Context) {
         val (draft, steps) = SpeechPlanner.parseId(id)
         val installed = plannedInstalled()
         return (listOfNotNull(draft) + steps).all { it in installed }
-    }
-
-    /** 字幕页的识别模式 → 调度表的写法（算小字用）；字幕页没有的模式返回 null。 */
-    internal fun planIdOfMode(mode: String): String? = when (mode) {
-        SpeechModelCatalog.TWO_PASS -> "paraformer:sensevoice"
-        SpeechModelCatalog.PARAFORMER -> "paraformer:"
-        SpeechModelCatalog.ZIPFORMER_TWO_PASS -> "zipformer:sensevoice"
-        SpeechModelCatalog.ZIPFORMER -> "zipformer:"
-        SpeechModelCatalog.SENSEVOICE -> ":sensevoice"
-        SpeechModelCatalog.ZIPFORMER_JA -> "zipformer-ja-fp32:"
-        SpeechModelCatalog.ZIPFORMER_JA_INT8 -> "zipformer-ja-int8:"
-        else -> null
     }
 
     /** 手动指定的组合落到现有的模型组合上：照指定的来，不看别的包下没下载。 */
@@ -321,14 +308,6 @@ class AsrModelManager(private val context: Context) {
         if (model == "qwen3") manualQwen(scenario)?.let { return it == QWEN_ON }
         return planned(scenario, language)?.uses(model) == true
     }
-
-    /**
-     * 字幕要不要再用千问精修（代替原来的「字幕二次校正」开关，speech-arch-1214）：按字幕语言查调度表，
-     * 这台手机算得过来、这种语言实测千问更好才用。平板实测千问每秒语音要 1.1 秒计算（zipformer-caption-1215），
-     * 跟不上连续说话，所以手机上现在都不用；日语实测千问不如 SenseVoice。表里没有的语言不用（原来默认关）。
-     */
-    fun captionRefinerDir(languageId: String): File? =
-        if (refinesWith("qwen3", SpeechScenario.CAPTION, SpeechPlanner.spoken(languageId))) qwen3Dir() else null
 
     /**
      * [plannedDictation] 落到现有的模型组合上：流式首遍 + SenseVoice（逐处融合）、或只用 SenseVoice。日语：表里选的

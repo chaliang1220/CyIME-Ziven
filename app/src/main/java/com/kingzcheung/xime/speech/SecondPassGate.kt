@@ -5,7 +5,7 @@ import android.content.res.AssetManager
 import java.io.File
 import java.text.Normalizer
 
-// speech-arch-1214: 听写和字幕不再用这个把关（改成逐处证据融合 EvidenceFusion + 调度 SpeechPlanner）。现在只剩
+// speech-arch-1214: 听写不再用这个把关（改成逐处证据融合 EvidenceFusion + 调度 SpeechPlanner）。现在只剩
 // 千问精修（ThirdPassGate：录音转文字）还在用；那条路换成融合后删掉这个文件。Region / diffRegions 在 SpeechAlignment.kt。
 /**
  * 二次校正把关：第二遍（SenseVoice / X-ASR）只在不破坏首遍有效英文词且改动的汉字通过词组模型检查时替换第一遍。

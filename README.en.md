@@ -45,10 +45,9 @@ A personal fork of [CyIME](https://github.com/Cyletix/CyIME). On top of the upst
 
 Feature parity with upstream CyIME. Highlights:
 
-- **Fully offline**: dictionaries, handwriting, speech, photo OCR and live captions all run on-device
+- **Fully offline**: dictionaries, handwriting, speech and photo OCR all run on-device
 - **Many schemas**: Pinyin 26-key / 9-key / 14-key, six Shuangpin layouts plus custom ones, Wubi, stroke, Cangjie, Zhuyin; English, Japanese, Spanish, Russian, French, German, Italian, Vietnamese, Malay and more
 - **Multimodal**: Chinese / English / Japanese handwriting (including LaTeX formulas), offline speech (SenseVoice / Paraformer etc.), photo OCR
-- **Accessibility**: live captions for hard-of-hearing users, speaker diarization, works during calls, vibrates when your name is called
 - **Look and feel**: fixed / floating / split keyboards, layouts and themes, physical keyboard support
 - **Extensions**: categorized dictionaries, plugin market (AI translation / writing / smart reply), Lua plugins
 

@@ -8101,7 +8101,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
                     outInsets.touchableInsets = Insets.TOUCHABLE_INSETS_REGION
                     val wholeWidth = SettingsPreferences.isKeyboardBlankFilled(this) || fixedSideControlsActive()
                     // 键盘范围只报卡片横向那一段：分屏另一边、旁边的小窗跟卡片不相交，系统就不再把它们往上抬
-                    // （12-14 平板分屏：键盘在右边，左边字幕页被整页抬高）。整宽都是键盘的时候照旧整宽。
+                    // （12-14 平板分屏：键盘在右边，左边的应用被整页抬高）。整宽都是键盘的时候照旧整宽。
                     if (AndroidPlatform.windowInsetTypes) imeSideInsetsWanted = imeSideInsets(
                         window.window?.decorView?.width ?: 0, card.left, card.right, wholeWidth)
                     // 「填满留空处」或单手侧栏开启时整宽拦截触摸，避免点穿到底层应用。

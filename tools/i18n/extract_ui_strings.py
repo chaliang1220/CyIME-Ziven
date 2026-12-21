@@ -25,7 +25,7 @@ TABLE = os.path.join(ROOT, "app", "src", "main", "assets", "i18n", "en.tsv")
 
 # 设置 app 里能显示出来的文字所在目录。键盘本身（ui/keyboard、ui/menubar）不翻：键上的「空格」「中」是中文键盘的一部分。
 SCAN_DIRS = [
-    "ui/settings", "ui/caption", "ui/common", "settings", "model", "viewmodel", "speech", "clipboard",
+    "ui/settings", "ui/common", "settings", "model", "viewmodel", "speech", "clipboard",
     "ocr", "handwriting", "contacts", "stats", "platform", "update", "plugin", "rime", "gloss",
     "association", "translate", "security", "service",
 ]

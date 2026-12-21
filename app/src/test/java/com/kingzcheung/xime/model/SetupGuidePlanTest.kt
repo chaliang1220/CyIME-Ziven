@@ -13,7 +13,6 @@ class SetupGuidePlanTest {
     private val sizes = mapOf(
         SpeechModelCatalog.SENSEVOICE to 228 * mb, SpeechModelCatalog.PARAFORMER to 226 * mb, SpeechModelCatalog.XASR to 136 * mb,
         SpeechModelCatalog.ZIPFORMER to 133 * mb, SpeechModelCatalog.ZIPFORMER_JA_INT8 to 153 * mb, SpeechModelCatalog.ZIPFORMER_JA to 586 * mb,
-        BuiltinModelCatalog.SPEAKER_MODEL to 27 * mb,
         CandidateModelCatalog.NGRAM to 203 * mb, CandidateModelCatalog.NGRAM_SMALL to 105 * mb, CandidateModelCatalog.NGRAM_LITE to 17 * mb,
         CandidateModelCatalog.GRAMMAR to 399 * mb,
         "ochwpro" to 7 * mb,
@@ -27,7 +26,7 @@ class SetupGuidePlanTest {
     private fun SetupPlan.removeIds() = remove.map { it.id }.toSet()
 
     @Test fun lightPhoneOnLiteGetsTheSmallestWorkingSet() {
-        val plan = SetupGuidePlanner.plan(facts(DeviceModelTier.LIGHT), SetupAnswers(VoiceUse.SOMETIMES, t9 = false, caption = false))
+        val plan = SetupGuidePlanner.plan(facts(DeviceModelTier.LIGHT), SetupAnswers(VoiceUse.SOMETIMES, t9 = false))
         // 全拼 26 键整句也用词组模型（11-15）：轻量版没带，下小模型（12-02）。X-ASR 不再推荐下载（11-22）。
         assertEquals(setOf(SpeechModelCatalog.SENSEVOICE, "ochwpro", CandidateModelCatalog.NGRAM_LITE),
             plan.keepIds())
@@ -37,22 +36,21 @@ class SetupGuidePlanTest {
     }
 
     @Test fun fullEditionDropsWhatThePersonDoesNotUse() {
-        // 瘦身完整版：SenseVoice、声纹、手写解压在手机上，九键词组模型在词库目录里。
-        val bundled = setOf(SpeechModelCatalog.SENSEVOICE,
-            BuiltinModelCatalog.SPEAKER_MODEL, "ochwpro", CandidateModelCatalog.NGRAM)
+        // 瘦身完整版：SenseVoice、手写解压在手机上，九键词组模型在词库目录里；不常用的流式模型删掉。
+        val bundled = setOf(SpeechModelCatalog.SENSEVOICE, SpeechModelCatalog.PARAFORMER, "ochwpro", CandidateModelCatalog.NGRAM)
         val plan = SetupGuidePlanner.plan(facts(DeviceModelTier.ENHANCED, installed = bundled, inPackage = bundled),
-            SetupAnswers(VoiceUse.SOMETIMES, t9 = false, caption = false))
+            SetupAnswers(VoiceUse.SOMETIMES, t9 = false))
         // 全拼 26 键整句也用词组模型（11-15）：安装包带的完整档留着，不删。
         assertEquals(setOf(SpeechModelCatalog.SENSEVOICE, "ochwpro", CandidateModelCatalog.NGRAM),
             plan.keepIds())
-        assertEquals(setOf(BuiltinModelCatalog.SPEAKER_MODEL), plan.removeIds())
-        assertEquals(27 * mb, plan.freedBytes)
+        assertEquals(setOf(SpeechModelCatalog.PARAFORMER), plan.removeIds())
+        assertEquals(226 * mb, plan.freedBytes)
         assertEquals(0L, plan.downloadBytes) // everything needed is in the package
         assertTrue(plan.notes.any { "安装包" in it })
     }
 
     @Test fun frequentVoiceOnStrongPhoneStreamsAndRefines() {
-        val plan = SetupGuidePlanner.plan(facts(DeviceModelTier.ENHANCED), SetupAnswers(VoiceUse.OFTEN, t9 = true, caption = false))
+        val plan = SetupGuidePlanner.plan(facts(DeviceModelTier.ENHANCED), SetupAnswers(VoiceUse.OFTEN, t9 = true))
         assertEquals(SpeechModelCatalog.TWO_PASS, plan.voiceMode)
         assertTrue(plan.keepIds().containsAll(setOf(SpeechModelCatalog.PARAFORMER, SpeechModelCatalog.SENSEVOICE,
             CandidateModelCatalog.NGRAM_LITE)))
@@ -61,7 +59,7 @@ class SetupGuidePlanTest {
 
     // 2026-11-22：用户本人在平板上说话 X-ASR 不如 SenseVoice，整句定稿默认 SenseVoice；向导不再推荐下载 X-ASR，已下好的留着。
     @Test fun xasrIsNotRecommendedButAnInstalledCopyStaysUnlessSpaceIsVeryTight() {
-        val sometimes = SetupAnswers(VoiceUse.SOMETIMES, t9 = false, caption = false)
+        val sometimes = SetupAnswers(VoiceUse.SOMETIMES, t9 = false)
         assertFalse(SpeechModelCatalog.XASR in SetupGuidePlanner.plan(facts(DeviceModelTier.ENHANCED), sometimes).keepIds())
         assertTrue(SpeechModelCatalog.XASR in SetupGuidePlanner.plan(facts(DeviceModelTier.STANDARD,
             installed = setOf(SpeechModelCatalog.XASR)), sometimes).keepIds())
@@ -79,7 +77,7 @@ class SetupGuidePlanTest {
     @Test fun memorySaverKeepsOnlyWhatIsNeeded() {
         val installed = setOf(SpeechModelCatalog.SENSEVOICE, SpeechModelCatalog.PARAFORMER, SpeechModelCatalog.XASR,
             CandidateModelCatalog.NGRAM, "ochwpro")
-        val answers = SetupAnswers(VoiceUse.OFTEN, t9 = true, caption = false, memorySaver = true)
+        val answers = SetupAnswers(VoiceUse.OFTEN, t9 = true, memorySaver = true)
         val plan = SetupGuidePlanner.plan(facts(DeviceModelTier.ENHANCED, installed = installed), answers)
         assertEquals(SpeechModelCatalog.SENSEVOICE, plan.voiceMode)
         assertEquals(setOf(SpeechModelCatalog.SENSEVOICE, CandidateModelCatalog.NGRAM_LITE, "ochwpro"), plan.keepIds())
@@ -120,22 +118,22 @@ class SetupGuidePlanTest {
 
     @Test fun memorySaverWithoutVoiceLeavesVoiceReleaseAlone() {
         val plan = SetupGuidePlanner.plan(facts(DeviceModelTier.ENHANCED),
-            SetupAnswers(VoiceUse.NEVER, t9 = false, caption = false, memorySaver = true))
+            SetupAnswers(VoiceUse.NEVER, t9 = false, memorySaver = true))
         assertNull(plan.voiceIdleMinutes)
         assertEquals(setOf("ochwpro", CandidateModelCatalog.NGRAM_LITE), plan.keepIds())
     }
 
     @Test fun memorySaverKeepsFullT9ModelWhenOfflineAndSmallIsMissing() {
         val offline = facts(DeviceModelTier.ENHANCED, installed = setOf(CandidateModelCatalog.NGRAM)).copy(online = false)
-        val plan = SetupGuidePlanner.plan(offline, SetupAnswers(VoiceUse.NEVER, t9 = true, caption = false, memorySaver = true))
+        val plan = SetupGuidePlanner.plan(offline, SetupAnswers(VoiceUse.NEVER, t9 = true, memorySaver = true))
         assertEquals(CandidateModelCatalog.NGRAM, plan.t9Model)
         val online = SetupGuidePlanner.plan(offline.copy(online = true),
-            SetupAnswers(VoiceUse.NEVER, t9 = true, caption = false, memorySaver = true))
+            SetupAnswers(VoiceUse.NEVER, t9 = true, memorySaver = true))
         assertEquals(CandidateModelCatalog.NGRAM_LITE, online.t9Model)
     }
 
     @Test fun frequentVoiceOnLightPhoneStaysOnOneModelAndSaysWhy() {
-        val plan = SetupGuidePlanner.plan(facts(DeviceModelTier.LIGHT), SetupAnswers(VoiceUse.OFTEN, t9 = true, caption = false))
+        val plan = SetupGuidePlanner.plan(facts(DeviceModelTier.LIGHT), SetupAnswers(VoiceUse.OFTEN, t9 = true))
         assertEquals(SpeechModelCatalog.SENSEVOICE, plan.voiceMode)
         assertFalse(SpeechModelCatalog.PARAFORMER in plan.keepIds())
         assertEquals(CandidateModelCatalog.NGRAM_LITE, plan.t9Model)
@@ -144,7 +142,7 @@ class SetupGuidePlanTest {
 
     @Test fun lowSpacePicksSmallerModels() {
         val plan = SetupGuidePlanner.plan(facts(DeviceModelTier.STANDARD, free = 1200 * mb),
-            SetupAnswers(VoiceUse.OFTEN, t9 = true, caption = false))
+            SetupAnswers(VoiceUse.OFTEN, t9 = true))
         assertEquals(SpeechModelCatalog.SENSEVOICE, plan.voiceMode)
         assertEquals(CandidateModelCatalog.NGRAM_LITE, plan.t9Model)
         // 不到 3 GB 已经直接挑了省空间的搭配，下载放得下，不会再出“放不下才降档”的那条提示。
@@ -154,30 +152,22 @@ class SetupGuidePlanTest {
     @Test fun noVoiceTurnsVoiceOffAndRemovesEveryVoiceModel() {
         val installed = setOf(SpeechModelCatalog.SENSEVOICE, SpeechModelCatalog.PARAFORMER, SpeechModelCatalog.XASR, "ochwpro")
         val plan = SetupGuidePlanner.plan(facts(DeviceModelTier.ENHANCED, installed = installed),
-            SetupAnswers(VoiceUse.NEVER, t9 = false, caption = false))
+            SetupAnswers(VoiceUse.NEVER, t9 = false))
         assertFalse(plan.sttEnabled)
         assertNull(plan.voiceMode)
         assertEquals(setOf(SpeechModelCatalog.SENSEVOICE, SpeechModelCatalog.PARAFORMER, SpeechModelCatalog.XASR), plan.removeIds())
     }
 
-    @Test fun captionKeepsVoiceModelsEvenWithoutVoiceTyping() {
-        val plan = SetupGuidePlanner.plan(facts(DeviceModelTier.STANDARD), SetupAnswers(VoiceUse.NEVER, t9 = false, caption = true))
-        assertFalse(plan.sttEnabled)
-        assertTrue(plan.keepIds().containsAll(setOf(SpeechModelCatalog.SENSEVOICE, SpeechModelCatalog.PARAFORMER,
-            BuiltinModelCatalog.SPEAKER_MODEL)))
-        assertFalse(SpeechModelCatalog.XASR in plan.keepIds())
-    }
-
     @Test fun meteredNetworkWaitsForWifi() {
         val plan = SetupGuidePlanner.plan(facts(DeviceModelTier.STANDARD, metered = true),
-            SetupAnswers(VoiceUse.SOMETIMES, t9 = false, caption = false))
+            SetupAnswers(VoiceUse.SOMETIMES, t9 = false))
         assertTrue(plan.downloadBytes > 0)
         assertTrue(plan.notes.any { "Wi-Fi" in it })
     }
 
     @Test fun japaneseKeepsItsChosenModelOnlyWhenJapaneseIsUsed() {
         val installed = setOf(SpeechModelCatalog.SENSEVOICE, SpeechModelCatalog.ZIPFORMER_JA_INT8)
-        val answers = SetupAnswers(VoiceUse.SOMETIMES, t9 = false, caption = false)
+        val answers = SetupAnswers(VoiceUse.SOMETIMES, t9 = false)
         assertTrue(SpeechModelCatalog.ZIPFORMER_JA_INT8 in
             SetupGuidePlanner.plan(facts(DeviceModelTier.STANDARD, installed = installed, japanese = true), answers).keepIds())
         assertTrue(SpeechModelCatalog.ZIPFORMER_JA_INT8 in
@@ -187,21 +177,21 @@ class SetupGuidePlanTest {
     @Test fun keepsTheNgramTierAlreadyInstalledAndDropsOldGrammar() {
         val installed = setOf(CandidateModelCatalog.NGRAM_SMALL, CandidateModelCatalog.GRAMMAR)
         val plan = SetupGuidePlanner.plan(facts(DeviceModelTier.ENHANCED, installed = installed),
-            SetupAnswers(VoiceUse.SOMETIMES, t9 = true, caption = false))
+            SetupAnswers(VoiceUse.SOMETIMES, t9 = true))
         assertEquals(CandidateModelCatalog.NGRAM_SMALL, plan.t9Model)
         assertEquals(setOf(CandidateModelCatalog.GRAMMAR), plan.removeIds())
     }
 
     @Test fun suggestionFollowsCurrentUse() {
         val f = facts(DeviceModelTier.ENHANCED).copy(streamingVoice = true, usesT9 = true)
-        assertEquals(SetupAnswers(VoiceUse.OFTEN, t9 = true, caption = false), SetupGuidePlanner.suggest(f))
+        assertEquals(SetupAnswers(VoiceUse.OFTEN, t9 = true), SetupGuidePlanner.suggest(f))
         assertEquals(VoiceUse.NEVER, SetupGuidePlanner.suggest(f.copy(sttEnabled = false)).voice)
         assertEquals(VoiceUse.SOMETIMES, SetupGuidePlanner.suggest(f.copy(tier = DeviceModelTier.LIGHT)).voice)
     }
 
     @Test fun everyItemIsExplainedInPlainWords() {
         val all = SetupGuidePlanner.managedIds.toSet()
-        val plan = SetupGuidePlanner.plan(facts(DeviceModelTier.ENHANCED, installed = all), SetupAnswers(VoiceUse.OFTEN, true, true))
+        val plan = SetupGuidePlanner.plan(facts(DeviceModelTier.ENHANCED, installed = all), SetupAnswers(VoiceUse.OFTEN, true))
         (plan.keep + plan.remove).forEach { item ->
             assertTrue(item.id, item.reason.isNotBlank())
             assertFalse(item.title, Regex("Paraformer|Zipformer|SenseVoice|X-ASR").containsMatchIn(item.title + item.reason))
@@ -214,12 +204,12 @@ class SetupGuidePlanTest {
         for (tier in DeviceModelTier.entries) for (free in listOf(50 * gb, 2 * gb, 500 * mb)) for (voice in VoiceUse.entries) {
             val bundled = setOf(SpeechModelCatalog.SENSEVOICE, CandidateModelCatalog.NGRAM)
             val plan = SetupGuidePlanner.plan(facts(tier, free = free, installed = all - CandidateModelCatalog.NGRAM, inPackage = bundled)
-                .copy(device = "平板"), SetupAnswers(voice, t9 = true, caption = false))
+                .copy(device = "平板"), SetupAnswers(voice, t9 = true))
             val text = (plan.keep + plan.remove).flatMap { listOf(it.title, it.reason) } + plan.notes
             text.forEach { assertFalse(it, "手机" in it) }
         }
         val light = SetupGuidePlanner.plan(facts(DeviceModelTier.LIGHT).copy(device = "平板"),
-            SetupAnswers(VoiceUse.OFTEN, t9 = false, caption = false))
+            SetupAnswers(VoiceUse.OFTEN, t9 = false))
         assertTrue(light.notes.toString(), light.notes.any { "这台平板" in it })
     }
 
@@ -227,16 +217,15 @@ class SetupGuidePlanTest {
         "double_pinyin_ziranma" to "自然码", "double_pinyin_znabc" to "智能ABC双拼", "double_pinyin_jiajia" to "拼音加加",
         "double_pinyin_microsoft" to "微软双拼").map { (id, name) ->
             DoublePinyinChoice(id, name, "xx'xx", lettersOnly = id == "double_pinyin_microsoft") }
-    /** 新装：全拼 26 键，六种内置双拼都在方案栏里，没开模糊音，没有字幕图标。 */
+    /** 新装：全拼 26 键，六种内置双拼都在方案栏里，没开模糊音。 */
     private fun typingFacts() = facts(DeviceModelTier.ENHANCED).copy(doublePinyinChoices = doublePinyins,
         shownDoublePinyin = doublePinyins.map { it.id }.toSet())
 
     @Test fun keepingEveryAnswerChangesNoInputSetting() {
-        val f = typingFacts().copy(fuzzy = setOf("z_zh"), usesCaption = true)
+        val f = typingFacts().copy(fuzzy = setOf("z_zh"))
         val input = SetupGuidePlanner.plan(f, SetupGuidePlanner.suggest(f)).input
         assertNull(input.switchTo)
         assertTrue(input.fuzzyOn.isEmpty() && input.fuzzyOff.isEmpty())
-        assertNull(input.captionIcon)
         assertFalse(input.downloadWubi)
         assertEquals(listOf("保留当前输入方式：全拼。"), input.lines)
         // 全拼的人方案栏里用不到双拼：推荐藏起来，页面上是一个默认打开的开关。
@@ -296,16 +285,6 @@ class SetupGuidePlanTest {
         // 双拼、五笔不用模糊音：不改。
         val double = SetupGuidePlanner.plan(f, SetupGuidePlanner.suggest(f).copy(typing = TypingWay.DOUBLE_PINYIN, fuzzy = emptySet())).input
         assertTrue(double.fuzzyOn.isEmpty() && double.fuzzyOff.isEmpty())
-    }
-
-    @Test fun captionAnswerAddsOrRemovesTheHomeScreenIcon() {
-        val f = typingFacts()
-        assertEquals(true, SetupGuidePlanner.plan(f, SetupGuidePlanner.suggest(f).copy(caption = true)).input.captionIcon)
-        val on = f.copy(usesCaption = true)
-        assertEquals(false, SetupGuidePlanner.plan(on, SetupGuidePlanner.suggest(on).copy(caption = false)).input.captionIcon)
-        // 老人包固定有图标。
-        val elder = on.copy(captionIconChangeable = false)
-        assertNull(SetupGuidePlanner.plan(elder, SetupGuidePlanner.suggest(elder).copy(caption = false)).input.captionIcon)
     }
 
     @Test fun otherInputWaysAreKeptAsTheyAre() {
@@ -427,21 +406,21 @@ class SetupGuidePlanTest {
     @Test fun qwertyPinyinKeepsTheBundledWordModel() {
         val bundled = setOf(SpeechModelCatalog.SENSEVOICE, "ochwpro", CandidateModelCatalog.NGRAM)
         val plan = SetupGuidePlanner.plan(facts(DeviceModelTier.ENHANCED, installed = bundled, inPackage = bundled),
-            SetupAnswers(VoiceUse.SOMETIMES, t9 = false, caption = false, keyboard = KeyboardWay.QWERTY))
+            SetupAnswers(VoiceUse.SOMETIMES, t9 = false, keyboard = KeyboardWay.QWERTY))
         assertEquals(CandidateModelCatalog.NGRAM, plan.t9Model)
         assertTrue(CandidateModelCatalog.NGRAM in plan.keepIds())
         assertFalse(CandidateModelCatalog.NGRAM in plan.removeIds())
         assertTrue(plan.remove.none { "九键" in it.reason })
         // 只在包里、还没放进手机的完整档也留着（取出来，不下载）。
         val packed = SetupGuidePlanner.plan(facts(DeviceModelTier.ENHANCED, inPackage = setOf(CandidateModelCatalog.NGRAM)),
-            SetupAnswers(VoiceUse.SOMETIMES, t9 = false, caption = false))
+            SetupAnswers(VoiceUse.SOMETIMES, t9 = false))
         assertEquals(SetupSource.IN_PACKAGE, packed.keep.single { it.id == CandidateModelCatalog.NGRAM }.source)
     }
 
     // 12-02 他：没有整句模型时问下哪一档，小模型强烈推荐（默认）；选完整模型就下完整的；已有一档或能省就省时不问。
     @Test fun sentenceModelChoiceDefaultsToTheSmallModel() {
         val fresh = facts(DeviceModelTier.ENHANCED)
-        val answers = SetupAnswers(VoiceUse.SOMETIMES, t9 = true, caption = false)
+        val answers = SetupAnswers(VoiceUse.SOMETIMES, t9 = true)
         assertTrue(SetupGuidePlanner.asksSentenceModel(fresh, answers))
         assertEquals(CandidateModelCatalog.NGRAM_LITE, SetupGuidePlanner.plan(fresh, answers).t9Model)
         assertEquals(CandidateModelCatalog.NGRAM,
@@ -450,32 +429,32 @@ class SetupGuidePlanTest {
         assertFalse(SetupGuidePlanner.asksSentenceModel(facts(DeviceModelTier.ENHANCED,
             installed = setOf(CandidateModelCatalog.NGRAM_SMALL)), answers))
         assertFalse(SetupGuidePlanner.asksSentenceModel(fresh,
-            SetupAnswers(VoiceUse.SOMETIMES, t9 = false, caption = false, typing = TypingWay.WUBI)))
+            SetupAnswers(VoiceUse.SOMETIMES, t9 = false, typing = TypingWay.WUBI)))
     }
 
     @Test fun qwertyPinyinOnLiteDownloadsTheSmallWordModel() {
         for (typing in listOf(TypingWay.FULL_PINYIN, TypingWay.DOUBLE_PINYIN)) {
             val plan = SetupGuidePlanner.plan(facts(DeviceModelTier.ENHANCED),
-                SetupAnswers(VoiceUse.SOMETIMES, t9 = false, caption = false, typing = typing))
+                SetupAnswers(VoiceUse.SOMETIMES, t9 = false, typing = typing))
             assertEquals(typing.name, CandidateModelCatalog.NGRAM_LITE, plan.t9Model)
             assertEquals(SetupSource.DOWNLOAD, plan.keep.single { it.id == CandidateModelCatalog.NGRAM_LITE }.source)
             assertFalse(CandidateModelCatalog.NGRAM in plan.keepIds())
         }
         // 用九键的也新下小模型（12-02 他：强烈推荐小模型）；在推荐配置里选了完整模型才下完整的。
         assertEquals(CandidateModelCatalog.NGRAM_LITE, SetupGuidePlanner.plan(facts(DeviceModelTier.ENHANCED),
-            SetupAnswers(VoiceUse.SOMETIMES, t9 = true, caption = false)).t9Model)
+            SetupAnswers(VoiceUse.SOMETIMES, t9 = true)).t9Model)
     }
 
     @Test fun wubiDoesNotDownloadTheWordModelAndSaysWhyWhenDropping() {
         val wubi = SetupGuidePlanner.plan(facts(DeviceModelTier.ENHANCED),
-            SetupAnswers(VoiceUse.SOMETIMES, t9 = false, caption = false, typing = TypingWay.WUBI))
+            SetupAnswers(VoiceUse.SOMETIMES, t9 = false, typing = TypingWay.WUBI))
         assertNull(wubi.t9Model)
         assertTrue(wubi.keepIds().none { it == CandidateModelCatalog.NGRAM || it == CandidateModelCatalog.NGRAM_SMALL })
         val installed = SetupGuidePlanner.plan(facts(DeviceModelTier.ENHANCED, installed = setOf(CandidateModelCatalog.NGRAM)),
-            SetupAnswers(VoiceUse.SOMETIMES, t9 = false, caption = false, typing = TypingWay.WUBI))
+            SetupAnswers(VoiceUse.SOMETIMES, t9 = false, typing = TypingWay.WUBI))
         assertEquals("未使用拼音输入。", installed.remove.single { it.id == CandidateModelCatalog.NGRAM }.reason)
         // 不改打法时看现在的打法：现在是仓颉这类，不要；现在是全拼，要。
-        val keep = SetupAnswers(VoiceUse.SOMETIMES, t9 = false, caption = false, typing = TypingWay.KEEP)
+        val keep = SetupAnswers(VoiceUse.SOMETIMES, t9 = false, typing = TypingWay.KEEP)
         assertNull(SetupGuidePlanner.plan(facts(DeviceModelTier.ENHANCED).copy(typing = TypingWay.KEEP), keep).t9Model)
         assertFalse(SetupGuidePlanner.usesPinyin(facts(DeviceModelTier.ENHANCED).copy(typing = TypingWay.KEEP), keep))
         assertTrue(SetupGuidePlanner.usesPinyin(facts(DeviceModelTier.ENHANCED), keep))
@@ -485,7 +464,7 @@ class SetupGuidePlanTest {
     @Test fun liteEditionAlwaysKeepsOneSentenceModelTier() {
         val ways = listOf(TypingWay.WUBI, TypingWay.KEEP, TypingWay.FULL_PINYIN, TypingWay.DOUBLE_PINYIN)
         for (typing in ways) for (t9 in listOf(false, true)) for (saver in listOf(false, true)) {
-            val answers = SetupAnswers(VoiceUse.SOMETIMES, t9 = t9, caption = false, typing = typing, memorySaver = saver)
+            val answers = SetupAnswers(VoiceUse.SOMETIMES, t9 = t9, typing = typing, memorySaver = saver)
             val fresh = facts(DeviceModelTier.ENHANCED).copy(sentenceModelRequired = true, typing = TypingWay.KEEP)
             val plan = SetupGuidePlanner.plan(fresh, answers)
             assertTrue("$typing t9=$t9 saver=$saver", plan.keepIds().any { it in CandidateModelCatalog.NGRAM_TIERS })
@@ -497,13 +476,13 @@ class SetupGuidePlanTest {
         }
         // 用五笔的也问下哪一档（不再因为不用拼音就不要）。
         assertTrue(SetupGuidePlanner.asksSentenceModel(facts(DeviceModelTier.ENHANCED).copy(sentenceModelRequired = true),
-            SetupAnswers(VoiceUse.SOMETIMES, t9 = false, caption = false, typing = TypingWay.WUBI)))
+            SetupAnswers(VoiceUse.SOMETIMES, t9 = false, typing = TypingWay.WUBI)))
     }
 
     // 移动数据下小模型现在就下（不等 Wi-Fi），提示里要照实说；其余照旧等 Wi-Fi。
     @Test fun meteredNoteSaysTheSmallModelDownloadsNow() {
         val metered = facts(DeviceModelTier.ENHANCED, metered = true).copy(sentenceModelRequired = true)
-        val answers = SetupAnswers(VoiceUse.SOMETIMES, t9 = true, caption = false)
+        val answers = SetupAnswers(VoiceUse.SOMETIMES, t9 = true)
         val plan = SetupGuidePlanner.plan(metered, answers)
         assertTrue(plan.notes.toString(), plan.notes.any { "整句小模型现在就下载（17 MB）" in it && "连接 Wi-Fi 后自动下载" in it })
         val full = SetupGuidePlanner.plan(metered, answers.copy(sentenceModel = CandidateModelCatalog.NGRAM))

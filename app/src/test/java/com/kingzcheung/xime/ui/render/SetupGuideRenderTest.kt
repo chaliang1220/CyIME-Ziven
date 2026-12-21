@@ -74,11 +74,10 @@ class SetupGuideRenderTest {
     private val mb = 1024L * 1024
 
     private fun facts(): SetupFacts {
-        val bundled = setOf(SpeechModelCatalog.SENSEVOICE,
-            BuiltinModelCatalog.SPEAKER_MODEL, "ochwpro", CandidateModelCatalog.NGRAM)
+        val bundled = setOf(SpeechModelCatalog.SENSEVOICE, "ochwpro", CandidateModelCatalog.NGRAM)
         val sizes = mapOf(SpeechModelCatalog.SENSEVOICE to 228 * mb, SpeechModelCatalog.PARAFORMER to 226 * mb,
             SpeechModelCatalog.XASR to 136 * mb,
-            BuiltinModelCatalog.SPEAKER_MODEL to 27 * mb, "ochwpro" to 7 * mb, CandidateModelCatalog.NGRAM to 203 * mb,
+            "ochwpro" to 7 * mb, CandidateModelCatalog.NGRAM to 203 * mb,
             CandidateModelCatalog.NGRAM_SMALL to 105 * mb)
         return SetupFacts(DeviceModelTier.ENHANCED, performanceTier = com.kingzcheung.xime.runtime.adaptation.PerformanceTier.HIGH,
             memoryBytes = 8 * 1024 * mb, cores = 8, maxCpuKHz = 3_200_000,
@@ -106,7 +105,7 @@ class SetupGuideRenderTest {
         val facts = facts()
         rule.setContent {
             var answers by androidx.compose.runtime.remember {
-                mutableStateOf(SetupAnswers(VoiceUse.OFTEN, t9 = false, caption = false))
+                mutableStateOf(SetupAnswers(VoiceUse.OFTEN, t9 = false))
             }
             val plan = SetupGuidePlanner.plan(facts, answers)
             XimeTheme(darkTheme = false) {
@@ -122,7 +121,7 @@ class SetupGuideRenderTest {
         rule.onNodeWithTag("setup-voice:SOMETIMES").assertIsNotSelected()
         rule.onNodeWithTag("setup-t9:false").assertIsSelected()
         rule.onNodeWithTag("setup-t9:true").assertIsNotSelected()
-        for (tag in listOf("setup-voice:OFTEN", "setup-voice:NEVER", "setup-t9:true", "setup-caption:false")) {
+        for (tag in listOf("setup-voice:OFTEN", "setup-voice:NEVER", "setup-t9:true")) {
             // 引导里多了候选栏三张卡，后面的题要先滚到才量得出高度。
             val bounds = rule.onNodeWithTag(tag).performScrollTo().getBoundsInRoot()
             assertTrue("$tag 只有 ${bounds.bottom - bounds.top} 高", bounds.bottom - bounds.top >= 76.dp)
@@ -237,7 +236,7 @@ class SetupGuideRenderTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         KeyboardThemes.initFromConfig(context)
         val facts = facts()
-        val plan = SetupGuidePlanner.plan(facts, SetupAnswers(VoiceUse.OFTEN, t9 = false, caption = false))
+        val plan = SetupGuidePlanner.plan(facts, SetupAnswers(VoiceUse.OFTEN, t9 = false))
         val dark = mutableStateOf(false)
         rule.setContent {
             XimeTheme(darkTheme = dark.value) {

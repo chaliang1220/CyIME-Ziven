@@ -34,7 +34,7 @@ internal data class ImeSideInsets(val left: Int, val right: Int) {
  * 系统按「键盘窗口框 − 输入法报的内边距」算键盘范围，四条边都算（AOSP DisplayPolicy.getImeSourceFrameProvider:
  * `inOutFrame.inset(mGivenContentInsets)`），再跟每个应用窗口求交集，横向不相交的窗口不让键盘
  * （InsetsSource.calculateInsets）。InputMethodService 只报顶线、左右一直是 0，键盘范围就是整屏宽：
- * 平板分屏时键盘在右边应用下面，左边的应用（12-14 截图里是字幕页）也被当成被盖住，整页往上抬。
+ * 平板分屏时键盘在右边应用下面，左边的应用也被当成被盖住，整页往上抬。
  *
  * 这里给出左右两边要让出去的宽度，键盘范围只剩 [coveredLeft]..[coveredRight] 那一段：
  * 横向跟它有重叠的窗口照旧让键盘，旁边的窗口不动。铺满宽度、「填满留空处」/单手侧栏（整宽都是键盘的）

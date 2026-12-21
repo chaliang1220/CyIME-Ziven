@@ -60,7 +60,7 @@ object UiToast {
     fun makeText(context: Context, resId: Int, duration: Int): Toast = Toast.makeText(context, resId, duration)
 }
 
-/** 设置、字幕等界面的根上包一层：英文界面时其中的 [Text] 显示英文。 */
+/** 设置等界面的根上包一层：英文界面时其中的 [Text] 显示英文。 */
 @Composable
 fun ProvideUiTranslations(content: @Composable () -> Unit) {
     val context = LocalContext.current
@@ -69,7 +69,7 @@ fun ProvideUiTranslations(content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalUiTranslations provides table, content = content)
 }
 
-/** 显示用户自己的内容（词条、剪贴板记录、字幕原文）时包一层，里面的字一律不换。 */
+/** 显示用户自己的内容（词条、剪贴板记录等）时包一层，里面的字一律不换。 */
 @Composable
 fun UntranslatedContent(content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalUiTranslations provides null, content = content)

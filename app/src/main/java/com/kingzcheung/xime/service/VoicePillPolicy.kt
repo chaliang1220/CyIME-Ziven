@@ -35,7 +35,6 @@ internal enum class VoiceSessionEnd {
     SCREEN_OFF,
     ROTATION,
     SWITCH_KEYBOARD,
-    OPEN_CAPTIONS,
 }
 
 /**

@@ -105,11 +105,6 @@ class EvidenceFusionTest {
         assertEquals(listOf(SpeechPlan.Step("xasr", false), SpeechPlan.Step("qwen3", true)), p.steps)
     }
 
-    @Test fun phoneCaptions_neverRunQwen() {
-        val p = plan(SpeechScenario.CAPTION, DeviceTier.PHONE, "paraformer", "sensevoice", "xasr", "qwen3")!!
-        assertTrue(p.steps.none { it.model == "qwen3" })
-    }
-
     @Test fun phoneFile_mayRunQwen() {
         val p = plan(SpeechScenario.FILE, DeviceTier.PHONE, "paraformer", "sensevoice", "xasr", "qwen3")!!
         assertEquals("qwen3", p.finalModel)
@@ -126,12 +121,6 @@ class EvidenceFusionTest {
             if (it == "qwen3") 0.1 else null
         }!!
         assertEquals("qwen3", p.finalModel)
-    }
-
-    @Test fun pcCaptions_fuseQwenWithSenseVoice() {
-        // 实测：千问>SenseVoice 逐处融合 7.65%，比 SenseVoice>千问 7.77%、Paraformer>千问 7.90% 都好。
-        val p = plan(SpeechScenario.CAPTION, DeviceTier.PC, "paraformer", "sensevoice", "qwen3")!!
-        assertEquals(listOf(SpeechPlan.Step("qwen3", false), SpeechPlan.Step("sensevoice", true)), p.steps)
     }
 
     @Test fun unmeasuredLanguages_areLeftToTheExistingDefaults() {
@@ -196,11 +185,7 @@ class EvidenceFusionTest {
     // 小字按实际走的路径取数（Windows 0007 在电脑上发现：没有融合那一步时仍按融合取数）。安卓千问走把关器替换、不融合。
     @Test fun pathNumbers_followTheRealPath() {
         assertEquals("错字率 中文 8.0% / 英文 5.5% / 日语 17.3% · 参照人工文稿（公开录音） · 每秒语音算 1.37 秒",
-            SpeechPlanner.numbersByLanguage(policy, SpeechScenario.CAPTION, "paraformer:sensevoice,qwen3", false, DeviceTier.PHONE))
-        assertEquals("错字率 中文 8.9% / 英文 7.5% / 日语 11.2% · 参照人工文稿（公开录音） · 每秒语音算 0.27 秒",
-            SpeechPlanner.numbersByLanguage(policy, SpeechScenario.CAPTION, "paraformer:sensevoice", true, DeviceTier.PHONE))
-        assertEquals("错字率 中文 9.0% / 英文 7.5% / 日语 11.2% · 参照人工文稿（公开录音） · 每秒语音算 0.27 秒",
-            SpeechPlanner.numbersByLanguage(policy, SpeechScenario.CAPTION, "paraformer:sensevoice", false, DeviceTier.PHONE))
+            SpeechPlanner.numbersByLanguage(policy, SpeechScenario.CONTINUOUS, "paraformer:sensevoice,qwen3", false, DeviceTier.PHONE))
         // 录音转文字是长录音：日语查 ja-long 那一栏（会议录音上的实测），不拿短句听写的数。
         assertEquals("错字率 中文 9.0% / 英文 7.5% / 日语 37.9% · 中文、英文参照人工文稿（公开录音）；日语参照 Whisper large-v3 机器稿（一段日语会议，不是人工稿，turbo 的错字率会显得偏低） · 每秒语音算 0.27 秒",
             SpeechPlanner.numbersByLanguage(policy, SpeechScenario.FILE, "paraformer:sensevoice", false, DeviceTier.PHONE))
@@ -208,7 +193,7 @@ class EvidenceFusionTest {
             SpeechPlanner.numbersByLanguage(policy, SpeechScenario.FILE, "paraformer:sensevoice,qwen3", false, DeviceTier.PHONE))
     }
 
-    // 长录音一栏（与 Windows FusionTests 同一组）：会议、录音转写查 ja-long，听写、字幕照旧查短句那一栏。
+    // 长录音一栏（与 Windows FusionTests 同一组）：会议、录音转写查 ja-long，听写照旧查短句那一栏。
     @Test fun longRecordings_useTheirOwnColumn() {
         assertEquals("ja-long", SpeechPlanner.column(policy, SpeechScenario.FILE, "ja"))
         assertEquals("ja", SpeechPlanner.column(policy, SpeechScenario.DICTATION, "ja"))

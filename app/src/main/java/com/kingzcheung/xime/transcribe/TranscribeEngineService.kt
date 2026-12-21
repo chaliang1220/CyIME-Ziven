@@ -398,7 +398,7 @@ class TranscribeEngineService : Service() {
         }
         val showProgress = total > 0 && (task?.phase == TaskPhase.REFINING || task?.phase == TaskPhase.DRAFTING)
         return NotificationCompat.Builder(this, CHANNEL)
-            .setSmallIcon(com.kingzcheung.xime.R.drawable.ic_caption_notification)
+            .setSmallIcon(com.kingzcheung.xime.R.drawable.ic_transcribe_notification)
             .setContentTitle(title)
             .setContentText(text)
             .setOngoing(true)

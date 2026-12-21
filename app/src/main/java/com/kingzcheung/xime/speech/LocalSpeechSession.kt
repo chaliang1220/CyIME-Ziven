@@ -17,11 +17,7 @@ internal interface LocalSpeechEngine : AutoCloseable {
     val decodeTimeoutMs: Long get() = 5000
     val hasRollingPreview: Boolean get() = false
     fun preview(samples: FloatArray): String = error("This recognizer has no rolling preview")
-    /** Captions may re-read the sentence so far for a live line when there is no streaming model. */
-    val hasCaptionPreview: Boolean get() = false
     fun detector(): SpeechDetector
-    /** Captions use the same detector as dictation (VAD-only quiet-speech gain on every engine). */
-    fun captionDetector(): SpeechDetector = detector()
     fun accept(samples: FloatArray): String
     fun finishStream(): String
     fun refine(samples: FloatArray): String
@@ -32,10 +28,6 @@ internal interface LocalSpeechEngine : AutoCloseable {
     fun refineAgainst(samples: FloatArray, first: String, punctuated: Boolean): String? = null
     /** 整句定稿：同 [refine]，但保留模型的句末、逗号、问号等标点。 */
     fun refinePunctuated(samples: FloatArray): String = refine(samples)
-    /** 字幕一句说完：第二遍与流式预览 [preview] 逐处融合（[EvidenceFusion]）；做不了时 null，调用方用 [refineRich]。 */
-    fun refineRichAgainst(samples: FloatArray, preview: String): RichTranscript? = null
-    /** Captions keep punctuation and the event label; dictation keeps using [refine]. */
-    fun refineRich(samples: FloatArray): RichTranscript = RichTranscript(refine(samples))
     /** Decoding is pinned to Chinese: a second pass that still comes back as kana is rejected. */
     val lockedChinese: Boolean get() = false
     fun reset()

@@ -115,8 +115,6 @@ object SetupGuide {
             sttEnabled = SettingsPreferences.isSttEnabled(context),
             streamingVoice = chinese != null && SpeechModelSelection.hasCorrection(chinese),
             usesT9 = t9Layout || t9Download,
-            usesCaption = com.kingzcheung.xime.BuildConfig.ELDER ||
-                runCatching { com.kingzcheung.xime.ui.caption.CaptionLauncherIcon.isEnabled(context) }.getOrDefault(false),
             installed = installed,
             sentenceModelRequired = SentenceModelGuarantee.required(),
             inPackage = inPackage,
@@ -135,7 +133,6 @@ object SetupGuide {
             doublePinyinKeyHints = keys.doublePinyinKeyHints,
             canEnableDoublePinyinKeyHints = canEnableKeyHints(keys),
             fuzzy = SpellingPatches.fuzzy(context).mapTo(linkedSetOf()) { it.id },
-            captionIconChangeable = !com.kingzcheung.xime.BuildConfig.ELDER,
             availMemoryBytes = runCatching {
                 android.app.ActivityManager.MemoryInfo().also { context.getSystemService(android.app.ActivityManager::class.java)!!.getMemoryInfo(it) }.availMem
             }.getOrNull()?.takeIf { it > 0 },
@@ -365,7 +362,7 @@ object SetupGuide {
     }
 
     /**
-     * 打字方式：模糊音、双拼方案栏、五笔、当前方案、桌面「字幕」图标。都走设置页同一套函数（双拼页、模糊音、方案市场），
+     * 打字方式：模糊音、双拼方案栏、五笔、当前方案。都走设置页同一套函数（双拼页、模糊音、方案市场），
      * 输入法服务照常收到改动后重新部署、切回当前方案。返回没做成的，白话。
      */
     private suspend fun applyInput(app: Context, input: InputPlan, hideDoublePinyin: Boolean, online: Boolean): List<String> {
@@ -449,15 +446,6 @@ object SetupGuide {
             if (switchTo in engine.getAvailableSchemas()) engine.switchSchema(switchTo)
         }
 
-        input.captionIcon?.let { on ->
-            // 字幕是插件（11-05）：要用就先从随包目录装上（不联网），入口才出现；不用只关图标，插件不动。
-            if (on && !com.kingzcheung.xime.ui.caption.CaptionPlugin.install(app)) {
-                failed += "「字幕」插件安装失败。请前往“设置 → 扩展 → 插件”重新安装。"
-                return@let
-            }
-            runCatching { withContext(Dispatchers.Main) { com.kingzcheung.xime.ui.caption.CaptionLauncherIcon.setEnabled(app, on) } }
-                .onFailure { failed += "桌面「字幕」图标没改成，可以在 设置 → 扩展 → 插件 → 字幕 里开关。" }
-        }
         return failed
     }
 }

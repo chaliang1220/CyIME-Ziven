@@ -16,7 +16,7 @@ internal class SherpaSpeechEngine(context: Context, val selection: AsrModelManag
     private var xasrHotwords = ""
     /**
      * 中文 SenseVoice、有用户词（[VoiceWords]）时：SenseVoice 改由 onnxruntime 直接跑（[SenseVoiceCtc]），听写定稿时给用户词
-     * 加分（[CtcHotwordSearch]），字幕照旧贪心；这时不再加载 sherpa-onnx 的 SenseVoice，内存不翻倍。没有用户词时与以前完全相同。
+     * 加分（[CtcHotwordSearch]）；这时不再加载 sherpa-onnx 的 SenseVoice，内存不翻倍。没有用户词时与以前完全相同。
      * 2026-11-15 合成语音测评（asr-lexicon-1115）：300 个用户词召回 106→245（10 dB 93→243），对照句字错率不变、无误加；
      * 不加词时与 sherpa-onnx 字错率相同（9.92 / 9.85，对照 6.08 / 5.97，差别是 onnxruntime 版本间的近似平局）。
      */
@@ -29,8 +29,6 @@ internal class SherpaSpeechEngine(context: Context, val selection: AsrModelManag
     private var ctcSearch: CtcHotwordSearch? = null
     private var online: OnlineRecognizer? = null
     private var offline: OfflineRecognizer? = null
-    /** Japanese captions: SenseVoice in Japanese, used only for its punctuation (see projectPunctuation). */
-    private var punctuator: OfflineRecognizer? = null
     /** 整句定稿的 X-ASR（只在 [AsrModelManager.Selection.finalizerDir] 存在时加载，代替 SenseVoice）。 */
     private var finalizer: OfflineRecognizer? = null
     private var stream: OnlineStream? = null
@@ -88,8 +86,7 @@ internal class SherpaSpeechEngine(context: Context, val selection: AsrModelManag
             // Beside a streaming model it loads in the background (prepareRefinement), so the first words
             // do not wait for it: 2026-10-30, sherpa-onnx 1.13.8 on x86, SenseVoice int8 takes 1.2–2.2 s to load.
             if (selection.secondDir != null && selection.finalizerDir == null) {
-                if (japanese) punctuator = createSenseVoice(selection.secondDir)
-                else if (online == null) { if (ctcSenseVoice) ctc() else offline = createSenseVoice(selection.secondDir) }
+                if (!japanese && online == null) { if (ctcSenseVoice) ctc() else offline = createSenseVoice(selection.secondDir) }
             } else if (selection.finalizerDir != null && online == null && !japanese) {
                 // SenseVoice alone with X-ASR downloaded: X-ASR decodes every Chinese sentence, so it loads now
                 // (instead of SenseVoice) and the first pause does not wait for it.
@@ -102,14 +99,13 @@ internal class SherpaSpeechEngine(context: Context, val selection: AsrModelManag
     }
 
     /**
-     * Every engine, keyboard and captions alike, gets the VAD-only quiet-speech gain (target 0.2,
+     * Every engine and keyboard alike gets the VAD-only quiet-speech gain (target 0.2,
      * at most 16x); recognizers still receive the original PCM. It used to apply only to Paraformer,
      * the default when it was added (2026-10-06); SenseVoice / X-ASR, the default since, got raw
      * frames, so quiet speech and whispers never opened a region and the whole sentence was lost.
      * 2026-11-02 replay (production segmenter, SenseVoice, 30 sentences): -50 dBFS speech 36.1→4.0 %
      * CER (10→0 empty), -55 dBFS whisper 93.0→14.7 % (27→1 empty); normal volume unchanged, and
      * floor / fan / hum / hiss / breath / click noise still produce no text.
-     * Captions (2026-10-21, 1.14.77): a tablet at arm's length gave 0 speech frames raw vs 28–110 with the gain.
      */
     override fun detector(): SpeechDetector = object : SpeechDetector {
         private val level = SpeechDetectionLevel()
@@ -188,30 +184,6 @@ internal class SherpaSpeechEngine(context: Context, val selection: AsrModelManag
             return cleanSenseVoiceText(result.text, result.lang, keepMarks = true)
         } finally { s.release() }
     }
-    override fun refineRich(samples: FloatArray): RichTranscript {
-        if (japanese) {
-            val words = refine(samples)
-            val marks = punctuator ?: return RichTranscript(words, "ja")
-            val s = marks.createStream()
-            return try {
-                s.acceptWaveform(samples, 16000)
-                marks.decode(s)
-                RichTranscript(com.kingzcheung.xime.speech.caption.projectPunctuation(words, marks.getResult(s).text), "ja")
-            } finally { s.release() }
-        }
-        if (ctcSenseVoice) return decodeCtc(samples, words = false)
-        val recognizer = refiner()
-        val s = recognizer.createStream()
-        try {
-            s.acceptWaveform(samples, 16000)
-            recognizer.decode(s)
-            val result = recognizer.getResult(s)
-            return RichTranscript(result.text, result.lang, result.event, result.tokens, result.timestamps)
-        } finally { s.release() }
-    }
-    /** Captions without a streaming model (English SenseVoice, Japanese Zipformer) re-read the sentence so far. */
-    override val hasCaptionPreview get() = online == null && (offline != null || senseVoiceCtc != null)
-
     override fun preview(samples: FloatArray): String {
         if (!japanese && ctcSenseVoice) return decodeCtc(samples, words = false).let { cleanSenseVoiceText(it.text, it.language) }
         val recognizer = checkNotNull(offline)
@@ -319,34 +291,13 @@ internal class SherpaSpeechEngine(context: Context, val selection: AsrModelManag
         return decision.text
     }
 
-    /**
-     * 字幕一句说完：SenseVoice 贪心结果与流式预览 [preview] 逐处融合（与听写同一个判定模型）。
-     * 做不了（没有流式、不是中文 CTC）时返回 null，调用方照旧 [refineRich]。
-     */
-    override fun refineRichAgainst(samples: FloatArray, preview: String): RichTranscript? {
-        if (japanese || !ctcSenseVoice || online == null || preview.isBlank()) return null
-        val sv = ctc()
-        val r = sv.run(samples)
-        val ids = ArrayList<Int>(); val times = ArrayList<Float>(); var prev = -1
-        r.frames.forEachIndexed { t, f ->
-            val id = f.ids[0]
-            if (id != prev && id != SenseVoiceCtc.BLANK) { ids.add(id); times.add(t * 0.06f) }
-            prev = id
-        }
-        val second = sv.text(ids.toIntArray())
-        val fused = fuseWith(preview, second, r.frames, sv, samples.size)
-        // 逐字时间只描述 SenseVoice 自己的文字；融合换回了首遍的字时不带时间。
-        return if (fused == second) RichTranscript(second, r.lang, r.event, Array(ids.size) { sv.tokens[ids[it]] }, times.toFloatArray())
-            else RichTranscript(fused, r.lang, r.event)
-    }
-
     private fun greedy(frames: List<CtcHotwordSearch.Frame>): IntArray {
         val ids = ArrayList<Int>(); var prev = -1
         for (f in frames) { val id = f.ids[0]; if (id != prev && id != SenseVoiceCtc.BLANK) ids.add(id); prev = id }
         return ids.toIntArray()
     }
 
-    /** [words]：给用户词加分（听写）；false 为贪心（字幕），与 sherpa-onnx 的 SenseVoice 输出同形：文字、语种、事件、token 与起始秒数。 */
+    /** [words]：给用户词加分（听写）；false 为贪心，与 sherpa-onnx 的 SenseVoice 输出同形：文字、语种、事件、token 与起始秒数。 */
     private fun decodeCtc(samples: FloatArray, words: Boolean): RichTranscript {
         val sv = ctc()
         val r = sv.run(samples)
@@ -372,7 +323,7 @@ internal class SherpaSpeechEngine(context: Context, val selection: AsrModelManag
         // Runs only at a pause/stop, beside the one streaming thread; two threads shorten the final wait.
         tokens = requireFile(dir, "tokens.txt"), numThreads = 2,
     )))
-    override fun close() { senseVoiceCtc?.close(); senseVoiceCtc = null; reset(); online?.release(); online = null; offline?.release(); offline = null; finalizer?.release(); finalizer = null; punctuator?.release(); punctuator = null; vad?.release(); vad = null; japaneseVad?.release(); japaneseVad = null }
+    override fun close() { senseVoiceCtc?.close(); senseVoiceCtc = null; reset(); online?.release(); online = null; offline?.release(); offline = null; finalizer?.release(); finalizer = null; vad?.release(); vad = null; japaneseVad?.release(); japaneseVad = null }
     private fun japaneseVadConfig() = VadModelConfig(sileroVadModelConfig = SileroVadModelConfig(
         model = "speech/silero_vad.onnx", threshold = .5f, minSilenceDuration = .2f,
         minSpeechDuration = .15f, windowSize = 512, maxSpeechDuration = 30f))

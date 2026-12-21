@@ -18,7 +18,7 @@ test('Android outputs match current shared source',async()=>{await compile(c,tru
 test('launcher resources keep upgrade aliases and select framed or trimmed artwork',async()=>{
  const manifest=await readFile(new URL('../../app/src/main/AndroidManifest.xml',import.meta.url),'utf8');
  const aliases=[...manifest.matchAll(/<activity-alias\b[\s\S]*?<\/activity-alias>/g)].map(m=>m[0]);
- assert.equal(aliases.length,11); // 10 launcher-icon aliases + the 字幕 desktop entry
+ assert.equal(aliases.length,20); // 19 launcher-icon aliases + the 录音转文字 desktop entry
  assert.equal(aliases.filter(s=>s.includes('android:enabled="true"')).length,1);
  for(const style of ['original',...styles]) for(const bare of [false,true]) {
   const name='com.kingzcheung.xime.launcher.Icon'+style[0].toUpperCase()+style.slice(1)+(bare?'Bare':'');

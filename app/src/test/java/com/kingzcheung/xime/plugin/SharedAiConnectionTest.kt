@@ -207,6 +207,6 @@ class SharedAiConnectionTest {
         assertFalse(SharedAiConnection.isShared(translate, "provider"))
         assertFalse(SharedAiConnection.isShared(translate, "itsKey"))
         assertFalse(SharedAiConnection.isShared(rewrite, "targetLang"))
-        assertFalse(SharedAiConnection.isShared("com.kingzcheung.xime.plugin.caption", "apiKey"))
+        assertFalse(SharedAiConnection.isShared("com.kingzcheung.xime.plugin.transcribe", "apiKey"))
     }
 }

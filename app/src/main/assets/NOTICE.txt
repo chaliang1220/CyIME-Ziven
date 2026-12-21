@@ -70,7 +70,7 @@ Offline speech recognition runtime and models
 
 sherpa-onnx 1.13.8 (k2-fsa), Apache-2.0: https://github.com/k2-fsa/sherpa-onnx
 Full license text: licenses/sherpa-onnx-Apache-2.0.txt. Used for on-device speech
-recognition, voice activity detection and speaker embeddings (caption mode).
+recognition and voice activity detection.
 Silero VAD (snakers4/silero-vad), MIT: licenses/silero-vad-MIT.txt.
 
 Models are downloaded on first use, or bundled in the offline edition only:
@@ -79,9 +79,6 @@ Models are downloaded on first use, or bundled in the offline edition only:
   (attribution and model-name retention required); sherpa-onnx int8 export.
   https://github.com/FunAudioLLM/SenseVoice
 - Zipformer streaming zh (k2-fsa), Apache-2.0.
-- 3D-Speaker CAM++ speaker embedding zh-cn 16k-common (Alibaba 3D-Speaker), Apache-2.0;
-  ONNX export published by sherpa-onnx. Used only to tell speakers apart in caption mode;
-  voiceprints stay on the device.
 
 ================================================================================
 English glide typing word-pair statistics

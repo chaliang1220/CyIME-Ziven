@@ -86,7 +86,7 @@ class StorageSpaceViewModel(application: Application) : AndroidViewModel(applica
             _releasingVoice.value = false
             val now = after?.voice?.pssBytes ?: 0L
             _message.value = when {
-                !released -> "正在用语音或字幕，没有释放"
+                !released -> "正在用语音，没有释放"
                 before != null && before > now -> "语音模型已释放，空出 ${(before - now) / (1024 * 1024)} MB"
                 else -> "语音模型已释放"
             }

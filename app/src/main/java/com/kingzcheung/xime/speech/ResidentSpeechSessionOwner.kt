@@ -1,6 +1,6 @@
 package com.kingzcheung.xime.speech
 
-/** One use of the resident engine: dictation ([LocalSpeechSession]) or live captions. */
+/** One use of the resident engine (dictation: [LocalSpeechSession]). */
 internal interface ResidentSession {
     fun acceptPcm(bytes: ByteArray)
     fun finish(): String

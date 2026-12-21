@@ -72,7 +72,7 @@ object SpeechModelCatalog {
                     mirrors = listOf(RELEASE + "sensevoice-multilingual-int8-2365baeacb50-tokens.txt", DownloadMirrors.CYIME_MODELSCOPE + "sensevoice-multilingual-int8-2365baeacb50-tokens.txt"))
             )))),
         // 长录音与音视频导入第三阶段深度精修：原地址是上游 k2-fsa/sherpa-onnx 官方归档，魔搭放逐字节副本作国内线路。
-        ModelInfo(QWEN3_ASR_06B, "Qwen3-ASR 0.6B · 录音和字幕精修", "把录音转文字和字幕再听一遍、改掉错字，中英文和专有名词更准。比较慢，平时语音输入不用它。", ModelCategory.ASR,
+        ModelInfo(QWEN3_ASR_06B, "Qwen3-ASR 0.6B · 录音精修", "把录音转文字再听一遍、改掉错字，中英文和专有名词更准。比较慢，平时语音输入不用它。", ModelCategory.ASR,
             versions = listOf(ModelVersion(version = "2026-03-25", size = "838.0 MB",
                 archiveUrl = "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-qwen3-asr-0.6B-int8-2026-03-25.tar.bz2",
                 sha256 = "393f8a14e2f5fb96746aaab342997a40641001fbd5bf9592a080a8329178ee96",

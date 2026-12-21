@@ -109,7 +109,6 @@ class StorageStatsTest {
         // 本机实测代价表、以后的版本新加的目录、用户 adb 推进来的东西：不认识就不删（12-13 P0 排查 R03）。
         val perf = File(ext, "perf-costs.json").apply { writeText("{}") }
         val future = File(ext, "future_dir").apply { mkdirs(); File(this, "keep.bin").writeText("k") }
-        val caption = File(ext, "caption-feed.wav").apply { writeText("w") }
 
         assertEquals(1L + 3 + 3, StorageStats.devExportTargets(ext).sumOf { StorageStats.directorySize(it) })
         assertTrue(StorageStats.clearDevExports(ext))
@@ -118,13 +117,12 @@ class StorageStatsTest {
         assertFalse(unlearn.exists())
         assertTrue(perf.exists())
         assertTrue(File(future, "keep.bin").exists())
-        assertTrue(caption.exists())
         assertTrue(File(speech, "a.pcm").exists())
         assertTrue(File(hw, "m.onnx").exists())
         assertTrue(StorageStats.clearDevExports(null))
 
-        assertTrue(StorageStats.clearFileTargets(listOf(speech, hw, caption)))
-        assertEquals(2L + 1, StorageStats.directorySize(ext))
+        assertTrue(StorageStats.clearFileTargets(listOf(speech, hw)))
+        assertEquals(3L, StorageStats.directorySize(ext))
     }
 
     private fun category(size: Long, clearable: Boolean = true) = StorageStats.Category(

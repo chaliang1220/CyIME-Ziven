@@ -30,6 +30,6 @@ class RetiredPluginsTest {
         assertTrue(XimeIndexSource.isRetiredPlugin(id("ai_translate")))
         assertTrue(XimeIndexSource.isRetiredPlugin("ai_translate"))
         assertFalse(XimeIndexSource.isRetiredPlugin(id("translate")))
-        assertFalse(XimeIndexSource.isRetiredPlugin(id("caption")))
+        assertFalse(XimeIndexSource.isRetiredPlugin(id("transcribe")))
     }
 }

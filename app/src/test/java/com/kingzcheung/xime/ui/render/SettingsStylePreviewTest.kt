@@ -94,7 +94,7 @@ class SettingsStylePreviewTest {
         val vm = spy(KeyboardViewModel(app))
         var bounds = android.graphics.Rect()
         var expanded by mutableStateOf(false)
-        var ids by mutableStateOf(listOf("settings", "caption", "emoji", "edit", "clipboard"))
+        var ids by mutableStateOf(listOf("settings", "glass", "emoji", "edit", "clipboard"))
         var launches = 0
         val callbacks = KeyboardCallbacks(onKeyPress = { _, _ -> }, onCandidateSelect = {},
             onSettings = { launches++ }, onUpdateToolbarButtons = { ids = it }, onUpdateQuickActions = {})
@@ -129,7 +129,7 @@ class SettingsStylePreviewTest {
             up()
         }
         rule.runOnIdle {
-            assertEquals(listOf("emoji", "caption", "edit", "settings", "clipboard"), ids)
+            assertEquals(listOf("glass", "emoji", "edit", "settings", "clipboard"), ids)
             assertEquals(0, launches)
             assertFalse(expanded)
         }

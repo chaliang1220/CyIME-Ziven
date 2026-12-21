@@ -107,8 +107,6 @@ private fun PluginMarketDialog(
                 MarketVersionSelector(plugin.versions.map { it.version }, version, select)
                 if (plugin.warning.isNotBlank()) Text(plugin.warning)
                 if (!item.compatible) Text("需要 CyIME ${item.minAppVersion} 或更高版本")
-                // 字幕插件随安装包带着，装它不联网；它没有接口和密钥。
-                else if (!item.installed && plugin.id == com.kingzcheung.xime.ui.caption.CaptionPlugin.ID) Text("装好后在键盘菜单里，不用联网。")
                 else if (!item.installed && plugin.id == com.kingzcheung.xime.transcribe.TranscribePlugin.ID) {
                     Text("装好后在键盘菜单和「设置 › 语音转文本」里，用手机上的语音模型，不用联网。")
                 }

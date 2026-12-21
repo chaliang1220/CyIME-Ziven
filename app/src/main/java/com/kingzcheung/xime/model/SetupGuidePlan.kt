@@ -69,7 +69,6 @@ data class SetupFacts(
     /** 中文语音当前是否边说边出字（流式预览＋校正）。 */
     val streamingVoice: Boolean = false,
     val usesT9: Boolean = false,
-    val usesCaption: Boolean = false,
     /** 已经在手机上的模型：id → 实际占用字节。 */
     val installed: Map<String, Long> = emptyMap(),
     /**
@@ -108,8 +107,6 @@ data class SetupFacts(
     val canEnableDoublePinyinKeyHints: Boolean = false,
     /** 已打开的模糊音（[SpellingPatches.Fuzzy] 的 id）。 */
     val fuzzy: Set<String> = emptySet(),
-    /** 能不能替人加、去桌面「字幕」图标；老人包固定有图标。 */
-    val captionIconChangeable: Boolean = true,
     /** 系统现在可用的内存，只用来显示。 */
     val availMemoryBytes: Long? = null,
     /** 上次在引导里答了“有内存焦虑”；没答过为 false，所以默认推荐不变。 */
@@ -125,7 +122,6 @@ data class SetupFacts(
 data class SetupAnswers(
     val voice: VoiceUse,
     val t9: Boolean,
-    val caption: Boolean,
     val typing: TypingWay = TypingWay.FULL_PINYIN,
     /** 选双拼时用哪一种。 */
     val doublePinyin: String = FLYPY,
@@ -169,8 +165,6 @@ data class InputPlan(
     val fuzzyOff: Set<String> = emptySet(),
     /** 从别的打法改成双拼时可打开键位提示，前提是不会挤掉现有角标。 */
     val keyHintsOn: Boolean = false,
-    /** 加（true）或去掉（false）桌面「字幕」图标；null 不动。 */
-    val captionIcon: Boolean? = null,
     val lines: List<String> = emptyList(),
     val hideLine: String? = null,
 )
@@ -228,7 +222,7 @@ object SetupGuidePlanner {
     private val t9Ids = CandidateModelCatalog.NGRAM_TIERS + CandidateModelCatalog.GRAMMAR
 
     /** 向导会管的全部模型；其他（公式手写、释义词典等）保持原样。 */
-    val managedIds: List<String> = voiceIds + BuiltinModelCatalog.SPEAKER_MODEL + t9Ids + HANDWRITING
+    val managedIds: List<String> = voiceIds + t9Ids + HANDWRITING
 
     /** 白话名字。 */
     fun title(id: String): String = when (id) {
@@ -237,7 +231,6 @@ object SetupGuidePlanner {
         SpeechModelCatalog.XASR -> "整句定稿(中文)"
         SpeechModelCatalog.ZIPFORMER -> "旧版中文边说边出字"
         SpeechModelCatalog.ZIPFORMER_JA_INT8, SpeechModelCatalog.ZIPFORMER_JA -> "日语专用语音模型"
-        BuiltinModelCatalog.SPEAKER_MODEL -> "字幕：说话人识别"
         CandidateModelCatalog.NGRAM -> "整句模型（完整版）"
         CandidateModelCatalog.NGRAM_SMALL -> "整句模型（精简版）"
         CandidateModelCatalog.NGRAM_LITE -> "整句模型（轻量版）"
@@ -253,7 +246,6 @@ object SetupGuidePlanner {
             else -> VoiceUse.SOMETIMES
         },
         t9 = facts.usesT9,
-        caption = facts.usesCaption,
         typing = facts.typing,
         keyboard = facts.keyboard,
         doublePinyin = facts.doublePinyin ?: facts.doublePinyinChoices.firstOrNull()?.id ?: SetupAnswers.FLYPY,
@@ -419,14 +411,8 @@ object SetupGuidePlanner {
             !facts.doublePinyinKeyHints && facts.canEnableDoublePinyinKeyHints
         if (keyHintsOn) lines += "打开双拼键位提示，双拼 26 键的键面会标出 zh、ch、sh 和韵母。"
 
-        val captionIcon = answers.caption.takeIf { facts.captionIconChangeable && it != facts.usesCaption }
-        when (captionIcon) {
-            true -> lines += "安装「字幕」插件，并在系统确认后添加桌面快捷方式。"
-            false -> lines += "停用「字幕」桌面快捷方式。图标变灰后可长按移除。"
-            null -> {}
-        }
         return InputPlan(switchTo, enable, showDoublePinyin, hide, useWubi, downloadWubi, wubiId, fuzzyOn, fuzzyOff,
-            keyHintsOn, captionIcon, lines, hideLine)
+            keyHintsOn, lines, hideLine)
     }
 
     fun plan(facts: SetupFacts, answers: SetupAnswers): SetupPlan {
@@ -441,9 +427,8 @@ object SetupGuidePlanner {
 
         // 语音：说完出字（SenseVoice，错字约为单独边说边出字的一半、带标点）是默认；
         // 边说边出字要再加 226 MB，并且说话时两个模型一起跑，入门机型和空间紧张时不推荐。
-        val voiceNeeded = answers.voice != VoiceUse.NEVER || answers.caption
-        // 字幕只用说完出字时一整句一下子冒出来，看的人跟不上，所以用字幕也配边说边出字。
-        var streaming = voiceNeeded && !light && !tight && !saver && (answers.voice == VoiceUse.OFTEN || answers.caption)
+        val voiceNeeded = answers.voice != VoiceUse.NEVER
+        var streaming = voiceNeeded && !light && !tight && !saver && answers.voice == VoiceUse.OFTEN
         // 整句精修（X-ASR，136 MB）：不再主动推荐下载。11-01 的「8.5% → 5.5%」是电脑外放给平板听、多半靠网络录音拉开的；
         // 用户本人在平板上实际说话 X-ASR 明显不如 SenseVoice（2026-11-22），整句定稿默认改回 SenseVoice，X-ASR 要在语音页自己选。
         // 已经下好的留着（可能选着它），空间极紧或有内存焦虑才删，以后在语音设置里还能下。
@@ -481,7 +466,6 @@ object SetupGuidePlanner {
                 listOf(SpeechModelCatalog.ZIPFORMER_JA_INT8, SpeechModelCatalog.ZIPFORMER_JA)
                     .filter { it in facts.installed }.forEach(::add)
             }
-            if (answers.caption) add(BuiltinModelCatalog.SPEAKER_MODEL)
             t9Model?.let(::add)
         }
         fun downloadBytes() = needed().filterNot(::available).sumOf { facts.sizes[it] ?: 0L }
@@ -542,7 +526,7 @@ object SetupGuidePlanner {
             streaming -> SpeechModelCatalog.TWO_PASS
             else -> SpeechModelCatalog.SENSEVOICE
         }
-        // 有内存焦虑：语音空闲 1 分钟就从内存卸掉（性能与省电里同一项）。不用语音、也不用字幕时没有模型可卸，不改。
+        // 有内存焦虑：语音空闲 1 分钟就从内存卸掉（性能与省电里同一项）。不用语音时没有模型可卸，不改。
         val voiceIdle = SAVER_VOICE_IDLE_MINUTES.takeIf { saver && voiceNeeded }
         if (voiceIdle != null) notes += "语音模型将在空闲 $voiceIdle 分钟后卸载，下次使用时需重新加载。"
         if (turnOff.isNotEmpty()) notes += "关掉${turnOff.joinToString("、") { it.title }}" +
@@ -553,16 +537,12 @@ object SetupGuidePlanner {
     }
 
     private fun keepReason(id: String, facts: SetupFacts, answers: SetupAnswers, streaming: Boolean): String = when (id) {
-        SpeechModelCatalog.SENSEVOICE -> when {
-            answers.voice == VoiceUse.NEVER -> "用于识别字幕中的语音。"
-            streaming -> "停顿后重新识别整句，修正文字并添加标点。"
-            else -> "停顿后整句出字并自动加标点，支持中文、英语、日语和粤语。"
-        }
+        SpeechModelCatalog.SENSEVOICE -> if (streaming) "停顿后重新识别整句，修正文字并添加标点。"
+            else "停顿后整句出字并自动加标点，支持中文、英语、日语和粤语。"
         SpeechModelCatalog.PARAFORMER -> if (answers.voice == VoiceUse.OFTEN) "说话时文字跟着出来。"
-            else "实时生成字幕。"
+            else "边说边出字的语音识别。"
         SpeechModelCatalog.XASR -> "已下载并保留。可在语音设置的「说完后」中选它整句定稿。"
         SpeechModelCatalog.ZIPFORMER_JA_INT8, SpeechModelCatalog.ZIPFORMER_JA -> "保留当前使用的日语识别模型。"
-        BuiltinModelCatalog.SPEAKER_MODEL -> "用于区分字幕中的说话人。"
         CandidateModelCatalog.NGRAM -> "根据常用表达调整整句候选顺序，支持九键、14 键、26 键和双拼。"
         CandidateModelCatalog.NGRAM_SMALL -> "支持九键、14 键、26 键和双拼，占用约 49 MB。"
         CandidateModelCatalog.NGRAM_LITE -> "支持九键、14 键、26 键和双拼，占用 24 MB。"
@@ -585,22 +565,18 @@ object SetupGuidePlanner {
 
     private fun removeReason(id: String, facts: SetupFacts, answers: SetupAnswers, streaming: Boolean,
         t9Model: String?): String = when (id) {
-        SpeechModelCatalog.SENSEVOICE -> "语音输入和字幕均未启用。"
-        SpeechModelCatalog.PARAFORMER -> if (answers.voice == VoiceUse.NEVER && !answers.caption) "语音输入和字幕均未启用。"
+        SpeechModelCatalog.SENSEVOICE -> "语音输入未启用。"
+        SpeechModelCatalog.PARAFORMER -> if (answers.voice == VoiceUse.NEVER) "语音输入未启用。"
             else "「停顿后出字」用不到此模型。"
-        SpeechModelCatalog.XASR -> when {
-            answers.voice == VoiceUse.NEVER && !answers.caption -> "语音输入和字幕均未启用。"
-            answers.voice == VoiceUse.NEVER -> "字幕功能无需此模型。"
-            else -> "剩余空间不足。移除此模型可释放 136 MB，整句定稿照常可用。"
-        }
-        SpeechModelCatalog.ZIPFORMER -> if (answers.voice == VoiceUse.NEVER && !answers.caption) "语音输入和字幕均未启用。"
+        SpeechModelCatalog.XASR -> if (answers.voice == VoiceUse.NEVER) "语音输入未启用。"
+            else "剩余空间不足。移除此模型可释放 136 MB，整句定稿照常可用。"
+        SpeechModelCatalog.ZIPFORMER -> if (answers.voice == VoiceUse.NEVER) "语音输入未启用。"
             else "和「边说边出字」模型作用重复。"
         SpeechModelCatalog.ZIPFORMER_JA_INT8, SpeechModelCatalog.ZIPFORMER_JA -> when {
-            answers.voice == VoiceUse.NEVER && !answers.caption -> "语音输入和字幕均未启用。"
+            answers.voice == VoiceUse.NEVER -> "语音输入未启用。"
             facts.japanese -> "日语用「停顿后出字」的模型就能识别。"
             else -> "未使用日语识别。"
         }
-        BuiltinModelCatalog.SPEAKER_MODEL -> "未启用字幕。"
         CandidateModelCatalog.NGRAM, CandidateModelCatalog.NGRAM_SMALL, CandidateModelCatalog.NGRAM_LITE ->
             if (t9Model == null) "未使用拼音输入。" else "仅保留所选版本的整句模型。"
         CandidateModelCatalog.GRAMMAR -> if (t9Model == null) "未使用拼音输入。" else "已使用整句模型，无需此模型。"
@@ -616,7 +592,6 @@ object SetupGuidePlanner {
         SpeechModelCatalog.ZIPFORMER -> "Zipformer · 中文"
         SpeechModelCatalog.ZIPFORMER_JA_INT8 -> "Zipformer · 日语轻量"
         SpeechModelCatalog.ZIPFORMER_JA -> "Zipformer · 日语原版"
-        BuiltinModelCatalog.SPEAKER_MODEL -> "声纹模型"
         CandidateModelCatalog.NGRAM -> "整句模型（完整版）"
         CandidateModelCatalog.NGRAM_SMALL -> "整句模型（精简版）"
         CandidateModelCatalog.NGRAM_LITE -> "整句模型（轻量版）"
@@ -631,7 +606,6 @@ object SetupGuidePlanner {
     fun kind(id: String): String = when (id) {
         SpeechModelCatalog.SENSEVOICE, SpeechModelCatalog.PARAFORMER, SpeechModelCatalog.XASR, SpeechModelCatalog.QWEN3_ASR_06B, SpeechModelCatalog.ZIPFORMER,
         SpeechModelCatalog.ZIPFORMER_JA_INT8, SpeechModelCatalog.ZIPFORMER_JA -> "语音"
-        BuiltinModelCatalog.SPEAKER_MODEL -> "字幕"
         CandidateModelCatalog.NGRAM, CandidateModelCatalog.NGRAM_SMALL, CandidateModelCatalog.NGRAM_LITE, CandidateModelCatalog.GRAMMAR -> "整句"
         HANDWRITING -> "手写"
         else -> ""

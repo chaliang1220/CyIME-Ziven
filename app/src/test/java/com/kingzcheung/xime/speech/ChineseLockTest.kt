@@ -1,6 +1,5 @@
 package com.kingzcheung.xime.speech
 
-import com.kingzcheung.xime.speech.caption.chooseFinal
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -28,8 +27,4 @@ class ChineseLockTest {
         assertEquals("そうですね", keepChinese("", "そうですね", locked = false))
     }
 
-    @Test fun `captions keep the preview over a kana correction`() {
-        assertEquals("你截个图发给我", chooseFinal("你截个图发给我", "スクショ送って"))
-        assertEquals("你好", chooseFinal("你好", "안녕"))
-    }
 }

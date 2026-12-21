@@ -47,8 +47,8 @@ object BackupManager {
     /** 设置项 SharedPreferences 文件名（SettingsPreferences.PREFS_NAME，此处避免依赖私有常量）。 */
     internal const val PREFS_NAME_SETTINGS = "kime_settings"
 
-    /** 除 kime_settings 外随备份保存的设置文件（字幕显示、手写公式模式、模型下载源）。 */
-    internal val SETTINGS_PREFS = listOf("caption_mode", "handwriting", "model_download_source")
+    /** 除 kime_settings 外随备份保存的设置文件（手写公式模式、模型下载源）。 */
+    internal val SETTINGS_PREFS = listOf("handwriting", "model_download_source")
 
     /**
      * 只带其中几个键的设置文件：clipboard_board 里还存着固定条目（pins），备份只带卡片文字大小、平铺/列表和图片占用上限。

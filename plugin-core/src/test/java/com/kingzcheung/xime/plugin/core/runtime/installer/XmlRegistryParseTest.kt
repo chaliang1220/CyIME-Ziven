@@ -33,7 +33,7 @@ class XmlRegistryParseTest {
     fun `离线翻译能力重启后还在`() {
         val caps = XmlManager.parsePluginsXmlContent(registryXml("""{"offlineTranslate":true}""")).single().capabilities!!
         assertTrue(caps.offlineTranslate)
-        val old = XmlManager.parsePluginsXmlContent(registryXml("""{"caption":true}""")).single().capabilities!!
+        val old = XmlManager.parsePluginsXmlContent(registryXml("""{"contacts":true}""")).single().capabilities!!
         assertTrue(!old.offlineTranslate)
     }
 

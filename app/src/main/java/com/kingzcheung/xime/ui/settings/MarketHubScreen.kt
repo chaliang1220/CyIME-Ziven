@@ -114,7 +114,7 @@ import com.kingzcheung.xime.viewmodel.SchemaMarketViewModel
  * - 方案：同一种语言的另一种打法（五笔、仓颉、导入的 Rime 方案）。
  * - 模型：要下载的数据。某种语言打字要的数据（补全词表、词库、转换引擎、手写模板）一律在「语言」一栏，
  *   登记在 [com.kingzcheung.xime.settings.LanguagePacks]。
- * - 插件：额外的功能（AI 改写、翻译、字幕…），有自己的按钮或界面。语言不是插件：开关语言只在「语言与方案」。
+ * - 插件：额外的功能（AI 改写、翻译…），有自己的按钮或界面。语言不是插件：开关语言只在「语言与方案」。
  * LanguagePackPlacementTest 把关，放错页测试就不过。
  */
 @OptIn(ExperimentalMaterial3Api::class)

@@ -277,7 +277,7 @@ class AsrInferenceClient(
         try { connected.onKeyboardHidden() } catch (_: Exception) {}
     }
 
-    /** 立刻卸掉空闲的语音模型（设置 › 存储空间 的「释放」）；正在说话、字幕开着或连不上时返回 false。 */
+    /** 立刻卸掉空闲的语音模型（设置 › 存储空间 的「释放」）；正在说话或连不上时返回 false。 */
     suspend fun releaseIdleModelsNow(): Boolean = withContext(Dispatchers.IO) {
         if (!ensureBound()) return@withContext false
         try { requireService().releaseIdleModelsNow() } catch (_: Exception) { false }

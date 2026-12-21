@@ -1455,7 +1455,7 @@ M月d日 HH:mm	=
 拨打120	Call 120
 Xime(CyIME 基于它开发)	Xime (CyIME is built on it)
 关于	About
-Cyletix 开发的 Android 输入法。拼音、九键、双拼、五笔、仓颉、注音、日语、英文都能打；词库、手写、语音、拍照识字和实时字幕都在手机上运行，不联网也能全部使用。以 GNU GPLv3 开源，致谢与许可见下方。	An Android keyboard developed by Cyletix. Type pinyin, 9-key, Shuangpin, Wubi, Cangjie, Zhuyin, Japanese and English; dictionaries, handwriting, voice, photo text recognition and live captions all run on the phone and work fully offline. Open source under GNU GPLv3; credits and licenses below.
+Cyletix 开发的 Android 输入法。拼音、九键、双拼、五笔、仓颉、注音、日语、英文都能打；词库、手写、语音、拍照识字都在手机上运行，不联网也能全部使用。以 GNU GPLv3 开源，致谢与许可见下方。	An Android keyboard developed by Cyletix. Type pinyin, 9-key, Shuangpin, Wubi, Cangjie, Zhuyin, Japanese and English; dictionaries, handwriting, voice and photo text recognition all run on the phone and work fully offline. Open source under GNU GPLv3; credits and licenses below.
 版本 {0} ({1})	Version {0} ({1})
 构建: {0}	Build: {0}
 查看最新版本	Check for the latest version
@@ -5217,7 +5217,7 @@ TLS 握手失败	TLS handshake failed
 删除历史运行日志与问题反馈录制的日志？当日活跃日志文件会保留。	Delete historical runtime logs and recorded feedback logs? Today's active log file is kept.
 清除图片与临时文件缓存？	Clear image and temporary file cache?
 确定清理该项数据吗？	Clear this data item?
-Cyletix 维护开发的开源输入法。支持全拼、双拼、九键、十四键与自建合并键，以及五笔、仓颉、注音、日语、英文与拆字；提供本地手写、滑行输入、离线语音识别、拍照识字与实时字幕。核心打字与本地模型完全离线运行，在线语音、文本校正、翻译、剪贴板跨设备同步与更新检查仅在主动开启或触发时联网。基于 Rime 引擎，遵循 GNU GPLv3 开源协议。	An open-source keyboard maintained by Cyletix. Supports full and double Pinyin, 9-key, 14-key, and custom merged layouts, plus Wubi, Cangjie, Zhuyin, Japanese, English, and radical decomposition; includes on-device handwriting, glide typing, offline speech recognition, OCR, and live captions. Core typing and local models run fully offline, while online speech, text correction, translation, cross-device clipboard sync, and update checks connect only when explicitly enabled or triggered. Powered by Rime under GNU GPLv3.
+Cyletix 维护开发的开源输入法。支持全拼、双拼、九键、十四键与自建合并键，以及五笔、仓颉、注音、日语、英文与拆字；提供本地手写、滑行输入、离线语音识别与拍照识字。核心打字与本地模型完全离线运行，在线语音、文本校正、翻译、剪贴板跨设备同步与更新检查仅在主动开启或触发时联网。基于 Rime 引擎，遵循 GNU GPLv3 开源协议。	An open-source keyboard maintained by Cyletix. Supports full and double Pinyin, 9-key, 14-key, and custom merged layouts, plus Wubi, Cangjie, Zhuyin, Japanese, English, and radical decomposition; includes on-device handwriting, glide typing, offline speech recognition, and OCR. Core typing and local models run fully offline, while online speech, text correction, translation, cross-device clipboard sync, and update checks connect only when explicitly enabled or triggered. Powered by Rime under GNU GPLv3.
 项目与开源	Project & open source
 开源仓库	Source repository
 公开缺陷追踪与功能建议	Public bug tracker and feature requests
