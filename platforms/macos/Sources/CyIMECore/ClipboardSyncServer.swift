@@ -1,0 +1,391 @@
+import Foundation
+import Network
+import CCyimeCore
+
+// MARK: - CyIME LAN Clipboard Sync Server (protocol/clipboard-v1)
+// Validation, SHA-256 hashing, pairing code & constant-time Basic auth powered by Rust cyime-core!
+
+public struct ClipboardProfileV1: Codable, Equatable {
+    public let type: String
+    public let has_data: Bool
+    public let data_name: String?
+    public let text: String
+    public let size: Int
+    public let hash: String
+    public let source: String?
+
+    public init(text: String, source: String? = "CyIME-macOS") {
+        let jsonPtr: UnsafeMutablePointer<CChar>? = text.withCString { cText in
+            if let source {
+                return source.withCString { cSrc in
+                    cyime_clipboard_profile_create(cText, cSrc)
+                }
+            } else {
+                return cyime_clipboard_profile_create(cText, nil)
+            }
+        }
+        if let ptr = jsonPtr {
+            defer { cyime_string_free(ptr) }
+            if let decoded = try? JSONDecoder().decode(ClipboardProfileV1.self, from: Data(String(cString: ptr).utf8)) {
+                self = decoded
+                return
+            }
+        }
+        let utf8 = Data(text.utf8)
+        self.type = "text"
+        self.has_data = false
+        self.data_name = nil
+        self.text = text
+        self.size = utf8.count
+        self.hash = ""
+        self.source = source
+    }
+
+    public func isValid() -> Bool {
+        guard let encoded = try? JSONEncoder().encode(self),
+              let json = String(data: encoded, encoding: .utf8) else { return false }
+        let ptr = json.withCString { cyime_clipboard_profile_validate($0) }
+        guard let ptr else { return false }
+        cyime_string_free(ptr)
+        return true
+    }
+}
+
+public protocol ClipboardStorage: AnyObject {
+    func readText() -> String?
+    func writeText(_ text: String) -> Bool
+}
+
+public final class InMemoryClipboardStorage: ClipboardStorage {
+    private let lock = NSLock()
+    private var text: String?
+
+    public init(initialText: String? = nil) {
+        self.text = initialText
+    }
+
+    public func readText() -> String? {
+        lock.lock(); defer { lock.unlock() }
+        return text
+    }
+
+    public func writeText(_ text: String) -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        self.text = text
+        return true
+    }
+}
+
+public final class ClipboardSyncServer {
+    public struct Config {
+        public var port: UInt16
+        public var pairingCode: String
+        public var allowSendToPhone: Bool
+        public var allowReceiveFromPhone: Bool
+        public var bindLocalhostOnly: Bool
+
+        public init(
+            port: UInt16 = 18740,
+            pairingCode: String,
+            allowSendToPhone: Bool = true,
+            allowReceiveFromPhone: Bool = true,
+            bindLocalhostOnly: Bool = false
+        ) {
+            self.port = port
+            self.pairingCode = pairingCode
+            self.allowSendToPhone = allowSendToPhone
+            self.allowReceiveFromPhone = allowReceiveFromPhone
+            self.bindLocalhostOnly = bindLocalhostOnly
+        }
+    }
+
+    private let queue = DispatchQueue(label: "com.cyletix.cyime.clipboard-sync")
+    private var listener: NWListener?
+    private let storage: ClipboardStorage
+    private var config: Config
+
+    public private(set) var isRunning: Bool = false
+    public var onStatusChanged: ((Bool, String) -> Void)?
+
+    public init(storage: ClipboardStorage, config: Config) {
+        self.storage = storage
+        self.config = config
+    }
+
+    public func updateConfig(_ newConfig: Config) {
+        queue.async { [weak self] in
+            self?.config = newConfig
+        }
+    }
+
+    public func start() throws {
+        stop()
+        let params = NWParameters.tcp
+        params.allowLocalEndpointReuse = true
+        if config.bindLocalhostOnly {
+            params.requiredLocalEndpoint = NWEndpoint.hostPort(host: .ipv4(.loopback), port: NWEndpoint.Port(rawValue: config.port)!)
+        }
+        guard let nwPort = NWEndpoint.Port(rawValue: config.port) else {
+            throw NSError(domain: "ClipboardSyncServer", code: 1, userInfo: [NSLocalizedDescriptionKey: "无效端口"])
+        }
+        let listener = try NWListener(using: params, on: config.bindLocalhostOnly ? .any : nwPort)
+        listener.stateUpdateHandler = { [weak self] state in
+            guard let self else { return }
+            switch state {
+            case .ready:
+                self.isRunning = true
+                let actualPort = listener.port?.rawValue ?? self.config.port
+                DispatchQueue.main.async {
+                    self.onStatusChanged?(true, "监听中（端口 \(actualPort)）")
+                }
+            case .failed(let err):
+                self.isRunning = false
+                DispatchQueue.main.async {
+                    self.onStatusChanged?(false, "启动失败：\(err.localizedDescription)")
+                }
+            case .cancelled:
+                self.isRunning = false
+                DispatchQueue.main.async {
+                    self.onStatusChanged?(false, "已停止")
+                }
+            default:
+                break
+            }
+        }
+        listener.newConnectionHandler = { [weak self] conn in
+            self?.handleConnection(conn)
+        }
+        self.listener = listener
+        listener.start(queue: queue)
+    }
+
+    public func stop() {
+        listener?.cancel()
+        listener = nil
+        isRunning = false
+    }
+
+    public var boundPort: UInt16 {
+        listener?.port?.rawValue ?? config.port
+    }
+
+    private func handleConnection(_ conn: NWConnection) {
+        conn.start(queue: queue)
+        receiveHTTPRequest(conn: conn, buffer: Data())
+    }
+
+    private func receiveHTTPRequest(conn: NWConnection, buffer: Data) {
+        conn.receive(minimumIncompleteLength: 1, maximumLength: 65536) { [weak self] data, _, isComplete, error in
+            guard let self else { conn.cancel(); return }
+            if error != nil {
+                conn.cancel()
+                return
+            }
+            var acc = buffer
+            if let data { acc.append(data) }
+            if acc.count > 300_000 {
+                self.sendResponse(conn: conn, status: 413, statusText: "Payload Too Large")
+                return
+            }
+            if let headerEnd = acc.range(of: Data("\r\n\r\n".utf8)) {
+                let headerData = acc[..<headerEnd.lowerBound]
+                let bodyStart = headerEnd.upperBound
+                let headerStr = String(data: headerData, encoding: .utf8) ?? ""
+                let contentLength = self.parseContentLength(headerStr)
+                if acc.count - bodyStart >= contentLength {
+                    let bodyData = acc[bodyStart..<(bodyStart + contentLength)]
+                    self.processHTTPRequest(conn: conn, headerStr: headerStr, body: Data(bodyData))
+                    return
+                }
+            }
+            if isComplete {
+                conn.cancel()
+            } else {
+                self.receiveHTTPRequest(conn: conn, buffer: acc)
+            }
+        }
+    }
+
+    private func parseContentLength(_ headerStr: String) -> Int {
+        for line in headerStr.components(separatedBy: "\r\n").dropFirst() {
+            let parts = line.split(separator: ":", maxSplits: 1)
+            if parts.count == 2 && parts[0].lowercased().trimmingCharacters(in: .whitespaces) == "content-length" {
+                return Int(parts[1].trimmingCharacters(in: .whitespaces)) ?? 0
+            }
+        }
+        return 0
+    }
+
+    private func processHTTPRequest(conn: NWConnection, headerStr: String, body: Data) {
+        let lines = headerStr.components(separatedBy: "\r\n")
+        guard let requestLine = lines.first else {
+            sendResponse(conn: conn, status: 400, statusText: "Bad Request")
+            return
+        }
+        let reqParts = requestLine.split(separator: " ")
+        guard reqParts.count >= 2 else {
+            sendResponse(conn: conn, status: 400, statusText: "Bad Request")
+            return
+        }
+        let method = String(reqParts[0]).uppercased()
+        let path = String(reqParts[1])
+
+        var headers: [String: String] = [:]
+        for line in lines.dropFirst() {
+            let kv = line.split(separator: ":", maxSplits: 1)
+            if kv.count == 2 {
+                headers[kv[0].lowercased().trimmingCharacters(in: .whitespaces)] = kv[1].trimmingCharacters(in: .whitespaces)
+            }
+        }
+
+        guard path == "/api/clipboard" else {
+            sendResponse(conn: conn, status: 404, statusText: "Not Found")
+            return
+        }
+
+        // Verify Basic auth in constant time via Rust cyime-core
+        let authHeader = headers["authorization"] ?? ""
+        let isAuthed: Int32 = authHeader.withCString { cAuth in
+            config.pairingCode.withCString { cCode in
+                cyime_clipboard_verify_basic_auth(cAuth, cCode)
+            }
+        }
+        guard isAuthed == 1 else {
+            sendResponse(conn: conn, status: 401, statusText: "Unauthorized", extraHeaders: ["WWW-Authenticate": "Basic realm=\"CyIME\""])
+            return
+        }
+
+        switch method {
+        case "GET":
+            handleGet(conn: conn, headers: headers)
+        case "PUT":
+            handlePut(conn: conn, body: body)
+        default:
+            sendResponse(conn: conn, status: 405, statusText: "Method Not Allowed")
+        }
+    }
+
+    private func handleGet(conn: NWConnection, headers: [String: String]) {
+        guard config.allowSendToPhone else {
+            sendResponse(conn: conn, status: 403, statusText: "Forbidden")
+            return
+        }
+        guard let text = storage.readText(),
+              !text.isEmpty,
+              !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              !text.contains("\0"),
+              Data(text.utf8).count <= 65536 else {
+            sendResponse(conn: conn, status: 204, statusText: "No Content")
+            return
+        }
+
+        let profile = ClipboardProfileV1(text: text)
+        let etag = "\"\(profile.hash)\""
+        if let inm = headers["if-none-match"], inm == etag || inm == profile.hash {
+            sendResponse(conn: conn, status: 304, statusText: "Not Modified", extraHeaders: ["ETag": etag])
+            return
+        }
+
+        guard let jsonData = try? JSONEncoder().encode(profile) else {
+            sendResponse(conn: conn, status: 500, statusText: "Internal Server Error")
+            return
+        }
+        sendResponse(
+            conn: conn,
+            status: 200,
+            statusText: "OK",
+            extraHeaders: ["Content-Type": "application/json; charset=utf-8", "ETag": etag],
+            body: jsonData
+        )
+    }
+
+    private func handlePut(conn: NWConnection, body: Data) {
+        guard config.allowReceiveFromPhone else {
+            sendResponse(conn: conn, status: 403, statusText: "Forbidden")
+            return
+        }
+        guard body.count <= 262144 else {
+            sendResponse(conn: conn, status: 413, statusText: "Payload Too Large")
+            return
+        }
+        guard let profile = try? JSONDecoder().decode(ClipboardProfileV1.self, from: body),
+              profile.isValid() else {
+            sendResponse(conn: conn, status: 400, statusText: "Bad Request")
+            return
+        }
+        guard storage.writeText(profile.text) else {
+            sendResponse(conn: conn, status: 503, statusText: "Service Unavailable")
+            return
+        }
+        let confirmed = ClipboardProfileV1(text: profile.text, source: profile.source)
+        let etag = "\"\(confirmed.hash)\""
+        let respBody = (try? JSONEncoder().encode(confirmed)) ?? Data()
+        sendResponse(
+            conn: conn,
+            status: 200,
+            statusText: "OK",
+            extraHeaders: ["Content-Type": "application/json; charset=utf-8", "ETag": etag],
+            body: respBody
+        )
+    }
+
+    private func sendResponse(
+        conn: NWConnection,
+        status: Int,
+        statusText: String,
+        extraHeaders: [String: String] = [:],
+        body: Data = Data()
+    ) {
+        var headerLines = [
+            "HTTP/1.1 \(status) \(statusText)",
+            "Content-Length: \(body.count)",
+            "Connection: close"
+        ]
+        for (k, v) in extraHeaders {
+            headerLines.append("\(k): \(v)")
+        }
+        var response = Data((headerLines.joined(separator: "\r\n") + "\r\n\r\n").utf8)
+        response.append(body)
+        conn.send(content: response, completion: .contentProcessed { _ in
+            conn.cancel()
+        })
+    }
+
+    public static func generatePairingCode(length: Int = 24) -> String {
+        guard let ptr = cyime_clipboard_generate_pairing_code(UInt32(length)) else {
+            return UUID().uuidString.replacingOccurrences(of: "-", with: "")
+        }
+        defer { cyime_string_free(ptr) }
+        return String(cString: ptr)
+    }
+
+    public static func localLANAddress() -> String? {
+        var address: String?
+        var ifaddr: UnsafeMutablePointer<ifaddrs>?
+        guard getifaddrs(&ifaddr) == 0, let firstAddr = ifaddr else { return nil }
+        defer { freeifaddrs(ifaddr) }
+
+        for ptr in sequence(first: firstAddr, next: { $0.pointee.ifa_next }) {
+            let interface = ptr.pointee
+            let addrFamily = interface.ifa_addr.pointee.sa_family
+            if addrFamily == UInt8(AF_INET) {
+                let name = String(cString: interface.ifa_name)
+                if name == "en0" || name == "en1" {
+                    var hostname = [CChar](repeating: 0, count: Int(NI_MAXHOST))
+                    getnameinfo(
+                        interface.ifa_addr,
+                        socklen_t(interface.ifa_addr.pointee.sa_len),
+                        &hostname,
+                        socklen_t(hostname.count),
+                        nil,
+                        0,
+                        NI_NUMERICHOST
+                    )
+                    address = String(cString: hostname)
+                    if name == "en0" { break }
+                }
+            }
+        }
+        return address
+    }
+}

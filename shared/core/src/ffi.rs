@@ -1,0 +1,154 @@
+use crate::backup::{
+    export_backup_json, import_backup_json, load_custom_phrases, save_custom_phrases, BackupPhrase,
+};
+use crate::clipboard::{generate_pairing_code, verify_basic_auth, ClipboardProfileV1};
+use crate::CORE_VERSION;
+use std::ffi::{CStr, CString};
+use std::os::raw::c_char;
+use std::path::Path;
+use std::ptr;
+
+fn to_c_string(s: String) -> *mut c_char {
+    CString::new(s)
+        .map(CString::into_raw)
+        .unwrap_or(ptr::null_mut())
+}
+
+unsafe fn from_c_str<'a>(ptr: *const c_char) -> Option<&'a str> {
+    if ptr.is_null() {
+        return None;
+    }
+    CStr::from_ptr(ptr).to_str().ok()
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn cyime_string_free(ptr: *mut c_char) {
+    if !ptr.is_null() {
+        let _ = CString::from_raw(ptr);
+    }
+}
+
+#[no_mangle]
+pub extern "C" fn cyime_core_version() -> *mut c_char {
+    to_c_string(CORE_VERSION.to_string())
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn cyime_phrases_load_json(user_dir: *const c_char) -> *mut c_char {
+    let Some(dir) = from_c_str(user_dir) else {
+        return ptr::null_mut();
+    };
+    let phrases = load_custom_phrases(Path::new(dir));
+    match serde_json::to_string(&phrases) {
+        Ok(json) => to_c_string(json),
+        Err(_) => ptr::null_mut(),
+    }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn cyime_phrases_save_json(
+    user_dir: *const c_char,
+    phrases_json: *const c_char,
+) -> i32 {
+    let (Some(dir), Some(json)) = (from_c_str(user_dir), from_c_str(phrases_json)) else {
+        return -1;
+    };
+    let Ok(phrases) = serde_json::from_str::<Vec<BackupPhrase>>(json) else {
+        return -2;
+    };
+    match save_custom_phrases(Path::new(dir), &phrases) {
+        Ok(()) => 0,
+        Err(_) => -3,
+    }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn cyime_backup_export_json(
+    prefs_json: *const c_char,
+    user_dir: *const c_char,
+) -> *mut c_char {
+    let (Some(prefs), Some(dir)) = (from_c_str(prefs_json), from_c_str(user_dir)) else {
+        return ptr::null_mut();
+    };
+    match export_backup_json(prefs, Path::new(dir)) {
+        Ok(json) => to_c_string(json),
+        Err(_) => ptr::null_mut(),
+    }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn cyime_backup_import_json(
+    backup_json: *const c_char,
+    user_dir: *const c_char,
+    merge_phrases: i32,
+    merge_dictionaries: i32,
+) -> *mut c_char {
+    let (Some(json), Some(dir)) = (from_c_str(backup_json), from_c_str(user_dir)) else {
+        return ptr::null_mut();
+    };
+    let payload = import_backup_json(json, Path::new(dir), merge_phrases != 0, merge_dictionaries != 0);
+    match serde_json::to_string(&payload) {
+        Ok(out) => to_c_string(out),
+        Err(_) => ptr::null_mut(),
+    }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn cyime_clipboard_profile_create(
+    text: *const c_char,
+    source: *const c_char,
+) -> *mut c_char {
+    let Some(t) = from_c_str(text) else {
+        return ptr::null_mut();
+    };
+    let src = from_c_str(source);
+    let Some(profile) = ClipboardProfileV1::create(t, src) else {
+        return ptr::null_mut();
+    };
+    match serde_json::to_string(&profile) {
+        Ok(out) => to_c_string(out),
+        Err(_) => ptr::null_mut(),
+    }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn cyime_clipboard_profile_validate(
+    profile_json: *const c_char,
+) -> *mut c_char {
+    let Some(json) = from_c_str(profile_json) else {
+        return ptr::null_mut();
+    };
+    if json.len() > crate::clipboard::MAX_BODY_BYTES {
+        return ptr::null_mut();
+    }
+    let Ok(profile) = serde_json::from_str::<ClipboardProfileV1>(json) else {
+        return ptr::null_mut();
+    };
+    if !profile.is_valid() {
+        return ptr::null_mut();
+    }
+    match serde_json::to_string(&profile) {
+        Ok(out) => to_c_string(out),
+        Err(_) => ptr::null_mut(),
+    }
+}
+
+#[no_mangle]
+pub extern "C" fn cyime_clipboard_generate_pairing_code(length: u32) -> *mut c_char {
+    to_c_string(generate_pairing_code(length as usize))
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn cyime_clipboard_verify_basic_auth(
+    auth_header: *const c_char,
+    pairing_code: *const c_char,
+) -> i32 {
+    let (Some(auth), Some(code)) = (from_c_str(auth_header), from_c_str(pairing_code)) else {
+        return 0;
+    };
+    if verify_basic_auth(auth, code) {
+        1
+    } else {
+        0
+    }
+}

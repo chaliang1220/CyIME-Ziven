@@ -108,3 +108,10 @@ hs_err_pid*.log
 
 # 真机录按键延迟的驱动、按键流和本机路径，只在本机（scripts/p0_gate.py 默认从这里找）
 /tools/latency/
+
+# macOS platform build & vendor artifacts
+/platforms/macos/.build/
+/platforms/macos/build/
+/platforms/macos/vendor/
+/platforms/macos/Resources/SharedSupport/
+/shared/core/target/
