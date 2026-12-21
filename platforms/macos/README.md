@@ -18,6 +18,16 @@ CyIME 的 macOS 原生客户端（Swift + InputMethodKit + `librime`），直接
 
 ## 构建与安装
 
+### 前置依赖
+
+- macOS 13+、Xcode 命令行工具（Swift 5.9+）
+- Rust 工具链；首次构建前在仓库 `shared/core/` 下执行一次 `cargo fetch`（`build.sh` 以 `--offline` 方式编译）
+- `vendor/` 不入库，需手动准备：
+  - `vendor/librime/lib/`：`librime.1.dylib` 与 `rime-plugins/`（`librime-lua.dylib`、`librime-octagram.dylib`、`librime-predict.dylib`）
+  - `vendor/rime-ice/`：雾凇拼音方案与词库
+
+### 构建步骤
+
 ```bash
 cd platforms/macos
 
