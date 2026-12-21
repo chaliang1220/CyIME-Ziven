@@ -66,10 +66,6 @@ public final class VoiceInputService: ObservableObject {
         }
     }
 
-    public func clearTranscript() {
-        transcript = ""
-    }
-
     private func beginRecognitionSession(localeId: String, forceOnDevice: Bool) {
         guard let recognizer = SFSpeechRecognizer(locale: Locale(identifier: localeId)) else {
             errorMessage = "不支持的语音语言：\(localeId)"

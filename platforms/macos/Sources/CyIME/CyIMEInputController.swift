@@ -284,7 +284,6 @@ public final class CyIMEInputController: IMKInputController {
 
         menu.addItem(.separator())
         menu.addItem(withTitle: "离线语音输入...", action: #selector(startVoiceInputAction(_:)), keyEquivalent: "")
-        menu.addItem(withTitle: "实时字幕浮窗", action: #selector(toggleLiveCaptionAction(_:)), keyEquivalent: "")
         menu.addItem(withTitle: "截屏识字 (OCR)", action: #selector(triggerScreenOCRAction(_:)), keyEquivalent: "")
 
         menu.addItem(.separator())
@@ -340,10 +339,6 @@ public final class CyIMEInputController: IMKInputController {
             }
         }
         VoiceHUDController.shared.showAndStartListening()
-    }
-
-    @objc public func toggleLiveCaptionAction(_ sender: Any!) {
-        LiveCaptionWindowController.shared.toggle()
     }
 
     @objc public func triggerScreenOCRAction(_ sender: Any!) {

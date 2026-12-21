@@ -280,11 +280,11 @@ struct SettingsView: View {
         .formStyle(.grouped)
     }
 
-    // MARK: - Tab 5: Multimodal (Offline Voice / Live Captions / Screen OCR)
+    // MARK: - Tab 5: Multimodal (Offline Voice / Screen OCR)
 
     private var multimodalTab: some View {
         Form {
-            Section("本地离线语音输入与实时字幕") {
+            Section("本地离线语音输入") {
                 Picker("识别语言", selection: $prefs.voiceLocale) {
                     Text("简体中文 (zh-CN)").tag("zh-CN")
                     Text("繁體中文 (zh-TW)").tag("zh-TW")
@@ -294,13 +294,8 @@ struct SettingsView: View {
 
                 Toggle("优先强制本地离线识别（Apple 神经网络引擎）", isOn: $prefs.voiceOnDeviceOnly)
 
-                HStack {
-                    Button("打开离线语音输入") {
-                        VoiceHUDController.shared.showAndStartListening()
-                    }
-                    Button("打开 / 关闭实时字幕浮窗") {
-                        LiveCaptionWindowController.shared.toggle()
-                    }
+                Button("打开离线语音输入") {
+                    VoiceHUDController.shared.showAndStartListening()
                 }
             }
 

@@ -21,7 +21,7 @@ CyIME-Ziven 基于 [Cyletix/CyIME](https://github.com/Cyletix/CyIME)，沿用其
 | [InputMethodKit](https://developer.apple.com/documentation/inputmethodkit) | Apple | macOS 输入法服务（IMKServer / IMKInputController） | 系统框架 |
 | [Network](https://developer.apple.com/documentation/network) | Apple | 局域网剪贴板同步的 HTTP 服务端 | 系统框架 |
 | [Vision](https://developer.apple.com/documentation/vision) | Apple | 截屏离线识字（OCR） | 系统框架 |
-| [Speech](https://developer.apple.com/documentation/speech)、[AVFoundation](https://developer.apple.com/av-foundation) | Apple | 离线语音输入与实时字幕 | 系统框架 |
+| [Speech](https://developer.apple.com/documentation/speech)、[AVFoundation](https://developer.apple.com/av-foundation) | Apple | 离线语音输入 | 系统框架 |
 
 ### Rust 共享核心（shared/core）
 

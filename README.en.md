@@ -25,7 +25,7 @@ A personal fork of [CyIME](https://github.com/Cyletix/CyIME). On top of the upst
 - **Portable Backup v1**: JSON backup compatible with the Android CyIME (see [`docs/portable-backup.schema.json`](docs/portable-backup.schema.json))
 - **Custom phrases**: managed in Preferences, stored in `~/Library/CyIME/custom_phrase.txt`
 - **LAN clipboard sync** (`protocol/clipboard-v1`): default port `18740`, Basic auth + SHA-256 + ETag, talks to the Android built-in sync plugin
-- **Offline voice input / live caption floating window / screen OCR**: Apple Speech and Vision frameworks, fully on-device
+- **Offline voice input / screen OCR**: Apple Speech and Vision frameworks, fully on-device
 
 ### Cross-platform interop
 

@@ -33,7 +33,7 @@
     <key>LSMinimumSystemVersion</key>
     <string>13.0</string>
     <key>NSMicrophoneUsageDescription</key>
-    <string>CyIME 需要使用麦克风进行本地离线语音输入与实时字幕识别。</string>
+    <string>CyIME 需要使用麦克风进行本地离线语音输入识别。</string>
     <key>NSSpeechRecognitionUsageDescription</key>
     <string>CyIME 需要使用本地语音识别将你的语音实时转换为文字。</string>
     <key>NSPrincipalClass</key>

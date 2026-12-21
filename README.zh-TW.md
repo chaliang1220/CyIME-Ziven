@@ -25,7 +25,7 @@
 - **跨端備份 v1**：與 Android CyIME 相容的 JSON 備份（格式見 [`docs/portable-backup.schema.json`](docs/portable-backup.schema.json)）
 - **自訂片語**：偏好設定內增刪，寫入 `~/Library/CyIME/custom_phrase.txt`
 - **區域網路剪貼簿同步**（`protocol/clipboard-v1`）：預設埠 `18740`，Basic 驗證 + SHA-256 校驗 + ETag，對接 Android 端內建同步外掛
-- **離線語音輸入 / 即時字幕浮窗 / 螢幕截圖識字（OCR）**：基於 Apple Speech 與 Vision 框架，全部本機執行
+- **離線語音輸入 / 螢幕截圖識字（OCR）**：基於 Apple Speech 與 Vision 框架，全部本機執行
 
 ### 跨端互通
 
