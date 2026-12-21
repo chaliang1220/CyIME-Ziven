@@ -180,9 +180,9 @@ pub fn save_custom_phrases(user_dir: &Path, phrases: &[BackupPhrase]) -> Result<
         String::new(),
     ];
     let mut seen = HashSet::new();
-    for p in phrases.iter().take(MAX_PHRASES) {
+    for p in phrases.iter() {
         let code = p.Code.trim().to_ascii_lowercase();
-        let text = p.Text.replace(['\r', '\n'], "");
+        let text = p.Text.replace(['\r', '\n', '\t'], "");
         if !is_valid_phrase_code(&code) || text.is_empty() || text.chars().count() > 64 {
             continue;
         }
@@ -262,7 +262,7 @@ pub fn import_backup_json(
             .collect();
         for p in backup.phrases.iter().take(MAX_PHRASES) {
             let code = p.Code.trim().to_ascii_lowercase();
-            let text = p.Text.replace(['\r', '\n'], "");
+            let text = p.Text.replace(['\r', '\n', '\t'], "");
             if !is_valid_phrase_code(&code) || text.is_empty() || text.chars().count() > 64 {
                 continue;
             }
@@ -385,6 +385,57 @@ mod tests {
         assert_eq!(parsed.schema, 1);
         assert_eq!(parsed.source.as_deref(), Some("macos"));
         assert_eq!(parsed.phrases.len(), 2);
+
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn save_preserves_phrases_beyond_import_cap() {
+        let tmp = std::env::temp_dir().join(format!("cyime_rust_cap_test_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        fs::create_dir_all(&tmp).unwrap();
+
+        let mut codes = Vec::new();
+        for a in ['a', 'b', 'c', 'd'] {
+            for b in 'a'..='z' {
+                for c in 'a'..='z' {
+                    codes.push(format!("{a}{b}{c}"));
+                }
+            }
+        }
+        let phrases: Vec<BackupPhrase> = codes
+            .iter()
+            .take(1200)
+            .enumerate()
+            .map(|(i, code)| BackupPhrase {
+                Code: code.clone(),
+                Text: format!("短语{}", i),
+                Weight: Some(1),
+            })
+            .collect();
+        save_custom_phrases(&tmp, &phrases).unwrap();
+        let loaded = load_custom_phrases(&tmp);
+        assert_eq!(loaded.len(), 1200, "save must not silently drop phrases");
+
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn tabs_in_phrase_text_are_stripped() {
+        let tmp = std::env::temp_dir().join(format!("cyime_rust_tab_test_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        fs::create_dir_all(&tmp).unwrap();
+
+        let phrases = vec![BackupPhrase {
+            Code: "dz".to_string(),
+            Text: "北京市\t海淀区".to_string(),
+            Weight: None,
+        }];
+        save_custom_phrases(&tmp, &phrases).unwrap();
+        let loaded = load_custom_phrases(&tmp);
+        assert_eq!(loaded.len(), 1);
+        assert_eq!(loaded[0].Text, "北京市海淀区");
+        assert_eq!(loaded[0].Code, "dz");
 
         let _ = fs::remove_dir_all(&tmp);
     }

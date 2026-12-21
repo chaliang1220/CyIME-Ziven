@@ -1,6 +1,7 @@
 import Foundation
 import CoreGraphics
 import CoreText
+import Network
 import CyIMECore
 
 @main
@@ -157,7 +158,51 @@ struct CyIMESmokeTest {
         let getResp = try! JSONDecoder().decode(ClipboardProfileV1.self, from: d5)
         assertCondition(getResp.text == payload.text && getResp.isValid(), "GET response invalid")
 
+        // 6. Negative Content-Length -> 400, server must survive (regression: crash before auth)
+        let negResp = rawHTTPRequest(port: 18749, request: "PUT /api/clipboard HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Length: -1\r\n\r\n")
+        assertCondition(negResp?.hasPrefix("HTTP/1.1 400") == true, "Expected 400 for negative Content-Length, got: \(negResp ?? "<no response>")")
+
+        // 7. Oversized Content-Length -> 413 before buffering
+        let bigResp = rawHTTPRequest(port: 18749, request: "PUT /api/clipboard HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Length: 999999999999\r\n\r\n")
+        assertCondition(bigResp?.hasPrefix("HTTP/1.1 413") == true, "Expected 413 for oversized Content-Length, got: \(bigResp ?? "<no response>")")
+
+        // 8. Server still alive after malformed requests
+        let (s8, _, _) = syncHTTP(method: "GET", url: url, headers: ["Authorization": authHeader])
+        assertCondition(s8 == 200 || s8 == 304, "Server died after malformed requests, got \(s8)")
+
         print("[SmokeTest] Clipboard Sync v1 PASS")
+    }
+
+    static func rawHTTPRequest(port: UInt16, request: String) -> String? {
+        guard let nwPort = NWEndpoint.Port(rawValue: port) else { return nil }
+        let conn = NWConnection(host: "127.0.0.1", port: nwPort, using: .tcp)
+        let sem = DispatchSemaphore(value: 0)
+        var response = Data()
+        conn.stateUpdateHandler = { state in
+            switch state {
+            case .ready:
+                conn.send(content: Data(request.utf8), completion: .contentProcessed { _ in })
+            case .failed, .cancelled:
+                sem.signal()
+            default:
+                break
+            }
+        }
+        func receiveMore() {
+            conn.receive(minimumIncompleteLength: 1, maximumLength: 65536) { data, _, isComplete, error in
+                if let data { response.append(data) }
+                if isComplete || error != nil {
+                    sem.signal()
+                } else {
+                    receiveMore()
+                }
+            }
+        }
+        conn.start(queue: DispatchQueue(label: "smoke.raw-http"))
+        receiveMore()
+        _ = sem.wait(timeout: .now() + 5)
+        conn.cancel()
+        return String(data: response, encoding: .utf8)
     }
 
     static func testOfflineOCR() {
@@ -202,6 +247,7 @@ struct CyIMESmokeTest {
         var req = URLRequest(url: url)
         req.httpMethod = method
         req.httpBody = body
+        req.cachePolicy = .reloadIgnoringLocalCacheData
         for (k, v) in headers { req.setValue(v, forHTTPHeaderField: k) }
 
         let sem = DispatchSemaphore(value: 0)

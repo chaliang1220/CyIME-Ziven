@@ -191,7 +191,14 @@ public final class ClipboardSyncServer {
                 let headerData = acc[..<headerEnd.lowerBound]
                 let bodyStart = headerEnd.upperBound
                 let headerStr = String(data: headerData, encoding: .utf8) ?? ""
-                let contentLength = self.parseContentLength(headerStr)
+                guard let contentLength = self.parseContentLength(headerStr) else {
+                    self.sendResponse(conn: conn, status: 400, statusText: "Bad Request")
+                    return
+                }
+                if contentLength > 262144 {
+                    self.sendResponse(conn: conn, status: 413, statusText: "Payload Too Large")
+                    return
+                }
                 if acc.count - bodyStart >= contentLength {
                     let bodyData = acc[bodyStart..<(bodyStart + contentLength)]
                     self.processHTTPRequest(conn: conn, headerStr: headerStr, body: Data(bodyData))
@@ -206,11 +213,14 @@ public final class ClipboardSyncServer {
         }
     }
 
-    private func parseContentLength(_ headerStr: String) -> Int {
+    private func parseContentLength(_ headerStr: String) -> Int? {
         for line in headerStr.components(separatedBy: "\r\n").dropFirst() {
             let parts = line.split(separator: ":", maxSplits: 1)
             if parts.count == 2 && parts[0].lowercased().trimmingCharacters(in: .whitespaces) == "content-length" {
-                return Int(parts[1].trimmingCharacters(in: .whitespaces)) ?? 0
+                guard let value = Int(parts[1].trimmingCharacters(in: .whitespaces)), value >= 0 else {
+                    return nil
+                }
+                return value
             }
         }
         return 0

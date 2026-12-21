@@ -135,7 +135,10 @@ pub unsafe extern "C" fn cyime_clipboard_profile_validate(
 
 #[no_mangle]
 pub extern "C" fn cyime_clipboard_generate_pairing_code(length: u32) -> *mut c_char {
-    to_c_string(generate_pairing_code(length as usize))
+    match generate_pairing_code(length as usize) {
+        Some(code) => to_c_string(code),
+        None => ptr::null_mut(),
+    }
 }
 
 #[no_mangle]

@@ -78,14 +78,20 @@ impl ClipboardProfileV1 {
     }
 }
 
-pub fn generate_pairing_code(length: usize) -> String {
+pub fn generate_pairing_code(length: usize) -> Option<String> {
     const ALPHABET: &[u8] = b"abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     let clamped = length.clamp(16, 128);
     let mut raw = vec![0u8; clamped];
-    let _ = getrandom::getrandom(&mut raw);
-    raw.into_iter()
-        .map(|b| ALPHABET[(b as usize) % ALPHABET.len()] as char)
-        .collect()
+    for _ in 0..3 {
+        if getrandom::getrandom(&mut raw).is_ok() {
+            return Some(
+                raw.into_iter()
+                    .map(|b| ALPHABET[(b as usize) % ALPHABET.len()] as char)
+                    .collect(),
+            );
+        }
+    }
+    None
 }
 
 pub fn verify_basic_auth(auth_header: &str, pairing_code: &str) -> bool {
@@ -122,7 +128,7 @@ mod tests {
         tampered.text = "tampered".to_string();
         assert!(!tampered.is_valid());
 
-        let code = generate_pairing_code(24);
+        let code = generate_pairing_code(24).expect("getrandom should succeed in tests");
         assert_eq!(code.len(), 24);
         let auth = format!("Basic {}", BASE64.encode(format!("cyime:{code}")));
         assert!(verify_basic_auth(&auth, &code));
