@@ -54,7 +54,7 @@ public final class WebDAVSyncManager: ObservableObject {
     }
 
     public func scheduleAutoSyncIfEnabled() {
-        DispatchQueue.main.async {
+        DispatchQueue.main.async { [self] in
             self.autoTimer?.invalidate()
             self.autoTimer = nil
             guard ZIMEPreferences.shared.webdavEnabled else { return }
@@ -66,32 +66,43 @@ public final class WebDAVSyncManager: ObservableObject {
 
     // MARK: - Test Connection
 
-    public func testConnection() {
+    public func testConnection(completion: ((Bool, String) -> Void)? = nil) {
         let cfg = currentConfig()
         guard cfg.isValid else {
-            updateStatus("请先填写完整的 WebDAV 地址、账号与密码", ok: false)
+            let msg = "请先填写完整的 WebDAV 地址、账号与密码"
+            updateStatus(msg, ok: false)
+            completion?(false, msg)
             return
         }
         setSyncing(true, message: "正在测试 WebDAV 连接...")
         syncQueue.async {
             do {
                 try self.ensureDirectory(cfg: cfg, relativeDir: "")
-                self.setSyncing(false, message: "连接成功（\(cfg.folder) 目录可读写）", ok: true)
+                let msg = "连接成功（\(cfg.folder) 目录可读写）"
+                self.setSyncing(false, message: msg, ok: true)
+                completion?(true, msg)
             } catch {
-                self.setSyncing(false, message: "连接失败：\(error.localizedDescription)", ok: false)
+                let msg = "连接失败：\(error.localizedDescription)"
+                self.setSyncing(false, message: msg, ok: false)
+                completion?(false, msg)
             }
         }
     }
 
     // MARK: - N-Device Bidirectional Merge Sync (Hub Config + Per-Device Snapshots)
 
-    public func syncNow(silent: Bool = false) {
+    public func syncNow(silent: Bool = false, completion: ((Bool, String) -> Void)? = nil) {
         let cfg = currentConfig()
         guard cfg.isValid else {
-            if !silent { updateStatus("请先填写 WebDAV 服务器地址、账号与密码", ok: false) }
+            let msg = "请先填写 WebDAV 服务器地址、账号与密码"
+            if !silent { updateStatus(msg, ok: false) }
+            completion?(false, msg)
             return
         }
-        if isSyncing { return }
+        if isSyncing {
+            completion?(false, "WebDAV 同步正在进行中")
+            return
+        }
         if !silent { setSyncing(true, message: "正在通过 WebDAV 合并多端记忆与统计...") }
 
         syncQueue.async {
@@ -319,8 +330,11 @@ public final class WebDAVSyncManager: ObservableObject {
                 let secTag = cfg.passphrase.isEmpty ? "Gzip" : "E2EE+Gzip"
                 let msg = "WebDAV 同步完成（\(timeStr) · \(peerNote) · \(secTag)\(hubSyncedNote)）"
                 self.setSyncing(false, message: msg, ok: true)
+                completion?(true, msg)
             } catch {
-                self.setSyncing(false, message: "WebDAV 同步失败：\(error.localizedDescription)", ok: false)
+                let msg = "WebDAV 同步失败：\(error.localizedDescription)"
+                self.setSyncing(false, message: msg, ok: false)
+                completion?(false, msg)
             }
         }
     }

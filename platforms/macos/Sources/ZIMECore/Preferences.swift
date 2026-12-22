@@ -102,6 +102,27 @@ public enum SyncDeviceRole: String, CaseIterable, Identifiable {
     }
 }
 
+public enum AppSwitchMode: String, Codable, CaseIterable {
+    case chinese
+    case english
+
+    public var isAsciiMode: Bool { self == .english }
+}
+
+public struct AppSwitchRule: Codable, Equatable, Identifiable {
+    public let bundleId: String
+    public let name: String
+    public let mode: AppSwitchMode
+
+    public var id: String { bundleId }
+
+    public init(bundleId: String, name: String, mode: AppSwitchMode) {
+        self.bundleId = bundleId
+        self.name = name
+        self.mode = mode
+    }
+}
+
 public final class ZIMEPreferences: ObservableObject {
     public static let shared = ZIMEPreferences()
 
@@ -119,6 +140,8 @@ public final class ZIMEPreferences: ObservableObject {
         static let traditionalOutput = "zime.typing.traditionalOutput"
         static let chinesePunctuation = "zime.typing.chinesePunctuation"
         static let neighborCorrection = "zime.typing.neighborCorrection"
+        static let appSwitchEnabled = "zime.appSwitch.enabled"
+        static let appSwitchRules = "zime.appSwitch.rules"
         static let clipboardSyncEnabled = "zime.sync.enabled"
         static let clipboardSyncPort = "zime.sync.port"
         static let clipboardPairingCode = "zime.sync.pairingCode"
@@ -197,6 +220,50 @@ public final class ZIMEPreferences: ObservableObject {
 
     @Published public var neighborCorrection: Bool {
         didSet { defaults.set(neighborCorrection, forKey: Keys.neighborCorrection) }
+    }
+
+    @Published public var appSwitchEnabled: Bool {
+        didSet { defaults.set(appSwitchEnabled, forKey: Keys.appSwitchEnabled) }
+    }
+
+    @Published public var appSwitchRules: [AppSwitchRule] {
+        didSet { defaults.set(ZIMEPreferences.encodeAppSwitchRules(appSwitchRules), forKey: Keys.appSwitchRules) }
+    }
+
+    public func appSwitchMode(forBundleId bundleId: String) -> AppSwitchMode? {
+        appSwitchRules.first { $0.bundleId == bundleId }?.mode
+    }
+
+    public static func parseAppSwitchRules(_ raw: String) -> [AppSwitchRule] {
+        guard let data = raw.data(using: .utf8),
+              let list = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] else {
+            return []
+        }
+        var seen = Set<String>()
+        var rules: [AppSwitchRule] = []
+        for item in list {
+            guard let bundleId = (item["bundleId"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  !bundleId.isEmpty,
+                  !bundleId.contains(where: { $0.isWhitespace }),
+                  let modeRaw = item["mode"] as? String,
+                  let mode = AppSwitchMode(rawValue: modeRaw),
+                  seen.insert(bundleId).inserted else { continue }
+            let name = (item["name"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            rules.append(AppSwitchRule(bundleId: bundleId, name: name.isEmpty ? bundleId : name, mode: mode))
+        }
+        return rules
+    }
+
+    public static func encodeAppSwitchRules(_ rules: [AppSwitchRule]) -> String {
+        guard !rules.isEmpty else { return "" }
+        let payload = rules.map {
+            ["bundleId": $0.bundleId, "name": $0.name, "mode": $0.mode.rawValue]
+        }
+        guard let data = try? JSONSerialization.data(withJSONObject: payload),
+              let text = String(data: data, encoding: .utf8) else {
+            return ""
+        }
+        return text
     }
 
     @Published public var clipboardSyncEnabled: Bool {
@@ -348,6 +415,8 @@ public final class ZIMEPreferences: ObservableObject {
         traditionalOutput = defaults.bool(forKey: Keys.traditionalOutput)
         chinesePunctuation = defaults.object(forKey: Keys.chinesePunctuation) == nil ? true : defaults.bool(forKey: Keys.chinesePunctuation)
         neighborCorrection = defaults.bool(forKey: Keys.neighborCorrection)
+        appSwitchEnabled = defaults.bool(forKey: Keys.appSwitchEnabled)
+        appSwitchRules = ZIMEPreferences.parseAppSwitchRules(defaults.string(forKey: Keys.appSwitchRules) ?? "")
         clipboardSyncEnabled = defaults.bool(forKey: Keys.clipboardSyncEnabled)
         let savedPort = defaults.integer(forKey: Keys.clipboardSyncPort)
         clipboardSyncPort = (savedPort >= 1024 && savedPort <= 65535) ? savedPort : 18740
@@ -400,6 +469,8 @@ public final class ZIMEPreferences: ObservableObject {
         self.traditionalOutput = defaults.bool(forKey: Keys.traditionalOutput)
         self.chinesePunctuation = defaults.object(forKey: Keys.chinesePunctuation) == nil ? true : defaults.bool(forKey: Keys.chinesePunctuation)
         self.neighborCorrection = defaults.bool(forKey: Keys.neighborCorrection)
+        self.appSwitchEnabled = defaults.bool(forKey: Keys.appSwitchEnabled)
+        self.appSwitchRules = ZIMEPreferences.parseAppSwitchRules(defaults.string(forKey: Keys.appSwitchRules) ?? "")
         self.clipboardSyncEnabled = defaults.bool(forKey: Keys.clipboardSyncEnabled)
         let savedPort = defaults.integer(forKey: Keys.clipboardSyncPort)
         self.clipboardSyncPort = (savedPort >= 1024 && savedPort <= 65535) ? savedPort : 18740

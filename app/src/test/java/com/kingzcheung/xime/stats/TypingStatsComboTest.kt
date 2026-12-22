@@ -1,11 +1,13 @@
 package com.kingzcheung.xime.stats
 
+import com.kingzcheung.xime.core.ZimeCoreNative
 import com.kingzcheung.xime.stats.TypingStatsData.Combo
 import com.kingzcheung.xime.stats.TypingStatsData.Source
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 
 class TypingStatsComboTest {
@@ -52,6 +54,7 @@ class TypingStatsComboTest {
 
     @Test
     fun comboCountsRoundTripAndMerge() {
+        assumeTrue("requires native zime_core_jni", ZimeCoreNative.available)
         val data = TypingStatsData()
         val c = data.combo("kb/zh/pinyin/t9", "中文 · 拼音 · 九键")!!
         c.counts[Combo.CHARS] = 500; c.counts[Combo.TYPE_MS] = 600_000; c.counts[Combo.TYPE_CHARS] = 450
@@ -76,6 +79,7 @@ class TypingStatsComboTest {
 
     @Test
     fun oldFilesWithoutCombosStillLoadAndBrokenComboLinesAreSkipped() {
+        assumeTrue("requires native zime_core_jni", ZimeCoreNative.available)
         val back = TypingStatsData.decode("v=1\ntotal=5\nc/kb/zh/pinyin/qwerty=7,x;中文 · 拼音 · 26键\nc/=1;空")
         assertEquals(5, back.total[TypingStatsData.Day.CHARS])
         assertEquals(1, back.combos.size)

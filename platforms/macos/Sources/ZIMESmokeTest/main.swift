@@ -19,6 +19,7 @@ struct ZIMESmokeTest {
         testPortableBackup(userDir: userDir)
         testClipboardSyncProtocol()
         testOfflineOCR()
+        testAppSwitchPreferences()
 
         print("[SmokeTest] ALL PHASE 1, 2 & 3 TESTS PASSED!")
     }
@@ -203,6 +204,49 @@ struct ZIMESmokeTest {
         _ = sem.wait(timeout: .now() + 5)
         conn.cancel()
         return String(data: response, encoding: .utf8)
+    }
+
+    static func testAppSwitchPreferences() {
+        print("[SmokeTest] 5/5 Testing per-app auto switch preferences...")
+        let suiteName = "com.ziven.zime.smoketest.appswitch.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let prefs = ZIMEPreferences(defaults: defaults)
+        assertCondition(!prefs.appSwitchEnabled, "App switch should default to off")
+        assertCondition(prefs.appSwitchRules.isEmpty, "App switch rules should default to empty")
+
+        let rules = [
+            AppSwitchRule(bundleId: "com.apple.Terminal", name: "终端", mode: .english),
+            AppSwitchRule(bundleId: "com.apple.Notes", name: "备忘录", mode: .chinese),
+        ]
+        prefs.appSwitchEnabled = true
+        prefs.appSwitchRules = rules
+        assertCondition(prefs.appSwitchMode(forBundleId: "com.apple.Terminal") == .english, "Terminal rule missing")
+        assertCondition(prefs.appSwitchMode(forBundleId: "com.apple.Notes") == .chinese, "Notes rule missing")
+        assertCondition(prefs.appSwitchMode(forBundleId: "com.unknown.app") == nil, "Unknown app should not match")
+
+        let reread = ZIMEPreferences(defaults: defaults)
+        assertCondition(reread.appSwitchEnabled, "Enabled flag did not persist")
+        assertCondition(reread.appSwitchRules == rules, "Rules did not round-trip through defaults")
+
+        let dirty = """
+        [
+          {"bundleId":" com.apple.Terminal ","name":"","mode":"english"},
+          {"bundleId":"com.apple.Terminal","name":"dup","mode":"chinese"},
+          {"bundleId":"bad id","name":"bad","mode":"english"},
+          {"bundleId":"com.example.badmode","mode":"klingon"},
+          {"bundleId":"com.apple.Notes","mode":"chinese"}
+        ]
+        """
+        let parsed = ZIMEPreferences.parseAppSwitchRules(dirty)
+        assertCondition(parsed.count == 2, "Expected 2 valid unique rules, got \(parsed.count)")
+        assertCondition(parsed[0].bundleId == "com.apple.Terminal" && parsed[0].name == "com.apple.Terminal" && parsed[0].mode == .english,
+                        "First parsed rule mismatch: \(parsed[0])")
+        assertCondition(parsed[1].bundleId == "com.apple.Notes" && parsed[1].mode == .chinese,
+                        "Second parsed rule mismatch: \(parsed[1])")
+        assertCondition(ZIMEPreferences.parseAppSwitchRules("not json").isEmpty, "Malformed rules must be ignored")
+        print("[SmokeTest] Per-app auto switch preferences PASS")
     }
 
     static func testOfflineOCR() {

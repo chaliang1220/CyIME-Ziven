@@ -60,10 +60,12 @@ object TypingStats {
         if (!recording()) return
         TouchStats.keyDown(key)
         val today = today()
+        val keyId = TypingKeyIds.canonical(key)
         val elapsed = SystemClock.elapsedRealtime()
         synchronized(lock) {
             clock.touch(elapsed)
             data.add(today, Day.KEYS, 1)
+            if (keyId != null) data.addKey(today, keyId)
             pendingKeys++
             if (key == "delete") { data.add(today, Day.DELETES, 1); pendingDeletes++ }
             dirty = true

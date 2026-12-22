@@ -1,6 +1,8 @@
 package com.kingzcheung.xime.stats
 
+import com.kingzcheung.xime.core.ZimeCoreNative
 import com.kingzcheung.xime.stats.TypingStatsData.Day
+import org.junit.Assume.assumeTrue
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -28,6 +30,7 @@ class TypingStatsDataTest {
 
     @Test
     fun encodeDecodeRoundTrip() {
+        assumeTrue("requires native zime_core_jni", ZimeCoreNative.available)
         val data = TypingStatsData()
         data.add(20000, Day.CHARS, 1234)
         data.add(20001, Day.KEYS, 77)
@@ -42,7 +45,40 @@ class TypingStatsDataTest {
     }
 
     @Test
+    fun keyDaysRoundTripMergeAndLegacyCompatibility() {
+        assumeTrue("requires native zime_core_jni", ZimeCoreNative.available)
+        val data = TypingStatsData()
+        data.addKey(20000, "space", 8)
+        data.addKey(20000, "a", 5)
+        data.addKey(20001, TypingKeyIds.canonical("delete")!!, 3)
+        data.addKey(20001, TypingKeyIds.canonical("A")!!, 2)
+        assertEquals("backspace", TypingKeyIds.canonical("delete"))
+        assertEquals("a", TypingKeyIds.canonical("A"))
+        assertEquals("comma", TypingKeyIds.canonical("，"))
+        assertNull(TypingKeyIds.canonical("symbol"))
+        val back = TypingStatsData.decode(data.encode())
+        assertEquals(8L, back.keyDays[20000]?.get("space"))
+        assertEquals(5L, back.keyDays[20000]?.get("a"))
+        assertEquals(2L, back.keyDays[20001]?.get("a"))
+        val other = TypingStatsData().apply { addKey(20001, "space", 4); addKey(20001, "a", 1) }
+        val merged = back.plus(other)
+        assertEquals(8L, merged.keyDays[20000]?.get("space"))
+        assertEquals(3L, merged.keyDays[20001]?.get("a"))
+        assertEquals(4L, merged.keyDays[20001]?.get("space"))
+        val same = TypingStatsData().apply { addKey(20001, "space", 7); addKey(20001, "a", 1) }
+        val maxed = merged.maxWith(same)
+        assertEquals(7L, maxed.keyDays[20001]?.get("space"))
+        assertEquals(3L, maxed.keyDays[20001]?.get("a"))
+        merged.prune(20500)
+        assertTrue(merged.keyDays.isEmpty())
+        val legacy = TypingStatsData.decode("v=1\nd20000=1,0,13,0,0,0,0,0,0,0,0,0,0,0\n")
+        assertTrue(legacy.keyDays.isEmpty())
+        assertEquals(13L, legacy.days[20000]?.get(Day.KEYS))
+    }
+
+    @Test
     fun oldBestSpeedIsKeptButNotShown() {
+        assumeTrue("requires native zime_core_jni", ZimeCoreNative.available)
         // 1.16 以前的文件：best= 第一格是旧算法的最快纪录
         val back = TypingStatsData.decode("v=1\ntotal=5\nbest=570,300,12")
         assertEquals(0, back.bestSpeed)
@@ -57,6 +93,7 @@ class TypingStatsDataTest {
 
     @Test
     fun brokenLinesAreSkipped() {
+        assumeTrue("requires native zime_core_jni", ZimeCoreNative.available)
         val back = TypingStatsData.decode("v=1\ntotal=5,x,7\ngarbage\nd12=3\npairs=9999:4,1:2\nbest=oops")
         assertEquals(5, back.total[Day.CHARS])
         assertEquals(0, back.total[Day.PASTED])
@@ -67,6 +104,7 @@ class TypingStatsDataTest {
 
     @Test
     fun mergeAddsCountsAndKeepsBestRecords() {
+        assumeTrue("requires native zime_core_jni", ZimeCoreNative.available)
         val stored = TypingStatsData().apply { add(1, Day.CHARS, 50); bestSpeed = 60 }
         val fresh = TypingStatsData().apply { add(1, Day.CHARS, 20); add(2, Day.CHARS, 10); bestSpeed = 40 }
         val merged = stored.plus(fresh)

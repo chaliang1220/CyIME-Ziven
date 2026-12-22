@@ -188,11 +188,83 @@ pub unsafe extern "C" fn zime_typing_stats_merge_json(
     let Some(json) = from_c_str(snapshots_json) else {
         return ptr::null_mut();
     };
-    let Ok(list) = serde_json::from_str::<Vec<String>>(json) else {
+    match crate::typing_stats::merge_typing_stats_json(json) {
+        Some(out) => to_c_string(out),
+        None => ptr::null_mut(),
+    }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn zime_typing_stats_decode_json(text: *const c_char) -> *mut c_char {
+    let Some(text) = from_c_str(text) else {
         return ptr::null_mut();
     };
-    let refs: Vec<&str> = list.iter().map(String::as_str).collect();
-    to_c_string(crate::typing_stats::merge_typing_stats_texts(&refs))
+    to_c_string(crate::typing_stats::decode_to_json(text))
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn zime_typing_stats_encode_text(record_json: *const c_char) -> *mut c_char {
+    let Some(json) = from_c_str(record_json) else {
+        return ptr::null_mut();
+    };
+    match crate::typing_stats::encode_from_json(json) {
+        Some(text) => to_c_string(text),
+        None => ptr::null_mut(),
+    }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn zime_typing_stats_merge_texts_json(
+    texts_json: *const c_char,
+) -> *mut c_char {
+    let Some(json) = from_c_str(texts_json) else {
+        return ptr::null_mut();
+    };
+    match crate::typing_stats::merge_texts_to_json(json) {
+        Some(out) => to_c_string(out),
+        None => ptr::null_mut(),
+    }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn zime_typing_stats_merge_records_json(
+    records_json: *const c_char,
+) -> *mut c_char {
+    let Some(json) = from_c_str(records_json) else {
+        return ptr::null_mut();
+    };
+    match crate::typing_stats::merge_records_json(json) {
+        Some(out) => to_c_string(out),
+        None => ptr::null_mut(),
+    }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn zime_typing_stats_merge_backup_json(
+    local_json: *const c_char,
+    backup_json: *const c_char,
+) -> *mut c_char {
+    let (Some(local), Some(backup)) = (from_c_str(local_json), from_c_str(backup_json)) else {
+        return ptr::null_mut();
+    };
+    match crate::typing_stats::merge_backup_json(local, backup) {
+        Some(out) => to_c_string(out),
+        None => ptr::null_mut(),
+    }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn zime_typing_stats_max_with_json(
+    a_json: *const c_char,
+    b_json: *const c_char,
+) -> *mut c_char {
+    let (Some(a), Some(b)) = (from_c_str(a_json), from_c_str(b_json)) else {
+        return ptr::null_mut();
+    };
+    match crate::typing_stats::max_with_json(a, b) {
+        Some(out) => to_c_string(out),
+        None => ptr::null_mut(),
+    }
 }
 
 #[no_mangle]

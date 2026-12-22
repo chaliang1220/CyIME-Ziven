@@ -13,6 +13,9 @@ public final class ZIMEInputController: IMKInputController {
     private var voiceHoldActive = false
     private var schemaObserver: NSObjectProtocol?
     private var optionsObserver: NSObjectProtocol?
+    private var appSwitchObserver: NSObjectProtocol?
+    private var appliedAppSwitchBundleId: String?
+    private static var lastActivatedAppBundleId: String?
     private var retainedMenu: NSMenu?
 
     override public init!(server: IMKServer!, delegate: Any!, client inputClient: Any!) {
@@ -35,6 +38,16 @@ public final class ZIMEInputController: IMKInputController {
             self?.ensureActiveSession()
             self?.applyRuntimeOptions()
         }
+        appSwitchObserver = NotificationCenter.default.addObserver(
+            forName: .zimeAppSwitchRulesDidChange,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            guard let self else { return }
+            self.appliedAppSwitchBundleId = nil
+            self.ensureActiveSession()
+            self.applyAppAutoSwitchIfNeeded(client: self.client())
+        }
     }
 
     deinit {
@@ -42,6 +55,9 @@ public final class ZIMEInputController: IMKInputController {
             NotificationCenter.default.removeObserver(obs)
         }
         if let obs = optionsObserver {
+            NotificationCenter.default.removeObserver(obs)
+        }
+        if let obs = appSwitchObserver {
             NotificationCenter.default.removeObserver(obs)
         }
         if sessionId != 0 {
@@ -54,12 +70,53 @@ public final class ZIMEInputController: IMKInputController {
         let prev = sessionId
         sessionId = RimeEngine.shared.ensureSession(sessionId)
         if prev == 0 && sessionId != 0 {
+            appliedAppSwitchBundleId = nil
             let saved = ZIMEPreferences.shared.activeSchemaId
             if !saved.isEmpty {
                 _ = RimeEngine.shared.selectSchema(sessionId: sessionId, schemaId: saved)
             }
             applyRuntimeOptions()
         }
+    }
+
+    private func resolvedClientBundleId(_ client: IMKTextInput?) -> String? {
+        let candidates: [String?] = [
+            client?.bundleIdentifier(),
+            self.client()?.bundleIdentifier(),
+            NSWorkspace.shared.frontmostApplication?.bundleIdentifier,
+        ]
+        for candidate in candidates {
+            guard let raw = candidate?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  !raw.isEmpty else { continue }
+            return raw
+        }
+        return nil
+    }
+
+    private func applyAppAutoSwitchIfNeeded(client: IMKTextInput?) {
+        let prefs = ZIMEPreferences.shared
+        guard prefs.appSwitchEnabled else {
+            if appliedAppSwitchBundleId != nil {
+                appliedAppSwitchBundleId = nil
+                Self.lastActivatedAppBundleId = nil
+            }
+            return
+        }
+        guard let bundleId = resolvedClientBundleId(client) else { return }
+        if appliedAppSwitchBundleId == bundleId && Self.lastActivatedAppBundleId == bundleId {
+            return
+        }
+        guard sessionId != 0, RimeEngine.shared.status(sessionId: sessionId) != nil else {
+            return
+        }
+        appliedAppSwitchBundleId = bundleId
+        Self.lastActivatedAppBundleId = bundleId
+        guard let mode = prefs.appSwitchMode(forBundleId: bundleId) else { return }
+        let desiredAscii = mode.isAsciiMode
+        let currentAscii = RimeEngine.shared.getOption(sessionId: sessionId, name: "ascii_mode")
+        guard currentAscii != desiredAscii else { return }
+        RimeEngine.shared.setOption(sessionId: sessionId, name: "ascii_mode", value: desiredAscii)
+        zimeLog.notice("appSwitch bundle=\(bundleId, privacy: .public) ascii=\(desiredAscii, privacy: .public)")
     }
 
     private func applyRuntimeOptions() {
@@ -77,6 +134,7 @@ public final class ZIMEInputController: IMKInputController {
     override public func activateServer(_ sender: Any!) {
         super.activateServer(sender)
         ensureActiveSession()
+        applyAppAutoSwitchIfNeeded(client: (sender as? IMKTextInput) ?? self.client())
         zimeLog.notice("activateServer ready=\(RimeEngine.shared.isReady, privacy: .public) session=\(self.sessionId, privacy: .public)")
         CandidateWindowController.shared.onSelectCandidate = { [weak self] index in
             guard let self, let client = self.client() else { return }
@@ -158,6 +216,7 @@ public final class ZIMEInputController: IMKInputController {
             zimeLog.error("handle: sessionId==0 ready=\(RimeEngine.shared.isReady, privacy: .public)")
             return false
         }
+        applyAppAutoSwitchIfNeeded(client: client)
 
         guard let keyCode = RimeKeyCodeMap.rimeKeyCode(
             macKeyCode: event.keyCode,
@@ -178,6 +237,11 @@ public final class ZIMEInputController: IMKInputController {
         // When in ASCII mode and not composing, pass regular keys straight through
         // (still allow F4 / Ctrl+` to open Rime schema switcher)
         let isDeleteKey = (event.keyCode == 51 || event.keyCode == 117)
+        let keyId = TypingKeyId.from(
+            macKeyCode: event.keyCode,
+            charactersIgnoringModifiers: event.charactersIgnoringModifiers,
+            isDelete: isDeleteKey
+        )
         let isSwitcherHotkey = (keyCode == RimeKeyCodeMap.XK_F4) ||
             (flags.contains(.control) && keyCode == Int32(Character("`").asciiValue!))
         if !isSwitcherHotkey,
@@ -185,9 +249,9 @@ public final class ZIMEInputController: IMKInputController {
            st.isAsciiMode && !st.isComposing {
             if !flags.contains(.control) && !flags.contains(.option) {
                 if isDeleteKey {
-                    TypingStatsManager.shared.recordKeyDown(isDelete: true)
+                    TypingStatsManager.shared.recordKeyDown(isDelete: true, keyId: keyId)
                 } else if let chars = event.characters, TypingStatsRecord.countVisibleChars(chars) > 0 {
-                    TypingStatsManager.shared.recordKeyDown(isDelete: false)
+                    TypingStatsManager.shared.recordKeyDown(isDelete: false, keyId: keyId)
                     TypingStatsManager.shared.recordCommit(text: chars, source: .english)
                 }
             }
@@ -197,7 +261,7 @@ public final class ZIMEInputController: IMKInputController {
 
         let preCtx = RimeEngine.shared.context(sessionId: sessionId)
         if !flags.contains(.control) && !flags.contains(.option) {
-            TypingStatsManager.shared.recordKeyDown(isDelete: isDeleteKey)
+            TypingStatsManager.shared.recordKeyDown(isDelete: isDeleteKey, keyId: keyId)
         }
         let handled = RimeEngine.shared.processKey(sessionId: sessionId, keyCode: keyCode, mask: mask)
         let ctx = RimeEngine.shared.context(sessionId: sessionId)

@@ -7,7 +7,6 @@ class ConsoleSettings {
   String localSendAlias;
   bool autoAcceptText;
   bool autoCopyReceivedText;
-  bool useRustStatsMerge;
   String downloadDir;
   String themeMode;
   String webdavUrl;
@@ -25,7 +24,6 @@ class ConsoleSettings {
     this.localSendAlias = 'ZIME Hub',
     this.autoAcceptText = true,
     this.autoCopyReceivedText = true,
-    this.useRustStatsMerge = true,
     String? downloadDir,
     this.themeMode = 'system',
     this.webdavUrl = 'https://dav.jianguoyun.com/dav/',
@@ -58,9 +56,6 @@ class ConsoleSettings {
       }
       if (map['autoCopyReceivedText'] is bool) {
         settings.autoCopyReceivedText = map['autoCopyReceivedText'] as bool;
-      }
-      if (map['useRustStatsMerge'] is bool) {
-        settings.useRustStatsMerge = map['useRustStatsMerge'] as bool;
       }
       if (map['downloadDir'] is String &&
           (map['downloadDir'] as String).trim().isNotEmpty) {
@@ -163,7 +158,6 @@ class ConsoleSettings {
     'localSendAlias': localSendAlias,
     'autoAcceptText': autoAcceptText,
     'autoCopyReceivedText': autoCopyReceivedText,
-    'useRustStatsMerge': useRustStatsMerge,
     'downloadDir': downloadDir,
     'themeMode': themeMode,
     'webdavUrl': webdavUrl,
@@ -182,7 +176,6 @@ class ConsoleSettings {
     localSendAlias: localSendAlias,
     autoAcceptText: autoAcceptText,
     autoCopyReceivedText: autoCopyReceivedText,
-    useRustStatsMerge: useRustStatsMerge,
     downloadDir: downloadDir,
     themeMode: themeMode,
     webdavUrl: webdavUrl,

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:zime_control_center/core/app_auto_switch.dart';
 import 'package:zime_control_center/core/console_settings.dart';
 import 'package:zime_control_center/core/dictionary_repository.dart';
 import 'package:zime_control_center/core/learned_words.dart';
@@ -24,7 +25,9 @@ const _macStats =
     'id=mac-test\n'
     'c/kb/zh/pinyin/qwerty=203,0,0,787,184,203,80,66,2,20809,313007,200;中文 · 拼音 · 26键\n'
     'd20808=18,0,62,20,4,4,0,0,0,0,18,400,18,0\n'
-    'd20809=2139,0,6627,744,739,695,0,0,0,0,1797,88208,1797,0\n';
+    'd20809=2139,0,6627,744,739,695,0,0,0,0,1797,88208,1797,0\n'
+    'k20808=space:8,a:5\n'
+    'k20809=space:99,a:31,backspace:12\n';
 
 const _peerStats =
     'v=1\n'
@@ -38,9 +41,80 @@ const _peerStats =
     'id=android-test\n'
     'c/kb/zh/pinyin/qwerty=203,0,0,787,184,203,80,66,2,20809,313007,200;中文 · 拼音 · 26键\n'
     'c/kb/zh/pinyin/t9=142,0,0,473,59,142,63,53,2,20809,201275,142;中文 · 拼音 · 九键\n'
-    'd20809=184,159,1114,400,70,64,14,5,0,0,184,226146,178,0\n';
+    'd20809=184,159,1114,400,70,64,14,5,0,0,184,226146,178,0\n'
+    'k20809=space:120,a:18,b:3\n';
 
 void main() {
+  test('per-app auto switch rules encode/decode and app catalog parse', () {
+    const rules = [
+      AppSwitchRule(bundleId: 'com.apple.Terminal', name: '终端', mode: 'english'),
+      AppSwitchRule(bundleId: 'com.apple.Notes', name: '备忘录', mode: 'chinese'),
+    ];
+    final encoded = encodeAppSwitchRules(rules);
+    expect(encoded, contains('com.apple.Terminal'));
+    expect(decodeAppSwitchRules(encoded), rules);
+    expect(encodeAppSwitchRules(const []), '');
+    expect(decodeAppSwitchRules(''), isEmpty);
+    expect(decodeAppSwitchRules('not json'), isEmpty);
+    expect(decodeAppSwitchRules({'bundleId': 'x'}), isEmpty);
+
+    final dirty = jsonEncode([
+      {'bundleId': ' com.apple.Terminal ', 'name': '', 'mode': 'english'},
+      {'bundleId': 'com.apple.Terminal', 'name': 'dup', 'mode': 'chinese'},
+      {'bundleId': 'bad id', 'name': 'bad', 'mode': 'english'},
+      {'bundleId': 'com.example.badmode', 'mode': 'klingon'},
+      {'bundleId': 'com.apple.Notes', 'mode': 'chinese'},
+    ]);
+    final parsed = decodeAppSwitchRules(dirty);
+    expect(parsed, [
+      const AppSwitchRule(
+        bundleId: 'com.apple.Terminal',
+        name: 'com.apple.Terminal',
+        mode: 'english',
+      ),
+      const AppSwitchRule(
+        bundleId: 'com.apple.Notes',
+        name: 'com.apple.Notes',
+        mode: 'chinese',
+      ),
+    ]);
+    expect(rules.first.modeLabel, '英文');
+    expect(rules.last.modeLabel, '中文');
+    expect(isValidAppSwitchBundleId('com.apple.Terminal'), true);
+    expect(isValidAppSwitchBundleId('com.apple Terminal'), false);
+    expect(isValidAppSwitchBundleId('  '), false);
+
+    final apps = decodeAppSwitchApps({
+      'ok': true,
+      'apps': [
+        {'bundleId': 'com.apple.Terminal', 'name': '终端', 'running': true},
+        {'bundleId': 'com.apple.Terminal', 'name': '重复', 'running': false},
+        {'bundleId': 'com.apple.Notes', 'name': '', 'running': false},
+        {'bundleId': '', 'name': '无效'},
+        {'name': '缺少 ID'},
+      ],
+    });
+    expect(apps, [
+      const AppSwitchApp(
+        bundleId: 'com.apple.Terminal',
+        name: '终端',
+        running: true,
+      ),
+      const AppSwitchApp(
+        bundleId: 'com.apple.Notes',
+        name: 'com.apple.Notes',
+        running: false,
+      ),
+    ]);
+    expect(filterAppSwitchApps(apps, ''), apps);
+    expect(filterAppSwitchApps(apps, '终端').single.bundleId, 'com.apple.Terminal');
+    expect(
+      filterAppSwitchApps(apps, 'NOTES').single.bundleId,
+      'com.apple.Notes',
+    );
+    expect(filterAppSwitchApps(apps, 'missing'), isEmpty);
+  });
+
   test('typing stats decode/merge matches v=1 wire schema', () {
     final mac = TypingStatsRecord.decode(_macStats);
     expect(mac.chars, 2157);
@@ -67,11 +141,25 @@ void main() {
     expect(merged.combos.containsKey('kb/zh/pinyin/t9'), true);
     expect(merged.topWrongPairs().first.intended, 'h');
     expect(merged.topWrongPairs().first.typed, 'g');
+    expect(merged.keyCountsInRange(20809, 20809), {
+      'space': 219,
+      'a': 49,
+      'backspace': 12,
+      'b': 3,
+    });
+    expect(merged.keyCountsInRange(20808, 20809)['a'], 54);
+    expect(merged.dayFieldInRange(20808, 20809, kDayKeys), 7803);
+    final legacy = TypingStatsRecord.decode(
+      'v=1\nd20808=18,0,62,20,4,4,0,0,0,0,18,400,18,0\n',
+    );
+    expect(legacy.keyDays, isEmpty);
 
     final roundtrip = TypingStatsRecord.decode(merged.encode());
     expect(roundtrip.chars, merged.chars);
     expect(roundtrip.combos['kb/zh/pinyin/t9']!.chars, 142);
     expect(roundtrip.wrongPairs[163], 4);
+    expect(roundtrip.keyCountsInRange(20809, 20809)['space'], 219);
+    expect(roundtrip.encode().contains('k20809='), true);
   });
 
   test('day index converts back to local calendar date', () {
@@ -80,25 +168,22 @@ void main() {
     expect(currentDayIndex(DateTime(2026, 12, 22, 23, 59)), 20809);
   });
 
-  test(
-    'loadStatsBundle discovers local + peer snapshots with Dart fallback',
-    () {
-      final dir = Directory.systemTemp.createTempSync('zime_stats_test');
-      try {
-        File('${dir.path}/typing_stats_mac.txt').writeAsStringSync(_macStats);
-        Directory('${dir.path}/typing_stats_peers').createSync();
-        File('${dir.path}/typing_stats_peers/android-01cc836b.txt')
-            .writeAsStringSync(_peerStats);
-        final bundle = loadStatsBundle(dir.path, preferRust: false);
-        expect(bundle.snapshots.length, 2);
-        expect(bundle.usedRust, false);
-        expect(bundle.merged.chars, 2511);
-        expect(bundle.merged.combos.length, 2);
-      } finally {
-        dir.deleteSync(recursive: true);
-      }
-    },
-  );
+  test('loadStatsBundle discovers local + peer snapshots via Rust core', () {
+    final dir = Directory.systemTemp.createTempSync('zime_stats_test');
+    try {
+      File('${dir.path}/typing_stats_mac.txt').writeAsStringSync(_macStats);
+      Directory('${dir.path}/typing_stats_peers').createSync();
+      File('${dir.path}/typing_stats_peers/android-01cc836b.txt')
+          .writeAsStringSync(_peerStats);
+      final bundle = loadStatsBundle(dir.path);
+      expect(bundle.snapshots.length, 2);
+      expect(bundle.usedRust, true);
+      expect(bundle.merged.chars, 2511);
+      expect(bundle.merged.combos.length, 2);
+    } finally {
+      dir.deleteSync(recursive: true);
+    }
+  });
 
   test(
     'dictionary catalog reads manifest, rime_ice enabled ids and custom dicts',
@@ -161,7 +246,6 @@ void main() {
         ..localSendAlias = '办公室 Mac'
         ..autoAcceptText = false
         ..autoCopyReceivedText = false
-        ..useRustStatsMerge = false
         ..themeMode = 'dark'
         ..webdavUrl = 'https://dav.example.com/dav/'
         ..webdavUser = 'alice'
@@ -178,7 +262,6 @@ void main() {
       expect(loaded.localSendAlias, '办公室 Mac');
       expect(loaded.autoAcceptText, false);
       expect(loaded.autoCopyReceivedText, false);
-      expect(loaded.useRustStatsMerge, false);
       expect(loaded.themeMode, 'dark');
       expect(loaded.webdavUrl, 'https://dav.example.com/dav/');
       expect(loaded.webdavUser, 'alice');

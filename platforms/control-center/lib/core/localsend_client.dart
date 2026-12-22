@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'zime_control_client.dart';
+
 /// LocalSend Protocol v2.1 LAN discovery + HTTP server/client implemented in pure Dart.
 /// Compatible with ZIME's macOS/Android LocalSend implementations and official LocalSend apps.
 class DiscoveredLocalSendPeer {
@@ -89,6 +91,7 @@ class LocalSendHubClient {
   final bool enableMulticast;
   final List<int> portCandidates;
   final String fingerprint;
+  final ZimeControlClient? remoteControl;
 
   RawDatagramSocket? _udp;
   HttpServer? _server;
@@ -98,6 +101,8 @@ class LocalSendHubClient {
   String _statusText = '未启动';
   String _lastReceivedText = '';
   final List<LocalSendLogEntry> _logs = [];
+  Timer? _remoteTimer;
+  bool _remotePolling = false;
 
   final Map<String, DiscoveredLocalSendPeer> _peers = {};
   final Map<String, _IncomingSession> _sessions = {};
@@ -114,6 +119,7 @@ class LocalSendHubClient {
     this.enableMulticast = true,
     this.portCandidates = defaultPortCandidates,
     String? fingerprint,
+    this.remoteControl,
   })  : alias = (alias == null || alias.trim().isEmpty) ? 'ZIME Hub' : alias.trim(),
         downloadDir = (downloadDir == null || downloadDir.trim().isEmpty)
             ? _defaultDownloadDir()
@@ -143,6 +149,8 @@ class LocalSendHubClient {
     }
     return hash;
   }
+
+  bool get isRemoteMode => remoteControl != null;
 
   Stream<List<DiscoveredLocalSendPeer>> get peersStream => _peersController.stream;
   Stream<void> get changesStream => _changesController.stream;
@@ -196,6 +204,10 @@ class LocalSendHubClient {
 
   Future<void> start() async {
     if (_disposed) return;
+    if (remoteControl != null) {
+      await _startRemote(forceStart: true);
+      return;
+    }
     if (_running) {
       await scanNearby();
       return;
@@ -227,6 +239,134 @@ class LocalSendHubClient {
       await scanNearby();
     }
     _change();
+  }
+
+  Future<void> refreshRemote() async {
+    if (_disposed || remoteControl == null) return;
+    await _startRemote(forceStart: false);
+  }
+
+  Future<void> _startRemote({required bool forceStart}) async {
+    _ensureRemotePolling();
+    try {
+      if (forceStart) {
+        final resp = await remoteControl!.request('localsend.start');
+        _applyRemoteStatus(resp['status']);
+      }
+      await _pollRemote();
+    } catch (e) {
+      _running = false;
+      _statusText = 'ZIME 主进程未就绪（$e）';
+      _change();
+    }
+  }
+
+  void _ensureRemotePolling() {
+    if (_remoteTimer != null || _disposed) return;
+    _remoteTimer = Timer.periodic(
+      const Duration(seconds: 2),
+      (_) => unawaited(_pollRemote()),
+    );
+  }
+
+  Future<void> _pollRemote() async {
+    if (_disposed || remoteControl == null || _remotePolling) return;
+    _remotePolling = true;
+    try {
+      final resp = await remoteControl!.request(
+        'localsend.status',
+        timeout: const Duration(seconds: 4),
+      );
+      _applyRemoteStatus(resp['status']);
+    } catch (e) {
+      if (_running || _statusText != 'ZIME 主进程未就绪（$e）') {
+        _running = false;
+        _boundPort = 0;
+        _statusText = 'ZIME 主进程未就绪（$e）';
+        _change();
+      }
+    } finally {
+      _remotePolling = false;
+    }
+  }
+
+  void _applyRemoteStatus(dynamic raw) {
+    if (raw is! Map) return;
+    final map = Map<String, dynamic>.from(raw);
+    final wasRunning = _running;
+    final oldStatus = _statusText;
+    final oldPort = _boundPort;
+    final oldLogs = List<String>.from(_logs.map((e) => e.message));
+    _running = map['running'] == true;
+    final port = map['boundPort'];
+    _boundPort = port is num ? port.toInt() : 0;
+    _statusText = (map['statusText'] ?? '未启动').toString();
+
+    final nextPeers = <String, DiscoveredLocalSendPeer>{};
+    final rawPeers = map['peers'];
+    if (rawPeers is List) {
+      for (final item in rawPeers) {
+        if (item is! Map) continue;
+        final p = Map<String, dynamic>.from(item);
+        final fingerprint = (p['fingerprint'] ?? '').toString();
+        if (fingerprint.isEmpty || fingerprint == this.fingerprint) continue;
+        nextPeers[fingerprint] = DiscoveredLocalSendPeer(
+          fingerprint: fingerprint,
+          alias: (p['alias'] ?? 'LocalSend').toString(),
+          ip: (p['ip'] ?? '').toString(),
+          port: p['port'] is num ? (p['port'] as num).toInt() : multicastPort,
+          protocol: (p['protocol'] ?? 'http').toString(),
+          deviceModel: (p['deviceModel'] ?? '').toString(),
+          deviceType: (p['deviceType'] ?? '').toString(),
+        );
+      }
+    }
+    var peersChanged = nextPeers.length != _peers.length;
+    if (!peersChanged) {
+      for (final entry in nextPeers.entries) {
+        final old = _peers[entry.key];
+        final cur = entry.value;
+        if (old == null ||
+            old.alias != cur.alias ||
+            old.ip != cur.ip ||
+            old.port != cur.port) {
+          peersChanged = true;
+          break;
+        }
+      }
+    }
+    _peers
+      ..clear()
+      ..addAll(nextPeers);
+    if (peersChanged && !_peersController.isClosed) {
+      _peersController.add(peers);
+    }
+
+    final rawLogs = map['logs'];
+    var logsChanged = false;
+    if (rawLogs is List) {
+      final nextMessages = rawLogs.map((line) => line.toString()).toList();
+      logsChanged =
+          nextMessages.length != oldLogs.length ||
+          (nextMessages.isNotEmpty && nextMessages.first != oldLogs.first);
+      if (logsChanged) {
+        final now = DateTime.now();
+        _logs
+          ..clear()
+          ..addAll(
+            nextMessages.reversed.map(
+              (line) => LocalSendLogEntry(time: now, message: line),
+            ),
+          );
+      }
+    }
+    if (wasRunning != _running ||
+        oldStatus != _statusText ||
+        oldPort != _boundPort ||
+        peersChanged ||
+        logsChanged) {
+      _change();
+    }
   }
 
   Future<void> _startMulticast() async {
@@ -273,6 +413,16 @@ class LocalSendHubClient {
   }
 
   Future<void> scanNearby() async {
+    if (remoteControl != null) {
+      try {
+        await remoteControl!.request('localsend.scan');
+        await _pollRemote();
+      } catch (e) {
+        _statusText = 'ZIME 主进程未就绪（$e）';
+        _change();
+      }
+      return;
+    }
     if (!_running) {
       await start();
       return;
@@ -468,6 +618,12 @@ class LocalSendHubClient {
   }
 
   Future<String> sendText(DiscoveredLocalSendPeer peer, String text) {
+    if (remoteControl != null) {
+      return _sendRemote('localsend.send_text', {
+        'fingerprint': peer.fingerprint,
+        'text': text,
+      });
+    }
     final bytes = utf8.encode(text);
     final meta = _FileMeta(
       id: _uuidLike(),
@@ -480,6 +636,12 @@ class LocalSendHubClient {
   }
 
   Future<String> sendFile(DiscoveredLocalSendPeer peer, String filePath) async {
+    if (remoteControl != null) {
+      return _sendRemote('localsend.send_file', {
+        'fingerprint': peer.fingerprint,
+        'path': filePath,
+      });
+    }
     final file = File(filePath);
     if (!file.existsSync()) {
       throw Exception('文件不存在：$filePath');
@@ -493,6 +655,20 @@ class LocalSendHubClient {
       fileType: _guessMime(name),
     );
     return _sendBinary(peer, bytes, meta);
+  }
+
+  Future<String> _sendRemote(String op, Map<String, dynamic> fields) async {
+    final resp = await remoteControl!.request(
+      op,
+      fields: fields,
+      timeout: const Duration(seconds: 40),
+    );
+    final message = (resp['message'] ?? '').toString();
+    if (resp['success'] != true) {
+      throw Exception(message.isEmpty ? 'ZIME 主进程发送失败' : message);
+    }
+    unawaited(_pollRemote());
+    return message;
   }
 
   Future<String> _sendBinary(
@@ -609,6 +785,8 @@ class LocalSendHubClient {
 
   Future<void> dispose() async {
     _disposed = true;
+    _remoteTimer?.cancel();
+    _remoteTimer = null;
     try {
       await _server?.close(force: true);
     } catch (_) {}

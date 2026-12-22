@@ -87,6 +87,12 @@ class ZimeRustCore {
   _TwoArgStrDart? _envelopeDecode;
   _TwoArgStrDart? _backupExport;
   _BackupImportDart? _backupImport;
+  _OneArgStrDart? _statsDecode;
+  _OneArgStrDart? _statsEncode;
+  _OneArgStrDart? _statsMergeTexts;
+  _OneArgStrDart? _statsMergeRecords;
+  _TwoArgStrDart? _statsMergeBackup;
+  _TwoArgStrDart? _statsMaxWith;
 
   bool get isLoaded => _lib != null;
   String get loadedLibraryPath => _loadedPath ?? '未加载（使用 Dart 兜底）';
@@ -152,6 +158,32 @@ class ZimeRustCore {
             'zime_backup_import_json',
           );
         } catch (_) {}
+        _OneArgStrDart? statsDecode;
+        _OneArgStrDart? statsEncode;
+        _OneArgStrDart? statsMergeTexts;
+        _OneArgStrDart? statsMergeRecords;
+        _TwoArgStrDart? statsMergeBackup;
+        _TwoArgStrDart? statsMaxWith;
+        try {
+          statsDecode = lib.lookupFunction<_OneArgStrNative, _OneArgStrDart>(
+            'zime_typing_stats_decode_json',
+          );
+          statsEncode = lib.lookupFunction<_OneArgStrNative, _OneArgStrDart>(
+            'zime_typing_stats_encode_text',
+          );
+          statsMergeTexts = lib.lookupFunction<_OneArgStrNative, _OneArgStrDart>(
+            'zime_typing_stats_merge_texts_json',
+          );
+          statsMergeRecords = lib.lookupFunction<_OneArgStrNative, _OneArgStrDart>(
+            'zime_typing_stats_merge_records_json',
+          );
+          statsMergeBackup = lib.lookupFunction<_TwoArgStrNative, _TwoArgStrDart>(
+            'zime_typing_stats_merge_backup_json',
+          );
+          statsMaxWith = lib.lookupFunction<_TwoArgStrNative, _TwoArgStrDart>(
+            'zime_typing_stats_max_with_json',
+          );
+        } catch (_) {}
         _lib = lib;
         _loadedPath = path;
         _freeStr = freeStr;
@@ -166,6 +198,12 @@ class ZimeRustCore {
         _envelopeDecode = envelopeDecode;
         _backupExport = backupExport;
         _backupImport = backupImport;
+        _statsDecode = statsDecode;
+        _statsEncode = statsEncode;
+        _statsMergeTexts = statsMergeTexts;
+        _statsMergeRecords = statsMergeRecords;
+        _statsMergeBackup = statsMergeBackup;
+        _statsMaxWith = statsMaxWith;
         return;
       } catch (e) {
         errors.add('$path: $e');
@@ -192,6 +230,12 @@ class ZimeRustCore {
     _envelopeDecode = null;
     _backupExport = null;
     _backupImport = null;
+    _statsDecode = null;
+    _statsEncode = null;
+    _statsMergeTexts = null;
+    _statsMergeRecords = null;
+    _statsMergeBackup = null;
+    _statsMaxWith = null;
     _tryLoad();
   }
 
@@ -252,6 +296,77 @@ class ZimeRustCore {
     } finally {
       calloc.free(ptr);
     }
+  }
+
+  bool get supportsTypingStatsCore =>
+      _statsDecode != null &&
+      _statsEncode != null &&
+      _statsMergeTexts != null &&
+      _statsMergeRecords != null;
+
+  String? _callOne(_OneArgStrDart? fn, String arg) {
+    if (fn == null) return null;
+    final ptr = arg.toNativeUtf8();
+    try {
+      final out = _takeRustString(fn(ptr));
+      return out.isEmpty ? null : out;
+    } catch (_) {
+      return null;
+    } finally {
+      calloc.free(ptr);
+    }
+  }
+
+  String? _callTwo(_TwoArgStrDart? fn, String a, String b) {
+    if (fn == null) return null;
+    final aPtr = a.toNativeUtf8();
+    final bPtr = b.toNativeUtf8();
+    try {
+      final out = _takeRustString(fn(aPtr, bPtr));
+      return out.isEmpty ? null : out;
+    } catch (_) {
+      return null;
+    } finally {
+      calloc.free(aPtr);
+      calloc.free(bPtr);
+    }
+  }
+
+  String? decodeTypingStatsJson(String text) {
+    return _callOne(_statsDecode, text);
+  }
+
+  String? encodeTypingStatsText(String recordJson) {
+    return _callOne(_statsEncode, recordJson);
+  }
+
+  String? mergeTypingStatsTextsJson(List<String> texts) {
+    return _callOne(_statsMergeTexts, jsonEncode(texts));
+  }
+
+  String? mergeTypingStatsRecordsJson(List<String> recordsJson) {
+    return _callOne(
+      _statsMergeRecords,
+      '[${recordsJson.join(',')}]',
+    );
+  }
+
+  Map<String, dynamic>? mergeTypingStatsBackupJson(
+    String localJson,
+    String backupJson,
+  ) {
+    final out = _callTwo(_statsMergeBackup, localJson, backupJson);
+    if (out == null || out.isEmpty) return null;
+    try {
+      final decoded = jsonDecode(out);
+      return decoded is Map<String, dynamic> ? decoded : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  String? maxWithTypingStatsJson(String aJson, String bJson) {
+    return _callTwo(_statsMaxWith, aJson, bJson);
   }
 
   bool get supportsSyncEnvelope =>

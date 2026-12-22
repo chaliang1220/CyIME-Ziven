@@ -49,7 +49,7 @@ let package = Package(
         ),
         .executableTarget(
             name: "ZIME",
-            dependencies: ["ZIMECore"],
+            dependencies: ["ZIMECore", "CZimeCore"],
             path: "Sources/ZIME",
             linkerSettings: [
                 .linkedFramework("Cocoa"),

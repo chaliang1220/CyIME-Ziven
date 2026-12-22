@@ -13,9 +13,7 @@ RIME_ICE_DIR="$MACOS_DIR/vendor/rime-ice"
 LIBRIME_LIB_DIR="$MACOS_DIR/vendor/librime/lib"
 
 echo "[ZIME macOS] 0/5 Building Rust shared core (zime-core)..."
-(cd "$REPO_ROOT/shared/core" && cargo build --release --offline)
-mkdir -p "$MACOS_DIR/Sources/CZimeCore/include"
-cp -f "$REPO_ROOT/shared/core/include/zime_core.h" "$MACOS_DIR/Sources/CZimeCore/include/zime_core.h"
+"$REPO_ROOT/scripts/build-rust-core.sh" --skip-android
 
 echo "[ZIME macOS] 1/5 Compiling Swift targets ($CONFIG)..."
 cd "$MACOS_DIR"

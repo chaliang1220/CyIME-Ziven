@@ -52,6 +52,51 @@ char *zime_clipboard_generate_pairing_code(uint32_t length);
 /// Returns 1 if valid, 0 otherwise.
 int32_t zime_clipboard_verify_basic_auth(const char *auth_header, const char *pairing_code);
 
+/// Build the AI polish system prompt for `style_id` and JSON array of hotwords.
+/// Returns UTF-8 string (caller must free with zime_string_free).
+char *zime_ai_polish_prompt(const char *style_id, const char *hotwords_json);
+
+/// Returns 1 if `code` is a valid custom phrase code, 0 otherwise.
+int32_t zime_phrase_code_valid(const char *code);
+
+/// Merge an array of typing_stats v=1 wire texts (N-device G-Counter).
+/// `snapshots_json` is a JSON array of strings.
+/// Returns merged v=1 wire text (caller must free) or NULL on error.
+char *zime_typing_stats_merge_json(const char *snapshots_json);
+
+/// Decode a typing_stats v=1 wire text into the canonical camelCase JSON record.
+/// Returns JSON record (caller must free) or NULL on error.
+char *zime_typing_stats_decode_json(const char *text);
+
+/// Encode a canonical camelCase JSON record back to typing_stats v=1 wire text.
+/// Returns wire text (caller must free) or NULL on invalid JSON.
+char *zime_typing_stats_encode_text(const char *record_json);
+
+/// Decode and merge an array of typing_stats v=1 wire texts into JSON record.
+/// `texts_json` is a JSON array of strings. Returns JSON record (caller must free) or NULL.
+char *zime_typing_stats_merge_texts_json(const char *texts_json);
+
+/// Merge an array of canonical JSON records (N-device G-Counter) into one JSON record.
+/// `records_json` is a JSON array of record objects. Returns JSON record (caller must free) or NULL.
+char *zime_typing_stats_merge_records_json(const char *records_json);
+
+/// Merge a backup JSON record into the local JSON record without double counting.
+/// Returns JSON `{ "record": <record>, "result": "EMPTY|ADDED|SAME|ALREADY" }` or NULL.
+char *zime_typing_stats_merge_backup_json(const char *local_json, const char *backup_json);
+
+/// Field-wise maximum of two canonical JSON records (same-lineage snapshot merge).
+/// Returns JSON record (caller must free) or NULL.
+char *zime_typing_stats_max_with_json(const char *a_json, const char *b_json);
+
+/// Encode plain UTF-8 bytes into a ZIMEENC1 sync envelope (gzip + optional AES-256-GCM),
+/// returned as base64. Caller must free with zime_string_free. NULL on error.
+char *zime_sync_envelope_encode_b64(const char *plain, const char *passphrase);
+
+/// Decode a base64 ZIMEENC1 sync envelope.
+/// Returns JSON `{ "ok": true, "data": "..." }` or `{ "ok": false, "error": "..." }`.
+/// Caller must free with zime_string_free.
+char *zime_sync_envelope_decode_b64(const char *encoded, const char *passphrase);
+
 #ifdef __cplusplus
 }
 #endif

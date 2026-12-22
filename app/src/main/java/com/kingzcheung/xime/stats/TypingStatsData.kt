@@ -1,7 +1,16 @@
 package com.kingzcheung.xime.stats
 
+import com.kingzcheung.xime.core.ZimeCoreNative
 import com.kingzcheung.xime.rime.CorrectionMark
 import com.kingzcheung.xime.rime.CorrectionMarks
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.longOrNull
 
 /**
  * 打字统计的数据：只有计数，没有打过的任何文字。纯 Kotlin，不碰 Android，电脑上能直接测。
@@ -91,6 +100,8 @@ class TypingStatsData {
     enum class Fix(val label: String) { REPLACE("错键"), MISSING("漏键"), EXTRA("多键"), SWAP("颠倒") }
 
     val days = HashMap<Int, LongArray>()
+    /** 逐日逐键次数：日序号 -> (键标识 -> 次数)。旧版本没有这一项，读出来为空。 */
+    val keyDays = HashMap<Int, HashMap<String, Long>>()
     val total = LongArray(Day.SIZE)
     val hours = LongArray(24)
     val sources = LongArray(Source.entries.size)
@@ -123,6 +134,13 @@ class TypingStatsData {
         d[field] += amount
         total[field] += amount
         if (field == Day.CHARS && d[field] > bestDayChars) { bestDayChars = d[field]; bestDay = dayIndex }
+    }
+
+    /** 记一次某个键的按下（只存键标识和次数，不存任何输入内容）。 */
+    fun addKey(dayIndex: Int, keyId: String, amount: Long = 1L) {
+        if (amount <= 0L || keyId.isEmpty()) return
+        val map = keyDays.getOrPut(dayIndex) { HashMap() }
+        map[keyId] = (map[keyId] ?: 0L) + amount
     }
 
     /**
@@ -175,31 +193,12 @@ class TypingStatsData {
 
     fun isEmpty(): Boolean = total.all { it == 0L }
 
-    /** 把 [other] 的计数加进来（读盘得到的旧数据 + 读盘前已经记下的新计数）。 */
+    /** 把 [other] 的计数加进来（G-Counter 累加由 Rust 共享核心统一实现）。 */
     fun plus(other: TypingStatsData): TypingStatsData {
-        val out = copy()
-        other.days.forEach { (k, v) -> val d = out.day(k); for (i in v.indices) d[i] += v[i] }
-        for (i in total.indices) out.total[i] += other.total[i]
-        for (i in hours.indices) out.hours[i] += other.hours[i]
-        for (i in sources.indices) out.sources[i] += other.sources[i]
-        for (i in fixes.indices) out.fixes[i] += other.fixes[i]
-        for (i in wrongPairs.indices) out.wrongPairs[i] += other.wrongPairs[i]
-        other.combos.forEach { (id, b) ->
-            val a = out.combos[id]
-            if (a == null) { out.combos[id] = b.copy(); return@forEach }
-            val sameDay = a.days > 0 && b.days > 0 && a.counts[Combo.LAST_DAY] == b.counts[Combo.LAST_DAY]
-            for (i in 0 until Combo.SIZE) when (i) {
-                Combo.DAYS -> a.counts[i] += b.counts[i] - (if (sameDay) 1 else 0)
-                Combo.LAST_DAY -> a.counts[i] = maxOf(a.counts[i], b.counts[i])
-                else -> a.counts[i] += b.counts[i]
-            }
-            a.label = b.label
-        }
-        out.bestSpeed = maxOf(bestSpeed, other.bestSpeed)
-        out.legacyBestSpeed = maxOf(legacyBestSpeed, other.legacyBestSpeed)
-        out.recomputeBestDay()
-        if (other.bestDayChars > out.bestDayChars) { out.bestDayChars = other.bestDayChars; out.bestDay = other.bestDay }
-        return out
+        val native = ZimeCoreNative.mergeTypingStatsRecordsJson(
+            JsonArray(listOf(toJsonObject(), other.toJsonObject())).toString()
+        )
+        return parseRecordOrNull(native) ?: TypingStatsData()
     }
 
     fun copy(): TypingStatsData {
@@ -207,6 +206,7 @@ class TypingStatsData {
         days.forEach { (k, v) -> out.days[k] = v.copyOf() }
         total.copyInto(out.total); hours.copyInto(out.hours); sources.copyInto(out.sources)
         fixes.copyInto(out.fixes); wrongPairs.copyInto(out.wrongPairs)
+        keyDays.forEach { (k, map) -> out.keyDays[k] = HashMap(map) }
         out.bestSpeed = bestSpeed; out.legacyBestSpeed = legacyBestSpeed; out.bestDayChars = bestDayChars; out.bestDay = bestDay
         combos.forEach { (id, c) -> out.combos[id] = c.copy() }
         out.lineage = lineage
@@ -218,7 +218,7 @@ class TypingStatsData {
     enum class BackupMerge { EMPTY, ADDED, SAME, ALREADY }
 
     /**
-     * 把备份里的统计合进这份（用户 12-13 转述：版本回退要卸载重装，统计全没了）。统计只增不减，这样合：
+     * 把备份里的统计合进这份（规则由 Rust 共享核心统一实现）：
      * - 备份是空的：不动（[BackupMerge.EMPTY]）。
      * - 备份就是这份统计早先的样子（同一个 [lineage]），或备份里已经合过这份：每一项取大，不重复加（[BackupMerge.SAME]）。
      * - 这份已经合过那份备份（[mergedLineages] 里有它）：不动，同一份备份恢复几次都一样（[BackupMerge.ALREADY]）。
@@ -226,50 +226,29 @@ class TypingStatsData {
      * 这份还没有 [lineage] 时调用方先给一个。
      */
     fun mergeBackup(backup: TypingStatsData): Pair<TypingStatsData, BackupMerge> {
-        if (backup.isEmpty() && backup.combos.isEmpty()) return copy() to BackupMerge.EMPTY
-        val id = backup.lineage.ifEmpty { "h" + Integer.toHexString(backup.encode().hashCode()) }
-        return when {
-            id == lineage || lineage in backup.mergedLineages -> maxWith(backup) to BackupMerge.SAME
-            id in mergedLineages -> copy() to BackupMerge.ALREADY
-            else -> plus(backup).also {
-                it.lineage = lineage
-                it.mergedLineages.clear()
-                it.mergedLineages += mergedLineages
-                it.mergedLineages += id
-                it.mergedLineages += backup.mergedLineages
-            } to BackupMerge.ADDED
+        val raw = ZimeCoreNative.mergeTypingStatsBackupJson(toJsonObject().toString(), backup.toJsonObject().toString())
+        val obj = runCatching { raw?.let { Json.parseToJsonElement(it) as? JsonObject } }.getOrNull()
+            ?: return copy() to BackupMerge.EMPTY
+        val record = parseRecordOrNull(obj["record"]?.toString()) ?: copy()
+        val how = when (obj.stringOrNull("result")) {
+            "ADDED" -> BackupMerge.ADDED
+            "SAME" -> BackupMerge.SAME
+            "ALREADY" -> BackupMerge.ALREADY
+            else -> BackupMerge.EMPTY
         }
+        return record to how
     }
 
-    /** 每一项取两份里大的那个（同一份统计的新旧两个样子合起来，结果就是新的那个）。 */
+    /** 每一项取两份里大的那个（由 Rust 共享核心统一实现）。 */
     fun maxWith(other: TypingStatsData): TypingStatsData {
-        val out = copy()
-        fun max(a: LongArray, b: LongArray) { for (i in a.indices) if (i < b.size && b[i] > a[i]) a[i] = b[i] }
-        other.days.forEach { (k, v) -> max(out.day(k), v) }
-        max(out.total, other.total); max(out.hours, other.hours); max(out.sources, other.sources)
-        max(out.fixes, other.fixes); max(out.wrongPairs, other.wrongPairs)
-        other.combos.forEach { (id, b) ->
-            val a = out.combos[id]
-            if (a == null) { if (out.combos.size < MAX_COMBOS) out.combos[id] = b.copy(); return@forEach }
-            max(a.counts, b.counts)
-        }
-        out.bestSpeed = maxOf(bestSpeed, other.bestSpeed)
-        out.legacyBestSpeed = maxOf(legacyBestSpeed, other.legacyBestSpeed)
-        if (other.bestDayChars > out.bestDayChars) { out.bestDayChars = other.bestDayChars; out.bestDay = other.bestDay }
-        out.recomputeBestDay()
-        out.mergedLineages += other.mergedLineages
-        if (other.lineage.isNotEmpty()) out.mergedLineages += other.lineage
-        out.mergedLineages.remove(out.lineage)
-        return out
-    }
-
-    private fun recomputeBestDay() {
-        days.forEach { (k, v) -> if (v[Day.CHARS] > bestDayChars) { bestDayChars = v[Day.CHARS]; bestDay = k } }
+        val raw = ZimeCoreNative.maxWithTypingStatsJson(toJsonObject().toString(), other.toJsonObject().toString())
+        return parseRecordOrNull(raw) ?: copy()
     }
 
     /** 按天明细只留最近 [KEEP_DAYS] 天；累计、纪录不受影响。 */
     fun prune(today: Int) {
         days.keys.removeAll { it <= today - KEEP_DAYS || it > today + 1 }
+        keyDays.keys.removeAll { it <= today - KEEP_DAYS || it > today + 1 }
     }
 
     // ---------- 给页面用的结果 ----------
@@ -320,28 +299,38 @@ class TypingStatsData {
         .take(limit)
         .map { Triple('a' + it / 26, 'a' + it % 26, wrongPairs[it]) }
 
-    // ---------- 存取 ----------
+    // ---------- 存取（v=1 文本编解码与 JSON 映射由 Rust 共享核心负责） ----------
+
+    /** 薄 JSON 映射：字段名与 Rust `typing_stats` 的 camelCase JSON 一致。 */
+    fun toJsonObject(): JsonObject = buildJsonObject {
+        put("total", JsonArray(total.map { JsonPrimitive(it) }))
+        put("hours", JsonArray(hours.map { JsonPrimitive(it) }))
+        put("sources", JsonArray(sources.map { JsonPrimitive(it) }))
+        put("fixes", JsonArray(fixes.map { JsonPrimitive(it) }))
+        put("wrongPairs", JsonObject(wrongPairs.withIndex()
+            .filter { it.value > 0L }
+            .associate { it.index.toString() to JsonPrimitive(it.value) }))
+        put("combos", JsonObject(combos.mapValues { (_, c) ->
+            JsonObject(mapOf(
+                "label" to JsonPrimitive(c.label),
+                "counts" to JsonArray(c.counts.map { JsonPrimitive(it) }),
+            ))
+        }))
+        put("bestSpeed", JsonPrimitive(bestSpeed))
+        put("bestDayChars", JsonPrimitive(bestDayChars))
+        put("bestDay", JsonPrimitive(bestDay))
+        put("legacyBestSpeed", JsonPrimitive(legacyBestSpeed))
+        put("days", JsonObject(days.map { (k, v) -> k.toString() to JsonArray(v.map { JsonPrimitive(it) }) }.toMap()))
+        put("keyDays", JsonObject(keyDays.entries.associate { (day, m) ->
+            day.toString() to JsonObject(m.map { (id, n) -> id to JsonPrimitive(n) }.toMap())
+        }))
+        put("lineage", JsonPrimitive(lineage))
+        put("mergedLineages", JsonArray(mergedLineages.map { JsonPrimitive(it) }))
+    }
 
     /** 一行一项的纯文本：`键=数,数,…`。没有文字内容，只有数字。 */
-    fun encode(): String = buildString {
-        append("v=1\n")
-        append("total=").append(total.joinToString(",")).append('\n')
-        append("hours=").append(hours.joinToString(",")).append('\n')
-        append("sources=").append(sources.joinToString(",")).append('\n')
-        append("fixes=").append(fixes.joinToString(",")).append('\n')
-        append("pairs=").append(wrongPairs.indices.filter { wrongPairs[it] > 0 }
-            .joinToString(",") { "$it:${wrongPairs[it]}" }).append('\n')
-        append("best=").append(legacyBestSpeed).append(',').append(bestDayChars).append(',').append(bestDay).append('\n')
-        append("best2=").append(bestSpeed).append('\n')
-        if (lineage.isNotEmpty()) append("id=").append(lineage).append('\n')
-        if (mergedLineages.isNotEmpty()) append("merged=").append(mergedLineages.joinToString(",")).append('\n')
-        // c/<id>=计数;名字。id 只有字母数字和 /_.-，名字是内置名称。
-        combos.forEach { (id, c) ->
-            append("c/").append(id).append('=').append(c.counts.joinToString(",")).append(';')
-                .append(c.label.replace('\n', ' ').replace('\r', ' ')).append('\n')
-        }
-        days.keys.sorted().forEach { k -> append('d').append(k).append('=').append(days.getValue(k).joinToString(",")).append('\n') }
-    }
+    fun encode(): String =
+        ZimeCoreNative.encodeTypingStatsText(toJsonObject().toString()).orEmpty()
 
     companion object {
         const val KEEP_DAYS = 400
@@ -353,51 +342,9 @@ class TypingStatsData {
         internal fun ratio(part: Long, whole: Long, minWhole: Long): Double? =
             if (whole < minWhole) null else part.toDouble() / whole
 
-        /** 读不懂的行跳过；整份坏了就当没有统计，不影响打字。 */
-        fun decode(text: String): TypingStatsData {
-            val out = TypingStatsData()
-            for (line in text.lineSequence()) {
-                val eq = line.indexOf('=')
-                if (eq <= 0) continue
-                val key = line.substring(0, eq)
-                val value = line.substring(eq + 1)
-                runCatching {
-                    when {
-                        key == "total" -> fill(out.total, value)
-                        key == "hours" -> fill(out.hours, value)
-                        key == "sources" -> fill(out.sources, value)
-                        key == "fixes" -> fill(out.fixes, value)
-                        key == "pairs" -> value.split(',').filter { it.isNotEmpty() }.forEach {
-                            val (i, n) = it.split(':')
-                            val index = i.toInt()
-                            if (index in out.wrongPairs.indices) out.wrongPairs[index] = n.toLong()
-                        }
-                        key == "best" -> value.split(',').let {
-                            out.legacyBestSpeed = it.getOrNull(0)?.toLongOrNull() ?: 0
-                            out.bestDayChars = it.getOrNull(1)?.toLongOrNull() ?: 0
-                            out.bestDay = it.getOrNull(2)?.toIntOrNull() ?: 0
-                        }
-                        key == "best2" -> out.bestSpeed = value.trim().toLongOrNull() ?: 0
-                        key == "id" -> out.lineage = value.trim().takeIf(::isLineage).orEmpty()
-                        key == "merged" -> value.split(',').map { it.trim() }.filter(::isLineage)
-                            .take(MAX_MERGED).forEach { out.mergedLineages += it }
-                        key.startsWith("c/") -> {
-                            val id = key.substring(2)
-                            val semi = value.indexOf(';')
-                            val numbers = if (semi < 0) value else value.substring(0, semi)
-                            val label = if (semi < 0) id else value.substring(semi + 1)
-                            if (id.isNotEmpty() && out.combos.size < MAX_COMBOS) {
-                                val c = ComboStats(id, label)
-                                fill(c.counts, numbers)
-                                out.combos[id] = c
-                            }
-                        }
-                        key.startsWith("d") -> fill(out.day(key.substring(1).toInt()), value)
-                    }
-                }
-            }
-            return out
-        }
+        /** 读不懂的行跳过；整份坏了就当没有统计，不影响打字。解析由 Rust 共享核心完成。 */
+        fun decode(text: String): TypingStatsData =
+            parseRecordOrNull(ZimeCoreNative.decodeTypingStatsJson(text)) ?: TypingStatsData()
 
         /** 合过的统计最多记这么多份（防止文件异常变大）。 */
         const val MAX_MERGED = 256
@@ -405,8 +352,71 @@ class TypingStatsData {
         /** [lineage] 只用字母数字和 -，长度有限。 */
         fun isLineage(s: String): Boolean = s.length in 1..64 && s.all { it.isLetterOrDigit() && it.code < 128 || it == '-' }
 
-        private fun fill(target: LongArray, value: String) {
-            value.split(',').forEachIndexed { i, s -> if (i < target.size) target[i] = s.toLongOrNull() ?: 0 }
+        internal fun parseRecordOrNull(raw: String?): TypingStatsData? {
+            if (raw.isNullOrBlank()) return null
+            return runCatching {
+                val obj = Json.parseToJsonElement(raw) as JsonObject
+                fromJsonObject(obj)
+            }.getOrNull()
+        }
+
+        internal fun fromJsonObject(obj: JsonObject): TypingStatsData {
+            val out = TypingStatsData()
+            readLongArray(obj, "total", Day.SIZE).copyInto(out.total)
+            readLongArray(obj, "hours", 24).copyInto(out.hours)
+            readLongArray(obj, "sources", Source.entries.size).copyInto(out.sources)
+            readLongArray(obj, "fixes", Fix.entries.size).copyInto(out.fixes)
+            (obj["wrongPairs"] as? JsonObject)?.forEach { (k, v) ->
+                val idx = k.toIntOrNull()
+                val cnt = (v as? JsonPrimitive)?.longOrNull ?: 0L
+                if (idx != null && idx in out.wrongPairs.indices && cnt > 0) out.wrongPairs[idx] = cnt
+            }
+            (obj["combos"] as? JsonObject)?.forEach { (id, v) ->
+                if (id.isEmpty() || out.combos.size >= MAX_COMBOS) return@forEach
+                val cObj = v as? JsonObject ?: return@forEach
+                val label = cObj.stringOrNull("label") ?: ""
+                val counts = readLongArray(cObj, "counts", Combo.SIZE)
+                out.combos[id] = ComboStats(id, label, counts)
+            }
+            out.bestSpeed = obj.longOr("bestSpeed")
+            out.bestDayChars = obj.longOr("bestDayChars")
+            out.bestDay = obj.longOr("bestDay").toInt()
+            out.legacyBestSpeed = obj.longOr("legacyBestSpeed")
+            (obj["days"] as? JsonObject)?.forEach { (k, v) ->
+                val day = k.toIntOrNull() ?: return@forEach
+                val arr = LongArray(Day.SIZE)
+                (v as? JsonArray)?.forEachIndexed { i, e ->
+                    if (i < arr.size) arr[i] = (e as? JsonPrimitive)?.longOrNull ?: 0L
+                }
+                out.days[day] = arr
+            }
+            (obj["keyDays"] as? JsonObject)?.forEach { (k, v) ->
+                val day = k.toIntOrNull() ?: return@forEach
+                (v as? JsonObject)?.forEach { (id, n) ->
+                    val cnt = (n as? JsonPrimitive)?.longOrNull ?: 0L
+                    if (cnt > 0) out.addKey(day, id, cnt)
+                }
+            }
+            out.lineage = obj.stringOrNull("lineage") ?: ""
+            (obj["mergedLineages"] as? JsonArray)?.forEach { e ->
+                val s = (e as? JsonPrimitive)?.contentOrNull
+                if (s != null && isLineage(s) && out.mergedLineages.size < MAX_MERGED) out.mergedLineages += s
+            }
+            return out
+        }
+
+        private fun readLongArray(obj: JsonObject, key: String, size: Int): LongArray {
+            val out = LongArray(size)
+            (obj[key] as? JsonArray)?.forEachIndexed { i, e ->
+                if (i < size) out[i] = (e as? JsonPrimitive)?.longOrNull ?: 0L
+            }
+            return out
         }
     }
 }
+
+private fun JsonObject.stringOrNull(key: String): String? =
+    runCatching { (this[key] as? JsonPrimitive)?.contentOrNull }.getOrNull()
+
+private fun JsonObject.longOr(key: String): Long =
+    runCatching { (this[key] as? JsonPrimitive)?.longOrNull }.getOrNull() ?: 0L

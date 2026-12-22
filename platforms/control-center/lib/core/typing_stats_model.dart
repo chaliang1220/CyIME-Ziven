@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'zime_paths.dart';
+import 'zime_rust_ffi.dart';
 
 const int kDayChars = 0;
 const int kDayPasted = 1;
@@ -98,6 +99,8 @@ class TypingStatsRecord {
   int bestDay = 0;
   int legacyBestSpeed = 0;
   Map<int, List<int>> days = {};
+  /// 逐日逐键计数：日序号 -> (键标识 -> 次数)。旧版本文件没有这段，读出来为空。
+  Map<int, Map<String, int>> keyDays = {};
   String lineage = '';
   List<String> mergedLineages = [];
 
@@ -142,6 +145,28 @@ class TypingStatsRecord {
     return entries;
   }
 
+  int dayFieldInRange(int startDay, int endDay, int field) {
+    var sum = 0;
+    for (final e in days.entries) {
+      if (e.key < startDay || e.key > endDay) continue;
+      if (field >= 0 && field < e.value.length) sum += e.value[field];
+    }
+    return sum;
+  }
+
+  Map<String, int> keyCountsInRange(int startDay, int endDay) {
+    final totals = <String, int>{};
+    for (final e in keyDays.entries) {
+      if (e.key < startDay || e.key > endDay) continue;
+      e.value.forEach((keyId, count) {
+        if (count > 0 && keyId.isNotEmpty) {
+          totals[keyId] = (totals[keyId] ?? 0) + count;
+        }
+      });
+    }
+    return totals;
+  }
+
   List<ComboStat> get comboList {
     final list = combos.values.where((c) => c.chars > 0).toList()
       ..sort((a, b) => b.chars.compareTo(a.chars));
@@ -174,177 +199,146 @@ class TypingStatsRecord {
     return String.fromCharCode('a'.codeUnitAt(0) + idx);
   }
 
-  factory TypingStatsRecord.decode(String text) {
+  factory TypingStatsRecord.fromJson(Map<String, dynamic> j) {
     final out = TypingStatsRecord();
-    for (final rawLine in const LineSplitter().convert(text)) {
-      final eq = rawLine.indexOf('=');
-      if (eq <= 0) continue;
-      final key = rawLine.substring(0, eq).trim();
-      final value = rawLine.substring(eq + 1);
-      if (key == 'total') {
-        _fill(out.total, value);
-      } else if (key == 'hours') {
-        _fill(out.hours, value);
-      } else if (key == 'sources') {
-        _fill(out.sources, value);
-      } else if (key == 'fixes') {
-        _fill(out.fixes, value);
-      } else if (key == 'pairs') {
-        for (final token in value.split(',')) {
-          final t = token.trim();
-          if (t.isEmpty) continue;
-          final c = t.indexOf(':');
-          if (c <= 0) continue;
-          final idx = int.tryParse(t.substring(0, c).trim());
-          final cnt = int.tryParse(t.substring(c + 1).trim());
-          if (idx != null && cnt != null && cnt > 0) {
-            out.wrongPairs[idx] = cnt;
-          }
-        }
-      } else if (key == 'best') {
-        final parts = value.split(',');
-        int? at(int i) => i < parts.length ? int.tryParse(parts[i].trim()) : null;
-        out.legacyBestSpeed = at(0) ?? 0;
-        out.bestDayChars = at(1) ?? 0;
-        out.bestDay = at(2) ?? 0;
-      } else if (key == 'best2') {
-        out.bestSpeed = int.tryParse(value.trim()) ?? 0;
-      } else if (key == 'id') {
-        out.lineage = value.trim();
-      } else if (key == 'merged') {
-        for (final token in value.split(',')) {
-          final t = token.trim();
-          if (t.isNotEmpty && !out.mergedLineages.contains(t)) {
-            out.mergedLineages.add(t);
-          }
-        }
-      } else if (key.startsWith('c/')) {
-        final id = key.substring(2).trim();
-        if (id.isEmpty) continue;
-        final semi = value.indexOf(';');
-        if (semi < 0) continue;
-        final counts = List<int>.filled(kComboFieldCount, 0);
-        _fill(counts, value.substring(0, semi));
-        out.combos[id] = ComboStat.fromCounts(id, value.substring(semi + 1), counts);
-      } else if (key.startsWith('d')) {
-        final dayIdx = int.tryParse(key.substring(1));
-        if (dayIdx != null) {
-          final arr = List<int>.filled(kDayFieldCount, 0);
-          _fill(arr, value);
-          out.days[dayIdx] = arr;
+    List<int> readLongs(Object? value, int size) {
+      final arr = List<int>.filled(size, 0);
+      if (value is List) {
+        for (var i = 0; i < size && i < value.length; i++) {
+          final v = value[i];
+          if (v is num) arr[i] = v.toInt();
         }
       }
+      return arr;
+    }
+
+    out.total = readLongs(j['total'], kDayFieldCount);
+    out.hours = readLongs(j['hours'], 24);
+    out.sources = readLongs(j['sources'], kSourceCount);
+    out.fixes = readLongs(j['fixes'], kFixCount);
+    final wrong = j['wrongPairs'];
+    if (wrong is Map) {
+      wrong.forEach((key, value) {
+        final idx = int.tryParse(key.toString());
+        final cnt = value is num ? value.toInt() : 0;
+        if (idx != null && cnt > 0) out.wrongPairs[idx] = cnt;
+      });
+    }
+    final comboMap = j['combos'];
+    if (comboMap is Map) {
+      comboMap.forEach((key, value) {
+        if (value is Map) {
+          final id = key.toString();
+          final label = (value['label'] ?? '').toString();
+          out.combos[id] = ComboStat.fromCounts(
+            id,
+            label,
+            readLongs(value['counts'], kComboFieldCount),
+          );
+        }
+      });
+    }
+    int number(Object? value) => value is num ? value.toInt() : 0;
+    out.bestSpeed = number(j['bestSpeed']);
+    out.bestDayChars = number(j['bestDayChars']);
+    out.bestDay = number(j['bestDay']);
+    out.legacyBestSpeed = number(j['legacyBestSpeed']);
+    final days = j['days'];
+    if (days is Map) {
+      days.forEach((key, value) {
+        final day = int.tryParse(key.toString());
+        if (day != null) out.days[day] = readLongs(value, kDayFieldCount);
+      });
+    }
+    final keyDays = j['keyDays'];
+    if (keyDays is Map) {
+      keyDays.forEach((key, value) {
+        final day = int.tryParse(key.toString());
+        if (day == null || value is! Map) return;
+        final map = <String, int>{};
+        value.forEach((keyId, count) {
+          final cnt = count is num ? count.toInt() : 0;
+          if (cnt > 0) map[keyId.toString()] = cnt;
+        });
+        if (map.isNotEmpty) out.keyDays[day] = map;
+      });
+    }
+    out.lineage = (j['lineage'] ?? '').toString();
+    final merged = j['mergedLineages'];
+    if (merged is List) {
+      out.mergedLineages = merged.map((e) => e.toString()).toList();
     }
     return out;
+  }
+
+  Map<String, dynamic> toJson() {
+    final wrongMap = <String, dynamic>{};
+    wrongPairs.forEach((k, v) {
+      if (v > 0) wrongMap[k.toString()] = v;
+    });
+    final comboMap = <String, dynamic>{};
+    combos.forEach((id, c) {
+      comboMap[id] = {'label': c.label, 'counts': c.counts};
+    });
+    final dayMap = <String, dynamic>{};
+    days.forEach((k, v) => dayMap[k.toString()] = v);
+    final keyDayMap = <String, dynamic>{};
+    keyDays.forEach((day, keys) {
+      final filtered = <String, dynamic>{};
+      keys.forEach((id, count) {
+        if (count > 0) filtered[id] = count;
+      });
+      if (filtered.isNotEmpty) keyDayMap[day.toString()] = filtered;
+    });
+    return {
+      'total': total,
+      'hours': hours,
+      'sources': sources,
+      'fixes': fixes,
+      'wrongPairs': wrongMap,
+      'combos': comboMap,
+      'bestSpeed': bestSpeed,
+      'bestDayChars': bestDayChars,
+      'bestDay': bestDay,
+      'legacyBestSpeed': legacyBestSpeed,
+      'days': dayMap,
+      'keyDays': keyDayMap,
+      'lineage': lineage,
+      'mergedLineages': mergedLineages,
+    };
+  }
+
+  /// Decodes the v=1 wire text via the shared Rust core and maps its JSON record.
+  factory TypingStatsRecord.decode(String text) {
+    final json = ZimeRustCore.instance.decodeTypingStatsJson(text);
+    if (json == null || json.isEmpty) return TypingStatsRecord();
+    try {
+      final decoded = jsonDecode(json);
+      if (decoded is Map<String, dynamic>) {
+        return TypingStatsRecord.fromJson(decoded);
+      }
+    } catch (_) {}
+    return TypingStatsRecord();
   }
 
   String encode() {
-    final lines = <String>[];
-    lines.add('v=1');
-    lines.add('total=${total.join(',')}');
-    lines.add('hours=${hours.join(',')}');
-    lines.add('sources=${sources.join(',')}');
-    lines.add('fixes=${fixes.join(',')}');
-    final pairTokens = wrongPairs.entries
-        .where((e) => e.value > 0)
-        .toList()
-      ..sort((a, b) => a.key.compareTo(b.key));
-    lines.add('pairs=${pairTokens.map((e) => '${e.key}:${e.value}').join(',')}');
-    lines.add('best=$legacyBestSpeed,$bestDayChars,$bestDay');
-    lines.add('best2=$bestSpeed');
-    if (lineage.isNotEmpty) lines.add('id=$lineage');
-    if (mergedLineages.isNotEmpty) lines.add('merged=${mergedLineages.join(',')}');
-    final comboIds = combos.keys.toList()..sort();
-    for (final id in comboIds) {
-      final c = combos[id]!;
-      final cleanLabel = c.label.replaceAll(RegExp(r'[\r\n]'), ' ');
-      lines.add('c/$id=${c.counts.join(',')};$cleanLabel');
-    }
-    final dayKeys = days.keys.toList()..sort();
-    for (final dayIdx in dayKeys) {
-      final d = days[dayIdx]!;
-      lines.add('d$dayIdx=${d.join(',')}');
-    }
-    return '${lines.join('\n')}\n';
+    final json = ZimeRustCore.instance.encodeTypingStatsText(jsonEncode(toJson()));
+    return json ?? '';
   }
 
   TypingStatsRecord plus(TypingStatsRecord other) {
-    final out = TypingStatsRecord();
-    for (var i = 0; i < kDayFieldCount; i++) {
-      out.total[i] = _t(i) + (i < other.total.length ? other.total[i] : 0);
-    }
-    for (var i = 0; i < 24; i++) {
-      out.hours[i] = hours[i] + other.hours[i];
-    }
-    for (var i = 0; i < kSourceCount; i++) {
-      out.sources[i] = sources[i] + other.sources[i];
-    }
-    for (var i = 0; i < kFixCount; i++) {
-      out.fixes[i] = fixes[i] + other.fixes[i];
-    }
-    out.bestSpeed = bestSpeed > other.bestSpeed ? bestSpeed : other.bestSpeed;
-    out.legacyBestSpeed =
-        legacyBestSpeed > other.legacyBestSpeed ? legacyBestSpeed : other.legacyBestSpeed;
-    if (bestDayChars >= other.bestDayChars) {
-      out.bestDayChars = bestDayChars;
-      out.bestDay = bestDay;
-    } else {
-      out.bestDayChars = other.bestDayChars;
-      out.bestDay = other.bestDay;
-    }
-    for (final e in wrongPairs.entries) {
-      out.wrongPairs[e.key] = (out.wrongPairs[e.key] ?? 0) + e.value;
-    }
-    for (final e in other.wrongPairs.entries) {
-      out.wrongPairs[e.key] = (out.wrongPairs[e.key] ?? 0) + e.value;
-    }
-    for (final c in combos.values) {
-      out.combos[c.id] = c.copy();
-    }
-    for (final c in other.combos.values) {
-      final existing = out.combos[c.id];
-      if (existing == null) {
-        out.combos[c.id] = c.copy();
-      } else {
-        for (var i = 0; i < kComboFieldCount; i++) {
-          existing.counts[i] += c.counts[i];
-        }
-        if (existing.label.isEmpty) {
-          out.combos[c.id] = ComboStat(id: c.id, label: c.label, counts: existing.counts);
-        }
+    final merged = ZimeRustCore.instance.mergeTypingStatsRecordsJson([
+      jsonEncode(toJson()),
+      jsonEncode(other.toJson()),
+    ]);
+    if (merged == null || merged.isEmpty) return TypingStatsRecord();
+    try {
+      final decoded = jsonDecode(merged);
+      if (decoded is Map<String, dynamic>) {
+        return TypingStatsRecord.fromJson(decoded);
       }
-    }
-    for (final e in days.entries) {
-      out.days[e.key] = List<int>.from(e.value);
-    }
-    for (final e in other.days.entries) {
-      final existing = out.days[e.key];
-      if (existing == null) {
-        out.days[e.key] = List<int>.from(e.value);
-      } else {
-        for (var i = 0; i < kDayFieldCount; i++) {
-          existing[i] += e.value[i];
-        }
-      }
-      final entry = out.days[e.key]!;
-      if (entry[kDayChars] > out.bestDayChars) {
-        out.bestDayChars = entry[kDayChars];
-        out.bestDay = e.key;
-      }
-    }
-    for (final lineage in [...mergedLineages, ...other.mergedLineages, lineage, other.lineage]) {
-      if (lineage.isNotEmpty && !out.mergedLineages.contains(lineage)) {
-        out.mergedLineages.add(lineage);
-      }
-    }
-    return out;
-  }
-
-  static void _fill(List<int> target, String value) {
-    final parts = value.split(',');
-    for (var i = 0; i < target.length && i < parts.length; i++) {
-      target[i] = int.tryParse(parts[i].trim()) ?? 0;
-    }
+    } catch (_) {}
+    return TypingStatsRecord();
   }
 }
 
@@ -415,18 +409,17 @@ class StatsBundle {
   });
 }
 
-/// Loads local + peer typing statistics snapshots and merges them via the Rust G-Counter
-/// (`zime_typing_stats_merge_json`) when available, falling back to the Dart merger.
-StatsBundle loadStatsBundle(
-  String userDir, {
-  bool preferRust = true,
-  String? Function(List<String> snapshots)? rustMerge,
-}) {
+/// Loads local + peer typing statistics snapshots and merges them via the shared Rust core.
+/// All v=1 parsing/merging lives in `shared/core`; Dart only maps the canonical JSON record.
+StatsBundle loadStatsBundle(String userDir) {
+  final core = ZimeRustCore.instance;
   final snapshots = <StatsSnapshot>[];
+  final rawTexts = <String>[];
   final localFile = File('$userDir/typing_stats_mac.txt');
   if (localFile.existsSync()) {
     final text = _safeRead(localFile);
     if (text != null) {
+      rawTexts.add(text);
       snapshots.add(StatsSnapshot(
         id: 'typing_stats_mac.txt',
         path: localFile.path,
@@ -451,6 +444,7 @@ StatsBundle loadStatsBundle(
     final text = _safeRead(f);
     if (text == null) continue;
     final name = f.uri.pathSegments.last.replaceAll(RegExp(r'\.txt$'), '');
+    rawTexts.add(text);
     snapshots.add(StatsSnapshot(
       id: name,
       path: f.path,
@@ -465,6 +459,7 @@ StatsBundle loadStatsBundle(
     if (legacy.existsSync()) {
       final text = _safeRead(legacy);
       if (text != null && text.trim().isNotEmpty) {
+        rawTexts.add(text);
         snapshots.add(StatsSnapshot(
           id: 'android-default',
           path: legacy.path,
@@ -480,27 +475,24 @@ StatsBundle loadStatsBundle(
     return StatsBundle(snapshots: const [], merged: TypingStatsRecord(), usedRust: false);
   }
 
-  if (preferRust && rustMerge != null) {
-    final texts = snapshots.map((s) => s.record.encode()).toList();
-    final mergedText = rustMerge(texts);
-    if (mergedText != null && mergedText.trim().isNotEmpty) {
-      return StatsBundle(
-        snapshots: snapshots,
-        merged: TypingStatsRecord.decode(mergedText),
-        usedRust: true,
-      );
-    }
-  }
-
-  var merged = TypingStatsRecord();
-  for (final s in snapshots) {
-    merged = merged.plus(s.record);
+  final mergedJson = core.mergeTypingStatsTextsJson(rawTexts);
+  if (mergedJson != null && mergedJson.isNotEmpty) {
+    try {
+      final decoded = jsonDecode(mergedJson);
+      if (decoded is Map<String, dynamic>) {
+        return StatsBundle(
+          snapshots: snapshots,
+          merged: TypingStatsRecord.fromJson(decoded),
+          usedRust: true,
+        );
+      }
+    } catch (_) {}
   }
   return StatsBundle(
     snapshots: snapshots,
-    merged: merged,
+    merged: TypingStatsRecord(),
     usedRust: false,
-    warning: preferRust ? 'Rust 核心未加载，已使用 Dart 兜底合并' : null,
+    warning: core.isLoaded ? 'Rust 核心统计合并失败' : 'Rust 核心未加载，无法合并打字统计',
   );
 }
 

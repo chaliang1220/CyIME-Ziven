@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'core/app_auto_switch.dart';
 import 'core/console_settings.dart';
 import 'core/dictionary_repository.dart';
 import 'core/file_picker.dart';
@@ -16,9 +17,14 @@ import 'core/schema_repository.dart';
 import 'core/sync_inspector.dart';
 import 'core/typing_stats_model.dart';
 import 'core/webdav_sync.dart';
+import 'core/zime_control_client.dart';
 import 'core/zime_paths.dart';
 import 'core/zime_rust_ffi.dart';
 import 'theme/rheinmetall_theme.dart';
+import 'widgets/app_switch_picker_dialog.dart';
+import 'widgets/rheinmetall_dropdown.dart';
+import 'widgets/rheinmetall_keyboard_heatmap.dart';
+import 'widgets/rheinmetall_switch.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -121,6 +127,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
   int _selectedIndex = 0;
   final _rust = ZimeRustCore.instance;
   late final String _userDir = ZimePaths.userDataDir;
+  ZimeControlClient? _zimeControl;
   late LocalSendHubClient _localSend;
 
   late StatsBundle _statsBundle;
@@ -146,7 +153,6 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
   final _dictImportPathCtrl = TextEditingController();
 
   bool _autoAcceptText = true;
-  bool _useRustMerge = true;
   String _settingsFeedback = '';
 
   final _codeCtrl = TextEditingController();
@@ -218,6 +224,9 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
   bool _nativeShiftAscii = true;
   String _nativeCommentMode = 'auto';
   String _nativePreeditPosition = 'inline';
+  bool _appSwitchEnabled = false;
+  List<AppSwitchRule> _appSwitchRules = const [];
+  String _appSwitchFeedback = '';
   String _nativeFeedback = '';
 
   static const _asrPresets = <({String name, String url, String model})>[
@@ -282,6 +291,8 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
     'zime.behavior.shiftToggleAscii',
     'zime.candidate.comments',
     'zime.candidate.preeditPosition',
+    appSwitchEnabledKey,
+    appSwitchRulesKey,
     'zime.sync.enabled',
     'zime.sync.port',
     'zime.sync.allowSend',
@@ -322,7 +333,6 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
     _initNativeUiValues();
     _autoAcceptText = widget.settings.autoAcceptText;
     _autoCopyReceivedText = widget.settings.autoCopyReceivedText;
-    _useRustMerge = widget.settings.useRustStatsMerge;
     _aliasCtrl.text = widget.settings.localSendAlias;
     _downloadDirCtrl.text = widget.settings.downloadDir;
     _webdavUrlCtrl.text = widget.settings.webdavUrl;
@@ -338,6 +348,9 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
         : _rust.generatePairingCode(length: 24);
     _ensureSyncIdentity();
     _syncDeviceNameCtrl.text = widget.settings.syncDeviceName;
+    _zimeControl = Platform.isMacOS
+        ? ZimeControlClient(userDir: _userDir)
+        : null;
     _loadData();
     _initLocalSend();
     _refreshLanIP();
@@ -401,6 +414,11 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
       'zime.candidate.preeditPosition',
       'inline',
     );
+    _appSwitchEnabled = _readNativeBool(appSwitchEnabledKey, false);
+    _appSwitchRules = decodeAppSwitchRules(
+      _nativePrefs[appSwitchRulesKey],
+    );
+    _appSwitchFeedback = '';
     _clipboardSyncEnabled = _readNativeBool('zime.sync.enabled', false);
     final port = _readNativeInt('zime.sync.port', 18740);
     _clipboardSyncPort = (port >= 1024 && port <= 65535) ? port : 18740;
@@ -488,6 +506,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
       downloadDir: widget.settings.downloadDir,
       autoAcceptText: _autoAcceptText,
       acceptIncoming: true,
+      remoteControl: _zimeControl,
     );
     _peerSub = _localSend.peersStream.listen((list) {
       if (mounted) setState(() => _peers = list);
@@ -506,7 +525,9 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
         } catch (_) {}
       }
     });
-    if (widget.autoStartLocalSend) {
+    if (_localSend.isRemoteMode) {
+      unawaited(_localSend.refreshRemote());
+    } else if (widget.autoStartLocalSend) {
       unawaited(_localSend.start());
     }
   }
@@ -520,16 +541,15 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
     _peers = [];
     _receivedText = '';
     _initLocalSend();
-    await _localSend.start();
+    if (_zimeControl != null) {
+      await _localSend.refreshRemote();
+    } else {
+      await _localSend.start();
+    }
   }
 
   void _loadData() {
-    final preferRust = _useRustMerge && _rust.isLoaded;
-    _statsBundle = loadStatsBundle(
-      _userDir,
-      preferRust: preferRust,
-      rustMerge: preferRust ? _rust.mergeTypingStatsSnapshots : null,
-    );
+    _statsBundle = loadStatsBundle(_userDir);
     _phrases = _rust.loadPhrases(_userDir);
     final sharedDir = ZimePaths.resolveSharedDataDir();
     _dicts = loadDictionaryCatalog(_userDir, sharedDataDir: sharedDir);
@@ -634,30 +654,38 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
     );
 
     if (wide) {
-      return Scaffold(
-        body: RheinmetallBackdrop(
-          child: Row(
-            children: [
-              _buildDesktopSidebar(cs, tokens),
-              Expanded(
-                child: Column(
-                  children: [
-                    _buildDesktopTopbar(cs, tokens),
-                    Expanded(
-                      child: Align(
-                        alignment: Alignment.topCenter,
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 1480),
-                          child: body,
-                        ),
+      final desktopBody = RheinmetallBackdrop(
+        child: Row(
+          children: [
+            _buildDesktopSidebar(cs, tokens),
+            Expanded(
+              child: Column(
+                children: [
+                  _buildDesktopTopbar(cs, tokens),
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.topCenter,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 1480),
+                        child: body,
                       ),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-            ],
-          ),
+            ),
+          ],
         ),
+      );
+      return Scaffold(
+        body: Platform.isMacOS
+            ? Column(
+                children: [
+                  _buildWindowTitlebar(tokens),
+                  Expanded(child: desktopBody),
+                ],
+              )
+            : desktopBody,
       );
     }
 
@@ -717,6 +745,74 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
         destinations: [
           for (final d in _destinations)
             NavigationDestination(icon: Icon(d.icon), label: d.label),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildWindowTitlebar(RheinmetallTokens tokens) {
+    return Container(
+      height: 36,
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.centerLeft,
+          end: Alignment.centerRight,
+          colors: [tokens.chassisPanel, tokens.chassis],
+        ),
+        border: Border(
+          bottom: BorderSide(color: tokens.chassisBorder, width: 0.9),
+        ),
+      ),
+      child: Row(
+        children: [
+          const SizedBox(width: 84),
+          Container(width: 3, height: 12, color: tokens.amber),
+          const SizedBox(width: 9),
+          Text(
+            'ZIME',
+            style: TextStyle(
+              fontFamily: 'monospace',
+              fontSize: 11.5,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 1.8,
+              color: tokens.chassisInk,
+            ),
+          ),
+          const SizedBox(width: 7),
+          Text(
+            '//',
+            style: TextStyle(
+              fontFamily: 'monospace',
+              fontSize: 9,
+              fontWeight: FontWeight.w700,
+              color: tokens.chassisActive,
+            ),
+          ),
+          const SizedBox(width: 7),
+          Text(
+            'CONTROL CENTER',
+            style: TextStyle(
+              fontFamily: 'monospace',
+              fontSize: 8.5,
+              fontWeight: FontWeight.w600,
+              letterSpacing: 1.3,
+              color: tokens.chassisMuted,
+            ),
+          ),
+          const Spacer(),
+          Container(width: 4, height: 4, color: tokens.chassisActive),
+          const SizedBox(width: 7),
+          Text(
+            'DESKTOP // LOCAL',
+            style: TextStyle(
+              fontFamily: 'monospace',
+              fontSize: 8,
+              fontWeight: FontWeight.w600,
+              letterSpacing: 1.0,
+              color: tokens.chassisMuted.withValues(alpha: 0.8),
+            ),
+          ),
+          const SizedBox(width: 16),
         ],
       ),
     );
@@ -1350,6 +1446,24 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                     style: TextStyle(fontSize: 11.5, color: cs.error),
                   ),
                 ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Container(width: 2, height: 11, color: cs.primary),
+                  const SizedBox(width: 7),
+                  Text(
+                    '键盘按键热力图',
+                    style: TextStyle(
+                      fontFamily: 'monospace',
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: cs.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              RheinmetallKeyboardHeatmap(stats: stats),
               const SizedBox(height: 16),
               Row(
                 children: [
@@ -2282,7 +2396,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                         ),
                         Material(
                           type: MaterialType.transparency,
-                          child: Switch(
+                          child: RheinmetallSwitch(
                             value: d.enabled,
                             onChanged: (v) => _toggleDictionary(d, v),
                           ),
@@ -2883,7 +2997,16 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
           ),
           children: [
             _kvRow(cs, '服务状态', _localSend.statusText),
-            _kvRow(cs, '本机别名', widget.settings.localSendAlias),
+            _kvRow(
+              cs,
+              '服务归属',
+              _zimeControl != null ? 'ZIME.app 主进程独占（控制面板代理）' : 'ZIME Hub',
+            ),
+            _kvRow(
+              cs,
+              '本机别名',
+              _zimeControl != null ? widget.settings.syncDeviceName : widget.settings.localSendAlias,
+            ),
             _kvRow(
               cs,
               '监听端口',
@@ -3146,20 +3269,17 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
 
   Widget _buildSyncTab(ColorScheme cs) {
     final overview = _sync;
-    final roleDropdown = DropdownButtonFormField<String>(
-      initialValue: _syncRole,
-      isExpanded: true,
-      decoration: const InputDecoration(labelText: '节点角色'),
+    final roleDropdown = RheinmetallDropdown<String>(
+      value: _syncRole,
+      label: '节点角色',
       items: const [
-        DropdownMenuItem(value: 'hub', child: Text('主节点（hub：发布词库/AI 配置）')),
-        DropdownMenuItem(
+        RheinmetallDropdownItem(value: 'hub', label: '主节点（hub：发布词库/AI 配置）'),
+        RheinmetallDropdownItem(
           value: 'follower',
-          child: Text('跟随节点（follower：遵循主节点）'),
+          label: '跟随节点（follower：遵循主节点）',
         ),
       ],
-      onChanged: (v) {
-        if (v != null) setState(() => _syncRole = v);
-      },
+      onChanged: (v) => setState(() => _syncRole = v),
     );
     return ListView(
       padding: const EdgeInsets.fromLTRB(26, 22, 26, 28),
@@ -3226,7 +3346,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
           title: '局域网剪贴板同步（兼容 Android ZIME）',
           trailing: Material(
             type: MaterialType.transparency,
-            child: Switch(
+            child: RheinmetallSwitch(
               value: _clipboardSyncEnabled,
               onChanged: (v) => setState(() => _clipboardSyncEnabled = v),
             ),
@@ -3295,7 +3415,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
             const SizedBox(height: 6),
             Material(
               type: MaterialType.transparency,
-              child: SwitchListTile(
+              child: RheinmetallSwitchTile(
                 contentPadding: EdgeInsets.zero,
                 dense: true,
                 title: const Text(
@@ -3308,7 +3428,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
             ),
             Material(
               type: MaterialType.transparency,
-              child: SwitchListTile(
+              child: RheinmetallSwitchTile(
                 contentPadding: EdgeInsets.zero,
                 dense: true,
                 title: const Text(
@@ -3344,7 +3464,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
           title: 'WebDAV 云端同步配置',
           trailing: Material(
             type: MaterialType.transparency,
-            child: Switch(
+            child: RheinmetallSwitch(
               value: _webdavEnabled,
               onChanged: (v) => setState(() => _webdavEnabled = v),
             ),
@@ -3636,6 +3756,9 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
             widget.settings.syncPairingCode,
           );
     }
+    if (jsonOk && nativeOk && _native.isSupported) {
+      unawaited(ZimeNativeBridge.notifyPreferencesChanged());
+    }
     if (showFeedback) {
       setState(() {
         _syncFeedbackOk = jsonOk && nativeOk;
@@ -3715,11 +3838,35 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
 
   Future<void> _testWebDav() async {
     _persistWebDavSettings(showFeedback: false);
-    final cfg = _currentWebDavConfig();
     setState(() {
       _syncBusy = true;
       _syncFeedback = '';
     });
+    if (_zimeControl != null) {
+      try {
+        final resp = await _zimeControl!.request(
+          'webdav.test',
+          timeout: const Duration(seconds: 40),
+        );
+        if (!mounted) return;
+        setState(() {
+          _syncBusy = false;
+          _syncFeedbackOk = resp['success'] == true;
+          _syncFeedback =
+              (resp['message'] ?? (resp['success'] == true ? 'WebDAV 连接成功' : 'WebDAV 连接失败'))
+                  .toString();
+        });
+      } catch (e) {
+        if (!mounted) return;
+        setState(() {
+          _syncBusy = false;
+          _syncFeedbackOk = false;
+          _syncFeedback = 'WebDAV 测试失败（ZIME 主进程）：$e';
+        });
+      }
+      return;
+    }
+    final cfg = _currentWebDavConfig();
     final service = WebDavSyncService(
       userDir: _userDir,
       sharedDataDir: _dicts.sharedDataDir,
@@ -3737,11 +3884,44 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
 
   Future<void> _runWebDavSync() async {
     _persistWebDavSettings(showFeedback: false);
-    final cfg = _currentWebDavConfig();
     setState(() {
       _syncBusy = true;
       _syncFeedback = '';
     });
+    if (_zimeControl != null) {
+      try {
+        final resp = await _zimeControl!.request(
+          'webdav.sync',
+          timeout: const Duration(seconds: 330),
+        );
+        if (!mounted) return;
+        final ok = resp['success'] == true;
+        setState(() {
+          _syncBusy = false;
+          _syncFeedbackOk = ok;
+          _syncFeedback =
+              (resp['message'] ?? (ok ? 'WebDAV 同步完成' : 'WebDAV 同步失败'))
+                  .toString();
+          _loadData();
+          _syncConfigRevision = _readNativeInt(
+            'zime.sync.configRevision',
+            _syncConfigRevision,
+          );
+          if (_native.isSupported) {
+            _nativePrefs = _native.readAllSync(_nativePrefKeys);
+          }
+        });
+      } catch (e) {
+        if (!mounted) return;
+        setState(() {
+          _syncBusy = false;
+          _syncFeedbackOk = false;
+          _syncFeedback = 'WebDAV 同步失败（ZIME 主进程）：$e';
+        });
+      }
+      return;
+    }
+    final cfg = _currentWebDavConfig();
     final service = WebDavSyncService(
       userDir: _userDir,
       sharedDataDir: _dicts.sharedDataDir,
@@ -3812,7 +3992,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
             const SizedBox(height: 8),
             Material(
               type: MaterialType.transparency,
-              child: SwitchListTile(
+              child: RheinmetallSwitchTile(
                 contentPadding: EdgeInsets.zero,
                 title: const Text(
                   '自动接收 LocalSend 文本',
@@ -3828,7 +4008,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
             ),
             Material(
               type: MaterialType.transparency,
-              child: SwitchListTile(
+              child: RheinmetallSwitchTile(
                 contentPadding: EdgeInsets.zero,
                 title: const Text(
                   '收到 LocalSend 文本时自动写入系统剪贴板',
@@ -3840,22 +4020,6 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                 ),
                 value: _autoCopyReceivedText,
                 onChanged: (v) => setState(() => _autoCopyReceivedText = v),
-              ),
-            ),
-            Material(
-              type: MaterialType.transparency,
-              child: SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text(
-                  '使用 Rust 核心合并打字统计',
-                  style: TextStyle(fontSize: 13),
-                ),
-                subtitle: Text(
-                  '关闭或动态库未加载时使用 Dart 兜底 G-Counter 合并',
-                  style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
-                ),
-                value: _useRustMerge,
-                onChanged: (v) => setState(() => _useRustMerge = v),
               ),
             ),
             const SizedBox(height: 8),
@@ -3920,21 +4084,20 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
             Row(
               children: [
                 Expanded(
-                  child: DropdownButtonFormField<String>(
+                  child: RheinmetallDropdown<String>(
                     key: ValueKey('schema-$_activeSchemaId'),
-                    initialValue: _activeSchemaId,
-                    isExpanded: true,
-                    decoration: const InputDecoration(labelText: '当前输入方案'),
+                    value: _activeSchemaId,
+                    label: '当前输入方案',
+                    menuMaxHeight: 360,
                     items: [
                       for (final s in schemaOptions)
-                        DropdownMenuItem(
+                        RheinmetallDropdownItem(
                           value: s.id,
-                          child: Text('${s.name} (${s.id})'),
+                          label: s.name,
+                          code: s.id,
                         ),
                     ],
-                    onChanged: (v) {
-                      if (v != null) setState(() => _activeSchemaId = v);
-                    },
+                    onChanged: (v) => setState(() => _activeSchemaId = v),
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -3995,66 +4158,58 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
             Row(
               children: [
                 Expanded(
-                  child: DropdownButtonFormField<String>(
+                  child: RheinmetallDropdown<String>(
                     key: ValueKey('orientation-$_nativeOrientation'),
-                    initialValue: _nativeOrientation,
-                    isExpanded: true,
-                    decoration: const InputDecoration(labelText: '候选方向'),
+                    value: _nativeOrientation,
+                    label: '候选方向',
                     items: const [
-                      DropdownMenuItem(value: 'horizontal', child: Text('横排')),
-                      DropdownMenuItem(value: 'vertical', child: Text('竖排')),
+                      RheinmetallDropdownItem(value: 'horizontal', label: '横排'),
+                      RheinmetallDropdownItem(value: 'vertical', label: '竖排'),
                     ],
-                    onChanged: (v) {
-                      if (v != null) setState(() => _nativeOrientation = v);
-                    },
+                    onChanged: (v) => setState(() => _nativeOrientation = v),
                   ),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: DropdownButtonFormField<String>(
-                    initialValue: _nativeTheme,
-                    isExpanded: true,
-                    decoration: const InputDecoration(labelText: '候选主题'),
+                  child: RheinmetallDropdown<String>(
+                    value: _nativeTheme,
+                    label: '候选主题',
                     items: const [
-                      DropdownMenuItem(value: 'system', child: Text('跟随系统')),
-                      DropdownMenuItem(value: 'light', child: Text('浅色')),
-                      DropdownMenuItem(value: 'dark', child: Text('深色')),
-                      DropdownMenuItem(value: 'glass', child: Text('毛玻璃')),
+                      RheinmetallDropdownItem(value: 'system', label: '跟随系统'),
+                      RheinmetallDropdownItem(value: 'light', label: '浅色'),
+                      RheinmetallDropdownItem(value: 'dark', label: '深色'),
+                      RheinmetallDropdownItem(value: 'glass', label: '毛玻璃'),
                     ],
-                    onChanged: (v) {
-                      if (v != null) setState(() => _nativeTheme = v);
-                    },
+                    onChanged: (v) => setState(() => _nativeTheme = v),
                   ),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: DropdownButtonFormField<String>(
-                    initialValue: _nativeCommentMode,
-                    isExpanded: true,
-                    decoration: const InputDecoration(labelText: '候选注释'),
+                  child: RheinmetallDropdown<String>(
+                    value: _nativeCommentMode,
+                    label: '候选注释',
                     items: const [
-                      DropdownMenuItem(value: 'auto', child: Text('自动')),
-                      DropdownMenuItem(value: 'show', child: Text('始终显示')),
-                      DropdownMenuItem(value: 'hide', child: Text('隐藏')),
+                      RheinmetallDropdownItem(value: 'auto', label: '自动'),
+                      RheinmetallDropdownItem(value: 'show', label: '始终显示'),
+                      RheinmetallDropdownItem(value: 'hide', label: '隐藏'),
                     ],
-                    onChanged: (v) {
-                      if (v != null) setState(() => _nativeCommentMode = v);
-                    },
+                    onChanged: (v) => setState(() => _nativeCommentMode = v),
                   ),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: DropdownButtonFormField<String>(
-                    initialValue: _nativePreeditPosition,
-                    isExpanded: true,
-                    decoration: const InputDecoration(labelText: '预编辑位置'),
+                  child: RheinmetallDropdown<String>(
+                    value: _nativePreeditPosition,
+                    label: '预编辑位置',
                     items: const [
-                      DropdownMenuItem(value: 'inline', child: Text('跟随光标内联')),
-                      DropdownMenuItem(value: 'candidate', child: Text('仅候选窗')),
+                      RheinmetallDropdownItem(value: 'inline', label: '跟随光标内联'),
+                      RheinmetallDropdownItem(
+                        value: 'candidate',
+                        label: '仅候选窗',
+                      ),
                     ],
-                    onChanged: (v) {
-                      if (v != null) setState(() => _nativePreeditPosition = v);
-                    },
+                    onChanged: (v) =>
+                        setState(() => _nativePreeditPosition = v),
                   ),
                 ),
               ],
@@ -4086,7 +4241,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                   width: 250,
                   child: Material(
                     type: MaterialType.transparency,
-                    child: SwitchListTile(
+                    child: RheinmetallSwitchTile(
                       contentPadding: EdgeInsets.zero,
                       dense: true,
                       title: const Text(
@@ -4102,7 +4257,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                   width: 250,
                   child: Material(
                     type: MaterialType.transparency,
-                    child: SwitchListTile(
+                    child: RheinmetallSwitchTile(
                       contentPadding: EdgeInsets.zero,
                       dense: true,
                       title: const Text(
@@ -4119,7 +4274,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                   width: 250,
                   child: Material(
                     type: MaterialType.transparency,
-                    child: SwitchListTile(
+                    child: RheinmetallSwitchTile(
                       contentPadding: EdgeInsets.zero,
                       dense: true,
                       title: const Text(
@@ -4135,7 +4290,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                   width: 250,
                   child: Material(
                     type: MaterialType.transparency,
-                    child: SwitchListTile(
+                    child: RheinmetallSwitchTile(
                       contentPadding: EdgeInsets.zero,
                       dense: true,
                       title: const Text(
@@ -4151,7 +4306,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                   width: 250,
                   child: Material(
                     type: MaterialType.transparency,
-                    child: SwitchListTile(
+                    child: RheinmetallSwitchTile(
                       contentPadding: EdgeInsets.zero,
                       dense: true,
                       title: const Text(
@@ -4184,6 +4339,8 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
           ],
         ),
         const SizedBox(height: 14),
+        _buildAppSwitchCard(cs),
+        const SizedBox(height: 14),
         RheinmetallCard(
           title: '局域网快传原生服务（zime.localsend.*）',
           children: [
@@ -4195,7 +4352,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                   width: 280,
                   child: Material(
                     type: MaterialType.transparency,
-                    child: SwitchListTile(
+                    child: RheinmetallSwitchTile(
                       contentPadding: EdgeInsets.zero,
                       dense: true,
                       title: const Text(
@@ -4212,7 +4369,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                   width: 280,
                   child: Material(
                     type: MaterialType.transparency,
-                    child: SwitchListTile(
+                    child: RheinmetallSwitchTile(
                       contentPadding: EdgeInsets.zero,
                       dense: true,
                       title: const Text(
@@ -4256,40 +4413,37 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
               children: [
                 SizedBox(
                   width: 260,
-                  child: DropdownButtonFormField<String>(
+                  child: RheinmetallDropdown<String>(
                     key: ValueKey('voice-hold-$_voiceHoldKey'),
-                    initialValue: _voiceHoldKey,
-                    isExpanded: true,
-                    decoration: const InputDecoration(labelText: '长按触发按键'),
+                    value: _voiceHoldKey,
+                    label: '长按触发按键',
                     items: const [
-                      DropdownMenuItem(value: 'off', child: Text('关闭')),
-                      DropdownMenuItem(
+                      RheinmetallDropdownItem(value: 'off', label: '关闭'),
+                      RheinmetallDropdownItem(
                         value: 'rightOption',
-                        child: Text('右 Option (⌥)（推荐）'),
+                        label: '右 Option (⌥)（推荐）',
                       ),
-                      DropdownMenuItem(
+                      RheinmetallDropdownItem(
                         value: 'rightCommand',
-                        child: Text('右 Command (⌘)'),
+                        label: '右 Command (⌘)',
                       ),
-                      DropdownMenuItem(
+                      RheinmetallDropdownItem(
                         value: 'fn',
-                        child: Text('Fn / 地球键 (🌐)'),
+                        label: 'Fn / 地球键 (🌐)',
                       ),
-                      DropdownMenuItem(
+                      RheinmetallDropdownItem(
                         value: 'leftOption',
-                        child: Text('左 Option (⌥)'),
+                        label: '左 Option (⌥)',
                       ),
                     ],
-                    onChanged: (v) {
-                      if (v != null) setState(() => _voiceHoldKey = v);
-                    },
+                    onChanged: (v) => setState(() => _voiceHoldKey = v),
                   ),
                 ),
                 SizedBox(
                   width: 250,
                   child: Material(
                     type: MaterialType.transparency,
-                    child: SwitchListTile(
+                    child: RheinmetallSwitchTile(
                       contentPadding: EdgeInsets.zero,
                       dense: true,
                       title: const Text(
@@ -4344,7 +4498,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
             const Divider(height: 22),
             Material(
               type: MaterialType.transparency,
-              child: SwitchListTile(
+              child: RheinmetallSwitchTile(
                 contentPadding: EdgeInsets.zero,
                 dense: true,
                 title: const Text(
@@ -4407,7 +4561,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
             const Divider(height: 22),
             Material(
               type: MaterialType.transparency,
-              child: SwitchListTile(
+              child: RheinmetallSwitchTile(
                 contentPadding: EdgeInsets.zero,
                 dense: true,
                 title: const Text(
@@ -4425,21 +4579,21 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
               children: [
                 SizedBox(
                   width: 190,
-                  child: DropdownButtonFormField<String>(
+                  child: RheinmetallDropdown<String>(
                     key: ValueKey('polish-$_aiPolishStyle'),
-                    initialValue: _aiPolishStyle,
-                    isExpanded: true,
-                    decoration: const InputDecoration(labelText: '默认润色风格'),
+                    value: _aiPolishStyle,
+                    label: '默认润色风格',
                     items: const [
-                      DropdownMenuItem(value: 'smooth', child: Text('口语润色')),
-                      DropdownMenuItem(value: 'formal', child: Text('职场正式')),
-                      DropdownMenuItem(value: 'concise', child: Text('精简要点')),
-                      DropdownMenuItem(value: 'casual', child: Text('轻松聊天')),
-                      DropdownMenuItem(value: 'translate', child: Text('中英互译')),
+                      RheinmetallDropdownItem(value: 'smooth', label: '口语润色'),
+                      RheinmetallDropdownItem(value: 'formal', label: '职场正式'),
+                      RheinmetallDropdownItem(value: 'concise', label: '精简要点'),
+                      RheinmetallDropdownItem(value: 'casual', label: '轻松聊天'),
+                      RheinmetallDropdownItem(
+                        value: 'translate',
+                        label: '中英互译',
+                      ),
                     ],
-                    onChanged: (v) {
-                      if (v != null) setState(() => _aiPolishStyle = v);
-                    },
+                    onChanged: (v) => setState(() => _aiPolishStyle = v),
                   ),
                 ),
                 for (final preset in _llmPresets)
@@ -4504,39 +4658,36 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
               children: [
                 SizedBox(
                   width: 200,
-                  child: DropdownButtonFormField<String>(
+                  child: RheinmetallDropdown<String>(
                     key: ValueKey('voice-locale-$_voiceLocale'),
-                    initialValue: _voiceLocale,
-                    isExpanded: true,
-                    decoration: const InputDecoration(labelText: '离线识别语言'),
+                    value: _voiceLocale,
+                    label: '离线识别语言',
                     items: const [
-                      DropdownMenuItem(
+                      RheinmetallDropdownItem(
                         value: 'zh-CN',
-                        child: Text('简体中文 (zh-CN)'),
+                        label: '简体中文 (zh-CN)',
                       ),
-                      DropdownMenuItem(
+                      RheinmetallDropdownItem(
                         value: 'zh-TW',
-                        child: Text('繁體中文 (zh-TW)'),
+                        label: '繁體中文 (zh-TW)',
                       ),
-                      DropdownMenuItem(
+                      RheinmetallDropdownItem(
                         value: 'en-US',
-                        child: Text('English (en-US)'),
+                        label: 'English (en-US)',
                       ),
-                      DropdownMenuItem(
+                      RheinmetallDropdownItem(
                         value: 'ja-JP',
-                        child: Text('日本語 (ja-JP)'),
+                        label: '日本語 (ja-JP)',
                       ),
                     ],
-                    onChanged: (v) {
-                      if (v != null) setState(() => _voiceLocale = v);
-                    },
+                    onChanged: (v) => setState(() => _voiceLocale = v),
                   ),
                 ),
                 SizedBox(
                   width: 260,
                   child: Material(
                     type: MaterialType.transparency,
-                    child: SwitchListTile(
+                    child: RheinmetallSwitchTile(
                       contentPadding: EdgeInsets.zero,
                       dense: true,
                       title: const Text(
@@ -4558,7 +4709,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                   width: 240,
                   child: Material(
                     type: MaterialType.transparency,
-                    child: SwitchListTile(
+                    child: RheinmetallSwitchTile(
                       contentPadding: EdgeInsets.zero,
                       dense: true,
                       title: const Text(
@@ -4574,7 +4725,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                   width: 240,
                   child: Material(
                     type: MaterialType.transparency,
-                    child: SwitchListTile(
+                    child: RheinmetallSwitchTile(
                       contentPadding: EdgeInsets.zero,
                       dense: true,
                       title: const Text(
@@ -4641,6 +4792,271 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
     );
   }
 
+  Widget _buildAppSwitchCard(ColorScheme cs) {
+    final supported = _native.isSupported;
+    return RheinmetallCard(
+      title: '按应用自动切换中英文（zime.appSwitch.*）',
+      children: [
+        Material(
+          type: MaterialType.transparency,
+          child: RheinmetallSwitchTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text(
+              '启用按应用自动切换中英文',
+              style: TextStyle(fontSize: 13),
+            ),
+            subtitle: Text(
+              '切换到配置的应用时自动切到指定中英文模式；未配置的应用保持当前模式，应用内手动 Shift 切换不会被覆盖',
+              style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
+            ),
+            value: _appSwitchEnabled,
+            onChanged: supported
+                ? (v) => setState(() {
+                    _appSwitchEnabled = v;
+                    _appSwitchFeedback = '';
+                  })
+                : null,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Text(
+              '应用规则（${_appSwitchRules.length}）',
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+                color: cs.primary,
+              ),
+            ),
+            const Spacer(),
+            OutlinedButton.icon(
+              key: const ValueKey('appswitch-add'),
+              onPressed: supported ? _addAppSwitchRule : null,
+              icon: const Icon(Icons.add_rounded, size: 15),
+              label: const Text('添加应用', style: TextStyle(fontSize: 12)),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        if (_appSwitchRules.isEmpty)
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+            decoration: BoxDecoration(
+              color: cs.surfaceContainerLow,
+              borderRadius: BorderRadius.circular(2),
+              border: Border.all(
+                color: cs.outlineVariant.withValues(alpha: 0.75),
+                width: 0.8,
+              ),
+            ),
+            child: Text(
+              supported
+                  ? '尚未配置应用规则。点击“添加应用”从本机应用中选择，或手动输入 Bundle ID。'
+                  : '当前平台（${Platform.operatingSystem}）不支持按应用自动切换中英文，仅在 macOS 的 ZIME 生效。',
+              style: TextStyle(fontSize: 11.5, color: cs.onSurfaceVariant),
+            ),
+          )
+        else
+          for (final rule in _appSwitchRules) _buildAppSwitchRuleRow(cs, rule),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 6,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            FilledButton.icon(
+              key: const ValueKey('appswitch-save'),
+              onPressed: supported ? _saveAppSwitchPrefs : null,
+              icon: const Icon(Icons.save_rounded, size: 15),
+              label: const Text(
+                '保存自动切换设置',
+                style: TextStyle(fontSize: 12),
+              ),
+            ),
+            Text(
+              '写入后立即通知原生 ZIME 生效',
+              style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
+            ),
+          ],
+        ),
+        if (_appSwitchFeedback.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(
+              _appSwitchFeedback,
+              style: TextStyle(fontSize: 12, color: cs.primary),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildAppSwitchRuleRow(ColorScheme cs, AppSwitchRule rule) {
+    final supported = _native.isSupported;
+    return Container(
+      key: ValueKey('appswitch-rule-${rule.bundleId}'),
+      margin: const EdgeInsets.only(bottom: 6),
+      padding: const EdgeInsets.fromLTRB(10, 6, 4, 6),
+      decoration: BoxDecoration(
+        color: cs.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(2),
+        border: Border.all(
+          color: cs.outlineVariant.withValues(alpha: 0.75),
+          width: 0.8,
+        ),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  rule.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: cs.onSurface,
+                  ),
+                ),
+                const SizedBox(height: 1),
+                Text(
+                  rule.bundleId,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: 'monospace',
+                    fontSize: 10,
+                    color: cs.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          SizedBox(
+            width: 128,
+            child: RheinmetallDropdown<String>(
+              key: ValueKey('appswitch-rule-mode-${rule.bundleId}'),
+              value: rule.mode,
+              label: '切换模式',
+              menuMaxHeight: 140,
+              items: const [
+                RheinmetallDropdownItem(value: 'chinese', label: '中文'),
+                RheinmetallDropdownItem(value: 'english', label: '英文'),
+              ],
+              onChanged: supported
+                  ? (v) => _setAppSwitchRuleMode(rule.bundleId, v)
+                  : null,
+            ),
+          ),
+          const SizedBox(width: 2),
+          IconButton(
+            key: ValueKey('appswitch-rule-remove-${rule.bundleId}'),
+            tooltip: '移除规则',
+            onPressed: supported
+                ? () => _removeAppSwitchRule(rule.bundleId)
+                : null,
+            icon: const Icon(Icons.delete_outline_rounded, size: 17),
+            visualDensity: VisualDensity.compact,
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<List<AppSwitchApp>> _loadAppSwitchApps(bool forceRefresh) async {
+    final control = _zimeControl;
+    if (control == null) return const [];
+    final response = await control.request(
+      'appswitch.list_apps',
+      fields: {'force': forceRefresh},
+      timeout: const Duration(seconds: 25),
+    );
+    return decodeAppSwitchApps(response);
+  }
+
+  Future<void> _addAppSwitchRule() async {
+    final rule = await showDialog<AppSwitchRule>(
+      context: context,
+      barrierDismissible: true,
+      builder: (_) => AppSwitchPickerDialog(loadApps: _loadAppSwitchApps),
+    );
+    if (!mounted || rule == null) return;
+    setState(() {
+      final index = _appSwitchRules.indexWhere(
+        (r) => r.bundleId == rule.bundleId,
+      );
+      if (index >= 0) {
+        final updated = [..._appSwitchRules];
+        updated[index] = rule;
+        _appSwitchRules = updated;
+      } else {
+        _appSwitchRules = [..._appSwitchRules, rule];
+      }
+      _appSwitchFeedback = '规则已更新，点击“保存自动切换设置”后生效';
+    });
+  }
+
+  void _setAppSwitchRuleMode(String bundleId, String mode) {
+    setState(() {
+      _appSwitchRules = [
+        for (final rule in _appSwitchRules)
+          if (rule.bundleId == bundleId) rule.copyWith(mode: mode) else rule,
+      ];
+      _appSwitchFeedback = '规则已修改，点击“保存自动切换设置”后生效';
+    });
+  }
+
+  void _removeAppSwitchRule(String bundleId) {
+    setState(() {
+      _appSwitchRules = [
+        for (final rule in _appSwitchRules)
+          if (rule.bundleId != bundleId) rule,
+      ];
+      _appSwitchFeedback = '规则已移除，点击“保存自动切换设置”后生效';
+    });
+  }
+
+  void _saveAppSwitchPrefs() {
+    if (!_native.isSupported) {
+      setState(() => _appSwitchFeedback = '当前平台不支持写回 macOS 原生偏好');
+      return;
+    }
+    final results = <bool>[
+      _native.writeBool(appSwitchEnabledKey, _appSwitchEnabled),
+      _native.writeString(
+        appSwitchRulesKey,
+        encodeAppSwitchRules(_appSwitchRules),
+      ),
+    ];
+    final ok = results.every((e) => e);
+    if (ok) unawaited(ZimeNativeBridge.notifyPreferencesChanged());
+    final refreshed = _native.readAllSync(_nativePrefKeys);
+    setState(() {
+      _nativePrefs = refreshed;
+      if (ok) {
+        _appSwitchEnabled = _readNativeBool(
+          appSwitchEnabledKey,
+          _appSwitchEnabled,
+        );
+        _appSwitchRules = decodeAppSwitchRules(
+          refreshed[appSwitchRulesKey],
+        );
+      }
+      _appSwitchFeedback = ok
+          ? '已写回按应用切换设置（${_appSwitchRules.length} 条规则），并通知 ZIME 即时应用'
+          : '按应用切换设置写入失败';
+    });
+  }
+
   void _reloadNativePrefs() {
     if (!_native.isSupported) {
       setState(() => _nativeFeedback = '当前平台不支持读取 macOS 原生偏好');
@@ -4669,6 +5085,11 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
       _native.writeString(
         'zime.candidate.preeditPosition',
         _nativePreeditPosition,
+      ),
+      _native.writeBool(appSwitchEnabledKey, _appSwitchEnabled),
+      _native.writeString(
+        appSwitchRulesKey,
+        encodeAppSwitchRules(_appSwitchRules),
       ),
       _native.writeBool(
         'zime.typing.chinesePunctuation',
@@ -4818,7 +5239,6 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
     widget.settings.downloadDir = dir;
     widget.settings.autoAcceptText = _autoAcceptText;
     widget.settings.autoCopyReceivedText = _autoCopyReceivedText;
-    widget.settings.useRustStatsMerge = _useRustMerge;
     final ok = widget.settings.save(_userDir);
     final needsLocalSendRestart =
         old.localSendAlias != alias ||
@@ -4826,9 +5246,6 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
         old.autoAcceptText != _autoAcceptText;
     if (needsLocalSendRestart) {
       unawaited(_recreateLocalSend());
-    }
-    if (old.useRustStatsMerge != _useRustMerge) {
-      _loadData();
     }
     setState(() {
       _settingsFeedback = ok

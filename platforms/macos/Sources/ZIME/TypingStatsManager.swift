@@ -1,3 +1,4 @@
+import CZimeCore
 import Foundation
 import ZIMECore
 
@@ -37,6 +38,92 @@ public enum TypingSource: Int, CaseIterable, Identifiable {
     }
 }
 
+/// 把 macOS 虚拟键码映射为键盘热力图使用的键标识（与 Android `TypingKeyIds` 一致）。
+public enum TypingKeyId {
+    public static func from(macKeyCode: UInt16, charactersIgnoringModifiers: String?, isDelete: Bool) -> String? {
+        if isDelete { return "backspace" }
+        if let mapped = keyCodeMap[macKeyCode] { return mapped }
+        guard let raw = charactersIgnoringModifiers else { return nil }
+        return normalize(raw)
+    }
+
+    public static func normalize(_ raw: String) -> String? {
+        let s = raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard let first = s.first else { return nil }
+        if s.count == 1 {
+            if first.isASCII && (first.isLetter || first.isNumber) { return String(first) }
+            switch first {
+            case " ": return "space"
+            case "-", "－", "—": return "minus"
+            case "=", "＝": return "equal"
+            case "[", "【": return "lbracket"
+            case "]", "】": return "rbracket"
+            case "\\", "、": return "backslash"
+            case ";", "；", "：": return "semicolon"
+            case "'", "\"", "“", "”": return "quote"
+            case ",", "，", "《": return "comma"
+            case ".", "。", "》": return "period"
+            case "/", "？": return "slash"
+            case "`", "·": return "grave"
+            case "！": return "1"
+            case "（": return "9"
+            case "）": return "0"
+            case "…": return "6"
+            default: return nil
+            }
+        }
+        switch s {
+        case "delete", "backspace": return "backspace"
+        case "enter", "return", "numpad_enter": return "enter"
+        case "space", "spacebar": return "space"
+        case "tab": return "tab"
+        case "escape", "esc": return "esc"
+        case "caps", "capslock", "caps_lock": return "caps"
+        case "shift", "shift_left": return "shift_l"
+        case "shift_right": return "shift_r"
+        case "ctrl", "control", "ctrl_left": return "ctrl"
+        case "ctrl_right": return "ctrl_r"
+        case "alt", "option", "alt_left": return "alt"
+        case "alt_right", "option_right": return "alt_r"
+        case "meta", "win", "cmd", "command": return "meta"
+        case "meta_right", "cmd_right", "win_right": return "meta_r"
+        case "fn": return "fn"
+        case "insert": return "insert"
+        case "home": return "home"
+        case "end": return "end"
+        case "pageup", "page_up": return "pageup"
+        case "pagedown", "page_down": return "pagedown"
+        case "arrow_left", "left": return "left"
+        case "arrow_right", "right": return "right"
+        case "arrow_up", "up": return "up"
+        case "arrow_down", "down": return "down"
+        default: return nil
+        }
+    }
+
+    private static let keyCodeMap: [UInt16: String] = [
+        0: "a", 1: "s", 2: "d", 3: "f", 4: "h", 5: "g", 6: "z", 7: "x", 8: "c", 9: "v",
+        11: "b", 12: "q", 13: "w", 14: "e", 15: "r", 16: "y", 17: "t",
+        18: "1", 19: "2", 20: "3", 21: "4", 22: "6", 23: "5", 24: "equal",
+        25: "9", 26: "7", 27: "minus", 28: "8", 29: "0",
+        30: "rbracket", 31: "o", 32: "u", 33: "lbracket", 34: "i", 35: "p",
+        36: "enter", 37: "l", 38: "j", 39: "quote", 40: "k", 41: "semicolon",
+        42: "backslash", 43: "comma", 44: "slash", 45: "n", 46: "m", 47: "period",
+        48: "tab", 49: "space", 50: "grave", 51: "backspace", 53: "esc",
+        54: "meta_r", 55: "meta", 56: "shift_l", 57: "caps", 58: "alt", 59: "ctrl",
+        60: "shift_r", 61: "alt_r", 62: "ctrl_r", 63: "fn",
+        65: "numdot", 67: "nummul", 69: "numplus", 71: "numclear", 75: "numdiv",
+        76: "numenter", 78: "numminus", 81: "numequal",
+        82: "num0", 83: "num1", 84: "num2", 85: "num3", 86: "num4", 87: "num5",
+        88: "num6", 89: "num7", 91: "num8", 92: "num9",
+        96: "f5", 97: "f6", 98: "f7", 99: "f3", 100: "f8", 101: "f9",
+        103: "f11", 105: "f13", 107: "f14", 109: "f10", 111: "f12", 113: "f15",
+        114: "insert", 115: "home", 116: "pageup", 117: "del", 118: "f4",
+        119: "end", 120: "f2", 121: "pagedown", 122: "f1",
+        123: "left", 124: "right", 125: "down", 126: "up",
+    ]
+}
+
 /// 与 Android `TypingStatsData` 线格式（`v=1`）完全兼容的统计数据结构。
 /// 只保存计数与时间统计，不保存任何用户输入的原文。
 public struct TypingStatsRecord {
@@ -65,6 +152,7 @@ public struct TypingStatsRecord {
     }
 
     public var days: [Int: [Int64]] = [:]
+    public var keyDays: [Int: [String: Int64]] = [:]
     public var total: [Int64] = Array(repeating: 0, count: DayField.size)
     public var hours: [Int64] = Array(repeating: 0, count: 24)
     public var sources: [Int64] = Array(repeating: 0, count: TypingSource.allCases.count)
@@ -113,8 +201,16 @@ public struct TypingStatsRecord {
         }
     }
 
+    public mutating func addKey(dayIndex: Int, key: String, amount: Int64 = 1) {
+        guard amount > 0, !key.isEmpty else { return }
+        var map = keyDays[dayIndex] ?? [:]
+        map[key, default: 0] += amount
+        keyDays[dayIndex] = map
+    }
+
     public mutating func prune(today: Int) {
         days = days.filter { $0.key > today - Self.keepDays && $0.key <= today + 1 }
+        keyDays = keyDays.filter { $0.key > today - Self.keepDays && $0.key <= today + 1 }
     }
 
     /// 连续输入天数（今天或昨天打过字即算延续）。
@@ -168,158 +264,141 @@ public struct TypingStatsRecord {
         }
     }
 
-    /// 合并两份不同设备的独立计数（G-Counter 相加，不重复计算、不丢增量）。
-    public func plus(_ other: TypingStatsRecord) -> TypingStatsRecord {
-        if other.isEmpty { return self }
-        if self.isEmpty { return other }
-        var out = self
-        for (dayIdx, vals) in other.days {
-            var target = out.days[dayIdx] ?? Array(repeating: 0, count: DayField.size)
-            for i in 0..<min(target.count, vals.count) {
-                target[i] += vals[i]
+    // MARK: - JSON mapping (v=1 codec & G-Counter merge live in shared Rust core)
+
+    public init(json: [String: Any]) {
+        func longs(_ value: Any?, count: Int) -> [Int64] {
+            var out = [Int64](repeating: 0, count: count)
+            guard let list = value as? [Any] else { return out }
+            for (i, item) in list.prefix(count).enumerated() {
+                if let n = item as? NSNumber { out[i] = n.int64Value }
             }
-            out.days[dayIdx] = target
+            return out
         }
-        for i in 0..<min(out.total.count, other.total.count) {
-            out.total[i] += other.total[i]
+        func number(_ value: Any?) -> Int64 {
+            (value as? NSNumber)?.int64Value ?? 0
         }
-        for i in 0..<min(out.hours.count, other.hours.count) {
-            out.hours[i] += other.hours[i]
+        self.init()
+        total = longs(json["total"], count: DayField.size)
+        hours = longs(json["hours"], count: 24)
+        sources = longs(json["sources"], count: TypingSource.allCases.count)
+        fixes = longs(json["fixes"], count: 4)
+        if let pairs = json["wrongPairs"] as? [String: Any] {
+            for (key, value) in pairs {
+                if let idx = Int(key), number(value) > 0 { wrongPairs[idx] = number(value) }
+            }
         }
-        for i in 0..<min(out.sources.count, other.sources.count) {
-            out.sources[i] += other.sources[i]
+        if let map = json["combos"] as? [String: Any] {
+            for (id, value) in map {
+                guard let obj = value as? [String: Any] else { continue }
+                combos[id] = ComboRecord(
+                    id: id,
+                    label: obj["label"] as? String ?? "",
+                    counts: longs(obj["counts"], count: 12)
+                )
+            }
         }
-        for i in 0..<min(out.fixes.count, other.fixes.count) {
-            out.fixes[i] += other.fixes[i]
-        }
-        for (k, v) in other.wrongPairs {
-            out.wrongPairs[k, default: 0] += v
-        }
-        for (id, b) in other.combos {
-            if var a = out.combos[id] {
-                let sameDay = a.counts.count > 9 && b.counts.count > 9 && a.counts[8] > 0 && b.counts[8] > 0 && a.counts[9] == b.counts[9]
-                for i in 0..<min(a.counts.count, b.counts.count) {
-                    if i == 8 {
-                        a.counts[i] += b.counts[i] - (sameDay ? 1 : 0)
-                    } else if i == 9 {
-                        a.counts[i] = max(a.counts[i], b.counts[i])
-                    } else {
-                        a.counts[i] += b.counts[i]
-                    }
+        bestSpeed = number(json["bestSpeed"])
+        bestDayChars = number(json["bestDayChars"])
+        bestDay = Int(number(json["bestDay"]))
+        legacyBestSpeed = number(json["legacyBestSpeed"])
+        if let map = json["days"] as? [String: Any] {
+            for (key, value) in map {
+                if let day = Int(key) {
+                    days[day] = longs(value, count: DayField.size)
                 }
-                out.combos[id] = a
-            } else {
-                out.combos[id] = b
             }
         }
-        out.bestSpeed = max(out.bestSpeed, other.bestSpeed)
-        out.legacyBestSpeed = max(out.legacyBestSpeed, other.legacyBestSpeed)
-        out.bestDayChars = max(out.bestDayChars, other.bestDayChars)
-        if other.bestDayChars > self.bestDayChars {
-            out.bestDay = other.bestDay
-        }
-        for (k, v) in out.days {
-            if v[DayField.chars] > out.bestDayChars {
-                out.bestDayChars = v[DayField.chars]
-                out.bestDay = k
+        if let map = json["keyDays"] as? [String: Any] {
+            for (key, value) in map {
+                guard let day = Int(key), let entries = value as? [String: Any] else { continue }
+                var keys: [String: Int64] = [:]
+                for (keyId, count) in entries {
+                    let n = number(count)
+                    if n > 0 { keys[keyId] = n }
+                }
+                if !keys.isEmpty { keyDays[day] = keys }
             }
         }
-        return out
+        lineage = json["lineage"] as? String ?? ""
+        if let merged = json["mergedLineages"] as? [Any] {
+            mergedLineages = merged.compactMap { $0 as? String }
+        }
     }
 
-    // MARK: - Encode / Decode (compatible with Android TypingStatsData v=1)
+    public func toJSONObject() -> [String: Any] {
+        var wrongMap: [String: Any] = [:]
+        for (k, v) in wrongPairs where v > 0 { wrongMap[String(k)] = v }
+        var comboMap: [String: Any] = [:]
+        for (id, combo) in combos {
+            comboMap[id] = ["label": combo.label, "counts": combo.counts]
+        }
+        var daysMap: [String: Any] = [:]
+        for (day, values) in days { daysMap[String(day)] = values }
+        var keyDaysMap: [String: Any] = [:]
+        for (day, keys) in keyDays {
+            let filtered = keys.filter { $0.value > 0 }
+            if !filtered.isEmpty { keyDaysMap[String(day)] = filtered }
+        }
+        return [
+            "total": total,
+            "hours": hours,
+            "sources": sources,
+            "fixes": fixes,
+            "wrongPairs": wrongMap,
+            "combos": comboMap,
+            "bestSpeed": bestSpeed,
+            "bestDayChars": bestDayChars,
+            "bestDay": bestDay,
+            "legacyBestSpeed": legacyBestSpeed,
+            "days": daysMap,
+            "keyDays": keyDaysMap,
+            "lineage": lineage,
+            "mergedLineages": mergedLineages,
+        ]
+    }
+
+    private func jsonString() -> String? {
+        guard JSONSerialization.isValidJSONObject(toJSONObject()),
+              let data = try? JSONSerialization.data(withJSONObject: toJSONObject(), options: []),
+              let text = String(data: data, encoding: .utf8) else { return nil }
+        return text
+    }
+
+    private static func takeRustString(_ ptr: UnsafeMutablePointer<CChar>?) -> String? {
+        guard let ptr else { return nil }
+        defer { zime_string_free(ptr) }
+        return String(cString: ptr)
+    }
+
+    private static func record(fromJSON text: String) -> TypingStatsRecord? {
+        guard let data = text.data(using: .utf8),
+              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
+        return TypingStatsRecord(json: obj)
+    }
+
+    /// 合并两份不同设备的独立计数（G-Counter 规则由 Rust 共享核心统一实现）。
+    public func plus(_ other: TypingStatsRecord) -> TypingStatsRecord {
+        let records: [[String: Any]] = [toJSONObject(), other.toJSONObject()]
+        guard JSONSerialization.isValidJSONObject(records),
+              let data = try? JSONSerialization.data(withJSONObject: records, options: []),
+              let input = String(data: data, encoding: .utf8) else { return self }
+        let output = input.withCString { TypingStatsRecord.takeRustString(zime_typing_stats_merge_records_json($0)) }
+        guard let output, let record = TypingStatsRecord.record(fromJSON: output) else { return self }
+        return record
+    }
 
     public func encode() -> String {
-        var lines: [String] = []
-        lines.append("v=1")
-        lines.append("total=" + total.map(String.init).joined(separator: ","))
-        lines.append("hours=" + hours.map(String.init).joined(separator: ","))
-        lines.append("sources=" + sources.map(String.init).joined(separator: ","))
-        lines.append("fixes=" + fixes.map(String.init).joined(separator: ","))
-        let pairsStr = wrongPairs.keys.sorted().compactMap { k -> String? in
-            guard let v = wrongPairs[k], v > 0 else { return nil }
-            return "\(k):\(v)"
-        }.joined(separator: ",")
-        lines.append("pairs=" + pairsStr)
-        lines.append("best=\(legacyBestSpeed),\(bestDayChars),\(bestDay)")
-        lines.append("best2=\(bestSpeed)")
-        if !lineage.isEmpty {
-            lines.append("id=\(lineage)")
-        }
-        if !mergedLineages.isEmpty {
-            lines.append("merged=" + mergedLineages.joined(separator: ","))
-        }
-        for id in combos.keys.sorted() {
-            guard let c = combos[id] else { continue }
-            let cleanLabel = c.label.replacingOccurrences(of: "\n", with: " ").replacingOccurrences(of: "\r", with: " ")
-            lines.append("c/\(id)=" + c.counts.map(String.init).joined(separator: ",") + ";" + cleanLabel)
-        }
-        for dayIdx in days.keys.sorted() {
-            guard let vals = days[dayIdx] else { continue }
-            lines.append("d\(dayIdx)=" + vals.map(String.init).joined(separator: ","))
-        }
-        return lines.joined(separator: "\n") + "\n"
+        guard let input = jsonString() else { return "" }
+        return input.withCString { TypingStatsRecord.takeRustString(zime_typing_stats_encode_text($0)) } ?? ""
     }
 
     public static func decode(_ text: String) -> TypingStatsRecord {
-        var out = TypingStatsRecord()
-        for rawLine in text.split(whereSeparator: \.isNewline) {
-            let line = String(rawLine)
-            guard let eqIdx = line.firstIndex(of: "=") else { continue }
-            let key = String(line[..<eqIdx])
-            let value = String(line[line.index(after: eqIdx)...])
-            switch key {
-            case "total":
-                fill(&out.total, from: value)
-            case "hours":
-                fill(&out.hours, from: value)
-            case "sources":
-                fill(&out.sources, from: value)
-            case "fixes":
-                fill(&out.fixes, from: value)
-            case "pairs":
-                for token in value.split(separator: ",") {
-                    let parts = token.split(separator: ":")
-                    if parts.count == 2, let idx = Int(parts[0]), let cnt = Int64(parts[1]), cnt > 0 {
-                        out.wrongPairs[idx] = cnt
-                    }
-                }
-            case "best":
-                let parts = value.split(separator: ",")
-                if parts.count >= 1 { out.legacyBestSpeed = Int64(parts[0]) ?? 0 }
-                if parts.count >= 2 { out.bestDayChars = Int64(parts[1]) ?? 0 }
-                if parts.count >= 3 { out.bestDay = Int(parts[2]) ?? 0 }
-            case "best2":
-                out.bestSpeed = Int64(value.trimmingCharacters(in: .whitespaces)) ?? 0
-            case "id":
-                out.lineage = value.trimmingCharacters(in: .whitespaces)
-            case "merged":
-                out.mergedLineages = value.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
-            default:
-                if key.hasPrefix("c/") {
-                    let id = String(key.dropFirst(2))
-                    if let semi = value.firstIndex(of: ";") {
-                        let nums = String(value[..<semi])
-                        let label = String(value[value.index(after: semi)...])
-                        var counts = Array(repeating: Int64(0), count: 12)
-                        fill(&counts, from: nums)
-                        out.combos[id] = ComboRecord(id: id, label: label, counts: counts)
-                    }
-                } else if key.hasPrefix("d"), let dayIdx = Int(key.dropFirst()) {
-                    var arr = Array(repeating: Int64(0), count: DayField.size)
-                    fill(&arr, from: value)
-                    out.days[dayIdx] = arr
-                }
-            }
-        }
-        return out
-    }
-
-    private static func fill(_ target: inout [Int64], from value: String) {
-        let parts = value.split(separator: ",", omittingEmptySubsequences: false)
-        for i in 0..<min(target.count, parts.count) {
-            target[i] = Int64(parts[i].trimmingCharacters(in: .whitespaces)) ?? 0
-        }
+        let output = text.withCString { takeRustString(zime_typing_stats_decode_json($0)) }
+        guard let output, let obj = output.data(using: .utf8).flatMap({
+            try? JSONSerialization.jsonObject(with: $0) as? [String: Any]
+        }) else { return TypingStatsRecord() }
+        return TypingStatsRecord(json: obj)
     }
 
     // MARK: - Date / DayIndex helpers (matches Android Math.floorDiv(localMillis, 86_400_000))
@@ -456,7 +535,7 @@ public final class TypingStatsManager: ObservableObject {
     }
 
     /// 记录一次按键（含退格/删除键）。
-    public func recordKeyDown(isDelete: Bool) {
+    public func recordKeyDown(isDelete: Bool, keyId: String? = nil) {
         let now = ProcessInfo.processInfo.systemUptime
         let today = TypingStatsRecord.dayIndex()
 
@@ -469,6 +548,9 @@ public final class TypingStatsManager: ObservableObject {
         }
         lastActivityTime = now
         macStats.add(dayIndex: today, field: TypingStatsRecord.DayField.keys, amount: 1)
+        if let keyId, !keyId.isEmpty {
+            macStats.addKey(dayIndex: today, key: keyId, amount: 1)
+        }
         if isDelete {
             macStats.add(dayIndex: today, field: TypingStatsRecord.DayField.deletes, amount: 1)
         }

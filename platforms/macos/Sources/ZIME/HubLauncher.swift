@@ -3,6 +3,7 @@ import Cocoa
 public extension Notification.Name {
     static let zimeSchemaDidChange = Notification.Name("com.ziven.zime.schemaDidChange")
     static let zimeOptionsDidChange = Notification.Name("com.ziven.zime.optionsDidChange")
+    static let zimeAppSwitchRulesDidChange = Notification.Name("com.ziven.zime.appSwitchRulesDidChange")
 }
 
 /// Launches or activates the bundled Flutter Hub, which replaces the former

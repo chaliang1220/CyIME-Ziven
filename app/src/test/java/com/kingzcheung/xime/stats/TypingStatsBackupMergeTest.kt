@@ -1,9 +1,12 @@
 package com.kingzcheung.xime.stats
 
+import com.kingzcheung.xime.core.ZimeCoreNative
 import com.kingzcheung.xime.stats.TypingStatsData.BackupMerge
 import com.kingzcheung.xime.stats.TypingStatsData.Day
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
+import org.junit.Before
 import org.junit.Test
 
 /**
@@ -11,6 +14,11 @@ import org.junit.Test
  * 备份恢复要合并、不覆盖重装后新打的，同一份备份恢复几次不重复加，自己备份恢复回自己不翻倍。
  */
 class TypingStatsBackupMergeTest {
+    @Before
+    fun requireNative() {
+        assumeTrue("requires native zime_core_jni", ZimeCoreNative.available)
+    }
+
     private fun stats(lineage: String, day: Int, chars: Long, combo: String = "zh/pinyin/k14"): TypingStatsData =
         TypingStatsData().apply {
             this.lineage = lineage

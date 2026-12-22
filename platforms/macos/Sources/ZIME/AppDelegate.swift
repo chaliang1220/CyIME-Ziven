@@ -33,6 +33,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         installBridgeObservers()
+        ZimeControlServer.shared.start()
+        // Ensure the resident app owns periodic WebDAV sync even when Hub is closed.
+        _ = WebDAVSyncManager.shared
+        WebDAVSyncManager.shared.scheduleAutoSyncIfEnabled()
 
         // Start Rime engine on background queue so main run loop & IMK menu stay instant
         DispatchQueue.global(qos: .userInitiated).async {
@@ -105,14 +109,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func handlePreferencesChanged() {
         let oldSchema = ZIMEPreferences.shared.activeSchemaId
+        let oldAppSwitchEnabled = ZIMEPreferences.shared.appSwitchEnabled
+        let oldAppSwitchRules = ZIMEPreferences.shared.appSwitchRules
         ZIMEPreferences.shared.reloadFromDefaults()
         let newSchema = ZIMEPreferences.shared.activeSchemaId
+        let prefs = ZIMEPreferences.shared
         ClipboardSyncManager.shared.applyPreferences()
         LocalSendService.shared.applyPreferences()
+        WebDAVSyncManager.shared.scheduleAutoSyncIfEnabled()
         if oldSchema != newSchema {
             NotificationCenter.default.post(name: .zimeSchemaDidChange, object: newSchema)
         } else {
             NotificationCenter.default.post(name: .zimeOptionsDidChange, object: nil)
+        }
+        if oldSchema != newSchema
+            || oldAppSwitchEnabled != prefs.appSwitchEnabled
+            || oldAppSwitchRules != prefs.appSwitchRules {
+            NotificationCenter.default.post(name: .zimeAppSwitchRulesDidChange, object: nil)
         }
     }
 
@@ -128,6 +141,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         bridgeObservers.removeAll()
         ClipboardSyncManager.shared.stop()
         LocalSendService.shared.stop()
+        ZimeControlServer.shared.stop()
         RimeEngine.shared.shutdown()
     }
 }
