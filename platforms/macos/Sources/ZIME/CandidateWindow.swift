@@ -57,12 +57,17 @@ private struct CandidateBarView: View {
 
     var body: some View {
         let m3 = effectivePalette
+        let cut: CGFloat = 7
         let showHeader = (prefs.preeditPosition == .candidate) && !ctxPreeditIsEmpty
         Group {
             if let ctx = state.context, !ctx.isEmpty {
                 VStack(alignment: .leading, spacing: 5) {
                     if showHeader {
-                        HStack(spacing: 8) {
+                        HStack(spacing: 7) {
+                            Rectangle()
+                                .fill(m3.amber)
+                                .frame(width: 3, height: max(11, prefs.fontSize - 3))
+
                             Text(ctx.preedit)
                                 .font(.system(size: max(12.5, prefs.fontSize - 1.5), weight: .medium))
                                 .foregroundStyle(m3.primary)
@@ -76,9 +81,7 @@ private struct CandidateBarView: View {
                         }
                         .padding(.horizontal, 6)
 
-                        Rectangle()
-                            .fill(m3.outlineVariant.opacity(0.4))
-                            .frame(height: 0.75)
+                        RheinmetallRule(m3: m3, accent: m3.amber, accentWidth: 26)
                             .padding(.horizontal, 2)
                     }
 
@@ -90,7 +93,7 @@ private struct CandidateBarView: View {
                                 }
                                 if !showHeader && (ctx.pageNo > 0 || !ctx.isLastPage) {
                                     Rectangle()
-                                        .fill(m3.outlineVariant.opacity(0.35))
+                                        .fill(m3.outlineVariant.opacity(0.45))
                                         .frame(width: 0.75, height: 16)
                                         .padding(.horizontal, 3)
                                     pagerControl(ctx: ctx, m3: m3)
@@ -115,19 +118,9 @@ private struct CandidateBarView: View {
                 }
                 .padding(.horizontal, 8)
                 .padding(.vertical, 6)
-                .background(backgroundView(m3: m3))
-                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .strokeBorder(
-                            LinearGradient(
-                                colors: [m3.steelHighlight, m3.outlineVariant.opacity(0.6)],
-                                startPoint: .top,
-                                endPoint: .bottom
-                            ),
-                            lineWidth: 1
-                        )
-                )
+                .background(backgroundView(m3: m3, cut: cut))
+                .clipShape(ChamferShape(cut: cut))
+                .overlay(RheinmetallPlateBorder(m3: m3, cut: cut, accent: m3.primary))
                 .fixedSize()
             }
         }
@@ -145,7 +138,7 @@ private struct CandidateBarView: View {
                 onPageChange(true)
             }
             Text("\(ctx.pageNo + 1)")
-                .font(.system(size: 11, weight: .medium, design: .monospaced))
+                .font(.system(size: 11, weight: .semibold, design: .monospaced))
                 .foregroundStyle(m3.onSurfaceVariant)
                 .frame(minWidth: 14)
             pagerButton(systemName: "chevron.right", disabled: ctx.isLastPage, m3: m3) {
@@ -155,27 +148,36 @@ private struct CandidateBarView: View {
     }
 
     @ViewBuilder
-    private func backgroundView(m3: M3Palette) -> some View {
+    private func backgroundView(m3: M3Palette, cut: CGFloat) -> some View {
         switch prefs.theme {
         case .glass:
             ZStack {
                 VisualEffectBackground(material: .underWindowBackground, blendingMode: .behindWindow)
-                m3.surfaceContainerLow.opacity(0.78)
+                m3.chassisBottom.opacity(0.72)
             }
+            .clipShape(ChamferShape(cut: cut))
         case .light, .dark, .system:
-            m3.surfaceContainerLow
+            LinearGradient(
+                colors: [m3.chassisTop, m3.chassisBottom],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+            .clipShape(ChamferShape(cut: cut))
         }
     }
 
     private func pagerButton(systemName: String, disabled: Bool, m3: M3Palette, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+        let shape = ChamferShape(cut: 3)
+        return Button(action: action) {
             Image(systemName: systemName)
                 .font(.system(size: 9.5, weight: .bold))
                 .foregroundStyle(disabled ? m3.onSurfaceVariant.opacity(0.3) : m3.onSurfaceVariant)
                 .frame(width: 20, height: 20)
                 .background(
-                    Circle()
-                        .fill(disabled ? Color.clear : m3.surfaceContainerHigh)
+                    shape.fill(disabled ? Color.clear : m3.surfaceContainerHigh)
+                )
+                .overlay(
+                    shape.strokeBorder(disabled ? Color.clear : m3.outlineVariant.opacity(0.8), lineWidth: 0.7)
                 )
         }
         .buttonStyle(.plain)
@@ -183,10 +185,11 @@ private struct CandidateBarView: View {
     }
 
     private func candidateCell(_ item: RimeCandidateItem, highlighted: Bool, m3: M3Palette) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 5) {
+        let plate = ChamferShape(cut: 4)
+        return HStack(alignment: .firstTextBaseline, spacing: 5) {
             Text(item.label)
                 .font(.system(size: max(11, prefs.fontSize - 3), weight: .semibold, design: .monospaced))
-                .foregroundStyle(highlighted ? m3.candidateHighlightFg.opacity(0.68) : m3.onSurfaceVariant.opacity(0.72))
+                .foregroundStyle(highlighted ? m3.candidateHighlightFg.opacity(0.72) : m3.onSurfaceVariant.opacity(0.78))
                 .lineLimit(1)
                 .fixedSize()
 
@@ -198,7 +201,7 @@ private struct CandidateBarView: View {
                 .overlay(alignment: .topTrailing) {
                     if item.isLearned {
                         Circle()
-                            .fill(highlighted ? m3.candidateHighlightFg.opacity(0.78) : m3.primary.opacity(0.78))
+                            .fill(m3.amber)
                             .frame(width: 3.5, height: 3.5)
                             .offset(x: 4.5, y: 1)
                     }
@@ -208,7 +211,7 @@ private struct CandidateBarView: View {
             if prefs.candidateComments != .hide, let comment = item.comment, !comment.isEmpty {
                 Text(comment)
                     .font(.system(size: max(10.5, prefs.fontSize - 3.5), design: .monospaced))
-                    .foregroundStyle(highlighted ? m3.candidateHighlightFg.opacity(0.68) : m3.onSurfaceVariant.opacity(0.72))
+                    .foregroundStyle(highlighted ? m3.candidateHighlightFg.opacity(0.68) : m3.onSurfaceVariant.opacity(0.75))
                     .lineLimit(1)
                     .fixedSize()
             }
@@ -217,13 +220,38 @@ private struct CandidateBarView: View {
         .padding(.horizontal, 10)
         .padding(.vertical, 5)
         .background(
-            RoundedRectangle(cornerRadius: 6, style: .continuous)
-                .fill(highlighted ? m3.candidateHighlightBg : Color.clear)
+            Group {
+                if highlighted {
+                    plate.fill(
+                        LinearGradient(
+                            colors: [
+                                m3.candidateHighlightBg,
+                                m3.candidateHighlightBg.opacity(0.90)
+                            ],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    )
+                } else {
+                    Color.clear
+                }
+            }
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 6, style: .continuous)
-                .strokeBorder(highlighted ? m3.candidateHighlightBorder : Color.clear, lineWidth: 0.75)
+            Group {
+                if highlighted {
+                    plate.strokeBorder(m3.candidateHighlightBorder, lineWidth: 1)
+                }
+            }
         )
+        .overlay(alignment: .leading) {
+            if highlighted {
+                Rectangle()
+                    .fill(m3.amber)
+                    .frame(width: 2)
+                    .padding(.vertical, 4)
+            }
+        }
         .contentShape(Rectangle())
         .onTapGesture {
             onSelect(item.index)
@@ -340,20 +368,19 @@ private struct M3ModeToastView: View {
 
     var body: some View {
         let m3 = M3Palette.forScheme(colorScheme)
-        Text(state.text)
-            .font(.system(size: 13.5, weight: .semibold, design: .rounded))
-            .foregroundStyle(m3.onPrimaryContainer)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 6)
-            .background(
-                Capsule(style: .continuous)
-                    .fill(m3.primaryContainer)
-            )
-            .overlay(
-                Capsule(style: .continuous)
-                    .strokeBorder(m3.primary.opacity(0.25), lineWidth: 0.8)
-            )
-            .fixedSize()
+        HStack(spacing: 8) {
+            Rectangle()
+                .fill(m3.amber)
+                .frame(width: 3, height: 14)
+            Text(state.text)
+                .font(.system(size: 12.5, weight: .bold, design: .monospaced))
+                .tracking(0.4)
+                .foregroundStyle(m3.onSurface)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .rheinmetallPlate(m3, cut: 6, accent: m3.amber)
+        .fixedSize()
     }
 }
 

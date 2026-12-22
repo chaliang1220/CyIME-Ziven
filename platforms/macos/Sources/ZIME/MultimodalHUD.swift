@@ -1,4 +1,5 @@
 import Cocoa
+import Combine
 import SwiftUI
 import ZIMECore
 
@@ -19,7 +20,6 @@ private struct VoiceHUDView: View {
     var body: some View {
         let m3 = M3Palette.forScheme(colorScheme)
         VStack(spacing: 0) {
-            Spacer(minLength: 0)
             if isCompactAudioDeck {
                 slimAudioBar(m3: m3)
             } else {
@@ -33,20 +33,38 @@ private struct VoiceHUDView: View {
         .onAppear { appeared = true }
     }
 
+    private func slimAccent(m3: M3Palette) -> Color {
+        if voice.committedFlash { return m3.success }
+        if voice.isListening { return m3.amber }
+        return m3.primary
+    }
+
+    private func iconButton(
+        systemName: String,
+        foreground: Color,
+        fill: Color,
+        border: Color,
+        help: String,
+        action: @escaping () -> Void
+    ) -> some View {
+        let shape = ChamferShape(cut: 3)
+        return Button(action: action) {
+            Image(systemName: systemName)
+                .font(.system(size: 8.5, weight: .bold))
+                .foregroundStyle(foreground)
+                .frame(width: 20, height: 20)
+                .background(shape.fill(fill))
+                .overlay(shape.strokeBorder(border, lineWidth: 0.7))
+        }
+        .buttonStyle(.plain)
+        .help(help)
+    }
+
     // MARK: - 1. 细长精密悬浮音频条（日夜双色适配）
 
     @ViewBuilder
     private func slimAudioBar(m3: M3Palette) -> some View {
-        let isDark = colorScheme == .dark
-        let railColor: Color = {
-            if voice.committedFlash { return m3.success }
-            if voice.isListening { return m3.error }
-            return m3.primary
-        }()
-        let chassisTop = isDark ? Color(hex: 0x1A1F25) : Color(hex: 0xF8FAFC)
-        let chassisBottom = isDark ? Color(hex: 0x121519) : Color(hex: 0xE6EBF1)
-        let lcdBg = isDark ? Color(hex: 0x0B0D10) : Color(hex: 0xDCE2EA)
-        let slotBg = isDark ? Color(hex: 0x242B33) : Color(hex: 0xCBD3DD)
+        let railColor = slimAccent(m3: m3)
 
         HStack(spacing: 0) {
             // 左侧 3pt 战术状态灯带
@@ -61,10 +79,10 @@ private struct VoiceHUDView: View {
                     if voice.isListening {
                         TimelineView(.animation(minimumInterval: 1.0 / 24.0)) { ctx in
                             let blink = 0.40 + 0.60 * sin(ctx.date.timeIntervalSinceReferenceDate * 6.0)
-                            RoundedRectangle(cornerRadius: 1.5)
-                                .fill(m3.error.opacity(blink))
+                            Rectangle()
+                                .fill(m3.amber.opacity(blink))
                                 .frame(width: 7, height: 7)
-                                .shadow(color: m3.error.opacity(0.6), radius: 3)
+                                .shadow(color: m3.amber.opacity(0.6), radius: 3)
                         }
                     } else if voice.committedFlash {
                         Image(systemName: "checkmark")
@@ -73,9 +91,10 @@ private struct VoiceHUDView: View {
                     } else {
                         TimelineView(.animation(minimumInterval: 1.0 / 24.0)) { ctx in
                             let blink = 0.35 + 0.65 * abs(sin(ctx.date.timeIntervalSinceReferenceDate * 4.5))
-                            RoundedRectangle(cornerRadius: 1.5)
+                            Rectangle()
                                 .fill(m3.primary.opacity(blink))
                                 .frame(width: 7, height: 7)
+                                .shadow(color: m3.primary.opacity(0.5), radius: 2.5)
                         }
                     }
 
@@ -108,15 +127,14 @@ private struct VoiceHUDView: View {
                                         }
                                     }()
                                     let barH = max(3.0, 16.0 * factor * envelope)
-                                    let barColor = (factor > 0.78 && voice.isListening)
-                                        ? (isDark ? Color(hex: 0x93C5FD) : Color(hex: 0x1D4ED8))
-                                        : m3.primary
+                                    let isPeak = voice.isListening && factor > 0.82
+                                    let barColor = isPeak ? m3.amber : m3.primary
 
                                     ZStack {
-                                        RoundedRectangle(cornerRadius: 1)
-                                            .fill(slotBg)
+                                        Rectangle()
+                                            .fill(m3.slot.opacity(0.88))
                                             .frame(width: 3, height: 16)
-                                        RoundedRectangle(cornerRadius: 1)
+                                        Rectangle()
                                             .fill(barColor.opacity(0.38 + 0.62 * factor))
                                             .frame(width: 3, height: CGFloat(barH))
                                     }
@@ -130,51 +148,53 @@ private struct VoiceHUDView: View {
                         // 紧凑遥测读数
                         Text(voice.isListening ? formatElapsed(voice.recordingSeconds) : (voice.statusText.contains("润色") ? "AI" : "ASR"))
                             .font(.system(size: 10.5, weight: .bold, design: .monospaced))
-                            .foregroundStyle(voice.isListening ? m3.primary : m3.onSurfaceVariant)
+                            .foregroundStyle(voice.isListening ? m3.amber : m3.onSurfaceVariant)
 
                         if voice.aiPolishReady && voice.activePolishStyle != .raw {
                             Text(voice.activePolishStyle.title)
                                 .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
-                                .foregroundStyle(m3.onPrimaryContainer)
+                                .foregroundStyle(m3.amberInk)
                                 .padding(.horizontal, 5)
                                 .padding(.vertical, 1.5)
-                                .background(RoundedRectangle(cornerRadius: 3).fill(m3.primaryContainer))
+                                .background(
+                                    ChamferShape(cut: 2)
+                                        .fill(m3.amber.opacity(m3.isDark ? 0.18 : 0.15))
+                                )
+                                .overlay(
+                                    ChamferShape(cut: 2)
+                                        .strokeBorder(m3.amber.opacity(0.55), lineWidth: 0.75)
+                                )
                         }
                     }
 
                     // 右侧紧凑按键：录音中支持「取消中断(×)」和「完成识别(■)」；识别/润色中支持随时「中断(×)」
                     if voice.isListening {
-                        Button(action: onClose) {
-                            Image(systemName: "xmark")
-                                .font(.system(size: 8.5, weight: .bold))
-                                .foregroundStyle(m3.onSurfaceVariant)
-                                .frame(width: 20, height: 20)
-                                .background(RoundedRectangle(cornerRadius: 4).fill(m3.surfaceContainerHigh))
-                        }
-                        .buttonStyle(.plain)
-                        .help("取消录音（Esc）")
+                        iconButton(
+                            systemName: "xmark",
+                            foreground: m3.onSurfaceVariant,
+                            fill: m3.surfaceContainerHigh,
+                            border: m3.outlineVariant.opacity(0.7),
+                            help: "取消录音（Esc）",
+                            action: onClose
+                        )
 
-                        Button {
-                            voice.stopListening()
-                        } label: {
-                            Image(systemName: "stop.fill")
-                                .font(.system(size: 8.5, weight: .bold))
-                                .foregroundStyle(m3.onPrimary)
-                                .frame(width: 20, height: 20)
-                                .background(RoundedRectangle(cornerRadius: 4).fill(m3.primary))
-                        }
-                        .buttonStyle(.plain)
-                        .help("结束录音并识别")
+                        iconButton(
+                            systemName: "stop.fill",
+                            foreground: m3.onPrimary,
+                            fill: m3.primary,
+                            border: Color.white.opacity(0.22),
+                            help: "结束录音并识别",
+                            action: { voice.stopListening() }
+                        )
                     } else if !voice.committedFlash {
-                        Button(action: onClose) {
-                            Image(systemName: "xmark")
-                                .font(.system(size: 8.5, weight: .bold))
-                                .foregroundStyle(m3.error)
-                                .frame(width: 20, height: 20)
-                                .background(RoundedRectangle(cornerRadius: 4).fill(m3.error.opacity(0.14)))
-                        }
-                        .buttonStyle(.plain)
-                        .help("中断识别（Esc）")
+                        iconButton(
+                            systemName: "xmark",
+                            foreground: m3.error,
+                            fill: m3.error.opacity(0.14),
+                            border: m3.error.opacity(0.35),
+                            help: "中断识别（Esc）",
+                            action: onClose
+                        )
                     }
                 }
 
@@ -188,7 +208,11 @@ private struct VoiceHUDView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, 7)
                         .padding(.vertical, 3.5)
-                        .background(RoundedRectangle(cornerRadius: 4).fill(lcdBg))
+                        .background(ChamferShape(cut: 3).fill(m3.panelWell))
+                        .overlay(
+                            ChamferShape(cut: 3)
+                                .strokeBorder(m3.outlineVariant.opacity(0.7), lineWidth: 0.7)
+                        )
                 }
             }
             .padding(.horizontal, 11)
@@ -196,19 +220,8 @@ private struct VoiceHUDView: View {
         }
         .frame(width: 296)
         .fixedSize(horizontal: false, vertical: true)
-        .background(
-            RoundedRectangle(cornerRadius: 7, style: .continuous)
-                .fill(LinearGradient(colors: [chassisTop, chassisBottom], startPoint: .top, endPoint: .bottom))
-        )
-        .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 7, style: .continuous)
-                .strokeBorder(
-                    LinearGradient(colors: [m3.steelHighlight, m3.outlineVariant], startPoint: .top, endPoint: .bottom),
-                    lineWidth: 1
-                )
-        )
-        .shadow(color: Color.black.opacity(isDark ? 0.5 : 0.18), radius: 14, x: 0, y: 6)
+        .rheinmetallPlate(m3, cut: 8, accent: railColor)
+        .shadow(color: Color.black.opacity(m3.isDark ? 0.5 : 0.18), radius: 14, x: 0, y: 6)
         .padding(12)
     }
 
@@ -216,32 +229,31 @@ private struct VoiceHUDView: View {
 
     @ViewBuilder
     private func expandedReviewDeck(m3: M3Palette) -> some View {
-        let isDark = colorScheme == .dark
-        let chassisTop = isDark ? Color(hex: 0x1A1F25) : Color(hex: 0xF8FAFC)
-        let chassisBottom = isDark ? Color(hex: 0x121519) : Color(hex: 0xE6EBF1)
-        let lcdBg = isDark ? Color(hex: 0x0B0D10) : Color(hex: 0xFFFFFF)
+        let accentColor = voice.errorMessage != nil ? m3.error : m3.primary
 
         VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 8) {
-                Rectangle()
-                    .fill(voice.errorMessage != nil ? m3.error : m3.primary)
-                    .frame(width: 3, height: 13)
-                Text(voice.isUsingOnlineASR ? "ZIME // ASR" : "ZIME // VOICE")
-                    .font(.system(size: 11.5, weight: .bold, design: .monospaced))
-                    .foregroundStyle(m3.onSurface)
-                Spacer()
-                Text(voice.statusText)
-                    .font(.system(size: 10.5, design: .monospaced))
-                    .foregroundStyle(m3.onSurfaceVariant)
-                    .lineLimit(1)
-                Button(action: onClose) {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 9.5, weight: .bold))
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 8) {
+                    RheinmetallTitleMarker(m3: m3, accent: accentColor)
+                    Text(voice.isUsingOnlineASR ? "ZIME // ASR" : "ZIME // VOICE")
+                        .font(.system(size: 11.5, weight: .bold, design: .monospaced))
+                        .tracking(0.5)
+                        .foregroundStyle(m3.onSurface)
+                    Spacer()
+                    Text(voice.statusText)
+                        .font(.system(size: 10.5, weight: .medium, design: .monospaced))
                         .foregroundStyle(m3.onSurfaceVariant)
-                        .frame(width: 20, height: 20)
-                        .background(RoundedRectangle(cornerRadius: 4).fill(m3.surfaceContainerHigh))
+                        .lineLimit(1)
+                    iconButton(
+                        systemName: "xmark",
+                        foreground: m3.onSurfaceVariant,
+                        fill: m3.surfaceContainerHigh,
+                        border: m3.outlineVariant.opacity(0.7),
+                        help: "关闭语音面板",
+                        action: onClose
+                    )
                 }
-                .buttonStyle(.plain)
+                RheinmetallRule(m3: m3, accent: accentColor, accentWidth: 34)
             }
 
             if let err = voice.errorMessage {
@@ -261,8 +273,11 @@ private struct VoiceHUDView: View {
                 }
                 .padding(9)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(RoundedRectangle(cornerRadius: 5).fill(m3.error.opacity(0.10)))
-                .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(m3.error.opacity(0.45), lineWidth: 0.85))
+                .background(ChamferShape(cut: 4).fill(m3.error.opacity(0.10)))
+                .overlay(
+                    ChamferShape(cut: 4)
+                        .strokeBorder(m3.error.opacity(0.45), lineWidth: 0.85)
+                )
             } else {
                 ScrollView {
                     Text(voice.transcript.isEmpty ? "等待语音输入..." : voice.transcript)
@@ -273,23 +288,48 @@ private struct VoiceHUDView: View {
                 }
                 .padding(9)
                 .frame(height: 68)
-                .background(RoundedRectangle(cornerRadius: 5).fill(lcdBg))
-                .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(m3.outlineVariant, lineWidth: 0.85))
+                .background(ChamferShape(cut: 4).fill(m3.panelWell))
+                .overlay(
+                    ChamferShape(cut: 4)
+                        .strokeBorder(m3.outlineVariant.opacity(0.85), lineWidth: 0.85)
+                )
             }
 
-            HStack(spacing: 5) {
+            HStack(spacing: 4) {
                 ForEach(AIPolishStyle.allCases) { style in
                     let selected = voice.activePolishStyle == style
                     Button {
                         voice.selectStyleAndRepolish(style)
                     } label: {
-                        Text(style.title)
-                            .font(.system(size: 10.5, weight: selected ? .bold : .regular, design: .monospaced))
-                            .foregroundStyle(selected ? m3.onPrimaryContainer : m3.onSurfaceVariant)
-                            .padding(.horizontal, 7)
-                            .padding(.vertical, 3.5)
-                            .background(RoundedRectangle(cornerRadius: 4).fill(selected ? m3.primaryContainer : m3.surfaceContainerHigh))
-                            .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(selected ? m3.primary.opacity(0.7) : m3.outlineVariant.opacity(0.6), lineWidth: 0.75))
+                        HStack(spacing: 3) {
+                            if selected {
+                                Rectangle()
+                                    .fill(m3.amber)
+                                    .frame(width: 3, height: 3)
+                            }
+                            Text(style.title)
+                                .font(.system(size: 10, weight: selected ? .bold : .regular, design: .monospaced))
+                                .lineLimit(1)
+                                .fixedSize()
+                        }
+                        .foregroundStyle(selected ? m3.amberInk : m3.onSurfaceVariant)
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 3.5)
+                        .background(
+                            ChamferShape(cut: 3)
+                                .fill(
+                                    selected
+                                        ? m3.amber.opacity(m3.isDark ? 0.18 : 0.15)
+                                        : m3.surfaceContainerHigh
+                                )
+                        )
+                        .overlay(
+                            ChamferShape(cut: 3)
+                                .strokeBorder(
+                                    selected ? m3.amber.opacity(0.7) : m3.outlineVariant.opacity(0.6),
+                                    lineWidth: 0.75
+                                )
+                        )
                     }
                     .buttonStyle(.plain)
                 }
@@ -321,18 +361,8 @@ private struct VoiceHUDView: View {
         }
         .padding(14)
         .frame(width: 348)
-        .background(
-            RoundedRectangle(cornerRadius: 7, style: .continuous)
-                .fill(LinearGradient(colors: [chassisTop, chassisBottom], startPoint: .top, endPoint: .bottom))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 7, style: .continuous)
-                .strokeBorder(
-                    LinearGradient(colors: [m3.steelHighlight, m3.outlineVariant], startPoint: .top, endPoint: .bottom),
-                    lineWidth: 1
-                )
-        )
-        .shadow(color: Color.black.opacity(isDark ? 0.5 : 0.18), radius: 14, x: 0, y: 6)
+        .rheinmetallPlate(m3, cut: 8, accent: accentColor)
+        .shadow(color: Color.black.opacity(m3.isDark ? 0.5 : 0.18), radius: 14, x: 0, y: 6)
         .padding(12)
     }
 
@@ -346,46 +376,64 @@ public final class VoiceHUDController {
     public static let shared = VoiceHUDController()
 
     private var panel: NSPanel?
+    private var hostingView: NSView?
     private var autoHideWorkItem: DispatchWorkItem?
+    private var stateCancellable: AnyCancellable?
+    private var pendingAnchorFrame: NSRect?
     public var onCommitText: ((String) -> Void)?
 
-    private init() {}
+    private init() {
+        stateCancellable = VoiceInputService.shared.objectWillChange.sink { [weak self] _ in
+            guard let self else { return }
+            if Thread.isMainThread {
+                self.pendingAnchorFrame = self.panel?.frame
+            }
+            DispatchQueue.main.async {
+                self.syncPanelToContent()
+            }
+        }
+    }
+
+    private func ensurePanel() {
+        guard panel == nil else { return }
+        let p = NSPanel(
+            contentRect: NSRect(x: 0, y: 0, width: 320, height: 96),
+            styleMask: [.borderless, .nonactivatingPanel],
+            backing: .buffered,
+            defer: false
+        )
+        p.isMovableByWindowBackground = true
+        p.level = .floating
+        p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient]
+        p.backgroundColor = .clear
+        p.isOpaque = false
+        p.hasShadow = false
+
+        let view = VoiceHUDView(
+            onCommit: { [weak self] text in
+                self?.hide()
+                guard !text.isEmpty else { return }
+                self?.onCommitText?(text)
+            },
+            onClose: { [weak self] in
+                self?.hide()
+            }
+        )
+        let hosting = NSHostingView(rootView: view)
+        hosting.wantsLayer = true
+        hosting.layer?.backgroundColor = NSColor.clear.cgColor
+        p.contentView = hosting
+        panel = p
+        hostingView = hosting
+    }
 
     public func showAndStartListening(autoCommitOnFinish: Bool = false) {
         autoHideWorkItem?.cancel()
         autoHideWorkItem = nil
-
-        if panel == nil {
-            let p = NSPanel(
-                contentRect: NSRect(x: 0, y: 0, width: 372, height: 220),
-                styleMask: [.borderless, .nonactivatingPanel],
-                backing: .buffered,
-                defer: false
-            )
-            p.isMovableByWindowBackground = true
-            p.level = .floating
-            p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient]
-            p.backgroundColor = .clear
-            p.isOpaque = false
-            p.hasShadow = false
-
-            let view = VoiceHUDView(
-                onCommit: { [weak self] text in
-                    self?.hide()
-                    guard !text.isEmpty else { return }
-                    self?.onCommitText?(text)
-                },
-                onClose: { [weak self] in
-                    self?.hide()
-                }
-            )
-            let hosting = NSHostingView(rootView: view)
-            hosting.wantsLayer = true
-            hosting.layer?.backgroundColor = NSColor.clear.cgColor
-            p.contentView = hosting
-            panel = p
+        ensurePanel()
+        if let panel {
+            fitPanelToContent(keeping: panel.frame)
         }
-
         positionBottomCenter()
         VoiceInputService.shared.autoCommitOnFinish = autoCommitOnFinish
         VoiceInputService.shared.onAutoCommit = { [weak self] text in
@@ -399,6 +447,27 @@ public final class VoiceHUDController {
         }
         panel?.orderFrontRegardless()
         VoiceInputService.shared.startListening()
+    }
+
+    private func syncPanelToContent() {
+        let anchor = pendingAnchorFrame
+        pendingAnchorFrame = nil
+        guard let panel, panel.isVisible else { return }
+        fitPanelToContent(keeping: anchor ?? panel.frame)
+    }
+
+    private func fitPanelToContent(keeping anchorFrame: NSRect) {
+        guard let panel, let hostingView else { return }
+        hostingView.layoutSubtreeIfNeeded()
+        let size = hostingView.fittingSize
+        guard size.width > 1, size.height > 1 else { return }
+        let target = NSRect(
+            origin: NSPoint(x: anchorFrame.midX - size.width / 2.0, y: anchorFrame.minY),
+            size: size
+        )
+        guard !panel.frame.equalTo(target) else { return }
+        panel.setFrame(target, display: panel.isVisible)
+        panel.invalidateShadow()
     }
 
     private func positionBottomCenter() {

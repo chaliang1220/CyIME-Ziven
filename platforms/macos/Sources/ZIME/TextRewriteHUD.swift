@@ -30,12 +30,18 @@ public final class TextRewriteHUDController: ObservableObject {
         if window == nil {
             let hosting = NSHostingView(rootView: TextRewriteHUDView(controller: self))
             let win = NSWindow(
-                contentRect: NSRect(x: 0, y: 0, width: 460, height: 340),
+                contentRect: NSRect(x: 0, y: 0, width: 500, height: 436),
                 styleMask: [.titled, .closable, .fullSizeContentView],
                 backing: .buffered,
                 defer: false
             )
             win.title = "ZIME AI 改写与翻译"
+            win.titleVisibility = .hidden
+            win.titlebarAppearsTransparent = true
+            win.titlebarSeparatorStyle = .none
+            win.backgroundColor = .clear
+            win.isOpaque = false
+            win.hasShadow = true
             win.isReleasedWhenClosed = false
             win.level = .floating
             win.contentView = hosting
@@ -89,77 +95,197 @@ private struct TextRewriteHUDView: View {
     @Environment(\.colorScheme) private var colorScheme
     @ObservedObject var controller: TextRewriteHUDController
 
+    private func statusMeta(_ m3: M3Palette) -> (text: String, color: Color) {
+        if controller.isLoading { return ("PROCESSING", m3.amber) }
+        if controller.statusText.hasPrefix("失败") { return ("ERROR", m3.error) }
+        if !controller.resultText.isEmpty { return ("READY", m3.success) }
+        return ("STANDBY", m3.primary)
+    }
+
+    private func sectionLabel(_ title: String, code: String, accent: Color, m3: M3Palette) -> some View {
+        HStack(spacing: 6) {
+            VStack(spacing: 1) {
+                Rectangle()
+                    .fill(m3.amber.opacity(0.9))
+                    .frame(width: 2, height: 4)
+                Rectangle()
+                    .fill(accent)
+                    .frame(width: 2, height: 8)
+            }
+            Text(title)
+                .font(.system(size: 11, weight: .bold, design: .monospaced))
+                .tracking(0.5)
+                .foregroundStyle(m3.onSurface)
+            Text(code)
+                .font(.system(size: 8.5, weight: .semibold, design: .monospaced))
+                .tracking(1.1)
+                .foregroundStyle(m3.onSurfaceVariant.opacity(0.85))
+        }
+    }
+
     var body: some View {
         let m3 = M3Palette.forScheme(colorScheme)
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 6) {
-                ForEach(AIPolishStyle.allCases.filter { $0 != .raw }) { style in
-                    let active = controller.selectedStyle == style
-                    Button(style.title) {
-                        controller.selectedStyle = style
-                        controller.runRewrite()
+        let meta = statusMeta(m3)
+
+        ZStack(alignment: .topLeading) {
+            RheinmetallBackdrop(m3: m3)
+
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: 10) {
+                    RheinmetallLogoMark(m3: m3, size: 24)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("ZIME // AI STUDIO")
+                            .font(.system(size: 11.5, weight: .bold, design: .monospaced))
+                            .tracking(0.8)
+                            .foregroundStyle(m3.onSurface)
+                        Text("GLOBAL REWRITE & TRANSLATION")
+                            .font(.system(size: 8.5, weight: .semibold, design: .monospaced))
+                            .tracking(1.2)
+                            .foregroundStyle(m3.onSurfaceVariant)
                     }
-                    .font(.system(size: 11.5, weight: active ? .semibold : .regular))
-                    .foregroundStyle(active ? m3.onPrimary : m3.onSurfaceVariant)
-                    .padding(.horizontal, 9)
-                    .padding(.vertical, 4)
-                    .background(
-                        RoundedRectangle(cornerRadius: 5, style: .continuous)
-                            .fill(active ? m3.primary : m3.surfaceContainerHigh)
-                    )
-                    .buttonStyle(.plain)
+                    Spacer(minLength: 8)
+                    RheinmetallStatusBadge(m3: m3, text: meta.text, color: meta.color)
                 }
-            }
+                .padding(.top, 32)
+                .padding(.leading, 78)
+                .padding(.trailing, 18)
+                .padding(.bottom, 12)
 
-            VStack(alignment: .leading, spacing: 4) {
-                Text("原文")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(m3.onSurfaceVariant)
-                TextEditor(text: $controller.sourceText)
-                    .font(.system(size: 12.5))
-                    .frame(height: 82)
-                    .padding(4)
-                    .background(RoundedRectangle(cornerRadius: 6).fill(m3.surfaceContainerLow))
-                    .overlay(RoundedRectangle(cornerRadius: 6).stroke(m3.outlineVariant, lineWidth: 0.7))
-            }
+                RheinmetallHazardStripe(color: m3.amber, height: 2)
+                    .padding(.horizontal, 18)
 
-            VStack(alignment: .leading, spacing: 4) {
-                HStack {
-                    Text("AI 结果")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(m3.primary)
-                    Spacer()
-                    if controller.isLoading {
-                        ProgressView().scaleEffect(0.6)
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack(spacing: 6) {
+                        Text("MODE")
+                            .font(.system(size: 9, weight: .bold, design: .monospaced))
+                            .tracking(1.1)
+                            .foregroundStyle(m3.onSurfaceVariant)
+                        Rectangle()
+                            .fill(m3.outlineVariant.opacity(0.7))
+                            .frame(width: 1, height: 12)
+                        ForEach(AIPolishStyle.allCases.filter { $0 != .raw }) { style in
+                            let active = controller.selectedStyle == style
+                            Button(style.title) {
+                                controller.selectedStyle = style
+                                controller.runRewrite()
+                            }
+                            .font(.system(size: 10.5, weight: active ? .bold : .regular, design: .monospaced))
+                            .foregroundStyle(active ? m3.amberInk : m3.onSurfaceVariant)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background(
+                                ChamferShape(cut: 3)
+                                    .fill(
+                                        active
+                                            ? m3.amber.opacity(m3.isDark ? 0.18 : 0.15)
+                                            : m3.surfaceContainerHigh
+                                    )
+                            )
+                            .overlay(
+                                ChamferShape(cut: 3)
+                                    .strokeBorder(
+                                        active ? m3.amber.opacity(0.7) : m3.outlineVariant.opacity(0.7),
+                                        lineWidth: 0.8
+                                    )
+                            )
+                            .overlay(alignment: .topLeading) {
+                                if active {
+                                    Rectangle()
+                                        .fill(m3.amber)
+                                        .frame(width: 4, height: 4)
+                                        .offset(x: 3, y: 3)
+                                }
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        Spacer(minLength: 0)
+                    }
+
+                    VStack(alignment: .leading, spacing: 5) {
+                        sectionLabel("原文", code: "SOURCE // INPUT", accent: m3.primary, m3: m3)
+                        IndustrialTextEditor(
+                            text: $controller.sourceText,
+                            fontSize: 12.5,
+                            textColor: m3.onSurface
+                        )
+                        .padding(5)
+                        .frame(height: 94)
+                            .background(ChamferShape(cut: 4).fill(m3.panelWell))
+                            .clipShape(ChamferShape(cut: 4))
+                            .overlay(
+                                ChamferShape(cut: 4)
+                                    .strokeBorder(m3.outlineVariant.opacity(0.85), lineWidth: 0.85)
+                            )
+                    }
+
+                    VStack(alignment: .leading, spacing: 5) {
+                        HStack(spacing: 6) {
+                            sectionLabel("AI 结果", code: "RESULT // OUTPUT", accent: m3.primary, m3: m3)
+                            Spacer(minLength: 8)
+                            if controller.isLoading {
+                                HStack(spacing: 5) {
+                                    ProgressView()
+                                        .controlSize(.mini)
+                                        .scaleEffect(0.72)
+                                        .tint(m3.amber)
+                                    Text("AI")
+                                        .font(.system(size: 9, weight: .bold, design: .monospaced))
+                                        .tracking(1.0)
+                                        .foregroundStyle(m3.amberInk)
+                                }
+                            }
+                        }
+                        IndustrialTextEditor(
+                            text: $controller.resultText,
+                            fontSize: 13,
+                            textColor: m3.onSurface
+                        )
+                        .padding(5)
+                        .frame(height: 104)
+                            .background(
+                                ChamferShape(cut: 4)
+                                    .fill(
+                                        LinearGradient(
+                                            colors: [m3.panelWell, m3.chassisBottom],
+                                            startPoint: .top,
+                                            endPoint: .bottom
+                                        )
+                                    )
+                            )
+                            .clipShape(ChamferShape(cut: 4))
+                            .overlay(
+                                ChamferShape(cut: 4)
+                                    .strokeBorder(m3.primary.opacity(0.55), lineWidth: 0.9)
+                            )
+                    }
+
+                    HStack(spacing: 8) {
+                        Rectangle()
+                            .fill(meta.color)
+                            .frame(width: 5, height: 5)
+                        Text(controller.statusText)
+                            .font(.system(size: 11))
+                            .foregroundStyle(m3.onSurfaceVariant)
+                            .lineLimit(1)
+                        Spacer(minLength: 8)
+                        Button("重新生成") { controller.runRewrite() }
+                            .buttonStyle(M3OutlinedButtonStyle())
+                            .disabled(controller.isLoading)
+                        Button("复制") { controller.copyResult() }
+                            .buttonStyle(M3TonalButtonStyle())
+                            .disabled(controller.resultText.isEmpty)
+                        Button("上屏 / 替换") { controller.commitResult() }
+                            .buttonStyle(M3FilledButtonStyle())
+                            .disabled(controller.resultText.isEmpty)
                     }
                 }
-                TextEditor(text: $controller.resultText)
-                    .font(.system(size: 13))
-                    .frame(height: 92)
-                    .padding(4)
-                    .background(RoundedRectangle(cornerRadius: 6).fill(m3.surfaceContainerLow))
-                    .overlay(RoundedRectangle(cornerRadius: 6).stroke(m3.primary.opacity(0.45), lineWidth: 0.8))
-            }
-
-            HStack(spacing: 8) {
-                Text(controller.statusText)
-                    .font(.system(size: 11))
-                    .foregroundStyle(m3.onSurfaceVariant)
-                    .lineLimit(1)
-                Spacer()
-                Button("重新生成") { controller.runRewrite() }
-                    .buttonStyle(M3OutlinedButtonStyle())
-                    .disabled(controller.isLoading)
-                Button("复制") { controller.copyResult() }
-                    .buttonStyle(M3TonalButtonStyle())
-                    .disabled(controller.resultText.isEmpty)
-                Button("上屏 / 替换") { controller.commitResult() }
-                    .buttonStyle(M3FilledButtonStyle())
-                    .disabled(controller.resultText.isEmpty)
+                .padding(.horizontal, 18)
+                .padding(.top, 12)
+                .padding(.bottom, 16)
+                Spacer(minLength: 0)
             }
         }
-        .padding(16)
-        .frame(width: 460, height: 340)
-        .background(m3.surface)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .ignoresSafeArea()
     }
 }
