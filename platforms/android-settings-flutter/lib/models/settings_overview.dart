@@ -66,6 +66,144 @@ class AppUpdateNotice {
   }
 }
 
+class HandwritingSettings {
+  const HandwritingSettings({
+    this.pauseSeconds = 0.5,
+    this.recognizeWhileWriting = false,
+    this.penAutoHandwriting = true,
+    this.stylusFieldHandwriting = true,
+    this.penKeyboardInk = true,
+    this.formulaDelimiter = 'DOLLAR',
+    this.formulaReady = false,
+    this.stylusFieldStatus = '',
+    this.devTools = false,
+  });
+
+  final double pauseSeconds;
+  final bool recognizeWhileWriting;
+  final bool penAutoHandwriting;
+  final bool stylusFieldHandwriting;
+  final bool penKeyboardInk;
+  final String formulaDelimiter;
+  final bool formulaReady;
+  final String stylusFieldStatus;
+  final bool devTools;
+
+  HandwritingSettings copyWith({
+    double? pauseSeconds,
+    bool? recognizeWhileWriting,
+    bool? penAutoHandwriting,
+    bool? stylusFieldHandwriting,
+    bool? penKeyboardInk,
+    String? formulaDelimiter,
+  }) {
+    return HandwritingSettings(
+      pauseSeconds: pauseSeconds ?? this.pauseSeconds,
+      recognizeWhileWriting:
+          recognizeWhileWriting ?? this.recognizeWhileWriting,
+      penAutoHandwriting: penAutoHandwriting ?? this.penAutoHandwriting,
+      stylusFieldHandwriting:
+          stylusFieldHandwriting ?? this.stylusFieldHandwriting,
+      penKeyboardInk: penKeyboardInk ?? this.penKeyboardInk,
+      formulaDelimiter: formulaDelimiter ?? this.formulaDelimiter,
+      formulaReady: formulaReady,
+      stylusFieldStatus: stylusFieldStatus,
+      devTools: devTools,
+    );
+  }
+
+  static HandwritingSettings fromMap(Object? raw) {
+    if (raw is! Map) return const HandwritingSettings();
+    final map = Map<Object?, Object?>.from(raw);
+    bool boolValue(String key, bool fallback) {
+      final value = map[key];
+      return value is bool ? value : fallback;
+    }
+
+    final pause = map['pauseSeconds'];
+    final delimiter = map['formulaDelimiter'];
+    final status = map['stylusFieldStatus'];
+    return HandwritingSettings(
+      pauseSeconds: pause is num ? pause.toDouble() : 0.5,
+      recognizeWhileWriting: boolValue('recognizeWhileWriting', false),
+      penAutoHandwriting: boolValue('penAutoHandwriting', true),
+      stylusFieldHandwriting: boolValue('stylusFieldHandwriting', true),
+      penKeyboardInk: boolValue('penKeyboardInk', true),
+      formulaDelimiter: delimiter is String ? delimiter : 'DOLLAR',
+      formulaReady: boolValue('formulaReady', false),
+      stylusFieldStatus: status is String ? status : '',
+      devTools: boolValue('devTools', false),
+    );
+  }
+}
+
+class ReleaseNoteEntry {
+  const ReleaseNoteEntry({required this.version, required this.markdown});
+
+  final String version;
+  final String markdown;
+
+  static ReleaseNoteEntry? fromMap(Object? raw) {
+    if (raw is! Map) return null;
+    final map = Map<Object?, Object?>.from(raw);
+    final version = map['version'];
+    final markdown = map['markdown'];
+    if (version is! String || markdown is! String) return null;
+    return ReleaseNoteEntry(version: version, markdown: markdown);
+  }
+}
+
+class ReleaseNotesData {
+  const ReleaseNotesData({
+    required this.currentVersion,
+    required this.supported,
+    required this.promptEnabled,
+    required this.seenVersion,
+    required this.releasesPage,
+    required this.notes,
+  });
+
+  final String currentVersion;
+  final bool supported;
+  final bool promptEnabled;
+  final String? seenVersion;
+  final String releasesPage;
+  final List<ReleaseNoteEntry> notes;
+
+  ReleaseNotesData copyWith({bool? promptEnabled}) {
+    return ReleaseNotesData(
+      currentVersion: currentVersion,
+      supported: supported,
+      promptEnabled: promptEnabled ?? this.promptEnabled,
+      seenVersion: seenVersion,
+      releasesPage: releasesPage,
+      notes: notes,
+    );
+  }
+
+  static ReleaseNotesData fromMap(Object? raw) {
+    final map = Map<Object?, Object?>.from(raw as Map);
+    String stringValue(String key, String fallback) {
+      final value = map[key];
+      return value is String ? value : fallback;
+    }
+
+    final rawNotes = map['notes'];
+    return ReleaseNotesData(
+      currentVersion: stringValue('currentVersion', ''),
+      supported: map['supported'] == true,
+      promptEnabled: map['promptEnabled'] == true,
+      seenVersion: map['seenVersion'] is String
+          ? map['seenVersion'] as String
+          : null,
+      releasesPage: stringValue('releasesPage', ''),
+      notes: rawNotes is List
+          ? [for (final item in rawNotes) ?ReleaseNoteEntry.fromMap(item)]
+          : const <ReleaseNoteEntry>[],
+    );
+  }
+}
+
 class SettingsOverview {
   const SettingsOverview({
     required this.imeEnabled,
@@ -85,6 +223,7 @@ class SettingsOverview {
     this.appVersion = '',
     this.updateNotice,
     this.releaseNotesPrompt = false,
+    this.handwriting = const HandwritingSettings(),
   });
 
   final bool imeEnabled;
@@ -104,6 +243,7 @@ class SettingsOverview {
   final String appVersion;
   final AppUpdateNotice? updateNotice;
   final bool releaseNotesPrompt;
+  final HandwritingSettings handwriting;
 
   bool get imeActive => imeEnabled && imeSelected;
 
@@ -131,6 +271,7 @@ class SettingsOverview {
     String? appVersion,
     AppUpdateNotice? updateNotice,
     bool? releaseNotesPrompt,
+    HandwritingSettings? handwriting,
   }) {
     return SettingsOverview(
       imeEnabled: imeEnabled ?? this.imeEnabled,
@@ -152,6 +293,7 @@ class SettingsOverview {
       appVersion: appVersion ?? this.appVersion,
       updateNotice: updateNotice ?? this.updateNotice,
       releaseNotesPrompt: releaseNotesPrompt ?? this.releaseNotesPrompt,
+      handwriting: handwriting ?? this.handwriting,
     );
   }
 
@@ -195,6 +337,7 @@ class SettingsOverview {
       appVersion: stringValue('appVersion', ''),
       updateNotice: AppUpdateNotice.fromMap(map['updateNotice']),
       releaseNotesPrompt: boolValue('releaseNotesPrompt', false),
+      handwriting: HandwritingSettings.fromMap(map['handwriting']),
     );
   }
 }

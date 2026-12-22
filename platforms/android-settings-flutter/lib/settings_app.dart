@@ -2,6 +2,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:zime_hub_ui/zime_hub_ui.dart';
 
 import 'bridge/settings_host.dart';
+import 'handwriting_settings_page.dart';
+import 'release_notes_page.dart';
+import 'widgets/release_note_markdown.dart';
 import 'models/settings_overview.dart';
 
 class AndroidSettingsApp extends StatefulWidget {
@@ -164,7 +167,10 @@ class _AndroidSettingsAppState extends State<AndroidSettingsApp> {
                       ),
                     ),
                     const SizedBox(height: 6),
-                    _ReleaseNoteMarkdown(note.markdown),
+                    ReleaseNoteMarkdown(
+                      note.markdown,
+                      onOpenLink: _openExternalUrl,
+                    ),
                   ],
                 ],
               ),
@@ -233,6 +239,44 @@ class _AndroidSettingsAppState extends State<AndroidSettingsApp> {
     } catch (_) {
       _showMessage('无法开始下载更新');
     }
+  }
+
+  Future<void> _openExternalUrl(String url) async {
+    try {
+      await _host.openExternalUrl(url);
+    } catch (_) {
+      _showMessage('无法打开链接');
+    }
+  }
+
+  Future<void> _handleOpenRoute(String route) async {
+    if (route == 'release_notes') {
+      final navigator = _navigatorKey.currentState;
+      if (navigator == null) return;
+      await navigator.push(
+        MaterialPageRoute<void>(
+          builder: (_) => ReleaseNotesPage(host: _host),
+        ),
+      );
+      await _loadOverview();
+      return;
+    }
+    if (route == 'handwriting_settings') {
+      final overview = _overview;
+      final navigator = _navigatorKey.currentState;
+      if (overview == null || navigator == null) return;
+      await navigator.push(
+        MaterialPageRoute<void>(
+          builder: (_) => HandwritingSettingsPage(
+            host: _host,
+            initial: overview.handwriting,
+          ),
+        ),
+      );
+      await _loadOverview();
+      return;
+    }
+    await _openNativeRoute(route);
   }
 
   Future<void> _openNativeRoute(String route) async {
@@ -355,7 +399,7 @@ class _AndroidSettingsAppState extends State<AndroidSettingsApp> {
               overview: overview,
               onToggleStt: _setSttEnabled,
               onToggleTypingStats: _setTypingStatsEnabled,
-              onOpenRoute: _openNativeRoute,
+              onOpenRoute: _handleOpenRoute,
               onSystemAction: _openSystemAction,
               onAllowMeteredModelDownload: _allowMeteredModelDownload,
               onOpenUpdateNotes: _openUpdateNotes,
@@ -990,178 +1034,6 @@ class _NoticeRow extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-class _ReleaseNoteMarkdown extends StatelessWidget {
-  const _ReleaseNoteMarkdown(this.markdown);
-
-  final String markdown;
-
-  static final _heading = RegExp(r'^(#{1,6})\s+(.*)$');
-  static final _bullet = RegExp(r'^(\s*)[-*+]\s+(.*)$');
-  static final _wholeBold = RegExp(r'^\*\*([^*]+)\*\*$');
-  static final _inline = RegExp(
-    r'\*\*(.+?)\*\*|`([^`]+)`|\[([^\]]+)]\(([^)\s]+)\)',
-  );
-
-  List<InlineSpan> _inlineSpans(String text, TextStyle base, Color linkColor) {
-    final spans = <InlineSpan>[];
-    var last = 0;
-    for (final match in _inline.allMatches(text)) {
-      if (match.start > last) {
-        spans.add(TextSpan(text: text.substring(last, match.start), style: base));
-      }
-      final bold = match.group(1);
-      final code = match.group(2);
-      final linkText = match.group(3);
-      spans.add(
-        switch ((bold, code, linkText)) {
-          (final b?, _, _) => TextSpan(
-            text: b,
-            style: base.copyWith(fontWeight: FontWeight.w700),
-          ),
-          (_, final c?, _) => TextSpan(
-            text: c,
-            style: base.copyWith(fontFamily: 'monospace'),
-          ),
-          (_, _, final l?) => TextSpan(
-            text: l,
-            style: base.copyWith(
-              color: linkColor,
-              decoration: TextDecoration.underline,
-            ),
-          ),
-          _ => const TextSpan(text: ''),
-        },
-      );
-      last = match.end;
-    }
-    if (last < text.length) {
-      spans.add(TextSpan(text: text.substring(last), style: base));
-    }
-    return spans;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final base = TextStyle(fontSize: 13.5, height: 1.45, color: cs.onSurface);
-    final widgets = <Widget>[];
-    final paragraph = StringBuffer();
-
-    void flushParagraph() {
-      if (paragraph.isEmpty) return;
-      final text = paragraph.toString();
-      paragraph.clear();
-      widgets.add(
-        Padding(
-          padding: const EdgeInsets.only(bottom: 6),
-          child: RichText(
-            text: TextSpan(
-              children: _inlineSpans(text, base, cs.primary),
-            ),
-          ),
-        ),
-      );
-    }
-
-    for (final raw in markdown.replaceAll('\r\n', '\n').split('\n')) {
-      final line = raw.trimRight();
-      if (line.trim().isEmpty) {
-        flushParagraph();
-        continue;
-      }
-      final heading = _heading.firstMatch(line);
-      if (heading != null) {
-        flushParagraph();
-        final level = heading.group(1)!.length.clamp(1, 3);
-        final size = switch (level) {
-          1 => 15.0,
-          2 => 14.0,
-          _ => 13.5,
-        };
-        widgets.add(
-          Padding(
-            padding: const EdgeInsets.only(top: 4, bottom: 5),
-            child: RichText(
-              text: TextSpan(
-                children: _inlineSpans(
-                  heading.group(2)!.trim(),
-                  base.copyWith(fontSize: size, fontWeight: FontWeight.w800),
-                  cs.primary,
-                ),
-              ),
-            ),
-          ),
-        );
-        continue;
-      }
-      final bullet = _bullet.firstMatch(line);
-      if (bullet != null) {
-        flushParagraph();
-        final indent =
-            bullet.group(1)!.replaceAll('\t', '  ').length ~/ 2 * 12;
-        widgets.add(
-          Padding(
-            padding: EdgeInsets.only(left: indent.toDouble(), bottom: 4),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('•  ', style: base),
-                Expanded(
-                  child: RichText(
-                    text: TextSpan(
-                      children: _inlineSpans(
-                        bullet.group(2)!.trim(),
-                        base,
-                        cs.primary,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-        continue;
-      }
-      final wholeBold = _wholeBold.firstMatch(line.trim());
-      if (wholeBold != null) {
-        flushParagraph();
-        widgets.add(
-          Padding(
-            padding: const EdgeInsets.only(top: 4, bottom: 5),
-            child: RichText(
-              text: TextSpan(
-                children: _inlineSpans(
-                  wholeBold.group(1)!.trim(),
-                  base.copyWith(fontWeight: FontWeight.w800),
-                  cs.primary,
-                ),
-              ),
-            ),
-          ),
-        );
-        continue;
-      }
-      final next = line.trim();
-      if (paragraph.isNotEmpty) {
-        final lastChar = paragraph.toString().substring(
-          paragraph.length - 1,
-        );
-        final latin = RegExp(r'^[A-Za-z0-9]$');
-        if (latin.hasMatch(lastChar) || latin.hasMatch(next[0])) {
-          paragraph.write(' ');
-        }
-      }
-      paragraph.write(next);
-    }
-    flushParagraph();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: widgets,
     );
   }
 }

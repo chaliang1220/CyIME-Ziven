@@ -553,7 +553,7 @@ private fun PenSwitchRow(title: String, summary: String, checked: Boolean, tag: 
  * 「输入框上直接用笔写」能不能用：系统要 Android 14 起，且系统设置里「在文本框中书写」开着（stylus_handwriting_enabled，
  * 系统设置项，输入法只能读）。读不到这项按开算（系统默认开）。
  */
-private fun stylusFieldStatus(context: android.content.Context): String {
+internal fun stylusFieldStatus(context: android.content.Context): String {
     if (!com.kingzcheung.xime.platform.AndroidPlatform.editorToolType) return "（需要 Android 14 及以上，这台手机用不了）"
     val on = runCatching {
         android.provider.Settings.Secure.getInt(context.contentResolver, "stylus_handwriting_enabled", 1)

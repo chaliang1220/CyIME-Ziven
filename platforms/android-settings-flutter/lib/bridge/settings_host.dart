@@ -11,6 +11,12 @@ abstract class SettingsHost {
 
   Future<void> setAppLanguage(String language);
 
+  Future<void> setHandwritingPauseSeconds(double seconds);
+
+  Future<void> setHandwritingToggle(String name, bool enabled);
+
+  Future<void> setFormulaDelimiter(String delimiter);
+
   Future<void> allowMeteredModelDownload();
 
   Future<void> startAppUpdate();
@@ -20,6 +26,16 @@ abstract class SettingsHost {
   Future<void> skipAppUpdate();
 
   Future<void> dismissReleaseNotesPrompt();
+
+  Future<ReleaseNotesData> getReleaseNotes();
+
+  Future<void> setReleaseNotesPromptEnabled(bool enabled);
+
+  Future<void> markReleaseNotesSeen();
+
+  Future<void> openReleasePage();
+
+  Future<void> openExternalUrl(String url);
 
   Future<void> openNativeRoute(String route);
 
@@ -78,6 +94,28 @@ class MethodChannelSettingsHost implements SettingsHost {
   }
 
   @override
+  Future<void> setHandwritingPauseSeconds(double seconds) {
+    return _channel.invokeMethod<void>('setHandwritingPauseSeconds', {
+      'seconds': seconds,
+    });
+  }
+
+  @override
+  Future<void> setHandwritingToggle(String name, bool enabled) {
+    return _channel.invokeMethod<void>('setHandwritingToggle', {
+      'name': name,
+      'enabled': enabled,
+    });
+  }
+
+  @override
+  Future<void> setFormulaDelimiter(String delimiter) {
+    return _channel.invokeMethod<void>('setFormulaDelimiter', {
+      'delimiter': delimiter,
+    });
+  }
+
+  @override
   Future<void> allowMeteredModelDownload() {
     return _channel.invokeMethod<void>('allowMeteredModelDownload');
   }
@@ -100,6 +138,34 @@ class MethodChannelSettingsHost implements SettingsHost {
   @override
   Future<void> dismissReleaseNotesPrompt() {
     return _channel.invokeMethod<void>('dismissReleaseNotesPrompt');
+  }
+
+  @override
+  Future<ReleaseNotesData> getReleaseNotes() async {
+    final raw = await _channel.invokeMethod<Object?>('getReleaseNotes');
+    return ReleaseNotesData.fromMap(raw);
+  }
+
+  @override
+  Future<void> setReleaseNotesPromptEnabled(bool enabled) {
+    return _channel.invokeMethod<void>('setReleaseNotesPromptEnabled', {
+      'enabled': enabled,
+    });
+  }
+
+  @override
+  Future<void> markReleaseNotesSeen() {
+    return _channel.invokeMethod<void>('markReleaseNotesSeen');
+  }
+
+  @override
+  Future<void> openReleasePage() {
+    return _channel.invokeMethod<void>('openReleasePage');
+  }
+
+  @override
+  Future<void> openExternalUrl(String url) {
+    return _channel.invokeMethod<void>('openExternalUrl', {'url': url});
   }
 
   @override

@@ -16,13 +16,19 @@ import com.kingzcheung.xime.settings.AppLanguages
 import com.kingzcheung.xime.settings.FrostedGlassPreferences
 import com.kingzcheung.xime.settings.LanUserDbSync
 import com.kingzcheung.xime.settings.SettingsPreferences
+import com.kingzcheung.xime.handwriting.FormulaRecognizer
 import com.kingzcheung.xime.stats.TypingStats
+import com.kingzcheung.xime.update.AppUpdateCatalog
 import com.kingzcheung.xime.update.AppUpdateState
 import com.kingzcheung.xime.update.AppUpdater
 import com.kingzcheung.xime.update.ReleaseNoteMarkdown
 import com.kingzcheung.xime.update.ReleaseNotes
+import com.kingzcheung.xime.model.DownloadMirrors
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
+import com.kingzcheung.xime.ui.keyboard.FormulaDelimiter
+import com.kingzcheung.xime.ui.keyboard.KeyboardInputPreferences
+import com.kingzcheung.xime.ui.keyboard.normalizeHandwritingPause
 import io.flutter.plugin.common.MethodChannel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -113,6 +119,46 @@ internal class FlutterSettingsBridge(
                 AppLanguages.set(activity, language)
                 result.success(null)
             }
+            "setHandwritingPauseSeconds" -> {
+                val seconds = call.argument<Number>("seconds")?.toFloat()
+                if (seconds == null) {
+                    result.error("INVALID_ARGUMENT", "seconds is required", null)
+                    return
+                }
+                val normalized = normalizeHandwritingPause(seconds)
+                prefs.edit()
+                    .putFloat("handwriting_pause_seconds_v2", normalized)
+                    .putFloat("handwriting_pause_seconds", normalized)
+                    .apply()
+                result.success(null)
+            }
+            "setHandwritingToggle" -> {
+                val name = call.argument<String>("name")
+                val enabled = call.argument<Boolean>("enabled")
+                val key = when (name) {
+                    "recognizeWhileWriting" -> KeyboardInputPreferences.HANDWRITING_RECOGNIZE_EARLY_KEY
+                    "penAutoHandwriting" -> KeyboardInputPreferences.PEN_AUTO_HANDWRITING_KEY
+                    "stylusFieldHandwriting" -> KeyboardInputPreferences.STYLUS_FIELD_HANDWRITING_KEY
+                    "penKeyboardInk" -> KeyboardInputPreferences.PEN_KEYBOARD_INK_KEY
+                    else -> null
+                }
+                if (key == null || enabled == null) {
+                    result.error("INVALID_ARGUMENT", "Unknown handwriting toggle: $name", null)
+                    return
+                }
+                prefs.edit().putBoolean(key, enabled).apply()
+                result.success(null)
+            }
+            "setFormulaDelimiter" -> {
+                val name = call.argument<String>("delimiter")
+                val delimiter = FormulaDelimiter.entries.firstOrNull { it.name == name }
+                if (delimiter == null) {
+                    result.error("INVALID_ARGUMENT", "Unknown formula delimiter: $name", null)
+                    return
+                }
+                prefs.edit().putString("handwriting_formula_delimiter", delimiter.name).apply()
+                result.success(null)
+            }
             "allowMeteredModelDownload" -> {
                 DefaultModelInstaller.allowMeteredDownload(activity)
                 result.success(null)
@@ -153,6 +199,38 @@ internal class FlutterSettingsBridge(
                 ReleaseNotes.markSeen(activity)
                 releaseNotesPrompt = false
                 notifyOverviewChanged()
+                result.success(null)
+            }
+            "getReleaseNotes" -> result.success(buildReleaseNotes())
+            "setReleaseNotesPromptEnabled" -> {
+                val enabled = call.argument<Boolean>("enabled")
+                if (enabled == null) {
+                    result.error("INVALID_ARGUMENT", "enabled is required", null)
+                    return
+                }
+                ReleaseNotes.setPromptEnabled(activity, enabled)
+                releaseNotesPrompt = ReleaseNotes.shouldPromptNow(activity)
+                notifyOverviewChanged()
+                result.success(null)
+            }
+            "markReleaseNotesSeen" -> {
+                ReleaseNotes.markSeen(activity)
+                releaseNotesPrompt = false
+                notifyOverviewChanged()
+                result.success(null)
+            }
+            "openReleasePage" -> {
+                openUri(AppUpdateCatalog.releasesPage(DownloadMirrors.prefersDomestic(activity)))
+                result.success(null)
+            }
+            "openExternalUrl" -> {
+                val url = call.argument<String>("url")
+                val uri = url?.let { runCatching { Uri.parse(it) }.getOrNull() }
+                if (uri == null || uri.scheme !in setOf("http", "https") || uri.host.isNullOrEmpty()) {
+                    result.error("INVALID_ARGUMENT", "Invalid external url", null)
+                    return
+                }
+                openUri(uri.toString())
                 result.success(null)
             }
             "openNativeRoute" -> {
@@ -233,6 +311,34 @@ internal class FlutterSettingsBridge(
             "appVersion" to BuildConfig.VERSION_NAME,
             "updateNotice" to buildUpdateNotice(),
             "releaseNotesPrompt" to releaseNotesPrompt,
+            "handwriting" to buildHandwriting(),
+        )
+    }
+
+    private fun buildHandwriting(): Map<String, Any?> {
+        val legacyPause = prefs.getFloat("handwriting_pause_seconds", 0.5f)
+        val pause = prefs.getFloat(
+            "handwriting_pause_seconds_v2",
+            if (legacyPause == 1f) 0.5f else legacyPause,
+        )
+        val delimiter = FormulaDelimiter.entries.firstOrNull {
+            it.name == prefs.getString("handwriting_formula_delimiter", null)
+        } ?: FormulaDelimiter.DOLLAR
+        val formulaReady = runCatching { FormulaRecognizer.isAvailable(activity) }.getOrDefault(false)
+        return mapOf(
+            "pauseSeconds" to normalizeHandwritingPause(pause).toDouble(),
+            "recognizeWhileWriting" to prefs.getBoolean(
+                KeyboardInputPreferences.HANDWRITING_RECOGNIZE_EARLY_KEY, false),
+            "penAutoHandwriting" to prefs.getBoolean(
+                KeyboardInputPreferences.PEN_AUTO_HANDWRITING_KEY, true),
+            "stylusFieldHandwriting" to prefs.getBoolean(
+                KeyboardInputPreferences.STYLUS_FIELD_HANDWRITING_KEY, true),
+            "penKeyboardInk" to prefs.getBoolean(
+                KeyboardInputPreferences.PEN_KEYBOARD_INK_KEY, true),
+            "formulaDelimiter" to delimiter.name,
+            "formulaReady" to formulaReady,
+            "stylusFieldStatus" to stylusFieldStatus(activity),
+            "devTools" to (BuildConfig.DEV_TOOLS || BuildConfig.DEBUG),
         )
     }
 
@@ -271,6 +377,19 @@ internal class FlutterSettingsBridge(
         )
     }
 
+    private fun buildReleaseNotes(): Map<String, Any?> {
+        return mapOf(
+            "currentVersion" to BuildConfig.VERSION_NAME,
+            "supported" to AppUpdater.supported,
+            "promptEnabled" to ReleaseNotes.isPromptEnabled(activity),
+            "seenVersion" to ReleaseNotes.seenVersion(activity),
+            "releasesPage" to AppUpdateCatalog.releasesPage(DownloadMirrors.prefersDomestic(activity)),
+            "notes" to ReleaseNotes.load(activity).map {
+                mapOf("version" to it.version, "markdown" to it.markdown)
+            },
+        )
+    }
+
     private fun openUri(url: String) {
         runCatching {
             activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
@@ -292,6 +411,13 @@ internal class FlutterSettingsBridge(
             "keyboard_theme",
             FrostedGlassPreferences.KEY_ENABLED,
             TypingStats.PREF_ENABLED,
+            KeyboardInputPreferences.HANDWRITING_RECOGNIZE_EARLY_KEY,
+            KeyboardInputPreferences.PEN_AUTO_HANDWRITING_KEY,
+            KeyboardInputPreferences.STYLUS_FIELD_HANDWRITING_KEY,
+            KeyboardInputPreferences.PEN_KEYBOARD_INK_KEY,
+            "handwriting_pause_seconds",
+            "handwriting_pause_seconds_v2",
+            "handwriting_formula_delimiter",
         )
 
         private val ALLOWED_ROUTES = setOf(
@@ -307,6 +433,8 @@ internal class FlutterSettingsBridge(
             SettingsRoutes.ClipboardPanel,
             SettingsRoutes.SmartPrediction,
             SettingsRoutes.Handwriting,
+            SettingsRoutes.HandwritingTraining,
+            SettingsRoutes.HandwritingContribute,
             SettingsRoutes.HardwareKeyboard,
             SettingsRoutes.Market,
             SettingsRoutes.Backup,

@@ -12,6 +12,9 @@ class _FakeSettingsHost implements SettingsHost {
   final List<bool> sttWrites = [];
   final List<bool> typingStatsWrites = [];
   final List<String> appLanguageWrites = [];
+  double? handwritingPauseWrite;
+  final List<(String, bool)> handwritingToggleWrites = [];
+  final List<String> formulaDelimiterWrites = [];
   final List<String> openedRoutes = [];
   final List<String> systemActions = [];
   int meteredModelDownloads = 0;
@@ -19,6 +22,20 @@ class _FakeSettingsHost implements SettingsHost {
   int updatePagesOpened = 0;
   int appUpdateSkips = 0;
   int releaseNotesDismissals = 0;
+  int releaseNotesMarkedSeen = 0;
+  final List<bool> releaseNotesPromptWrites = [];
+  int releasePageOpens = 0;
+  final List<String> externalUrls = [];
+  ReleaseNotesData releaseNotes = const ReleaseNotesData(
+    currentVersion: '1.17.0',
+    supported: true,
+    promptEnabled: true,
+    seenVersion: '1.16.0',
+    releasesPage: 'https://example.com/releases',
+    notes: [
+      ReleaseNoteEntry(version: '1.17.0', markdown: '# ZIME 1.17.0\n\n- 修复问题'),
+    ],
+  );
   ValueChanged<SettingsOverview>? listener;
 
   @override
@@ -42,6 +59,42 @@ class _FakeSettingsHost implements SettingsHost {
   Future<void> setAppLanguage(String language) async {
     appLanguageWrites.add(language);
     overview = overview.copyWith(appLanguage: language);
+    listener?.call(overview);
+  }
+
+  @override
+  Future<void> setHandwritingPauseSeconds(double seconds) async {
+    handwritingPauseWrite = seconds;
+    overview = overview.copyWith(
+      handwriting: overview.handwriting.copyWith(pauseSeconds: seconds),
+    );
+    listener?.call(overview);
+  }
+
+  @override
+  Future<void> setHandwritingToggle(String name, bool enabled) async {
+    handwritingToggleWrites.add((name, enabled));
+    final h = overview.handwriting;
+    overview = overview.copyWith(
+      handwriting: switch (name) {
+        'recognizeWhileWriting' => h.copyWith(recognizeWhileWriting: enabled),
+        'penAutoHandwriting' => h.copyWith(penAutoHandwriting: enabled),
+        'stylusFieldHandwriting' => h.copyWith(
+          stylusFieldHandwriting: enabled,
+        ),
+        'penKeyboardInk' => h.copyWith(penKeyboardInk: enabled),
+        _ => h,
+      },
+    );
+    listener?.call(overview);
+  }
+
+  @override
+  Future<void> setFormulaDelimiter(String delimiter) async {
+    formulaDelimiterWrites.add(delimiter);
+    overview = overview.copyWith(
+      handwriting: overview.handwriting.copyWith(formulaDelimiter: delimiter),
+    );
     listener?.call(overview);
   }
 
@@ -72,6 +125,30 @@ class _FakeSettingsHost implements SettingsHost {
     releaseNotesDismissals++;
     overview = overview.copyWith(releaseNotesPrompt: false);
     listener?.call(overview);
+  }
+
+  @override
+  Future<ReleaseNotesData> getReleaseNotes() async => releaseNotes;
+
+  @override
+  Future<void> setReleaseNotesPromptEnabled(bool enabled) async {
+    releaseNotesPromptWrites.add(enabled);
+    releaseNotes = releaseNotes.copyWith(promptEnabled: enabled);
+  }
+
+  @override
+  Future<void> markReleaseNotesSeen() async {
+    releaseNotesMarkedSeen++;
+  }
+
+  @override
+  Future<void> openReleasePage() async {
+    releasePageOpens++;
+  }
+
+  @override
+  Future<void> openExternalUrl(String url) async {
+    externalUrls.add(url);
   }
 
   @override
@@ -252,7 +329,6 @@ void main() {
     expect(find.text('没有找到匹配的设置项'), findsOneWidget);
 
     for (final item in const [
-      ('手写', 'handwriting_settings'),
       ('扩展', 'market'),
       ('备份与恢复', 'backup'),
       ('性能与省电', 'performance'),
@@ -266,13 +342,94 @@ void main() {
     }
 
     expect(host.openedRoutes, [
-      'handwriting_settings',
       'market',
       'backup',
       'performance',
       'hardware_keyboard',
       'smart_prediction',
     ]);
+  });
+
+  testWidgets('opens Flutter handwriting page and writes settings', (
+    tester,
+  ) async {
+    useTallPhoneViewport(tester);
+    final host = _FakeSettingsHost(
+      _overview().copyWith(
+        handwriting: const HandwritingSettings(
+          pauseSeconds: 0.5,
+          formulaDelimiter: 'DOLLAR',
+          formulaReady: false,
+          stylusFieldStatus: '（系统设置里「在文本框中书写」现在是关的，要在系统里打开）',
+        ),
+      ),
+    );
+    await tester.pumpWidget(AndroidSettingsApp(host: host));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField), '手写');
+    await tester.pump();
+    await tester.tap(find.text('手写').last);
+    await tester.pumpAndSettle();
+
+    expect(find.text('识别与用笔'), findsOneWidget);
+    expect(find.text('手写停顿识别：0.5 秒'), findsOneWidget);
+    expect(find.text('下载公式手写模型后可用，见「手写 › 已安装的手写模型」。'), findsOneWidget);
+    expect(
+      find.textContaining('系统设置里「在文本框中书写」现在是关的'),
+      findsOneWidget,
+    );
+
+    final recognizeToggle = find.byWidgetPredicate(
+      (widget) =>
+          widget is RheinmetallSwitch && widget.semanticLabel == '手写边写边识别',
+    );
+    expect(tester.widget<RheinmetallSwitch>(recognizeToggle).value, isFalse);
+    await tester.tap(recognizeToggle);
+    await tester.pumpAndSettle();
+    expect(host.handwritingToggleWrites, [('recognizeWhileWriting', true)]);
+    expect(tester.widget<RheinmetallSwitch>(recognizeToggle).value, isTrue);
+
+    await tester.tap(find.text('不加'));
+    await tester.pumpAndSettle();
+    expect(host.formulaDelimiterWrites, ['NONE']);
+
+    await tester.tap(find.text('已安装的手写模型'));
+    await tester.pump();
+    expect(host.openedRoutes, ['model_local']);
+
+    await tester.tap(find.text('贡献手写样本'));
+    await tester.pump();
+    expect(host.openedRoutes, ['model_local', 'handwriting_contribute']);
+
+    await tester.tap(find.byTooltip('返回'));
+    await tester.pumpAndSettle();
+    expect(find.text('设置'), findsOneWidget);
+  });
+
+  testWidgets('handwriting page shows training entry for dev tools', (
+    tester,
+  ) async {
+    useTallPhoneViewport(tester);
+    final host = _FakeSettingsHost(
+      _overview().copyWith(
+        handwriting: const HandwritingSettings(devTools: true, formulaReady: true),
+      ),
+    );
+    await tester.pumpWidget(AndroidSettingsApp(host: host));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField), '手写');
+    await tester.pump();
+    await tester.tap(find.text('手写').last);
+    await tester.pumpAndSettle();
+
+    expect(find.text('手写训练'), findsOneWidget);
+    expect(find.text('贡献手写样本'), findsNothing);
+    expect(find.text('下载公式手写模型后可用，见「手写 › 已安装的手写模型」。'), findsNothing);
+    await tester.tap(find.text('手写训练'));
+    await tester.pump();
+    expect(host.openedRoutes, ['handwriting_training']);
   });
 
   testWidgets('prompts system actions for IME setup rows', (tester) async {
@@ -434,7 +591,7 @@ void main() {
     expect(host.appUpdateStarts, 1);
   });
 
-  testWidgets('release notes notice opens page and can be dismissed', (
+  testWidgets('release notes notice opens Flutter page and can be dismissed', (
     tester,
   ) async {
     useTallPhoneViewport(tester);
@@ -446,12 +603,102 @@ void main() {
 
     expect(find.text('已更新到 ZIME 1.17.0'), findsOneWidget);
     await tester.tap(find.text('已更新到 ZIME 1.17.0'));
-    await tester.pump();
-    expect(host.openedRoutes, ['release_notes']);
+    await tester.pumpAndSettle();
+    expect(find.text('更新内容'), findsOneWidget);
+    expect(find.text('ZIME 1.17.0'), findsOneWidget);
+    expect(
+      find.textContaining('修复问题', findRichText: true),
+      findsOneWidget,
+    );
+    expect(host.releaseNotesMarkedSeen, 1);
+    expect(host.openedRoutes, isEmpty);
+
+    await tester.tap(find.byTooltip('返回'));
+    await tester.pumpAndSettle();
+    expect(find.text('设置'), findsOneWidget);
 
     await tester.tap(find.byTooltip('不再提示这一版'));
     await tester.pumpAndSettle();
     expect(host.releaseNotesDismissals, 1);
     expect(find.text('已更新到 ZIME 1.17.0'), findsNothing);
+  });
+
+  testWidgets('release notes page expands unseen notes and drives actions', (
+    tester,
+  ) async {
+    useTallPhoneViewport(tester);
+    final host = _FakeSettingsHost(
+      _overview().copyWith(releaseNotesPrompt: true, appVersion: '1.17.0'),
+    );
+    host.releaseNotes = const ReleaseNotesData(
+      currentVersion: '1.17.0',
+      supported: true,
+      promptEnabled: true,
+      seenVersion: '1.16.0',
+      releasesPage: 'https://example.com/releases',
+      notes: [
+        ReleaseNoteEntry(
+          version: '1.18.0',
+          markdown: '# ZIME 1.18.0\n\n- 新版本内容\n- 新版本细节',
+        ),
+        ReleaseNoteEntry(
+          version: '1.17.0',
+          markdown:
+              '# ZIME 1.17.0\n\n- 修复问题\n- [发布说明](https://example.com/notes)',
+        ),
+        ReleaseNoteEntry(
+          version: '1.16.0',
+          markdown: '# ZIME 1.16.0\n\n- 旧版本内容\n- 旧版本细节',
+        ),
+      ],
+    );
+    await tester.pumpWidget(AndroidSettingsApp(host: host));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('已更新到 ZIME 1.17.0'));
+    await tester.pumpAndSettle();
+
+    expect(host.releaseNotesMarkedSeen, 1);
+    expect(find.text('比当前版本新'), findsOneWidget);
+    expect(find.text('当前版本'), findsOneWidget);
+    expect(find.text('新版本细节'), findsNothing);
+    expect(
+      find.textContaining('修复问题', findRichText: true),
+      findsOneWidget,
+    );
+    expect(find.text('旧版本细节'), findsNothing);
+    expect(find.textContaining('旧版本内容'), findsOneWidget);
+
+    final promptToggle = find.byWidgetPredicate(
+      (widget) =>
+          widget is RheinmetallSwitch && widget.semanticLabel == '更新后提示更新内容',
+    );
+    expect(tester.widget<RheinmetallSwitch>(promptToggle).value, isTrue);
+    await tester.tap(promptToggle);
+    await tester.pumpAndSettle();
+    expect(host.releaseNotesPromptWrites, [false]);
+    expect(tester.widget<RheinmetallSwitch>(promptToggle).value, isFalse);
+
+    await tester.tap(find.text('新版本内容'));
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('新版本细节', findRichText: true),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('旧版本内容'));
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('旧版本细节', findRichText: true),
+      findsOneWidget,
+    );
+
+    await tester.tapOnText(find.textRange.ofSubstring('发布说明'));
+    await tester.pump();
+    expect(host.externalUrls, ['https://example.com/notes']);
+
+    await tester.tap(find.text('发布页'));
+    await tester.pump();
+    expect(host.releasePageOpens, 1);
   });
 }
