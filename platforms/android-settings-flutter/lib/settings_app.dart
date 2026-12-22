@@ -2,8 +2,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:zime_hub_ui/zime_hub_ui.dart';
 
 import 'bridge/settings_host.dart';
+import 'gestures_settings_page.dart';
 import 'handwriting_settings_page.dart';
+import 'hardware_keyboard_page.dart';
+import 'key_effect_page.dart';
+import 'layout_settings_page.dart';
 import 'release_notes_page.dart';
+import 'smart_prediction_page.dart';
 import 'widgets/release_note_markdown.dart';
 import 'models/settings_overview.dart';
 
@@ -256,6 +261,65 @@ class _AndroidSettingsAppState extends State<AndroidSettingsApp> {
       await navigator.push(
         MaterialPageRoute<void>(
           builder: (_) => ReleaseNotesPage(host: _host),
+        ),
+      );
+      await _loadOverview();
+      return;
+    }
+    if (route == 'layout_display') {
+      final overview = _overview;
+      final navigator = _navigatorKey.currentState;
+      if (overview == null || navigator == null) return;
+      await navigator.push(
+        MaterialPageRoute<void>(
+          builder: (_) => LayoutSettingsPage(
+            host: _host,
+            initial: overview.keyboardLayout,
+          ),
+        ),
+      );
+      await _loadOverview();
+      return;
+    }
+    if (route == 'smart_prediction') {
+      final navigator = _navigatorKey.currentState;
+      if (navigator == null) return;
+      await navigator.push(
+        MaterialPageRoute<void>(
+          builder: (_) => SmartPredictionPage(host: _host),
+        ),
+      );
+      await _loadOverview();
+      return;
+    }
+    if (route == 'layout_display?page=gestures') {
+      final navigator = _navigatorKey.currentState;
+      if (navigator == null) return;
+      await navigator.push(
+        MaterialPageRoute<void>(
+          builder: (_) => GesturesSettingsPage(host: _host),
+        ),
+      );
+      await _loadOverview();
+      return;
+    }
+    if (route == 'hardware_keyboard') {
+      final navigator = _navigatorKey.currentState;
+      if (navigator == null) return;
+      await navigator.push(
+        MaterialPageRoute<void>(
+          builder: (_) => HardwareKeyboardPage(host: _host),
+        ),
+      );
+      await _loadOverview();
+      return;
+    }
+    if (route == 'key_effect') {
+      final navigator = _navigatorKey.currentState;
+      if (navigator == null) return;
+      await navigator.push(
+        MaterialPageRoute<void>(
+          builder: (_) => KeyEffectPage(host: _host),
         ),
       );
       await _loadOverview();

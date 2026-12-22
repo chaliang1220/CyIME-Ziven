@@ -137,6 +137,188 @@ class HandwritingSettings {
   }
 }
 
+class KeyboardLayoutSettings {
+  const KeyboardLayoutSettings({
+    this.japaneseEnabled = false,
+    this.orientationLayouts = false,
+    this.punctuationCandidate = true,
+    this.pairedSymbols = true,
+    this.digitSmartPunctuation = false,
+    this.emojiReturn = true,
+    this.enterSends = true,
+    this.splitKeyboard = false,
+    this.splitRightG = true,
+    this.fillBlankAreas = true,
+    this.wideKeys = false,
+    this.evenMergedKeys = true,
+    this.zhuyinEnabled = false,
+    this.zhuyinAligned = false,
+    this.autoNumberKeyboard = true,
+    this.keyboardPageMemory = true,
+    this.numberPadTop789 = false,
+    this.numberRow = true,
+    this.numberRowFullHeight = false,
+    this.digitPhrases = true,
+    this.englishPhrases = true,
+    this.numberHistory = true,
+  });
+
+  final bool japaneseEnabled;
+  final bool orientationLayouts;
+  final bool punctuationCandidate;
+  final bool pairedSymbols;
+  final bool digitSmartPunctuation;
+  final bool emojiReturn;
+  final bool enterSends;
+  final bool splitKeyboard;
+  final bool splitRightG;
+  final bool fillBlankAreas;
+  final bool wideKeys;
+  final bool evenMergedKeys;
+  final bool zhuyinEnabled;
+  final bool zhuyinAligned;
+  final bool autoNumberKeyboard;
+  final bool keyboardPageMemory;
+  final bool numberPadTop789;
+  final bool numberRow;
+  final bool numberRowFullHeight;
+  final bool digitPhrases;
+  final bool englishPhrases;
+  final bool numberHistory;
+
+  KeyboardLayoutSettings withToggle(String name, bool enabled) {
+    return switch (name) {
+      'orientationLayouts' => copyWith(orientationLayouts: enabled),
+      'punctuationCandidate' => copyWith(punctuationCandidate: enabled),
+      'pairedSymbols' => copyWith(pairedSymbols: enabled),
+      'digitSmartPunctuation' => copyWith(digitSmartPunctuation: enabled),
+      'emojiReturn' => copyWith(emojiReturn: enabled),
+      'enterSends' => copyWith(enterSends: enabled),
+      'splitKeyboard' => copyWith(splitKeyboard: enabled),
+      'splitRightG' => copyWith(splitRightG: enabled),
+      'fillBlankAreas' => copyWith(fillBlankAreas: enabled),
+      'wideKeys' => copyWith(wideKeys: enabled),
+      'evenMergedKeys' => copyWith(evenMergedKeys: enabled),
+      'zhuyinAligned' => copyWith(zhuyinAligned: enabled),
+      'autoNumberKeyboard' => copyWith(autoNumberKeyboard: enabled),
+      'keyboardPageMemory' => copyWith(keyboardPageMemory: enabled),
+      'numberRow' => copyWith(numberRow: enabled),
+      'numberRowFullHeight' => copyWith(numberRowFullHeight: enabled),
+      'digitPhrases' => copyWith(digitPhrases: enabled),
+      'englishPhrases' => copyWith(englishPhrases: enabled),
+      'numberHistory' => copyWith(numberHistory: enabled),
+      _ => this,
+    };
+  }
+
+  KeyboardLayoutSettings copyWith({
+    bool? japaneseEnabled,
+    bool? orientationLayouts,
+    bool? punctuationCandidate,
+    bool? pairedSymbols,
+    bool? digitSmartPunctuation,
+    bool? emojiReturn,
+    bool? enterSends,
+    bool? splitKeyboard,
+    bool? splitRightG,
+    bool? fillBlankAreas,
+    bool? wideKeys,
+    bool? evenMergedKeys,
+    bool? zhuyinEnabled,
+    bool? zhuyinAligned,
+    bool? autoNumberKeyboard,
+    bool? keyboardPageMemory,
+    bool? numberPadTop789,
+    bool? numberRow,
+    bool? numberRowFullHeight,
+    bool? digitPhrases,
+    bool? englishPhrases,
+    bool? numberHistory,
+  }) {
+    return KeyboardLayoutSettings(
+      japaneseEnabled: japaneseEnabled ?? this.japaneseEnabled,
+      orientationLayouts: orientationLayouts ?? this.orientationLayouts,
+      punctuationCandidate: punctuationCandidate ?? this.punctuationCandidate,
+      pairedSymbols: pairedSymbols ?? this.pairedSymbols,
+      digitSmartPunctuation:
+          digitSmartPunctuation ?? this.digitSmartPunctuation,
+      emojiReturn: emojiReturn ?? this.emojiReturn,
+      enterSends: enterSends ?? this.enterSends,
+      splitKeyboard: splitKeyboard ?? this.splitKeyboard,
+      splitRightG: splitRightG ?? this.splitRightG,
+      fillBlankAreas: fillBlankAreas ?? this.fillBlankAreas,
+      wideKeys: wideKeys ?? this.wideKeys,
+      evenMergedKeys: evenMergedKeys ?? this.evenMergedKeys,
+      zhuyinEnabled: zhuyinEnabled ?? this.zhuyinEnabled,
+      zhuyinAligned: zhuyinAligned ?? this.zhuyinAligned,
+      autoNumberKeyboard: autoNumberKeyboard ?? this.autoNumberKeyboard,
+      keyboardPageMemory: keyboardPageMemory ?? this.keyboardPageMemory,
+      numberPadTop789: numberPadTop789 ?? this.numberPadTop789,
+      numberRow: numberRow ?? this.numberRow,
+      numberRowFullHeight: numberRowFullHeight ?? this.numberRowFullHeight,
+      digitPhrases: digitPhrases ?? this.digitPhrases,
+      englishPhrases: englishPhrases ?? this.englishPhrases,
+      numberHistory: numberHistory ?? this.numberHistory,
+    );
+  }
+
+  static KeyboardLayoutSettings fromMap(Object? raw) {
+    if (raw is! Map) return const KeyboardLayoutSettings();
+    final map = Map<Object?, Object?>.from(raw);
+    bool boolValue(String key, bool fallback) {
+      final value = map[key];
+      return value is bool ? value : fallback;
+    }
+
+    const defaults = KeyboardLayoutSettings();
+    return KeyboardLayoutSettings(
+      japaneseEnabled: boolValue('japaneseEnabled', defaults.japaneseEnabled),
+      orientationLayouts: boolValue(
+        'orientationLayouts',
+        defaults.orientationLayouts,
+      ),
+      punctuationCandidate: boolValue(
+        'punctuationCandidate',
+        defaults.punctuationCandidate,
+      ),
+      pairedSymbols: boolValue('pairedSymbols', defaults.pairedSymbols),
+      digitSmartPunctuation: boolValue(
+        'digitSmartPunctuation',
+        defaults.digitSmartPunctuation,
+      ),
+      emojiReturn: boolValue('emojiReturn', defaults.emojiReturn),
+      enterSends: boolValue('enterSends', defaults.enterSends),
+      splitKeyboard: boolValue('splitKeyboard', defaults.splitKeyboard),
+      splitRightG: boolValue('splitRightG', defaults.splitRightG),
+      fillBlankAreas: boolValue('fillBlankAreas', defaults.fillBlankAreas),
+      wideKeys: boolValue('wideKeys', defaults.wideKeys),
+      evenMergedKeys: boolValue('evenMergedKeys', defaults.evenMergedKeys),
+      zhuyinEnabled: boolValue('zhuyinEnabled', defaults.zhuyinEnabled),
+      zhuyinAligned: boolValue('zhuyinAligned', defaults.zhuyinAligned),
+      autoNumberKeyboard: boolValue(
+        'autoNumberKeyboard',
+        defaults.autoNumberKeyboard,
+      ),
+      keyboardPageMemory: boolValue(
+        'keyboardPageMemory',
+        defaults.keyboardPageMemory,
+      ),
+      numberPadTop789: boolValue(
+        'numberPadTop789',
+        defaults.numberPadTop789,
+      ),
+      numberRow: boolValue('numberRow', defaults.numberRow),
+      numberRowFullHeight: boolValue(
+        'numberRowFullHeight',
+        defaults.numberRowFullHeight,
+      ),
+      digitPhrases: boolValue('digitPhrases', defaults.digitPhrases),
+      englishPhrases: boolValue('englishPhrases', defaults.englishPhrases),
+      numberHistory: boolValue('numberHistory', defaults.numberHistory),
+    );
+  }
+}
+
 class ReleaseNoteEntry {
   const ReleaseNoteEntry({required this.version, required this.markdown});
 
@@ -224,6 +406,7 @@ class SettingsOverview {
     this.updateNotice,
     this.releaseNotesPrompt = false,
     this.handwriting = const HandwritingSettings(),
+    this.keyboardLayout = const KeyboardLayoutSettings(),
   });
 
   final bool imeEnabled;
@@ -244,6 +427,7 @@ class SettingsOverview {
   final AppUpdateNotice? updateNotice;
   final bool releaseNotesPrompt;
   final HandwritingSettings handwriting;
+  final KeyboardLayoutSettings keyboardLayout;
 
   bool get imeActive => imeEnabled && imeSelected;
 
@@ -272,6 +456,7 @@ class SettingsOverview {
     AppUpdateNotice? updateNotice,
     bool? releaseNotesPrompt,
     HandwritingSettings? handwriting,
+    KeyboardLayoutSettings? keyboardLayout,
   }) {
     return SettingsOverview(
       imeEnabled: imeEnabled ?? this.imeEnabled,
@@ -294,6 +479,7 @@ class SettingsOverview {
       updateNotice: updateNotice ?? this.updateNotice,
       releaseNotesPrompt: releaseNotesPrompt ?? this.releaseNotesPrompt,
       handwriting: handwriting ?? this.handwriting,
+      keyboardLayout: keyboardLayout ?? this.keyboardLayout,
     );
   }
 
@@ -338,6 +524,7 @@ class SettingsOverview {
       updateNotice: AppUpdateNotice.fromMap(map['updateNotice']),
       releaseNotesPrompt: boolValue('releaseNotesPrompt', false),
       handwriting: HandwritingSettings.fromMap(map['handwriting']),
+      keyboardLayout: KeyboardLayoutSettings.fromMap(map['keyboardLayout']),
     );
   }
 }
