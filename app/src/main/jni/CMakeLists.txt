@@ -243,3 +243,12 @@ add_library(zime_cpubench SHARED
 )
 target_compile_options(zime_cpubench PRIVATE -O2)
 target_link_options(zime_cpubench PRIVATE "-Wl,-z,max-page-size=16384")
+
+# Rust 共享核心 zime-core JNI 桥接（当对应 ABI 的 libzime_core.a 已编译存在时自动链接）
+set(ZIME_RUST_CORE_LIB "${CMAKE_CURRENT_SOURCE_DIR}/../../../../shared/core/target/aarch64-linux-android/release/libzime_core.a")
+if(ANDROID_ABI STREQUAL "arm64-v8a" AND EXISTS "${ZIME_RUST_CORE_LIB}")
+    add_library(zime_core_jni SHARED zime_core_jni.cc)
+    target_link_libraries(zime_core_jni "${ZIME_RUST_CORE_LIB}" log)
+    target_compile_options(zime_core_jni PRIVATE -O2)
+    target_link_options(zime_core_jni PRIVATE "-Wl,-z,max-page-size=16384" "-Wl,--gc-sections")
+endif()
