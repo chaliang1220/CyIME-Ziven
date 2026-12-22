@@ -8,6 +8,7 @@ public enum AIPolishStyle: String, CaseIterable, Identifiable {
     case formal = "formal"
     case concise = "concise"
     case casual = "casual"
+    case translate = "translate"
 
     public var id: String { rawValue }
 
@@ -18,6 +19,7 @@ public enum AIPolishStyle: String, CaseIterable, Identifiable {
         case .formal: return "职场正式"
         case .concise: return "精简要点"
         case .casual: return "轻松聊天"
+        case .translate: return "中英互译"
         }
     }
 
@@ -33,6 +35,8 @@ public enum AIPolishStyle: String, CaseIterable, Identifiable {
             return "你是精简表达助手。请提炼用户输入的核心意思，去掉赘述和重复，改写为简短干练、直奔主题的句子。只输出改写后的最终文本，不要解释、不要加引号。"
         case .casual:
             return "你是聊天润色助手。请将用户输入改写为自然、亲切、轻松的日常聊天口吻，通顺易读不生硬。只输出改写后的最终文本，不要解释、不要加引号。"
+        case .translate:
+            return "你是专业中英互译助手。若用户输入以中文为主，请翻译为地道自然的英文；若以英文为主，请翻译为准确流畅的简体中文。只输出译文，不要解释、不要加引号。"
         }
     }
 }

@@ -878,6 +878,11 @@ struct SettingsView: View {
                 .buttonStyle(M3TonalButtonStyle())
                 .disabled(aiTesting)
 
+                Button("打开 AI 改写 / 翻译浮窗") {
+                    TextRewriteHUDController.shared.show()
+                }
+                .buttonStyle(M3FilledButtonStyle())
+
                 if !aiTestResult.isEmpty {
                     Text(aiTestResult)
                         .font(.system(size: 11.5))

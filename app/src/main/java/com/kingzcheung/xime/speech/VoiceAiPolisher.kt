@@ -46,6 +46,11 @@ object VoiceAiPolisher {
             "casual",
             "轻松聊天",
             "你是聊天润色助手。请将用户输入改写为自然、亲切、轻松的日常聊天口吻，通顺易读不生硬。只输出改写后的最终文本，不要解释、不要加引号。"
+        ),
+        TRANSLATE(
+            "translate",
+            "中英互译",
+            "你是专业中英互译助手。若用户输入以中文为主，请翻译为地道自然的英文；若以英文为主，请翻译为准确流畅的简体中文。只输出译文，不要解释、不要加引号。"
         );
 
         companion object {
@@ -126,11 +131,13 @@ object VoiceAiPolisher {
         val endpoint = if (base.endsWith("/chat/completions")) base else "$base/chat/completions"
 
         val hotwords = VoiceWords.cloudHotwords(context, 80)
-        val systemPrompt = if (hotwords.isEmpty()) {
-            style.systemPrompt
-        } else {
-            style.systemPrompt + "\n参考用户个人词库（若发现同音或近音错别字，结合上下文优先修正为这些准确词条）：${hotwords.joinToString("、")}"
-        }
+        val hotwordsJson = JSONArray(hotwords).toString()
+        val systemPrompt = com.kingzcheung.xime.core.ZimeCoreNative.aiPolishPrompt(style.id, hotwordsJson)
+            ?: if (hotwords.isEmpty()) {
+                style.systemPrompt
+            } else {
+                style.systemPrompt + "\n参考用户个人词库（若发现同音或近音错别字，结合上下文优先修正为这些准确词条）：${hotwords.joinToString("、")}"
+            }
 
         val bodyJson = JSONObject().apply {
             put("model", cfg.model)

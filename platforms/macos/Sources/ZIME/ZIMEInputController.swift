@@ -406,7 +406,8 @@ public final class ZIMEInputController: IMKInputController {
         }
 
         menu.addItem(.separator())
-        menu.addItem(withTitle: "离线语音输入...", action: #selector(startVoiceInputAction(_:)), keyEquivalent: "")
+        menu.addItem(withTitle: "语音输入...", action: #selector(startVoiceInputAction(_:)), keyEquivalent: "")
+        menu.addItem(withTitle: "AI 改写 / 翻译文本...", action: #selector(openTextRewriteAction(_:)), keyEquivalent: "")
         menu.addItem(withTitle: "截屏识字 (OCR)", action: #selector(triggerScreenOCRAction(_:)), keyEquivalent: "")
 
         menu.addItem(.separator())
@@ -429,6 +430,13 @@ public final class ZIMEInputController: IMKInputController {
     @objc public func toggleTraditionalAction(_ sender: Any!) {
         ZIMEPreferences.shared.traditionalOutput.toggle()
         NotificationCenter.default.post(name: .zimeOptionsDidChange, object: nil)
+    }
+
+    @objc public func openTextRewriteAction(_ sender: Any!) {
+        TextRewriteHUDController.shared.show { [weak self] text in
+            guard let self, let client = self.client() else { return }
+            client.insertText(text, replacementRange: NSRange(location: NSNotFound, length: NSNotFound))
+        }
     }
 
     @objc public func togglePunctAction(_ sender: Any!) {
