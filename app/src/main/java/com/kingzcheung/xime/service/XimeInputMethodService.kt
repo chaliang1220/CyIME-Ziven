@@ -1715,7 +1715,9 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
                 com.kingzcheung.xime.ui.keyboard.KeyboardInputPreferences.JAPANESE_KANJI_KEY,
                 com.kingzcheung.xime.ui.keyboard.KeyboardInputPreferences.KOREAN_HANJA_KEY,
                 com.kingzcheung.xime.ui.keyboard.KeyboardInputPreferences.CANTONESE_CHARACTERS_KEY,
-                com.kingzcheung.xime.ui.keyboard.KeyboardInputPreferences.MIXED_INPUT_KEY -> inputCommands.submit {
+                com.kingzcheung.xime.ui.keyboard.KeyboardInputPreferences.MIXED_INPUT_KEY,
+                com.kingzcheung.xime.ui.keyboard.KeyboardInputPreferences.MIXED_AUTO_SPACE_KEY,
+                com.kingzcheung.xime.ui.keyboard.KeyboardInputPreferences.CALCULATOR_KEY -> inputCommands.submit {
                     if (sessionController.applyCandidateOptions(persist = true)) {
                         withContext(Dispatchers.Main) { updateUI() }
                     }

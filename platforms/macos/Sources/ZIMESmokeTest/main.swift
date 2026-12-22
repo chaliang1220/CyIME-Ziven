@@ -20,6 +20,10 @@ struct ZIMESmokeTest {
         testClipboardSyncProtocol()
         testOfflineOCR()
         testAppSwitchPreferences()
+        testTypingExtrasPreferences()
+        testFuzzyPinyinPatcher(sharedDir: sharedDir)
+        testFuzzyPinyinRuntime(sharedDir: sharedDir)
+        testPairedSymbols()
 
         print("[SmokeTest] ALL PHASE 1, 2 & 3 TESTS PASSED!")
     }
@@ -53,6 +57,81 @@ struct ZIMESmokeTest {
         _ = engine.processKey(sessionId: session, keyCode: RimeKeyCodeMap.XK_space, mask: 0)
         let committed = engine.consumeCommitText(sessionId: session) ?? ""
         assertCondition(committed == "你好", "Expected '你好', got '\(committed)'")
+
+        func typeText(_ text: String) {
+            for ch in text {
+                let code = Int32(ch.unicodeScalars.first!.value)
+                _ = engine.processKey(sessionId: session, keyCode: code, mask: 0)
+            }
+        }
+        func candidateTexts() -> [String] {
+            engine.context(sessionId: session)?.candidates.map(\.text) ?? []
+        }
+        func allCandidateTexts(limitPages: Int = 20) -> [String] {
+            var texts = candidateTexts()
+            var page = engine.context(sessionId: session)?.pageNo ?? 0
+            var steps = 0
+            while steps < limitPages, let ctx = engine.context(sessionId: session), !ctx.isLastPage,
+                  engine.changePage(sessionId: session, backward: false),
+                  let next = engine.context(sessionId: session), next.pageNo != page {
+                texts.append(contentsOf: next.candidates.map(\.text))
+                page = next.pageNo
+                steps += 1
+            }
+            return texts
+        }
+
+        engine.clearComposition(sessionId: session)
+        engine.setOption(sessionId: session, name: "_zime_calc_off", value: false)
+        typeText("cC1+2")
+        let calcOn = candidateTexts()
+        assertCondition(calcOn.contains("3") && calcOn.contains("1+2=3"),
+                        "Calculator enabled should yield result, got \(calcOn.prefix(5))")
+        print("[SmokeTest] Calculator ON -> \(calcOn.prefix(2))")
+
+        engine.clearComposition(sessionId: session)
+        engine.setOption(sessionId: session, name: "_zime_calc_off", value: true)
+        typeText("cC1+2")
+        let calcOff = candidateTexts()
+        assertCondition(!calcOff.contains("3") && !calcOff.contains("1+2=3"),
+                        "Calculator disabled should not yield result, got \(calcOff.prefix(5))")
+
+        let today = DateFormatter()
+        today.locale = Locale(identifier: "en_US_POSIX")
+        today.dateFormat = "yyyy-MM-dd"
+        let todayText = today.string(from: Date())
+
+        engine.clearComposition(sessionId: session)
+        engine.setOption(sessionId: session, name: "_zime_datetime_off", value: false)
+        typeText("rq")
+        let dateOn = candidateTexts()
+        assertCondition(dateOn.contains(todayText),
+                        "Datetime enabled should yield '\(todayText)', got \(dateOn.prefix(5))")
+        print("[SmokeTest] Datetime ON -> \(dateOn.prefix(2))")
+
+        engine.clearComposition(sessionId: session)
+        engine.setOption(sessionId: session, name: "_zime_datetime_off", value: true)
+        typeText("rq")
+        let dateOff = candidateTexts()
+        assertCondition(!dateOff.contains(todayText),
+                        "Datetime disabled should not yield '\(todayText)', got \(dateOff.prefix(5))")
+        engine.setOption(sessionId: session, name: "_zime_datetime_off", value: false)
+
+        engine.clearComposition(sessionId: session)
+        engine.setOption(sessionId: session, name: "_zime_cn_en_spacer_off", value: false)
+        typeText("bzhan")
+        let spacerOn = allCandidateTexts()
+        assertCondition(spacerOn.contains("B 站"),
+                        "CN/EN spacer enabled should yield 'B 站', got \(spacerOn.prefix(10))")
+        print("[SmokeTest] CN/EN spacer ON -> B 站 present")
+
+        engine.clearComposition(sessionId: session)
+        engine.setOption(sessionId: session, name: "_zime_cn_en_spacer_off", value: true)
+        typeText("bzhan")
+        let spacerOff = allCandidateTexts()
+        assertCondition(spacerOff.contains("B站") && !spacerOff.contains("B 站"),
+                        "CN/EN spacer disabled should preserve 'B站', got \(spacerOff.prefix(10))")
+
         print("[SmokeTest] RimeEngine PASS")
     }
 
@@ -247,6 +326,182 @@ struct ZIMESmokeTest {
                         "Second parsed rule mismatch: \(parsed[1])")
         assertCondition(ZIMEPreferences.parseAppSwitchRules("not json").isEmpty, "Malformed rules must be ignored")
         print("[SmokeTest] Per-app auto switch preferences PASS")
+    }
+
+    static func testTypingExtrasPreferences() {
+        print("[SmokeTest] Testing typing extras preferences...")
+        let suiteName = "com.ziven.zime.smoketest.typing.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let prefs = ZIMEPreferences(defaults: defaults)
+        assertCondition(prefs.cnEnAutoSpace, "cnEnAutoSpace should default to true")
+        assertCondition(prefs.datetimeCandidates, "datetimeCandidates should default to true")
+        assertCondition(prefs.calculator, "calculator should default to true")
+        assertCondition(!prefs.pairedSymbols, "pairedSymbols should default to false")
+        assertCondition(prefs.fuzzyPinyin.isEmpty, "fuzzyPinyin should default to empty")
+        assertCondition(prefs.fuzzyDoublePinyin, "fuzzyDoublePinyin should default to true")
+
+        prefs.cnEnAutoSpace = false
+        prefs.datetimeCandidates = false
+        prefs.calculator = false
+        prefs.pairedSymbols = true
+        prefs.fuzzyPinyin = ["in_ing", "bogus", "z_zh", "z_zh"]
+        assertCondition(prefs.fuzzyPinyin == ["z_zh", "in_ing"], "fuzzyPinyin didSet must normalize, got \(prefs.fuzzyPinyin)")
+        prefs.fuzzyDoublePinyin = false
+
+        let reread = ZIMEPreferences(defaults: defaults)
+        assertCondition(!reread.cnEnAutoSpace && !reread.datetimeCandidates && !reread.calculator, "Disabled extras did not persist")
+        assertCondition(reread.pairedSymbols, "pairedSymbols did not persist")
+        assertCondition(reread.fuzzyPinyin == ["z_zh", "in_ing"], "fuzzyPinyin did not round-trip, got \(reread.fuzzyPinyin)")
+        assertCondition(!reread.fuzzyDoublePinyin, "fuzzyDoublePinyin did not persist")
+        print("[SmokeTest] Typing extras preferences PASS")
+    }
+
+    static func testFuzzyPinyinPatcher(sharedDir: String) {
+        print("[SmokeTest] Testing fuzzy pinyin patcher...")
+        assertCondition(FuzzyPinyin.normalize(["in_ing", "unknown", "z_zh", "z_zh"]) == ["z_zh", "in_ing"],
+                        "FuzzyPinyin.normalize order/filter mismatch")
+        let zRules = FuzzyPinyin.rules(for: ["z_zh"])
+        assertCondition(zRules.contains("fuzz/^zh/z/"), "Expected penalized fuzzy rule, got \(zRules)")
+
+        let fm = FileManager.default
+        let tempRoot = URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true)
+            .appendingPathComponent("zime-smoke-fuzzy-\(UUID().uuidString)", isDirectory: true)
+        defer { try? fm.removeItem(at: tempRoot) }
+        let fakeShared = tempRoot.appendingPathComponent("shared", isDirectory: true)
+        let fakeUser = tempRoot.appendingPathComponent("user", isDirectory: true)
+        try! fm.createDirectory(at: fakeShared, withIntermediateDirectories: true)
+        try! fm.createDirectory(at: fakeUser, withIntermediateDirectories: true)
+
+        let schema = """
+        schema:
+          schema_id: rime_ice
+        speller:
+          algebra:
+            - erase/^xx$/
+            - derive/^zh/z/
+            - xform/^([a-z]+)$/\\1/
+          other: keep
+        """
+        try! schema.write(to: fakeShared.appendingPathComponent("rime_ice.schema.yaml"), atomically: true, encoding: .utf8)
+        let doubleSchema = schema.replacingOccurrences(of: "rime_ice", with: "double_pinyin_flypy")
+        try! doubleSchema.write(to: fakeShared.appendingPathComponent("double_pinyin_flypy.schema.yaml"), atomically: true, encoding: .utf8)
+        let customURL = fakeUser.appendingPathComponent("rime_ice.custom.yaml")
+        try! "patch:\n  menu/page_size: 7\n".write(to: customURL, atomically: true, encoding: .utf8)
+
+        let applied = FuzzyPinyinPatcher.apply(
+            sharedDataDir: fakeShared.path,
+            userDataDir: fakeUser.path,
+            fuzzyIDs: ["z_zh", "in_ing"],
+            doublePinyin: true
+        )
+        assertCondition(applied, "Fuzzy patch should report changed files")
+        let patched = try! String(contentsOf: customURL, encoding: .utf8)
+        assertCondition(patched.contains("menu/page_size: 7"), "Existing custom content was not preserved")
+        assertCondition(patched.contains(FuzzyPinyinPatcher.startMarker), "Missing begin marker")
+        assertCondition(patched.contains("\"speller/algebra\":"), "Missing algebra key")
+        assertCondition(patched.contains("\"fuzz/^zh/z/\""), "Missing z_zh fuzzy rule")
+        assertCondition(patched.contains("\"fuzz/ing$/in/\""), "Missing in_ing fuzzy rule")
+        let eraseIndex = patched.range(of: "\"erase/^xx$/\"")!.lowerBound
+        let fuzzyIndex = patched.range(of: "\"fuzz/^zh/z/\"")!.lowerBound
+        let xformIndex = patched.range(of: "xform/")!.lowerBound
+        assertCondition(eraseIndex < fuzzyIndex && fuzzyIndex < xformIndex,
+                        "Fuzzy rules must be inserted after erase rules and before first xform")
+        let doubleCustomURL = fakeUser.appendingPathComponent("double_pinyin_flypy.custom.yaml")
+        assertCondition(fm.fileExists(atPath: doubleCustomURL.path), "Double pinyin schema was not patched")
+
+        let disabled = FuzzyPinyinPatcher.apply(
+            sharedDataDir: fakeShared.path,
+            userDataDir: fakeUser.path,
+            fuzzyIDs: [],
+            doublePinyin: true
+        )
+        assertCondition(disabled, "Disabling fuzzy patch should report changed files")
+        let afterDisable = try! String(contentsOf: customURL, encoding: .utf8)
+        assertCondition(!afterDisable.contains(FuzzyPinyinPatcher.startMarker), "Managed block was not removed")
+        assertCondition(afterDisable.contains("menu/page_size: 7"), "User content was lost when removing managed block")
+        assertCondition(!fm.fileExists(atPath: doubleCustomURL.path), "Empty managed custom file was not deleted")
+
+        let explicitURL = fakeUser.appendingPathComponent("rime_ice.custom.yaml")
+        let explicit = "patch:\n  \"speller/algebra\":\n    - derive/^zh/z/\n"
+        try! explicit.write(to: explicitURL, atomically: true, encoding: .utf8)
+        _ = FuzzyPinyinPatcher.apply(
+            sharedDataDir: fakeShared.path,
+            userDataDir: fakeUser.path,
+            fuzzyIDs: ["z_zh"],
+            doublePinyin: false
+        )
+        let explicitAfter = try! String(contentsOf: explicitURL, encoding: .utf8)
+        assertCondition(!explicitAfter.contains(FuzzyPinyinPatcher.startMarker), "Explicit user algebra should suppress managed block")
+
+        let realSchema = URL(fileURLWithPath: sharedDir, isDirectory: true).appendingPathComponent("rime_ice.schema.yaml")
+        if let realContent = try? String(contentsOf: realSchema, encoding: .utf8) {
+            let rules = FuzzyPinyinPatcher.algebraRules(from: realContent)
+            assertCondition(rules != nil && !(rules ?? []).isEmpty, "Failed to parse real rime_ice schema algebra")
+        }
+        print("[SmokeTest] Fuzzy pinyin patcher PASS")
+    }
+
+    static func testFuzzyPinyinRuntime(sharedDir: String) {
+        print("[SmokeTest] Testing fuzzy pinyin runtime deployment...")
+        let fm = FileManager.default
+        let tempUser = URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true)
+            .appendingPathComponent("zime-smoke-fuzzy-runtime-\(UUID().uuidString)", isDirectory: true)
+        try! fm.createDirectory(at: tempUser, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: tempUser) }
+
+        let applied = FuzzyPinyinPatcher.apply(
+            sharedDataDir: sharedDir,
+            userDataDir: tempUser.path,
+            fuzzyIDs: ["z_zh"],
+            doublePinyin: false
+        )
+        assertCondition(applied, "Fuzzy runtime patch should be written")
+
+        let engine = RimeEngine.shared
+        engine.start(sharedDataDir: sharedDir, userDataDir: tempUser.path, waitForDeploy: true)
+        defer { engine.shutdown() }
+        let session = engine.createSession()
+        assertCondition(session != 0, "Fuzzy runtime session creation failed")
+        defer { engine.destroySession(session) }
+        _ = engine.selectSchema(sessionId: session, schemaId: "rime_ice")
+        engine.setOption(sessionId: session, name: "_zime_calc_off", value: true)
+        for ch in "zua" {
+            let code = Int32(ch.unicodeScalars.first!.value)
+            _ = engine.processKey(sessionId: session, keyCode: code, mask: 0)
+        }
+        var texts = engine.context(sessionId: session)?.candidates.map(\.text) ?? []
+        var page = engine.context(sessionId: session)?.pageNo ?? 0
+        var steps = 0
+        while steps < 20, let ctx = engine.context(sessionId: session), !ctx.isLastPage,
+              engine.changePage(sessionId: session, backward: false),
+              let next = engine.context(sessionId: session), next.pageNo != page {
+            texts.append(contentsOf: next.candidates.map(\.text))
+            page = next.pageNo
+            steps += 1
+        }
+        assertCondition(texts.contains("抓"),
+                        "Fuzzy z_zh deployment should make zua yield 抓, got \(texts.prefix(10))")
+        print("[SmokeTest] Fuzzy pinyin runtime deployment PASS")
+    }
+
+    static func testPairedSymbols() {
+        print("[SmokeTest] Testing paired symbols...")
+        let asciiOpen = PairedSymbols.key(for: "(", chinesePunctuation: false)
+        assertCondition(asciiOpen?.isOpening == true && asciiOpen?.pair.open == "(" && asciiOpen?.pair.close == ")", "ASCII '(' mapping mismatch")
+        let asciiClose = PairedSymbols.key(for: ")", chinesePunctuation: false)
+        assertCondition(asciiClose?.isOpening == false && asciiClose?.pair.close == ")", "ASCII ')' mapping mismatch")
+        let cnSquare = PairedSymbols.key(for: "[", chinesePunctuation: true)
+        assertCondition(cnSquare?.pair.open == "【" && cnSquare?.pair.close == "】", "Chinese '[' mapping mismatch")
+        let cnBrace = PairedSymbols.key(for: "{", chinesePunctuation: true)
+        assertCondition(cnBrace?.pair.open == "「" && cnBrace?.pair.close == "」", "Chinese '{' mapping mismatch")
+        assertCondition(PairedSymbols.key(for: "a", chinesePunctuation: true) == nil, "Letter key must not map to pair")
+        assertCondition(PairedSymbols.isEmptyPairAround(before: "（", after: "）"), "Chinese empty pair not detected")
+        assertCondition(PairedSymbols.isEmptyPairAround(before: "(", after: ")"), "ASCII empty pair not detected")
+        assertCondition(!PairedSymbols.isEmptyPairAround(before: "（", after: "内容）"), "Pair with inner text must not be empty")
+        assertCondition(PairedSymbols.closing(forOpen: "「") == "」", "Closing lookup mismatch")
+        print("[SmokeTest] Paired symbols PASS")
     }
 
     static func testOfflineOCR() {

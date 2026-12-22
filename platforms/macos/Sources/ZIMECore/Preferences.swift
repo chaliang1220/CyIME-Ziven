@@ -140,6 +140,12 @@ public final class ZIMEPreferences: ObservableObject {
         static let traditionalOutput = "zime.typing.traditionalOutput"
         static let chinesePunctuation = "zime.typing.chinesePunctuation"
         static let neighborCorrection = "zime.typing.neighborCorrection"
+        static let cnEnAutoSpace = "zime.typing.cnEnAutoSpace"
+        static let datetimeCandidates = "zime.typing.datetimeCandidates"
+        static let calculator = "zime.typing.calculator"
+        static let pairedSymbols = "zime.typing.pairedSymbols"
+        static let fuzzyPinyin = "zime.typing.fuzzyPinyin"
+        static let fuzzyDoublePinyin = "zime.typing.fuzzyDoublePinyin"
         static let appSwitchEnabled = "zime.appSwitch.enabled"
         static let appSwitchRules = "zime.appSwitch.rules"
         static let clipboardSyncEnabled = "zime.sync.enabled"
@@ -220,6 +226,37 @@ public final class ZIMEPreferences: ObservableObject {
 
     @Published public var neighborCorrection: Bool {
         didSet { defaults.set(neighborCorrection, forKey: Keys.neighborCorrection) }
+    }
+
+    @Published public var cnEnAutoSpace: Bool {
+        didSet { defaults.set(cnEnAutoSpace, forKey: Keys.cnEnAutoSpace) }
+    }
+
+    @Published public var datetimeCandidates: Bool {
+        didSet { defaults.set(datetimeCandidates, forKey: Keys.datetimeCandidates) }
+    }
+
+    @Published public var calculator: Bool {
+        didSet { defaults.set(calculator, forKey: Keys.calculator) }
+    }
+
+    @Published public var pairedSymbols: Bool {
+        didSet { defaults.set(pairedSymbols, forKey: Keys.pairedSymbols) }
+    }
+
+    @Published public var fuzzyPinyin: [String] {
+        didSet {
+            let normalized = FuzzyPinyin.normalize(fuzzyPinyin)
+            if normalized != fuzzyPinyin {
+                fuzzyPinyin = normalized
+                return
+            }
+            defaults.set(fuzzyPinyin, forKey: Keys.fuzzyPinyin)
+        }
+    }
+
+    @Published public var fuzzyDoublePinyin: Bool {
+        didSet { defaults.set(fuzzyDoublePinyin, forKey: Keys.fuzzyDoublePinyin) }
     }
 
     @Published public var appSwitchEnabled: Bool {
@@ -415,6 +452,12 @@ public final class ZIMEPreferences: ObservableObject {
         traditionalOutput = defaults.bool(forKey: Keys.traditionalOutput)
         chinesePunctuation = defaults.object(forKey: Keys.chinesePunctuation) == nil ? true : defaults.bool(forKey: Keys.chinesePunctuation)
         neighborCorrection = defaults.bool(forKey: Keys.neighborCorrection)
+        cnEnAutoSpace = defaults.object(forKey: Keys.cnEnAutoSpace) == nil ? true : defaults.bool(forKey: Keys.cnEnAutoSpace)
+        datetimeCandidates = defaults.object(forKey: Keys.datetimeCandidates) == nil ? true : defaults.bool(forKey: Keys.datetimeCandidates)
+        calculator = defaults.object(forKey: Keys.calculator) == nil ? true : defaults.bool(forKey: Keys.calculator)
+        pairedSymbols = defaults.bool(forKey: Keys.pairedSymbols)
+        fuzzyPinyin = FuzzyPinyin.normalize(defaults.stringArray(forKey: Keys.fuzzyPinyin) ?? [])
+        fuzzyDoublePinyin = defaults.object(forKey: Keys.fuzzyDoublePinyin) == nil ? true : defaults.bool(forKey: Keys.fuzzyDoublePinyin)
         appSwitchEnabled = defaults.bool(forKey: Keys.appSwitchEnabled)
         appSwitchRules = ZIMEPreferences.parseAppSwitchRules(defaults.string(forKey: Keys.appSwitchRules) ?? "")
         clipboardSyncEnabled = defaults.bool(forKey: Keys.clipboardSyncEnabled)
@@ -469,6 +512,12 @@ public final class ZIMEPreferences: ObservableObject {
         self.traditionalOutput = defaults.bool(forKey: Keys.traditionalOutput)
         self.chinesePunctuation = defaults.object(forKey: Keys.chinesePunctuation) == nil ? true : defaults.bool(forKey: Keys.chinesePunctuation)
         self.neighborCorrection = defaults.bool(forKey: Keys.neighborCorrection)
+        self.cnEnAutoSpace = defaults.object(forKey: Keys.cnEnAutoSpace) == nil ? true : defaults.bool(forKey: Keys.cnEnAutoSpace)
+        self.datetimeCandidates = defaults.object(forKey: Keys.datetimeCandidates) == nil ? true : defaults.bool(forKey: Keys.datetimeCandidates)
+        self.calculator = defaults.object(forKey: Keys.calculator) == nil ? true : defaults.bool(forKey: Keys.calculator)
+        self.pairedSymbols = defaults.bool(forKey: Keys.pairedSymbols)
+        self.fuzzyPinyin = FuzzyPinyin.normalize(defaults.stringArray(forKey: Keys.fuzzyPinyin) ?? [])
+        self.fuzzyDoublePinyin = defaults.object(forKey: Keys.fuzzyDoublePinyin) == nil ? true : defaults.bool(forKey: Keys.fuzzyDoublePinyin)
         self.appSwitchEnabled = defaults.bool(forKey: Keys.appSwitchEnabled)
         self.appSwitchRules = ZIMEPreferences.parseAppSwitchRules(defaults.string(forKey: Keys.appSwitchRules) ?? "")
         self.clipboardSyncEnabled = defaults.bool(forKey: Keys.clipboardSyncEnabled)

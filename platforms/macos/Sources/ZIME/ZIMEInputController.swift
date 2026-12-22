@@ -68,8 +68,14 @@ public final class ZIMEInputController: IMKInputController {
 
     private func ensureActiveSession() {
         let prev = sessionId
-        sessionId = RimeEngine.shared.ensureSession(sessionId)
-        if prev == 0 && sessionId != 0 {
+        let ensured = RimeEngine.shared.ensureSession(sessionId)
+        guard ensured != 0 else {
+            sessionId = 0
+            return
+        }
+        let created = ensured != prev
+        sessionId = ensured
+        if created {
             appliedAppSwitchBundleId = nil
             let saved = ZIMEPreferences.shared.activeSchemaId
             if !saved.isEmpty {
@@ -124,6 +130,9 @@ public final class ZIMEInputController: IMKInputController {
         let prefs = ZIMEPreferences.shared
         RimeEngine.shared.setOption(sessionId: sessionId, name: "traditionalize", value: prefs.traditionalOutput)
         RimeEngine.shared.setOption(sessionId: sessionId, name: "ascii_punct", value: !prefs.chinesePunctuation)
+        RimeEngine.shared.setOption(sessionId: sessionId, name: "_zime_datetime_off", value: !prefs.datetimeCandidates)
+        RimeEngine.shared.setOption(sessionId: sessionId, name: "_zime_calc_off", value: !prefs.calculator)
+        RimeEngine.shared.setOption(sessionId: sessionId, name: "_zime_cn_en_spacer_off", value: !prefs.cnEnAutoSpace)
     }
 
     override public func recognizedEvents(_ sender: Any!) -> Int {
@@ -245,6 +254,12 @@ public final class ZIMEInputController: IMKInputController {
         let isSwitcherHotkey = (keyCode == RimeKeyCodeMap.XK_F4) ||
             (flags.contains(.control) && keyCode == Int32(Character("`").asciiValue!))
         if !isSwitcherHotkey,
+           !flags.contains(.control),
+           !flags.contains(.option),
+           handlePairedSymbolKeyIfNeeded(event: event, client: client, keyId: keyId, isDeleteKey: isDeleteKey) {
+            return true
+        }
+        if !isSwitcherHotkey,
            let st = RimeEngine.shared.status(sessionId: sessionId),
            st.isAsciiMode && !st.isComposing {
             if !flags.contains(.control) && !flags.contains(.option) {
@@ -278,6 +293,182 @@ public final class ZIMEInputController: IMKInputController {
         }()
         syncStateToClient(client, isFirstPick: pickedFirst)
         return handled
+    }
+
+
+    // MARK: - Paired Symbols
+
+    private func handlePairedSymbolKeyIfNeeded(
+        event: NSEvent,
+        client: IMKTextInput,
+        keyId: String?,
+        isDeleteKey: Bool
+    ) -> Bool {
+        let prefs = ZIMEPreferences.shared
+        guard prefs.pairedSymbols else { return false }
+        guard let status = RimeEngine.shared.status(sessionId: sessionId) else { return false }
+        if let ctx = RimeEngine.shared.context(sessionId: sessionId), !ctx.isEmpty {
+            return false
+        }
+        if isDeleteKey {
+            guard event.keyCode == 51, deleteEmptyPairedSymbolIfNeeded(client: client) else {
+                return false
+            }
+            TypingStatsManager.shared.recordKeyDown(isDelete: true, keyId: keyId)
+            return true
+        }
+        guard let chars = event.characters, chars.count == 1 else { return false }
+        let literal = String(chars)
+        let useChinesePunctuation = !status.isAsciiMode && prefs.chinesePunctuation
+        guard let key = PairedSymbols.key(for: literal, chinesePunctuation: useChinesePunctuation) else {
+            return false
+        }
+        TypingStatsManager.shared.recordKeyDown(isDelete: false, keyId: keyId)
+        let source: TypingSource = status.isAsciiMode
+            ? .english
+            : TypingSource.fromRimeSchema(status.schemaId)
+        let selection = client.selectedRange()
+        let caret: Int? = (selection.location != NSNotFound && selection.length == 0)
+            ? selection.location
+            : nil
+        let openLength = (key.pair.open as NSString).length
+        let closeLength = (key.pair.close as NSString).length
+
+        if key.isOpening {
+            let text = key.pair.open + key.pair.close
+            client.insertText(text, replacementRange: NSRange(location: NSNotFound, length: 0))
+            _ = moveCaret(
+                client: client,
+                absolute: caret.map { $0 + openLength },
+                delta: openLength,
+                arrowLeft: closeLength,
+                arrowRight: 0
+            )
+            TypingStatsManager.shared.recordCommit(text: text, source: source)
+            return true
+        }
+
+        let close = key.pair.close
+        if let caret = caret,
+           let after = textAfterCaret(client: client, caret: caret, length: closeLength),
+           after == close {
+            let moved = moveCaret(
+                client: client,
+                absolute: caret + closeLength,
+                delta: closeLength,
+                arrowLeft: 0,
+                arrowRight: closeLength
+            )
+            if moved { return true }
+        }
+        client.insertText(close, replacementRange: NSRange(location: NSNotFound, length: 0))
+        TypingStatsManager.shared.recordCommit(text: close, source: source)
+        return true
+    }
+
+    private func deleteEmptyPairedSymbolIfNeeded(client: IMKTextInput) -> Bool {
+        let selection = client.selectedRange()
+        guard selection.location != NSNotFound,
+              selection.length == 0,
+              selection.location > 0 else { return false }
+        guard let before = textBeforeCaret(client: client, caret: selection.location, length: 1),
+              let after = textAfterCaret(client: client, caret: selection.location, length: 1),
+              PairedSymbols.isEmptyPairAround(before: before, after: after) else { return false }
+        client.insertText(
+            "",
+            replacementRange: NSRange(location: selection.location - 1, length: 2)
+        )
+        return true
+    }
+
+    private func textAfterCaret(client: IMKTextInput, caret: Int, length: Int) -> String? {
+        guard caret >= 0, length > 0 else { return nil }
+        let docLength = client.length()
+        if docLength != NSNotFound, caret + length > docLength { return nil }
+        let range = NSRange(location: caret, length: length)
+        return client.attributedSubstring(from: range)?.string
+    }
+
+    private func textBeforeCaret(client: IMKTextInput, caret: Int, length: Int) -> String? {
+        guard caret >= length, length > 0 else { return nil }
+        let range = NSRange(location: caret - length, length: length)
+        return client.attributedSubstring(from: range)?.string
+    }
+
+    @discardableResult
+    private func moveCaret(
+        client: IMKTextInput,
+        absolute: Int?,
+        delta: Int,
+        arrowLeft: Int,
+        arrowRight: Int
+    ) -> Bool {
+        if let absolute = absolute,
+           setSelectedRangeViaSelector(client: client, range: NSRange(location: absolute, length: 0)) {
+            return true
+        }
+        if setSelectedRangeViaAccessibility(absolute: absolute, delta: delta) {
+            return true
+        }
+        guard arrowLeft > 0 || arrowRight > 0 else { return false }
+        for _ in 0..<arrowLeft {
+            sendArrowKey(keyCode: 123)
+        }
+        for _ in 0..<arrowRight {
+            sendArrowKey(keyCode: 124)
+        }
+        return true
+    }
+
+    private func setSelectedRangeViaSelector(client: IMKTextInput, range: NSRange) -> Bool {
+        let selector = NSSelectorFromString("setSelectedRange:")
+        guard let object = client as? NSObject, object.responds(to: selector) else { return false }
+        typealias SetRangeIMP = @convention(c) (NSObject, Selector, NSRange) -> Void
+        guard let imp = object.method(for: selector) else { return false }
+        let fn = unsafeBitCast(imp, to: SetRangeIMP.self)
+        fn(object, selector, range)
+        return true
+    }
+
+    private func setSelectedRangeViaAccessibility(absolute: Int?, delta: Int) -> Bool {
+        guard AXIsProcessTrusted(),
+              let app = NSWorkspace.shared.frontmostApplication else { return false }
+        let appElement = AXUIElementCreateApplication(app.processIdentifier)
+        var focusedRef: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(
+            appElement,
+            kAXFocusedUIElementAttribute as CFString,
+            &focusedRef
+        ) == .success, let focusedRef else { return false }
+        let element = focusedRef as! AXUIElement
+        var target = absolute
+        if target == nil {
+            var rangeRef: CFTypeRef?
+            guard AXUIElementCopyAttributeValue(
+                element,
+                kAXSelectedTextRangeAttribute as CFString,
+                &rangeRef
+            ) == .success, let rangeRef, CFGetTypeID(rangeRef) == AXValueGetTypeID() else {
+                return false
+            }
+            var current = CFRange()
+            guard AXValueGetValue(rangeRef as! AXValue, .cfRange, &current),
+                  current.length == 0 else { return false }
+            target = current.location + delta
+        }
+        guard let location = target, location >= 0 else { return false }
+        var newRange = CFRange(location: location, length: 0)
+        guard let value = AXValueCreate(.cfRange, &newRange) else { return false }
+        return AXUIElementSetAttributeValue(
+            element,
+            kAXSelectedTextRangeAttribute as CFString,
+            value
+        ) == .success
+    }
+
+    private func sendArrowKey(keyCode: CGKeyCode) {
+        CGEvent(keyboardEventSource: nil, virtualKey: keyCode, keyDown: true)?.post(tap: .cghidEventTap)
+        CGEvent(keyboardEventSource: nil, virtualKey: keyCode, keyDown: false)?.post(tap: .cghidEventTap)
     }
 
     private func cancelVoiceHoldTimer() {

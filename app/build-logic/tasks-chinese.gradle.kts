@@ -178,6 +178,11 @@ val prepareChineseDictionaries by tasks.registering {
     inputs.file(greekLetters)
     val shortcutOrder = file("data/zime_shortcut_order.lua")
     inputs.file(shortcutOrder)
+    val sharedLuaDir = File(rootProject.projectDir, "shared/rime/lua")
+    inputs.property("sharedLua", 1)
+    if (sharedLuaDir.isDirectory) {
+        sharedLuaDir.listFiles().orEmpty().filter { it.isFile && it.extension == "lua" }.sortedBy { it.name }.forEach { inputs.file(it) }
+    }
     val finalParticles = file("data/sentence_final_particles.txt")
     inputs.file(finalParticles)
     val measureWords = file("data/sentence_measure_words.txt")
@@ -433,28 +438,15 @@ val prepareChineseDictionaries by tasks.registering {
         greekLetters.copyTo(File(root, "lua/zime_greek_letters.lua"), overwrite = true)
         // 时间日期快捷码（sj rq xq dt nl）不再占满第一屏：保前 2 个词，第一个格式第 3 位，其余格式仅在展开页显示。
         shortcutOrder.copyTo(File(root, "lua/zime_shortcut_order.lua"), overwrite = true)
-        val dateLua = File(root, "lua/date_translator.lua")
-        val emptyCand = "local cand = Candidate('', seg.start, seg._end, text, '')"
-        val timestampYield = "yield_cand(seg, string.format('%d', current_time))"
-        val dateEntry = "function M.func(input, seg, env)"
-        val dateSource = dateLua.readText()
-        check(dateSource.split(emptyCand).size == 2 && dateSource.split(timestampYield).size == 2 && dateSource.split(dateEntry).size == 2) {
-            "Upstream date translator changed"
+        // Canonical cross-platform Lua (spacing, calculator, date/lunar) lives in shared/rime/lua;
+        // Android-specific runtime option gates and candidate types live inside those scripts.
+        if (sharedLuaDir.isDirectory) {
+            sharedLuaDir.listFiles().orEmpty().filter { it.isFile && it.extension == "lua" }.sortedBy { it.name }.forEach {
+                it.copyTo(File(root, "lua/${it.name}"), overwrite = true)
+            }
+        } else {
+            error("Shared Lua directory missing: $sharedLuaDir")
         }
-        dateLua.writeText(dateSource
-            .replace(emptyCand, "local cand = Candidate('zime_datetime', seg.start, seg._end, text, '')")
-            .replace(dateEntry, "$dateEntry\n    if env.engine.context:get_option('_zime_datetime_off') then return end")
-            .replace(timestampYield, """
-            local stamp = Candidate('timestamp', seg.start, seg._end, string.format('%d', current_time), '时间戳')
-            stamp.quality = 100
-            yield(stamp)
-        """.trimIndent().replace("\n", "\n        ")))
-        val lunarLua = File(root, "lua/lunar.lua")
-        val lunarEntry = "function lunar_translator.func( input, seg, env )"
-        val lunarSource = lunarLua.readText()
-        check(lunarSource.split(lunarEntry).size == 2) { "Upstream lunar translator changed" }
-        lunarLua.writeText(lunarSource.replace(lunarEntry,
-            "$lunarEntry\n    if env.engine.context:get_option('_zime_datetime_off') then return end"))
         // Unicode 码（雾凇 26 键大写 U 加十六进制，U2603 → ☃）：至少 4 位才出字符，U2、U23 这类不会被空格换成控制符、#；
         // 「再打一位」的 16 个字只列手机字体有的：基本平面（U260 → ☀☁☂☃…）和表情（U1f60 → 😀😁😂…）；
         // 别的 5 位码（U2603 后面的扩展 B 汉字、U62fc 后面的未分配码位）手机上是方框，不列。
@@ -908,7 +900,7 @@ val prepareChineseDictionaries by tasks.registering {
                 else if (it == "    - script_translator") sequenceOf(it, "    - zime_mixed_input",
                     "    - lua_translator@*zime_rare_chars") else sequenceOf(it) }
             .joinToString("\n")
-            .replace("  filters:\n", "  filters:\n    - zime_candidate_policy\n    - zime_mixed_order\n    - lua_filter@*zime_rare_order\n")
+            .replace("  filters:\n", "  filters:\n    - zime_candidate_policy\n    - zime_mixed_order\n    - lua_filter@*zime_rare_order\n    - lua_filter@*cn_en_spacer\n")
             // ü after n and l is typed v, as pinyin writes it (nv 女, lv 绿, nve 虐); nu and lu read only nu and lu.
             // From 11-03 to 12-01 nü and lü also read nu and lu as a fuzzy spelling, and since the fuzzy reading
             // counted as typed, nu showed 女 before 怒 努 and nuer 女儿 before 努尔 (26-key only).
@@ -1258,7 +1250,7 @@ val prepareChineseDictionaries by tasks.registering {
             "  max_sentences: 32\n  sentence_cutoff_threshold: 100\n" +
             "  sentence_word_homophones: 2\n  sentence_word_max_syllables: 4\n  sentence_other_prefixes: 4\n" +
             "  sentence_near_homophone_margin: 3.5\n  sentence_short_max_sentences: 32\n")
-            .replace("  filters:\n", "  filters:\n    - zime_candidate_policy\n    - zime_mixed_order\n    - lua_filter@*zime_rare_order\n")
+            .replace("  filters:\n", "  filters:\n    - zime_candidate_policy\n    - zime_mixed_order\n    - lua_filter@*zime_rare_order\n    - lua_filter@*cn_en_spacer\n")
             // No force_gc translator, as in full pinyin above.
             .also { check(it.contains("\n    - lua_translator@*force_gc")) { "Upstream double_pinyin_flypy translator list changed" } }
             .also { check(it.contains("\n    - lua_filter@*autocap_filter")) { "Upstream double_pinyin_flypy filter list changed" } }

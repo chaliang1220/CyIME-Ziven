@@ -211,6 +211,14 @@ private fun ChineseOutputSection() {
         CandidateExtraLegend("cantonese-characters-legend", "qu", listOf("去", "区", "取"), "佢", input.cantoneseCharacters,
             skipped = true)
         HorizontalDivider()
+        SettingsToggleItem(Icons.TwoTone.SpaceBar, "中英自动加空格",
+            "候选里中文和英文、数字相接时自动留空格，如 B站 → B 站、用 AI 写",
+            checked = input.mixedAutoSpace, onCheckedChange = { input.copy(mixedAutoSpace = it).save(context) })
+        HorizontalDivider()
+        SettingsToggleItem(Icons.TwoTone.Functions, "行内计算器",
+            "打 cC 后接算式，如 cC1+2*3，候选直接给出计算结果",
+            checked = input.calculator, onCheckedChange = { input.copy(calculator = it).save(context) })
+        HorizontalDivider()
         SettingsToggleItem(Icons.TwoTone.Schedule, "时间日期候选",
             "打“时间”“日期”“星期”时给出当前时间，首栏最多一个、最早排第三，其余格式在展开页",
             checked = input.datetimeCandidates, onCheckedChange = { input.copy(datetimeCandidates = it).save(context) },

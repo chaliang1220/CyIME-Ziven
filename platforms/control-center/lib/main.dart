@@ -15,6 +15,7 @@ import 'core/native_bridge.dart';
 import 'core/native_preferences.dart';
 import 'core/schema_repository.dart';
 import 'core/sync_inspector.dart';
+import 'core/typing_extras.dart';
 import 'core/typing_stats_model.dart';
 import 'core/webdav_sync.dart';
 import 'core/zime_control_client.dart';
@@ -221,6 +222,12 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
   bool _nativeChinesePunctuation = true;
   bool _nativeTraditional = false;
   bool _nativeNeighbor = false;
+  bool _nativeCnEnAutoSpace = true;
+  bool _nativeDatetimeCandidates = true;
+  bool _nativeCalculator = true;
+  bool _nativePairedSymbols = false;
+  List<String> _nativeFuzzyGroups = const [];
+  bool _nativeFuzzyDoublePinyin = true;
   bool _nativeShiftAscii = true;
   String _nativeCommentMode = 'auto';
   String _nativePreeditPosition = 'inline';
@@ -288,6 +295,12 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
     'zime.typing.chinesePunctuation',
     'zime.typing.traditionalOutput',
     'zime.typing.neighborCorrection',
+    cnEnAutoSpaceKey,
+    datetimeCandidatesKey,
+    calculatorKey,
+    pairedSymbolsKey,
+    fuzzyPinyinKey,
+    fuzzyDoublePinyinKey,
     'zime.behavior.shiftToggleAscii',
     'zime.candidate.comments',
     'zime.candidate.preeditPosition',
@@ -408,6 +421,14 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
       false,
     );
     _nativeNeighbor = _readNativeBool('zime.typing.neighborCorrection', false);
+    _nativeCnEnAutoSpace = _readNativeBool(cnEnAutoSpaceKey, true);
+    _nativeDatetimeCandidates = _readNativeBool(datetimeCandidatesKey, true);
+    _nativeCalculator = _readNativeBool(calculatorKey, true);
+    _nativePairedSymbols = _readNativeBool(pairedSymbolsKey, false);
+    _nativeFuzzyGroups = decodeFuzzyPinyinGroupIds(
+      _nativePrefs[fuzzyPinyinKey],
+    );
+    _nativeFuzzyDoublePinyin = _readNativeBool(fuzzyDoublePinyinKey, true);
     _nativeShiftAscii = _readNativeBool('zime.behavior.shiftToggleAscii', true);
     _nativeCommentMode = _readNativeString('zime.candidate.comments', 'auto');
     _nativePreeditPosition = _readNativeString(
@@ -4318,8 +4339,141 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                     ),
                   ),
                 ),
+                SizedBox(
+                  width: 250,
+                  child: Material(
+                    type: MaterialType.transparency,
+                    child: RheinmetallSwitchTile(
+                      key: const ValueKey('native-cn-en-auto-space'),
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      title: const Text(
+                        '中英自动加空格',
+                        style: TextStyle(fontSize: 12.5),
+                      ),
+                      value: _nativeCnEnAutoSpace,
+                      onChanged: (v) =>
+                          setState(() => _nativeCnEnAutoSpace = v),
+                    ),
+                  ),
+                ),
+                SizedBox(
+                  width: 250,
+                  child: Material(
+                    type: MaterialType.transparency,
+                    child: RheinmetallSwitchTile(
+                      key: const ValueKey('native-datetime-candidates'),
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      title: const Text(
+                        '时间日期候选',
+                        style: TextStyle(fontSize: 12.5),
+                      ),
+                      value: _nativeDatetimeCandidates,
+                      onChanged: (v) =>
+                          setState(() => _nativeDatetimeCandidates = v),
+                    ),
+                  ),
+                ),
+                SizedBox(
+                  width: 250,
+                  child: Material(
+                    type: MaterialType.transparency,
+                    child: RheinmetallSwitchTile(
+                      key: const ValueKey('native-calculator'),
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      title: const Text(
+                        '行内计算器（cC）',
+                        style: TextStyle(fontSize: 12.5),
+                      ),
+                      value: _nativeCalculator,
+                      onChanged: (v) => setState(() => _nativeCalculator = v),
+                    ),
+                  ),
+                ),
+                SizedBox(
+                  width: 250,
+                  child: Material(
+                    type: MaterialType.transparency,
+                    child: RheinmetallSwitchTile(
+                      key: const ValueKey('native-paired-symbols'),
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      title: const Text(
+                        '括号自动配对',
+                        style: TextStyle(fontSize: 12.5),
+                      ),
+                      value: _nativePairedSymbols,
+                      onChanged: (v) =>
+                          setState(() => _nativePairedSymbols = v),
+                    ),
+                  ),
+                ),
               ],
             ),
+            const SizedBox(height: 12),
+            Text(
+              '模糊音（写入方案补丁，保存后自动重新部署）',
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+                color: cs.primary,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                for (final group in fuzzyPinyinGroups)
+                  Tooltip(
+                    message: group.example,
+                    child: ChoiceChip(
+                      key: ValueKey('native-fuzzy-${group.id}'),
+                      label: Text(
+                        group.title,
+                        style: const TextStyle(fontSize: 11.5),
+                      ),
+                      selected: _nativeFuzzyGroups.contains(group.id),
+                      onSelected: (_) => _toggleNativeFuzzyGroup(group.id),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 10,
+              runSpacing: 6,
+              children: [
+                SizedBox(
+                  width: 280,
+                  child: Material(
+                    type: MaterialType.transparency,
+                    child: RheinmetallSwitchTile(
+                      key: const ValueKey('native-fuzzy-double-pinyin'),
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      title: const Text(
+                        '模糊音也用于双拼',
+                        style: TextStyle(fontSize: 12.5),
+                      ),
+                      subtitle: Text(
+                        '关闭后模糊音只影响全拼方案',
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          color: cs.onSurfaceVariant,
+                        ),
+                      ),
+                      value: _nativeFuzzyDoublePinyin,
+                      onChanged: (v) =>
+                          setState(() => _nativeFuzzyDoublePinyin = v),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
             Text(
               '偏好域：${_native.domain} · 当前已读取 ${_nativePrefs.length} 项原生键',
               style: TextStyle(
@@ -5097,6 +5251,12 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
       ),
       _native.writeBool('zime.typing.traditionalOutput', _nativeTraditional),
       _native.writeBool('zime.typing.neighborCorrection', _nativeNeighbor),
+      _native.writeBool(cnEnAutoSpaceKey, _nativeCnEnAutoSpace),
+      _native.writeBool(datetimeCandidatesKey, _nativeDatetimeCandidates),
+      _native.writeBool(calculatorKey, _nativeCalculator),
+      _native.writeBool(pairedSymbolsKey, _nativePairedSymbols),
+      _native.writeStringArray(fuzzyPinyinKey, _nativeFuzzyGroups),
+      _native.writeBool(fuzzyDoublePinyinKey, _nativeFuzzyDoublePinyin),
       _native.writeBool('zime.behavior.shiftToggleAscii', _nativeShiftAscii),
       _native.writeBool('zime.sync.enabled', _clipboardSyncEnabled),
       _native.writeInt('zime.sync.port', _clipboardSyncPort),
@@ -5112,6 +5272,14 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
         _localSendNativeAutoAccept,
       ),
     ];
+  }
+
+  void _toggleNativeFuzzyGroup(String id) {
+    setState(() {
+      final next = _nativeFuzzyGroups.toSet();
+      if (!next.add(id)) next.remove(id);
+      _nativeFuzzyGroups = encodeFuzzyPinyinGroupIds(next);
+    });
   }
 
   void _saveNativePreferences() {

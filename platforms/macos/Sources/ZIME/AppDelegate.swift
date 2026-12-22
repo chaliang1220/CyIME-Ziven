@@ -38,6 +38,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         _ = WebDAVSyncManager.shared
         WebDAVSyncManager.shared.scheduleAutoSyncIfEnabled()
 
+        // Apply fuzzy pinyin patches from the current preferences before librime deploys.
+        _ = FuzzyPinyinPatcher.apply(
+            sharedDataDir: AppPaths.sharedDataDir,
+            userDataDir: AppPaths.userDataDir,
+            fuzzyIDs: ZIMEPreferences.shared.fuzzyPinyin,
+            doublePinyin: ZIMEPreferences.shared.fuzzyDoublePinyin
+        )
+
         // Start Rime engine on background queue so main run loop & IMK menu stay instant
         DispatchQueue.global(qos: .userInitiated).async {
             RimeEngine.shared.start(
@@ -111,12 +119,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let oldSchema = ZIMEPreferences.shared.activeSchemaId
         let oldAppSwitchEnabled = ZIMEPreferences.shared.appSwitchEnabled
         let oldAppSwitchRules = ZIMEPreferences.shared.appSwitchRules
+        let oldFuzzy = ZIMEPreferences.shared.fuzzyPinyin
+        let oldFuzzyDouble = ZIMEPreferences.shared.fuzzyDoublePinyin
         ZIMEPreferences.shared.reloadFromDefaults()
         let newSchema = ZIMEPreferences.shared.activeSchemaId
         let prefs = ZIMEPreferences.shared
         ClipboardSyncManager.shared.applyPreferences()
         LocalSendService.shared.applyPreferences()
         WebDAVSyncManager.shared.scheduleAutoSyncIfEnabled()
+        if oldFuzzy != prefs.fuzzyPinyin || oldFuzzyDouble != prefs.fuzzyDoublePinyin {
+            let changed = FuzzyPinyinPatcher.apply(
+                sharedDataDir: AppPaths.sharedDataDir,
+                userDataDir: AppPaths.userDataDir,
+                fuzzyIDs: prefs.fuzzyPinyin,
+                doublePinyin: prefs.fuzzyDoublePinyin
+            )
+            if changed {
+                RimeEngine.shared.redeploy()
+            }
+        }
         if oldSchema != newSchema {
             NotificationCenter.default.post(name: .zimeSchemaDidChange, object: newSchema)
         } else {

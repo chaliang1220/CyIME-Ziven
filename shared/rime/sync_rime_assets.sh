@@ -55,6 +55,13 @@ if [ -d "$ZIME_RIME_CHINESE" ]; then
   done
 fi
 
+# 2.4. Overlay canonical cross-platform Lua (spacing, calculator, date/lunar)
+ZIME_SHARED_LUA="$SCRIPT_DIR/lua"
+if [ -d "$ZIME_SHARED_LUA" ]; then
+  mkdir -p "$OUT_DIR/lua"
+  cp -f "$ZIME_SHARED_LUA/"*.lua "$OUT_DIR/lua/"
+fi
+
 # 2.5. Copy ZIME built-in topic / cell dictionaries (*.dict.yaml) shared with Android
 ZIME_CELL_DICTS="$REPO_ROOT/app/src/main/assets/cell_dictionaries"
 if [ -d "$ZIME_CELL_DICTS" ]; then
@@ -63,6 +70,15 @@ if [ -d "$ZIME_CELL_DICTS" ]; then
     cp -f "$f" "$OUT_DIR/$(basename "$f")"
   done
 fi
+
+# 2.6. Enable mixed Chinese/English spacing filter in desktop Chinese schemas.
+# The Lua filter stays a no-op when the `_zime_cn_en_spacer_off` option is set.
+for schema in "$OUT_DIR/rime_ice.schema.yaml" "$OUT_DIR"/double_pinyin*.schema.yaml; do
+  [ -f "$schema" ] || continue
+  if ! grep -q 'lua_filter@\*cn_en_spacer' "$schema"; then
+    perl -0pi -e 's/(\n  filters:\n)/$1    - lua_filter@*cn_en_spacer\n/' "$schema"
+  fi
+done
 
 # 3. Install ZIME desktop default.custom.yaml baseline & SSOT manifest.json
 cp -f "$SCRIPT_DIR/desktop.default.custom.yaml" "$OUT_DIR/default.custom.yaml"

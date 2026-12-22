@@ -702,6 +702,8 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
                 add("zhuyin_simplified" to !traditional) // 注音也跟「繁体输出」：关时转简体。
             }
             add("_zime_datetime_off" to !prefs.getBoolean(KeyboardInputPreferences.DATETIME_CANDIDATES_KEY, false))
+            add("_zime_calc_off" to !prefs.getBoolean(KeyboardInputPreferences.CALCULATOR_KEY, true))
+            add("_zime_cn_en_spacer_off" to !prefs.getBoolean(KeyboardInputPreferences.MIXED_AUTO_SPACE_KEY, true))
             add("emoji" to prefs.getBoolean(KeyboardInputPreferences.CANDIDATE_EMOJI_KEY, true))
             add("zime_symbol_names" to prefs.getBoolean(KeyboardInputPreferences.SYMBOL_NAMES_KEY, true))
             add("zime_chemical_formulas" to prefs.getBoolean(KeyboardInputPreferences.CHEMICAL_FORMULAS_KEY, false))
