@@ -17,6 +17,7 @@ private enum SettingsDestination: String, CaseIterable, Identifiable {
     case appearance
     case phrasesAndBackup
     case phoneSync
+    case localSend
     case multimodal
     case about
 
@@ -30,6 +31,7 @@ private enum SettingsDestination: String, CaseIterable, Identifiable {
         case .appearance: return "外观"
         case .phrasesAndBackup: return "短语与备份"
         case .phoneSync: return "手机同步"
+        case .localSend: return "局域网快传"
         case .multimodal: return "多模态"
         case .about: return "关于 ZIME"
         }
@@ -43,6 +45,7 @@ private enum SettingsDestination: String, CaseIterable, Identifiable {
         case .appearance: return "paintbrush"
         case .phrasesAndBackup: return "square.and.arrow.up.on.square"
         case .phoneSync: return "iphone.and.arrow.forward"
+        case .localSend: return "paperplane"
         case .multimodal: return "waveform.and.mic"
         case .about: return "info.circle"
         }
@@ -62,6 +65,8 @@ struct SettingsView: View {
     @ObservedObject var syncManager = ClipboardSyncManager.shared
     @ObservedObject var statsManager = TypingStatsManager.shared
     @ObservedObject var webdavManager = WebDAVSyncManager.shared
+    @ObservedObject var localSend = LocalSendService.shared
+    @State private var localSendFeedback: String = ""
 
     @State private var selectedTab: SettingsDestination = .typing
     @State private var statsScope: StatsScope = .merged
@@ -189,6 +194,8 @@ struct SettingsView: View {
                         phrasesAndBackupContent(m3: m3)
                     case .phoneSync:
                         phoneSyncContent(m3: m3)
+                    case .localSend:
+                        localSendContent(m3: m3)
                     case .multimodal:
                         multimodalContent(m3: m3)
                     case .about:
@@ -812,6 +819,133 @@ struct SettingsView: View {
                 Text(webdavManager.statusText)
                     .font(.system(size: 11.5, design: .monospaced))
                     .foregroundStyle(webdavManager.lastSyncSuccess == false ? m3.error : m3.onSurfaceVariant)
+            }
+        }
+    }
+
+    // MARK: - Tab 4.5: Built-in LocalSend v2.1 LAN Transfer
+
+    @ViewBuilder
+    private func localSendContent(m3: M3Palette) -> some View {
+        M3Card("LocalSend v2.1 局域网快传（兼容官方 LocalSend）") {
+            Toggle("启用内置 LocalSend 服务（可被官方 LocalSend 直接发现）", isOn: $prefs.localSendEnabled)
+                .onChange(of: prefs.localSendEnabled) { _ in
+                    localSend.applyPreferences()
+                }
+
+            HStack {
+                HStack(spacing: 6) {
+                    Circle()
+                        .fill(localSend.isRunning ? m3.success : m3.onSurfaceVariant.opacity(0.4))
+                        .frame(width: 8, height: 8)
+                    Text(localSend.statusText)
+                        .font(.system(size: 12, design: .monospaced))
+                        .foregroundStyle(localSend.isRunning ? m3.onSurface : m3.onSurfaceVariant)
+                }
+                Spacer()
+                Text("本机名：\(localSend.localAlias)")
+                    .font(.system(size: 11.5, design: .monospaced))
+                    .foregroundStyle(m3.onSurfaceVariant)
+            }
+
+            HStack(spacing: 8) {
+                Button("扫描附近设备") {
+                    localSend.scanNearby()
+                }
+                .buttonStyle(M3FilledButtonStyle())
+
+                Button("打开接收目录") {
+                    try? FileManager.default.createDirectory(at: localSend.downloadsDir, withIntermediateDirectories: true)
+                    NSWorkspace.shared.open(localSend.downloadsDir)
+                }
+                .buttonStyle(M3TonalButtonStyle())
+            }
+
+            if !localSendFeedback.isEmpty {
+                Text(localSendFeedback)
+                    .font(.caption)
+                    .foregroundStyle(m3.primary)
+            }
+
+            Text("说明：支持与官方 LocalSend（Windows / iOS / Android / Linux）及 ZIME 手机端互传文本、图片与任意文件。收到文本自动写入剪贴板，收到图片存盘并写入剪贴板，文件存至 ~/Downloads/ZIME-LocalSend/。")
+                .font(.caption2)
+                .foregroundStyle(m3.onSurfaceVariant.opacity(0.8))
+                .fixedSize(horizontal: false, vertical: true)
+        }
+
+        M3Card("附近设备（共 \(localSend.peers.count) 台）") {
+            if localSend.peers.isEmpty {
+                Text("暂未发现附近设备，请确保目标设备在同一 Wi-Fi 并已打开 ZIME 或官方 LocalSend，然后点击「扫描附近设备」。")
+                    .font(.caption)
+                    .foregroundStyle(m3.onSurfaceVariant)
+            } else {
+                VStack(spacing: 6) {
+                    ForEach(localSend.peers) { peer in
+                        HStack(spacing: 10) {
+                            Image(systemName: peer.deviceType == "desktop" ? "desktopcomputer" : "iphone")
+                                .font(.system(size: 15))
+                                .foregroundStyle(m3.primary)
+                                .frame(width: 24)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(peer.alias)
+                                    .font(.system(size: 13, weight: .semibold))
+                                    .foregroundStyle(m3.onSurface)
+                                Text("\(peer.ip):\(peer.port) · \(peer.protocolName.uppercased()) · \(peer.deviceModel)")
+                                    .font(.system(size: 11, design: .monospaced))
+                                    .foregroundStyle(m3.onSurfaceVariant)
+                            }
+                            Spacer()
+                            Button("发剪贴板") {
+                                if let text = NSPasteboard.general.string(forType: .string), !text.isEmpty {
+                                    localSendFeedback = "正在发送剪贴板文本至 \(peer.alias)..."
+                                    localSend.sendText(text, to: peer) { res in
+                                        switch res {
+                                        case .success(let msg): localSendFeedback = "✅ \(msg)"
+                                        case .failure(let err): localSendFeedback = "❌ \(err.localizedDescription)"
+                                        }
+                                    }
+                                } else {
+                                    localSendFeedback = "当前剪贴板没有文本内容"
+                                }
+                            }
+                            .buttonStyle(M3TonalButtonStyle())
+
+                            Button("发文件...") {
+                                let panel = NSOpenPanel()
+                                panel.allowsMultipleSelection = false
+                                panel.canChooseDirectories = false
+                                if panel.runModal() == .OK, let url = panel.url {
+                                    localSendFeedback = "正在发送「\(url.lastPathComponent)」至 \(peer.alias)..."
+                                    localSend.sendFile(url: url, to: peer) { res in
+                                        switch res {
+                                        case .success(let msg): localSendFeedback = "✅ \(msg)"
+                                        case .failure(let err): localSendFeedback = "❌ \(err.localizedDescription)"
+                                        }
+                                    }
+                                }
+                            }
+                            .buttonStyle(M3FilledButtonStyle())
+                        }
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 8)
+                        .background(
+                            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                .fill(m3.surfaceContainer)
+                        )
+                    }
+                }
+            }
+        }
+
+        if !localSend.recentLogs.isEmpty {
+            M3Card("最近传输记录") {
+                VStack(alignment: .leading, spacing: 4) {
+                    ForEach(localSend.recentLogs.prefix(8), id: \.self) { log in
+                        Text(log)
+                            .font(.system(size: 11.5, design: .monospaced))
+                            .foregroundStyle(m3.onSurfaceVariant)
+                    }
+                }
             }
         }
     }

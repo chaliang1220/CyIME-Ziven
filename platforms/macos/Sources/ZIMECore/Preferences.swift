@@ -151,6 +151,8 @@ public final class ZIMEPreferences: ObservableObject {
         static let syncDeviceRole = "zime.sync.deviceRole"
         static let syncConfigRevision = "zime.sync.configRevision"
         static let syncLastHubName = "zime.sync.lastHubName"
+        static let localSendEnabled = "zime.localsend.enabled"
+        static let localSendAutoAccept = "zime.localsend.autoAccept"
     }
 
     @Published public var orientation: CandidateOrientation {
@@ -323,6 +325,14 @@ public final class ZIMEPreferences: ObservableObject {
         didSet { defaults.set(syncLastHubName, forKey: Keys.syncLastHubName) }
     }
 
+    @Published public var localSendEnabled: Bool {
+        didSet { defaults.set(localSendEnabled, forKey: Keys.localSendEnabled) }
+    }
+
+    @Published public var localSendAutoAccept: Bool {
+        didSet { defaults.set(localSendAutoAccept, forKey: Keys.localSendAutoAccept) }
+    }
+
     public init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         self.orientation = CandidateOrientation(rawValue: defaults.string(forKey: Keys.orientation) ?? "") ?? .horizontal
@@ -383,5 +393,7 @@ public final class ZIMEPreferences: ObservableObject {
         self.syncDeviceRole = SyncDeviceRole(rawValue: defaults.string(forKey: Keys.syncDeviceRole) ?? "") ?? .hub
         self.syncConfigRevision = defaults.integer(forKey: Keys.syncConfigRevision)
         self.syncLastHubName = defaults.string(forKey: Keys.syncLastHubName) ?? ""
+        self.localSendEnabled = defaults.object(forKey: Keys.localSendEnabled) == nil ? true : defaults.bool(forKey: Keys.localSendEnabled)
+        self.localSendAutoAccept = defaults.object(forKey: Keys.localSendAutoAccept) == nil ? true : defaults.bool(forKey: Keys.localSendAutoAccept)
     }
 }

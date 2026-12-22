@@ -185,6 +185,9 @@ fun WindowsDevicesPanel() {
         // 1.5 多端节点角色卡片（根服务器 / 跟随节点 + N 端独立快照状态）
         SyncNodeRoleCard(syncStatusTrigger = userDbSyncStatus)
 
+        // 1.8 内置 LocalSend v2.1 局域网快传（兼容官方 LocalSend）
+        LocalSendPanel()
+
         // 2. 传统局域网配对确认 / 已保存设备（仅在有相关状态或设备时展示，避免界面杂乱）
         if (paired != null || confirmation != null || devices.isNotEmpty() || (lanEndpoint == null && failureHint != null)) {
             WindowsDevicesPanelContent(

@@ -41,6 +41,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             )
             DispatchQueue.main.async {
                 ClipboardSyncManager.shared.applyPreferences()
+                LocalSendService.shared.applyPreferences()
             }
         }
     }
@@ -52,6 +53,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         ClipboardSyncManager.shared.stop()
+        LocalSendService.shared.stop()
         RimeEngine.shared.shutdown()
     }
 }
