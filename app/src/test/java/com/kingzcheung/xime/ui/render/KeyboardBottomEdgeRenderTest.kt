@@ -401,7 +401,7 @@ class KeyboardBottomEdgeRenderTest {
         rule.onNodeWithTag("expanded-enter-key", true).assertIsDisplayed()
         save("bottom-expanded", "viewport")
         rule.runOnIdle { viewModel.setCandidatePageExpanded(false) }
-        for ((id, bottomKey) in listOf("pinyin_14jian" to "qwerty-enter-key", "t9_pinyin" to "t9-zero-key")) {
+        for ((id, bottomKey) in listOf("pinyin_17jian" to "qwerty-enter-key", "t9_pinyin" to "t9-zero-key")) {
             rule.runOnIdle {
                 schema.value = id
                 viewModel.dispatch(KeyboardDispatchAction.InputSessionStarted(false, id))
@@ -450,7 +450,7 @@ class KeyboardBottomEdgeRenderTest {
         }
         doReturn(t9).whenever(vm).bindT9Controller(callbacks)
         val schema = mutableStateOf("rime_ice")
-        val buttons = mutableStateOf(listOf("edit", "blank1", "settings"))
+        val buttons = mutableStateOf(listOf("clipboard", "blank1", "settings"))
         val padding = mutableIntStateOf(56)
         val height = mutableIntStateOf(252)
         val enabled = mutableStateOf(false)
@@ -460,8 +460,8 @@ class KeyboardBottomEdgeRenderTest {
             val state = KeyboardUiState(currentSchemaId = schema.value, isDarkTheme = true, themeId = "lavender_purple",
                 keyboardHeightDp = height.intValue, keyboardBottomPaddingDp = padding.intValue, bottomRowDp = row,
                 bottomButtons = if (enabled.value) buttons.value else emptyList(), isSttEnabled = true,
-                toolbarButtons = if ("edit" in buttons.value) listOf("emoji")
-                    else listOf("schema", "emoji", "edit", "clipboard", "voice"))
+                toolbarButtons = if ("clipboard" in buttons.value) listOf("emoji")
+                    else listOf("schema", "emoji", "clipboard", "handwriting_lookup", "voice"))
             XimeTheme(darkTheme = state.isDarkTheme, themeId = state.themeId) {
                 KeyboardView(vm, state, callbacks, candidateState = candidates, inputSessionManagedByHost = true,
                     modifier = Modifier.size(360.dp, (height.intValue + maxOf(row, padding.intValue)).dp).testTag("shared-host"))
@@ -472,7 +472,7 @@ class KeyboardBottomEdgeRenderTest {
         val original = bounds("qwerty-enter-key")
         rule.runOnIdle { enabled.value = true }
         assertEquals(original, bounds("qwerty-enter-key"))
-        fun checkShared(name: String, leftId: String = "edit", rightId: String = "settings") {
+        fun checkShared(name: String, leftId: String = "clipboard", rightId: String = "settings") {
             val row = bounds("keyboard-bottom-row")
             val strip = bounds("bottom-lift-cursor")
             assertEquals(bounds("shared-host").bottom, row.bottom, 1f)
@@ -497,17 +497,17 @@ class KeyboardBottomEdgeRenderTest {
             up()
         }
         rule.runOnIdle { assertTrue(moves > 0); assertEquals(0, taps) }
-        node("toolbar-visual:edit").performTouchInput { click(center) }
+        node("toolbar-visual:clipboard").performTouchInput { click(center) }
         rule.waitForIdle()
         assertTrue(bounds("keyboard-overlay").bottom <= bounds("keyboard-bottom-row").top + 1)
-        checkShared("edit")
+        checkShared("clipboard")
         node("toolbar-visual:settings").performTouchInput { click(center) }
         rule.runOnIdle {
             assertEquals(1, taps)
             padding.intValue = 24
-            buttons.value = listOf("edit", "blank1", "settings", "blank2")
+            buttons.value = listOf("clipboard", "blank1", "settings", "blank2")
         }
-        for (id in listOf("pinyin_14jian", "t9_pinyin")) {
+        for (id in listOf("pinyin_17jian", "t9_pinyin")) {
             rule.runOnIdle {
                 schema.value = id
                 vm.dispatch(KeyboardDispatchAction.InputSessionStarted(false, id))
@@ -515,10 +515,10 @@ class KeyboardBottomEdgeRenderTest {
             checkShared(id)
         }
         rule.runOnIdle {
-            buttons.value = listOf("ocr", "blank1", "phrases")
+            buttons.value = listOf("symbol", "blank1", "phrases")
             padding.intValue = 0
         }
-        checkShared("ocr-phrases", "ocr", "phrases")
+        checkShared("symbol-phrases", "symbol", "phrases")
         rule.runOnIdle {
             val words = listOf("你好", "你号", "你好呀", "你还", "拟好", "你好啊", "你好吗", "你还有", "你好吧")
             candidates.value = CandidateState(inputText = "nihao", candidates = words, isComposing = true,
@@ -526,21 +526,21 @@ class KeyboardBottomEdgeRenderTest {
             vm.setCandidatePageExpanded(true)
         }
         assertTrue(bounds("expanded-enter-key").bottom <= bounds("keyboard-bottom-row").top + 1)
-        checkShared("expanded", "ocr", "phrases")
+        checkShared("expanded", "symbol", "phrases")
         rule.runOnIdle {
             vm.setCandidatePageExpanded(false)
             candidates.value = CandidateState()
-            buttons.value = listOf("edit", "ocr", "phrases", "settings")
+            buttons.value = listOf("clipboard", "symbol", "phrases", "settings")
             vm.dispatch(KeyboardDispatchAction.ShowNumber)
         }
         checkShared("number")
         rule.runOnIdle { vm.dispatch(KeyboardDispatchAction.ShowCommonSymbol) }
         checkShared("common-symbol")
         rule.runOnIdle {
-            buttons.value = listOf("ocr", "blank1", "phrases", "blank2")
+            buttons.value = listOf("symbol", "blank1", "phrases", "blank2")
             vm.showOverlay(OverlayRoute.Symbol)
         }
-        checkShared("symbol-compact", "ocr", "phrases")
+        checkShared("symbol-compact", "symbol", "phrases")
         for (pair in listOf("（）", "《》", "【】")) {
             val layouts = mutableListOf<TextLayoutResult>()
             rule.onNodeWithText(pair, useUnmergedTree = true)
@@ -548,14 +548,14 @@ class KeyboardBottomEdgeRenderTest {
             assertTrue("成对键须完整显示 $pair", !layouts.single().hasVisualOverflow)
         }
         rule.runOnIdle { height.intValue = 272 }
-        checkShared("symbol", "ocr", "phrases")
+        checkShared("symbol", "symbol", "phrases")
         val footer = bounds("keyboard-bottom-row")
         val enter = bounds("symbol-enter")
         assertTrue(enter.bottom <= footer.top + 1f)
         for (key in listOf("symbol-delete", "symbol-lock", "symbol-space")) {
             assertEquals(enter.right, bounds(key).right, 2f)
         }
-        val positions = listOf("toolbar-visual:ocr", "toolbar-visual:phrases").map { bounds(it).center }
+        val positions = listOf("toolbar-visual:symbol", "toolbar-visual:phrases").map { bounds(it).center }
         assertEquals(footer.width / 8f, positions[0].x - footer.left, 1f)
         assertEquals(footer.width * 5f / 8f, positions[1].x - footer.left, 1f)
         val rowWindow = node("keyboard-bottom-row").fetchSemanticsNode().boundsInWindow
@@ -578,7 +578,7 @@ class KeyboardBottomEdgeRenderTest {
                 com.kingzcheung.xime.ui.keyboard.KeyboardInputPreferences.BOTTOM_LIFT_CURSOR_KEY, false).apply()
         }
         node("bottom-lift-cursor").assertDoesNotExist()
-        assertEquals(positions, listOf("toolbar-visual:ocr", "toolbar-visual:phrases").map { bounds(it).center })
+        assertEquals(positions, listOf("toolbar-visual:symbol", "toolbar-visual:phrases").map { bounds(it).center })
         save("shared-buttons-only", "shared-host")
     }
 
@@ -592,7 +592,7 @@ class KeyboardBottomEdgeRenderTest {
             com.kingzcheung.xime.ui.keyboard.KeyboardInputPreferences.BOTTOM_LIFT_CURSOR_KEY, true).apply()
         val vm = spy(KeyboardViewModel(app))
         val width = mutableIntStateOf(800)
-        val buttons = mutableStateOf(listOf("edit", "ocr", "phrases", "settings"))
+        val buttons = mutableStateOf(listOf("handwriting_lookup", "symbol", "phrases", "settings"))
         var saves = 0
         val callbacks = KeyboardCallbacks(onKeyPress = { _, _ -> }, onCandidateSelect = {},
             onCursorMove = {}, onUpdateQuickActions = { saves++; buttons.value = it.bottom })
@@ -610,7 +610,7 @@ class KeyboardBottomEdgeRenderTest {
         val slider = rect("bottom-lift-cursor")
         assertEquals(400f, slider.center.x, 1f)
         save("shared-tablet", "shared-tablet")
-        val from = rect("toolbar-visual:edit").center
+        val from = rect("toolbar-visual:handwriting_lookup").center
         val to = rect("toolbar-visual:settings").center
         val row = node("keyboard-bottom-row")
         val origin = rect("keyboard-bottom-row").topLeft
@@ -619,12 +619,12 @@ class KeyboardBottomEdgeRenderTest {
         row.performTouchInput { moveTo(to - origin); up() }
         rule.runOnIdle {
             assertEquals(1, saves)
-            assertEquals(listOf("ocr", "phrases", "settings", "edit"), buttons.value)
+            assertEquals(listOf("symbol", "phrases", "settings", "handwriting_lookup"), buttons.value)
         }
         assertEquals(slider, rect("bottom-lift-cursor"))
         rule.runOnIdle {
             width.intValue = 240
-            buttons.value = listOf("blank1", "ocr", "phrases", "settings", "blank2")
+            buttons.value = listOf("blank1", "symbol", "phrases", "settings", "blank2")
         }
         assertEquals(120f, rect("toolbar-visual:phrases").center.x, 1f)
         val window = node("keyboard-bottom-row").fetchSemanticsNode().boundsInWindow
@@ -636,7 +636,7 @@ class KeyboardBottomEdgeRenderTest {
             assertEquals(image.getPixel(midX, midY - 8), image.getPixel(midX, midY))
         }
         save("shared-middle", "shared-tablet")
-        rule.runOnIdle { buttons.value = listOf("edit", "ocr", "blank1", "blank2", "phrases", "blank3", "blank4", "settings") }
+        rule.runOnIdle { buttons.value = listOf("handwriting_lookup", "symbol", "blank1", "blank2", "phrases", "blank3", "blank4", "settings") }
         val narrow = rect("bottom-lift-cursor")
         assertEquals(120f, narrow.center.x, 1f)
         val initialX = rect("toolbar-visual:phrases").center.x
@@ -667,7 +667,7 @@ class KeyboardBottomEdgeRenderTest {
                 floatingOffsetY = 18, floatingMinOffsetY = 18, currentSchemaId = schema.value, isDarkTheme = true),
                 callbacks, inputSessionManagedByHost = true, modifier = Modifier.size(360.dp, 400.dp).testTag("float-host"))
         }
-        for ((id, tag) in listOf("rime_ice" to "qwerty-enter-key", "pinyin_14jian" to "qwerty-enter-key",
+        for ((id, tag) in listOf("rime_ice" to "qwerty-enter-key", "pinyin_17jian" to "qwerty-enter-key",
             "t9_pinyin" to "t9-zero-key")) {
             rule.runOnIdle {
                 viewModel.dispatch(KeyboardDispatchAction.InputSessionStarted(false, id))

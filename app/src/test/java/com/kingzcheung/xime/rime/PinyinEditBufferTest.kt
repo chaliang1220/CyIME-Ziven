@@ -13,7 +13,7 @@ class PinyinEditBufferTest {
     }
 
     @Test fun limitsEditingToPhoneticChineseModes() {
-        listOf("rime_ice", "t9_pinyin", "pinyin_14jian", "double_pinyin_flypy").forEach { assertTrue(PinyinEditBuffer.supports(it)) }
+        listOf("rime_ice", "t9_pinyin", "pinyin_17jian", "double_pinyin_flypy").forEach { assertTrue(PinyinEditBuffer.supports(it)) }
         listOf("japanese", "japanese_kana", "wubi86", "english").forEach { assertFalse(PinyinEditBuffer.supports(it)) }
     }
     /** 11-22：笔画编码也能打开编辑条改；左栏选音节、逗号键分词这些拼音专用的不跟着开。 */
@@ -242,20 +242,20 @@ class PinyinEditBufferTest {
         assertEquals("zhe'dui ma", markPreeditSeparators("zhe'dui'ma", "ZHE'DUIMA".lowercase(), ::k14))
     }
 
-    /** 14 键与九键在改字后读音字母变化、或宿主带不间断空格时，输入框内光标映射仍与编辑缓冲逐位对齐。 */
-    @Test fun merged14AndT9InlineCaretMapsAcrossMergedLetterChangesAndNbsp() {
-        val k14Session = PinyinEditSession(
+    /** 合并键布局读音大小写变化、或宿主带不间断空格时，输入框内光标映射仍与编辑缓冲逐位对齐。 */
+    @Test fun mergedAndNbspInlineCaretMapsAcrossLetterChanges() {
+        val mergedSession = PinyinEditSession(
             inputSessionId = 1L,
-            schemaId = "pinyin_14jian",
+            schemaId = "pinyin_17jian",
             expectedInput = "zhe",
             protectedInput = "",
             protectedText = "",
-            text = "xgr",
+            text = "ZHE",
             caret = 2,
             isT9 = false,
         )
-        assertEquals(2, k14Session.inlineOffset("zhe"))
-        assertEquals(2, k14Session.editOffset("zhe", 2))
+        assertEquals(2, mergedSession.inlineOffset("zhe"))
+        assertEquals(2, mergedSession.editOffset("zhe", 2))
 
         val nbspSession = PinyinEditSession(
             inputSessionId = 1L,

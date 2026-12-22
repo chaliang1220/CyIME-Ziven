@@ -19,11 +19,11 @@ class ZhuyinSchemaFeaturesTest {
 
     @Test fun zhuyinRunsTheChineseOutputFiltersBeforeTaiwanForms() {
         val zhuyin = filters("zime_zhuyin")
-        val k14 = filters("pinyin_14jian")
+        val t9 = filters("t9_pinyin")
         val zhTw = zhuyin.indexOf("simplifier@zh_tw")
         assertTrue(zhTw >= 0)
         for (feature in listOf("zime_datetime", "simplifier@emoji", "simplifier@zime_symbols", "simplifier@zime_chemistry")) {
-            assertTrue("14 键应有 $feature", feature in k14)
+            assertTrue("九键应有 $feature", feature in t9)
             val at = zhuyin.indexOf(feature)
             assertTrue("注音缺 $feature", at >= 0)
             assertTrue("$feature 要在 zh_tw 之前（表按简体词查）", at < zhTw)

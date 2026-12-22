@@ -13,7 +13,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * 跨布局一致性（用户规则：同一件事在 26 键、14 键、九键、自定义布局上行为一样，不一样就是 bug）。
+ * 跨布局一致性（用户规则：同一件事在 26 键、合并键、九键、自定义布局上行为一样，不一样就是 bug）。
  *
  * 每个布局给同一种组字状态，逐键核对：
  * - 屏上编码 = 九键左栏标的音节 = 空格上屏的高亮候选；
@@ -51,10 +51,6 @@ class KeyConsistencyContractTest {
             "nihao", "ni hao", "nihao", listOf("你好", "拟好"), listOf("", "")),
         Layout("26 键小鹤", profile(InputScheme.DOUBLE_PINYIN, InputLayout.QWERTY, "double_pinyin_flypy"),
             "nihc", "ni hc", "nihc", listOf("你好", "拟好"), listOf("", "")),
-        Layout("14 键拼音", profile(InputScheme.PINYIN, InputLayout.MERGED14, "pinyin_14jian"),
-            "BUGAO", "ni'hao", "nihao", listOf("你好", "拟好"), listOf("", "")),
-        Layout("14 键小鹤", profile(InputScheme.DOUBLE_PINYIN, InputLayout.MERGED14, "double_pinyin_flypy_14jian"),
-            "BUGC", "ni'hc", "nihc", listOf("你好", "拟好"), listOf("", "")),
         Layout("自定义双字母键", profile(InputScheme.PINYIN, customMerged, customMerged.id),
             "bigao", "ni'hao", "nihao", listOf("你好", "拟好"), listOf("", "")),
         Layout("九键", profile(InputScheme.PINYIN, InputLayout.T9, "t9_pinyin"),
@@ -96,11 +92,11 @@ class KeyConsistencyContractTest {
 
     @Test fun mergedKeyLayoutsNeverCommitTheKeyCodes() {
         val merged = layouts.filter { it.merged }
-        assertEquals(listOf("14 键拼音", "14 键小鹤", "自定义双字母键"), merged.map { it.name })
+        assertEquals(listOf("自定义双字母键"), merged.map { it.name })
         for (layout in merged) with(layout) {
             assertFalse("$name 回车上屏了键码 ${enter()}", enter().equals(engineInput, ignoreCase = true))
         }
-        // 显示的读音还没出来时退回小写编码，和 14 键一样。
+        // 显示的读音还没出来时退回小写编码，和合并键一样。
         assertEquals("bigao", rawCompositionCommitText("bigao", "", t9 = false,
             merged14 = usesMergedLetterKeys(customMerged)))
         assertFalse(usesMergedLetterKeys(InputLayout.QWERTY))

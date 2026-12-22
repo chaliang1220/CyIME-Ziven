@@ -9,6 +9,7 @@ import android.net.wifi.WifiManager
 import android.os.Build
 import android.provider.MediaStore
 import android.provider.OpenableColumns
+import com.kingzcheung.xime.platform.AndroidPlatform
 import com.kingzcheung.xime.settings.LanUserDbSync
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -332,7 +333,7 @@ object LocalSendService {
                 val values = ContentValues().apply {
                     put(MediaStore.Images.Media.DISPLAY_NAME, safeName)
                     put(MediaStore.Images.Media.MIME_TYPE, if (lowerType.startsWith("image/")) lowerType else "image/png")
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    if (AndroidPlatform.mediaStoreDownloads) {
                         put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/ZIME")
                     }
                 }
@@ -343,7 +344,7 @@ object LocalSendService {
                     cm?.setPrimaryClip(ClipData.newUri(context.contentResolver, "ZIME LocalSend 图片", uri))
                 }
                 _lastEvent.value = "[$time] 收到「$sender」图片「$safeName」（已存相册并写入剪贴板）"
-            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            } else if (AndroidPlatform.mediaStoreDownloads) {
                 val values = ContentValues().apply {
                     put(MediaStore.Downloads.DISPLAY_NAME, safeName)
                     put(MediaStore.Downloads.MIME_TYPE, lowerType.ifBlank { "application/octet-stream" })

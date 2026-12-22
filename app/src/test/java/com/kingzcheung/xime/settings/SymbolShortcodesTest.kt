@@ -31,7 +31,6 @@ class SymbolShortcodesTest {
     }
 
     @Test fun slashSchemasAndSchemasWithTheBundledTableGetNothing() {
-        assertEquals(emptyList<String>(), SymbolShortcodes.lines(File("src/main/assets/rime_chinese/pinyin_14jian.schema.yaml").readText()))
         assertEquals(emptyList<String>(), SymbolShortcodes.lines(File("src/main/assets/rime_chinese/t9_pinyin.schema.yaml").readText()))
         assertEquals(emptyList<String>(), SymbolShortcodes.lines("schema:\n  schema_id: x\n"))
     }

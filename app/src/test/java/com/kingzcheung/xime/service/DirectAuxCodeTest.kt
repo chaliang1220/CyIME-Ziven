@@ -11,6 +11,7 @@ import com.kingzcheung.xime.settings.InputLayout
 import com.kingzcheung.xime.settings.InputMode
 import com.kingzcheung.xime.settings.InputProfile
 import com.kingzcheung.xime.settings.InputScheme
+import com.kingzcheung.xime.settings.LayoutKind
 import org.junit.Assert.*
 import org.junit.Test
 import java.io.File
@@ -30,8 +31,7 @@ class DirectAuxCodeTest {
         val imported = profile.copy(engineProfile = EngineProfile.Rime("wanxiang_pro"))
         assertNull(DirectAuxLayout.resolve(imported, flypy))
         assertNull(DirectAuxLayout.resolve(imported.copy(scheme = InputScheme.EXTERNAL), flypy))
-        assertTrue(DirectAuxLayout.resolve(profile.copy(layout = InputLayout.MERGED14,
-            engineProfile = EngineProfile.Rime(DoublePinyinScheme.k14Id(DoublePinyinScheme.FLYPY.id))), flypy)!!.fourteen)
+        assertNull(DirectAuxLayout.resolve(profile.copy(layout = InputLayout("qwerty_17", "17键", LayoutKind.MERGED)), flypy))
     }
 
     /** 12-13 全拼直接辅助：只在本机全拼 26 键、开了开关时有，表头 #qp；默认关、合并键、双拼开关都不影响它。 */
@@ -40,7 +40,7 @@ class DirectAuxCodeTest {
         assertNull(DirectAuxLayout.resolve(pinyin, flypy))
         assertEquals(DirectAuxLayout(flypy, emptyList(), false, fullPinyin = true),
             DirectAuxLayout.resolve(pinyin, flypy, doublePinyin = false, fullPinyin = true))
-        assertNull(DirectAuxLayout.resolve(pinyin.copy(layout = InputLayout.MERGED14), flypy, fullPinyin = true))
+        assertNull(DirectAuxLayout.resolve(pinyin.copy(layout = InputLayout("qwerty_17", "17键", LayoutKind.MERGED)), flypy, fullPinyin = true))
         assertNull(DirectAuxLayout.resolve(pinyin.copy(layout = InputLayout.T9), flypy, fullPinyin = true))
         assertNull(DirectAuxLayout.resolve(pinyin, null, fullPinyin = true))
         // 全拼开关不让双拼直接辅助跟着开；双拼开关关了双拼就没有。
@@ -182,16 +182,16 @@ class DirectAuxCodeTest {
 
     @Test fun shapeAuxSupportsBothFullPinyinAndDoublePinyinWhileDirectStaysDoublePinyinOnly() {
         val fullQwerty = InputProfile(InputLanguage.CHINESE, InputScheme.PINYIN, InputLayout.QWERTY, EngineProfile.Rime("rime_ice"))
-        val full14 = InputProfile(InputLanguage.CHINESE, InputScheme.PINYIN, InputLayout.MERGED14, EngineProfile.Rime("rime_ice_k14"))
+        val full17 = InputProfile(InputLanguage.CHINESE, InputScheme.PINYIN, InputLayout("qwerty_17", "17键", LayoutKind.MERGED), EngineProfile.Rime("pinyin_17jian"))
         val fullT9 = InputProfile(InputLanguage.CHINESE, InputScheme.PINYIN, InputLayout.T9, EngineProfile.Rime("t9_pinyin"))
         assertTrue(AuxCodeController.shapeAuxSupports(fullQwerty))
-        assertTrue(AuxCodeController.shapeAuxSupports(full14))
+        assertTrue(AuxCodeController.shapeAuxSupports(full17))
         assertTrue(AuxCodeController.shapeAuxSupports(profile))
         assertFalse(AuxCodeController.shapeAuxSupports(fullT9, hardwareConnected = false))
         assertTrue(AuxCodeController.shapeAuxSupports(fullT9, hardwareConnected = true))
         // 无引导直接拆码仅限双拼：全拼不能触发四键直接拆码。
         assertNull(DirectAuxLayout.resolve(fullQwerty, flypy))
-        assertNull(DirectAuxLayout.resolve(full14, flypy))
+        assertNull(DirectAuxLayout.resolve(full17, flypy))
         assertNotNull(DirectAuxLayout.resolve(profile, flypy))
     }
 

@@ -189,7 +189,7 @@ void main() {
     );
     await tester.tap(find.byKey(const ValueKey('appswitch-manual-add')));
     await tester.pump();
-    expect(find.text('请输入不含空格的 Bundle ID'), findsOneWidget);
+    expect(find.text('请输入不含空格的 Bundle ID / 进程名'), findsOneWidget);
     expect(picked, isNull);
 
     await tester.enterText(

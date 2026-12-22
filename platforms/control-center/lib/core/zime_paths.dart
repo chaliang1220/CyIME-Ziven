@@ -30,6 +30,14 @@ class ZimePaths {
 
   static String get finalUserDataDir => userDataDir;
 
+  /// Windows/Linux Hub 写回的本机偏好文件，与 macOS UserDefaults 域同构。
+  static String get nativePreferencesFile =>
+      '$userDataDir${Platform.pathSeparator}native_preferences.json';
+
+  /// Hub-managed desktop clipboard history file.
+  static String get clipboardHistoryFile =>
+      '$userDataDir${Platform.pathSeparator}clipboard_history.json';
+
   static List<String> sharedDataDirCandidates() {
     final out = <String>[];
     final env = Platform.environment['ZIME_SHARED_SUPPORT']?.trim() ?? '';
@@ -111,10 +119,59 @@ class ZimePaths {
     return _dedupe(out);
   }
 
-  static String get downloadsDir {
-    final env = Platform.environment['ZIME_DOWNLOAD_DIR']?.trim() ?? '';
+  static String get downloadsDir => resolveDownloadsDir(
+    os: Platform.operatingSystem,
+    home: homeDir,
+    environment: Platform.environment,
+  );
+
+  static String resolveDownloadsDir({
+    required String os,
+    required String home,
+    Map<String, String> environment = const {},
+  }) {
+    final env = environment['ZIME_DOWNLOAD_DIR']?.trim() ?? '';
     if (env.isNotEmpty) return env;
-    return '$homeDir/Downloads/ZIME-LocalSend';
+    if (os == 'windows') {
+      final userProfile = environment['USERPROFILE']?.trim() ?? '';
+      final base = userProfile.isNotEmpty ? userProfile : home;
+      final downloads = environment['ZIME_DOWNLOADS_DIR']?.trim() ?? '';
+      if (downloads.isNotEmpty) {
+        return '$downloads\\ZIME-LocalSend';
+      }
+      return '$base\\Downloads\\ZIME-LocalSend';
+    }
+    if (os == 'linux') {
+      final xdg = _linuxXdgDownloadDir(
+        home: home,
+        environment: environment,
+      );
+      return '${xdg ?? '$home/Downloads'}/ZIME-LocalSend';
+    }
+    return '$home/Downloads/ZIME-LocalSend';
+  }
+
+  static String? _linuxXdgDownloadDir({
+    required String home,
+    required Map<String, String> environment,
+  }) {
+    try {
+      final envConfig = environment['XDG_CONFIG_HOME']?.trim() ?? '';
+      final configHome = envConfig.isNotEmpty ? envConfig : '$home/.config';
+      final file = File('$configHome/user-dirs.dirs');
+      if (!file.existsSync()) return null;
+      for (final line in file.readAsLinesSync()) {
+        final trimmed = line.trim();
+        if (!trimmed.startsWith('XDG_DOWNLOAD_DIR=')) continue;
+        var value = trimmed.substring('XDG_DOWNLOAD_DIR='.length).trim();
+        if (value.length >= 2 && value.startsWith('"') && value.endsWith('"')) {
+          value = value.substring(1, value.length - 1);
+        }
+        value = value.replaceAll(r'$HOME', home);
+        if (value.isNotEmpty) return value;
+      }
+    } catch (_) {}
+    return null;
   }
 
   static List<String> _projectRootCandidates() {

@@ -73,7 +73,7 @@ class FastRepeatedTapTest {
     private fun point(letter: Char): Offset {
         val single = "qwerty-key:$letter"
         val tag = if (runCatching { rule.onNodeWithTag(single, true).fetchSemanticsNode() }.isSuccess) single
-            else "qwerty-key:" + listOf("qw", "er", "ty", "ui", "op", "as", "df", "gh", "jk", "zx", "cv", "bn").first { letter in it }
+            else "qwerty-key:" + listOf("we", "rt", "yu", "op", "sd", "fg", "jk", "xc", "bn").first { letter in it }
         val bounds = rule.onNodeWithTag(tag, true).fetchSemanticsNode().boundsInRoot
         val pair = tag.substringAfter(':')
         return if (pair.length == 2) Offset(bounds.left + bounds.width * (pair.indexOf(letter) * 2 + 1) / 4f, bounds.center.y)
@@ -146,8 +146,8 @@ class FastRepeatedTapTest {
         show("rime_ice", prefs = KeyboardInputPreferences(chineseGlideTyping = true)); upwardDriftTypesG()
     }
 
-    /** 14 键点双字母键提交整键：四下都要到。 */
-    @Test fun alternatingThumbs14() { show("pinyin_14jian"); alternatingThumbsUuru("uiuierui") }
+    /** 17 键点双字母键提交代表字母：四下都要到。 */
+    @Test fun alternatingThumbsMerged() { show("pinyin_17jian"); alternatingThumbsUuru("yyry") }
 
     /** 后按下的手指先抬起：两下都算，顺序按按下的先后。 */
     @Test fun secondFingerLiftsFirst() {
@@ -275,8 +275,8 @@ class FastRepeatedTapTest {
         assertEquals("", typed.toString())
     }
 
-    /** 14 键点双字母键提交整键：n 在 bn 键上，i 在 ui 键上。 */
-    @Test fun nestedKeysTypeInPressOrder14() { show("pinyin_14jian"); nested(point('n'), point('i')); assertEquals("bnui", typed.toString()) }
+    /** 17 键点双字母键提交代表字母：n 在 bn 键上，i 是单键。 */
+    @Test fun nestedKeysTypeInPressOrderMerged() { show("pinyin_17jian"); nested(point('n'), point('i')); assertEquals("bi", typed.toString()) }
 
     /** 第一根手指一直按着，另一根手指连点两个键：三个字母按按下的先后。 */
     @Test fun firstLetterHeldThroughTwoTaps() {

@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.tappableElement
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -55,10 +56,12 @@ import java.io.File
 
 class MainActivity : ComponentActivity() {
     private var settingsNavigationRequest by mutableStateOf<SettingsNavigationRequest?>(null)
+    private var standaloneRoute by mutableStateOf(false)
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        standaloneRoute = intent.getBooleanExtra(EXTRA_FROM_FLUTTER_SETTINGS, false)
         handleSharedIntent(intent)
         com.kingzcheung.xime.platform.ImeEnableRecovery.handleRestoreShortcut(this, intent)
         // 键盘菜单「设置」带的是首页（main），回到设置首页；长按跳转带具体页面。没带页面的不动导航。
@@ -83,6 +86,22 @@ class MainActivity : ComponentActivity() {
 
         /** 插件面板「设置」：直接进插件设置页，不经过详情页（11-03 要点两次设置）。 */
         const val EXTRA_OPEN_PLUGIN_SETTINGS = "open_plugin_settings"
+        /** 从 Flutter 设置首页跳来的原生子页，返回时直接回到 Flutter，不再经过旧原生首页。 */
+        const val EXTRA_FROM_FLUTTER_SETTINGS = "from_flutter_settings"
+
+        internal fun shouldOpenFlutterSettingsHome(
+            intent: Intent?,
+            openFragment: String?,
+            openPluginId: String?,
+            setupCompleted: Boolean,
+        ): Boolean {
+            if (!setupCompleted || openPluginId != null) return false
+            val action = intent?.action
+            if (action == Intent.ACTION_SEND || action == Intent.ACTION_SEND_MULTIPLE) return false
+            if (action == ACTION_STYLUS_HANDWRITING_SETTINGS) return false
+            return openFragment.isNullOrEmpty() ||
+                openFragment == com.kingzcheung.xime.ui.settings.SettingsRoutes.Main
+        }
 
         /** 打开插件时落到哪一页：一个插件一页，联网授权也在设置页；只有已下架的进详情页。[settings] 留着兼容旧调用。 */
         @Suppress("UNUSED_PARAMETER")
@@ -131,7 +150,9 @@ class MainActivity : ComponentActivity() {
      * 只有它们都不接（已经在设置首页）时才轮到这里。
      */
     private val exitSettingsTask = object : OnBackPressedCallback(true) {
-        override fun handleOnBackPressed() = finishAndRemoveTask()
+        override fun handleOnBackPressed() {
+            if (standaloneRoute) finish() else finishAndRemoveTask()
+        }
     }
 
     override fun onDestroy() {
@@ -217,6 +238,18 @@ class MainActivity : ComponentActivity() {
 
         com.kingzcheung.xime.model.DefaultModelInstaller.start(applicationContext)
 
+        standaloneRoute = intent?.getBooleanExtra(EXTRA_FROM_FLUTTER_SETTINGS, false) == true
+        if (shouldOpenFlutterSettingsHome(
+                intent,
+                openFragment,
+                openPluginId,
+                SettingsPreferences.isSetupCompleted(this),
+            )
+        ) {
+            openFlutterSettingsHome()
+            return
+        }
+
         setContent { com.kingzcheung.xime.ui.i18n.ProvideUiTranslations {
             val context = this
             val setupCompleted = SettingsPreferences.isSetupCompleted(context)
@@ -301,12 +334,17 @@ class MainActivity : ComponentActivity() {
                                 showGuide = false
                                 settingsNavigationRequest = SettingsNavigationRequest(route, (settingsNavigationRequest?.id ?: 0) + 1)
                             })
+                    } else if (settingsNavigationRequest == null &&
+                        shouldOpenFlutterSettingsHome(intent, openFragment, openPluginId, setupCompleted = true)
+                    ) {
+                        LaunchedEffect(Unit) { openFlutterSettingsHome() }
                     } else {
                         SettingsScreen(
                             initialRoute = openFragment,
                             initialPluginId = openPluginId,
                             initialPluginSettings = openPluginSettings,
                             navigationRequest = settingsNavigationRequest,
+                            standaloneRoute = standaloneRoute,
                             onThemeChanged = {
                                 darkMode = SettingsPreferences.getEffectiveDarkMode(context)
                                 keyboardTheme = SettingsPreferences.getKeyboardTheme(context)
@@ -340,6 +378,11 @@ class MainActivity : ComponentActivity() {
         }}
     }
     
+    private fun openFlutterSettingsHome() {
+        startActivity(Intent(this, com.kingzcheung.xime.ui.settings.FlutterSettingsActivity::class.java))
+        finish()
+    }
+
     private fun handleSharedIntent(intent: Intent?) {
         if (intent == null) return
         when (intent.action) {

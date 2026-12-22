@@ -25,7 +25,6 @@ class KeyCornersTest {
         Sample("各语言字母键盘", InputLayout("qwerty_japanese", "26键", LayoutKind.ALPHABETIC)),
         Sample("自建单字母排列", InputLayout(customId, "自建", LayoutKind.ALPHABETIC), custom = true),
         Sample("九键", InputLayout.T9),
-        Sample("14键", InputLayout.MERGED14),
         Sample("17键", InputLayout("qwerty_17", "17键", LayoutKind.MERGED), custom = true),
         Sample("18键", InputLayout("qwerty_18", "18键", LayoutKind.MERGED), custom = true),
         Sample("自建合并键", InputLayout(customId, "自建十八键", LayoutKind.MERGED), custom = true),

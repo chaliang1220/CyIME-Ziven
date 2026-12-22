@@ -233,15 +233,6 @@ class KeyGesturePlanGateTest {
         }
     }
 
-    @Test fun mergedKeysPagesMatchTheKeyboard() {
-        showLetters()
-        check(SlideKeyboard.MERGED, "qw") { p ->
-            KeysConfigHelper.setActiveKeyboardSchema("pinyin_14jian")
-            rule.runOnIdle { schema = "pinyin_14jian"; ascii = false; prefs = p }
-            rule.waitForIdle()
-        }
-    }
-
     private fun checkLetters(keyboard: SlideKeyboard, key: String, schemaId: String): Int {
         showLetters()
         return check(keyboard, key, schemaId) { p ->
@@ -287,28 +278,36 @@ class KeyGesturePlanGateTest {
         KeysConfigHelper.setActiveKeyboardSchema("rime_ice")
         fun line(k: SlideKeyboard, id: String) = keyGestureSample(k, id).let { "${it.label} ${it.upper} ${it.lower} ${it.pair}" }
         assertEquals("w 2 @ null", line(SlideKeyboard.CHINESE_LETTERS, "rime_ice"))
-        assertEquals("qw 1 + (q, w)", line(SlideKeyboard.MERGED, "pinyin_14jian"))
         assertEquals("we 2 @ null", line(SlideKeyboard.MERGED, "pinyin_17jian"))
         assertEquals("we 2 @ null", line(SlideKeyboard.MERGED, "pinyin_18jian"))
         assertEquals("ABC 2 null null", line(SlideKeyboard.T9, "t9_pinyin"))
         val swipeMenu = { k: SlideKeyboard, id: String -> KeyboardInputPreferences().withCornerMode(k, CornerMode.SWIPE_BUBBLE)
             .limitedTo(k, k.featuresOn(InputProfiles.current(id), false)).planKeyGestures(k, keyGestureSample(k, id)).longPress }
         assertEquals(KeyOutcome.Popup(listOf("W", "w", "2", "@"), "W"), swipeMenu(SlideKeyboard.CHINESE_LETTERS, "rime_ice"))
-        assertEquals(KeyOutcome.Popup(listOf("Q", "W", "q", "w", "1", "+"), "Q"), swipeMenu(SlideKeyboard.MERGED, "pinyin_14jian"))
         assertEquals(KeyOutcome.Popup(listOf("W", "E", "w", "e", "2", "@"), "W"), swipeMenu(SlideKeyboard.MERGED, "pinyin_17jian"))
     }
 
-    /** 页面列的手势按布局自己声明的来：内置 17/18 键没有左右滑选字母；同时启用了 14 键时那一行还在。 */
+    /** 页面列的手势按布局自己声明的来：内置 17/18 键没有左右滑选字母；同时启用了可左右滑的自建合并布局时那一行还在。 */
     @Test fun pageListsOnlyWhatTheLayoutCanDo() {
-        app()
-        val merged = SlideKeyboard.MERGED
-        assertTrue(KeySlide.KEY_LETTERS in merged.shownLayout("pinyin_14jian", listOf("pinyin_14jian")).offered)
-        for (id in listOf("pinyin_17jian", "pinyin_18jian")) {
-            val only = merged.shownLayout(id, listOf(id))
-            assertEquals(id, only.schemaId)
-            assertTrue(id, KeySlide.KEY_LETTERS !in only.offered && KeySlide.CORNER in only.offered)
-            val both = merged.shownLayout(id, listOf(id, "pinyin_14jian"))
-            assertTrue(id, KeySlide.KEY_LETTERS in both.offered && KeySlide.KEY_LETTERS !in both.features)
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val custom = CustomKeyboardLayout.fresh().merge("q")
+        val file = File(app.filesDir, "custom-keyboard-layouts.json")
+        file.writeText("""[{"formatVersion":3,"id":"${custom.id}","name":"自建合并","rows":"${custom.rows.joinToString("/") { it.joinToString(",") }}","redVowels":false,"redMoved":true,"widths":{}}]""")
+        CustomKeyboardLayouts.load(app)
+        try {
+            KeysConfigHelper.loadConfig(app)
+            val merged = SlideKeyboard.MERGED
+            assertTrue(KeySlide.KEY_LETTERS in merged.shownLayout(custom.id, listOf(custom.id)).offered)
+            for (id in listOf("pinyin_17jian", "pinyin_18jian")) {
+                val only = merged.shownLayout(id, listOf(id))
+                assertEquals(id, only.schemaId)
+                assertTrue(id, KeySlide.KEY_LETTERS !in only.offered && KeySlide.CORNER in only.offered)
+                val both = merged.shownLayout(id, listOf(id, custom.id))
+                assertTrue(id, KeySlide.KEY_LETTERS in both.offered && KeySlide.KEY_LETTERS !in both.features)
+            }
+        } finally {
+            file.delete()
+            CustomKeyboardLayouts.load(app)
         }
         // 滑行只有英文直接输入能用：韩语键盘上开着也不起作用，英文键盘照列。
         for (id in listOf("korean")) {
@@ -318,7 +317,8 @@ class KeyGesturePlanGateTest {
         }
         for (k in SlideKeyboard.entries) {
             val default = k.shownLayout("", emptyList())
-            assertEquals(k.title, k.features, default.offered)
+            // 内置 17/18 键没有左右滑选字母；只有自建合并布局才多那一行。
+            assertEquals(k.title, if (k == SlideKeyboard.MERGED) k.features - KeySlide.KEY_LETTERS else k.features, default.offered)
             assertEquals(k.title, k.defaultSchema, default.schemaId)
         }
     }

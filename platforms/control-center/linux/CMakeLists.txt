@@ -53,6 +53,7 @@ add_subdirectory(${FLUTTER_MANAGED_DIR})
 # System-level dependencies.
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(GTK REQUIRED IMPORTED_TARGET gtk+-3.0)
+pkg_check_modules(X11 IMPORTED_TARGET x11)
 
 # Application build; see runner/CMakeLists.txt.
 add_subdirectory("runner")
@@ -100,7 +101,7 @@ install(FILES "${FLUTTER_ICU_DATA_FILE}" DESTINATION "${INSTALL_BUNDLE_DATA_DIR}
 install(FILES "${FLUTTER_LIBRARY}" DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
   COMPONENT Runtime)
 # Shared Rust core (build with: cargo build --release --manifest-path shared/core/Cargo.toml).
-set(ZIME_CORE_SO "${CMAKE_CURRENT_SOURCE_DIR}/../../shared/core/target/release/libzime_core.so")
+set(ZIME_CORE_SO "${CMAKE_CURRENT_SOURCE_DIR}/../../../shared/core/target/release/libzime_core.so")
 if(EXISTS "${ZIME_CORE_SO}")
   install(FILES "${ZIME_CORE_SO}" DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
     COMPONENT Runtime)

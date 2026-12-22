@@ -1,17 +1,23 @@
 package com.kingzcheung.xime.glide
 
+import android.app.Application
 import android.content.Context
 import android.content.res.AssetManager
+import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.kingzcheung.xime.keyboard.LetterKeyRect
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doThrow
 import org.mockito.kotlin.mock
 import java.io.FileNotFoundException
 
 /** 滑行词表读不出来时（1.15.82 有人遇到 glide_pinyin.txt 找不到）抬手识别不闪退，这一笔当没认出（用户 11-12）。 */
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [34], application = Application::class)
 class GlideLoadFailureTest {
     @Test fun missingLexiconGivesNoCandidatesInsteadOfCrashing() {
         val result = GlideLexicon.decodeOrEmpty { throw FileNotFoundException("glide_pinyin.txt") }

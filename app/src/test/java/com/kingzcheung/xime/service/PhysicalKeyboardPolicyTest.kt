@@ -11,6 +11,7 @@ class PhysicalKeyboardPolicyTest {
     private fun source(state: CandidateState = CandidateState(), english: Boolean = false, pending: Boolean = false) =
         HardwareCandidateSnapshot(1, profile, state, english, predictionPending = pending)
     private val composing = CandidateState(inputText = "ni", isComposing = true, candidates = listOf("你", "呢"))
+    private val mergedLayout = InputLayout("qwerty_17", "17键", LayoutKind.MERGED)
 
     @Test fun `all arrows always belong to the editor across input states and engine readiness`() {
         val states = listOf(source(), source(composing), source(pending = true),
@@ -30,7 +31,7 @@ class PhysicalKeyboardPolicyTest {
     }
 
     @Test fun `space selects the composing word across layouts and native languages`() {
-        for (layout in listOf(InputLayout.T9, InputLayout.QWERTY, InputLayout.MERGED14)) {
+        for (layout in listOf(InputLayout.T9, InputLayout.QWERTY, mergedLayout)) {
             val state = source(composing).copy(profile = profile.copy(layout = layout))
             assertEquals(HardwareCandidateDecision.Confirm(0, false),
                 physicalCandidateDecision(HardwareCandidateKey.SPACE, state, true))
@@ -160,7 +161,7 @@ class PhysicalKeyboardPolicyTest {
         for (key in listOf(",", "a", "N", "10", "space", "。")) assertFalse(key, capitalsKeepLiteralKey(key))
     }
 
-    /** 26 键的 N1 原样上屏；14 键打 di 送进引擎的是 DU，点 2 还要得到「第2」。 */
+    /** 26 键的 N1 原样上屏；合并键打 di 送进引擎的是代表字母编码，点 2 还要得到「第2」。 */
     @Test fun `screen digit keeps literal capitals but not merged codes`() {
         for (id in listOf("rime_ice", "double_pinyin_flypy", "double_pinyin_microsoft")) {
             val layout = InputProfiles.describe(id)
@@ -169,7 +170,7 @@ class PhysicalKeyboardPolicyTest {
             assertFalse(id, screenDigitKeepsCapitals(layout, "di"))
             assertFalse(id, screenDigitKeepsCapitals(layout, "woDNA"))
         }
-        for (id in listOf("pinyin_14jian", "double_pinyin_flypy_14jian", "double_pinyin_lxsq17"))
+        for (id in listOf("pinyin_17jian", "double_pinyin_lxsq17"))
             assertFalse(id, screenDigitKeepsCapitals(InputProfiles.describe(id), "DU"))
         assertFalse(screenDigitKeepsCapitals(InputProfiles.describe("t9_pinyin"), "34"))
     }

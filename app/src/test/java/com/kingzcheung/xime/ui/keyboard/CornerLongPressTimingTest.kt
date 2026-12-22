@@ -52,7 +52,7 @@ import org.robolectric.annotation.Config
  * - 时长按设置项走，不再写死 0.3 秒；
  * - 按满时长立刻输入角标，不等松手，松手不再输入第二次；
  * - 气泡在长按到点时显示输入的角标，松手消失；
- * - 26/14/17/18 键、各种字母排列、中英文、双拼、九键（拂动开关两种）都一样，开着滑行输入也一样。
+ * - 26/17/18 键、各种字母排列、中英文、双拼、九键（拂动开关两种）都一样，开着滑行输入也一样。
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], application = Application::class, qualifiers = "w400dp-h800dp-xhdpi")
@@ -68,7 +68,7 @@ class CornerLongPressTimingTest {
     private val layouts = listOf(Board("rime_ice"), Board("double_pinyin_flypy"), Board("rime_ice", english = true),
         Board(Cyletix10Layout.ID), Board(ColemakLayout.ID), Board(TypewiseLayout.ID),
         Board("rime_ice", english = true, englishArrangement = Cyletix10Layout.ID),
-        Board("pinyin_14jian"), Board("double_pinyin_flypy_14jian"), Board("pinyin_17jian"), Board("pinyin_18jian"))
+        Board("pinyin_17jian"), Board("pinyin_18jian"))
 
     /** 设成 0.5 秒：比原来的 0.3 秒长，0.4 秒时还不能出字，证明不是写死的时长。 */
     private val delaySeconds = 0.5f

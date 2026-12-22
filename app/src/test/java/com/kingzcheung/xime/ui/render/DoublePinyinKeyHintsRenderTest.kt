@@ -84,12 +84,11 @@ class DoublePinyinKeyHintsRenderTest {
         KeyboardThemes.initFromConfig(app)
         com.kingzcheung.xime.ui.keyboard.AppFonts.initialize(app)
         val vm = KeyboardViewModel(app)
-        val k14 = "double_pinyin_flypy_14jian"
         val k17 = DoublePinyinScheme.layoutVariantId("double_pinyin_flypy", customId)
         val neighbors = mutableMapOf<String, String>()
         val callbacks = KeyboardCallbacks(onKeyPress = { _, _ -> }, onCandidateSelect = {},
             onLetterNeighbors = { id, table -> neighbors[id] = table })
-        var schema by mutableStateOf(k14)
+        var schema by mutableStateOf(k17)
         var hints by mutableStateOf(false)
         KeysConfigHelper.setActiveKeyboardSchema(schema)
         rule.setContent {
@@ -104,7 +103,8 @@ class DoublePinyinKeyHintsRenderTest {
             }
         }
         fun shown(text: String) = rule.onAllNodesWithText(text, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
-        for ((id, name) in listOf(k14 to "14", k17 to "17")) for (on in listOf(false, true)) {
+        for (id in listOf(k17)) for (on in listOf(false, true)) {
+            val name = "17"
             rule.runOnIdle {
                 KeysConfigHelper.setActiveKeyboardSchema(id)
                 schema = id
@@ -114,7 +114,7 @@ class DoublePinyinKeyHintsRenderTest {
             out?.let { shot(it, "flypy-$name-hints-$on", "merged-layout") }
             rule.onNodeWithTag("qwerty-key:qw", true).assertExists()
             assertTrue("小鹤 $name 键，qw 的 iu 和 ei", (shown("iu ei") || shown("iu") && shown("ei")) == on)
-            assertTrue("小鹤 $name 键，sh 和 ch", (if (id == k14) shown("sh ch") else shown("sh") && shown("ch")) == on)
+            assertTrue("小鹤 $name 键，sh 和 ch", (shown("sh") && shown("ch")) == on)
             if (id == k17) {
                 // 双拼默认只纠正不成音节的按键，合并键也要把 26 个字母的位置交给引擎。
                 val encoded = neighbors[id].orEmpty()

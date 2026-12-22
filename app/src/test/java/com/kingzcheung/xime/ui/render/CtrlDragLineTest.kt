@@ -56,7 +56,7 @@ import kotlin.math.roundToInt
 
 /**
  * 按住 !@#（Ctrl）拖到字母上：键盘上要画出从 !@# 到手指的那条线，松手线消失（用户 12-07「线又没了」）。
- * 走完整的 KeyboardView（和真机同一条路），26 键、14 键各一遍；先确认真的是那个布局，再量线段中点的像素是不是主题强调色。
+ * 走完整的 KeyboardView（和真机同一条路），26 键、自建合并键各一遍；先确认真的是那个布局，再量线段中点的像素是不是主题强调色。
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], application = Application::class, qualifiers = "w360dp-h760dp-mdpi")
@@ -117,7 +117,7 @@ class CtrlDragLineTest {
         rule.mainClock.advanceTimeBy(2000 + CTRL_FACE_FADE_MS + 50L)
         rule.mainClock.autoAdvance = true
         rule.waitForIdle()
-        // 按满时限后 14 键拆成单字母键，C 有自己的格子。
+        // 按满时限后合并键拆成单字母键，C 有自己的格子。
         val letter = bounds("qwerty-key:c")
         val mid = (symbol.center + letter.center) / 2f
         assertNotEquals("$name：还没拖时中点不是线色", accent, colorAt(snapshot(), mid))
@@ -195,5 +195,17 @@ class CtrlDragLineTest {
 
     @Test fun twentySixKeyCtrlDragDrawsLine() = dragLineShows("rime_ice", "qwerty-key:e", "26")
 
-    @Test fun fourteenKeyCtrlDragDrawsLine() = dragLineShows("pinyin_14jian", "qwerty-key:er", "14")
+    @Test fun mergedKeysCtrlDragDrawsLine() {
+        val app = rule.activity.application
+        val layout = com.kingzcheung.xime.settings.CustomKeyboardLayout.fresh().merge("q")
+        File(app.filesDir, "custom-keyboard-layouts.json").writeText(
+            """[{"formatVersion":3,"id":"${layout.id}","name":"自建合并","rows":"${layout.rows.joinToString("/") { it.joinToString(",") }}","redVowels":false,"redMoved":true,"widths":{}}]""")
+        com.kingzcheung.xime.settings.CustomKeyboardLayouts.load(app)
+        try {
+            dragLineShows(layout.id, "qwerty-key:qw", "自建合并")
+        } finally {
+            File(app.filesDir, "custom-keyboard-layouts.json").delete()
+            com.kingzcheung.xime.settings.CustomKeyboardLayouts.load(app)
+        }
+    }
 }

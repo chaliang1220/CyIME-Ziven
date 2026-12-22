@@ -145,14 +145,14 @@ class CellDictionaryTest {
         val entry = store.install("你好 ni hao\nAme\nN0tail\n".toByteArray())
         assertEquals(2, entry.english)
         val rime = temp.newFolder()
-        val schemas = listOf(SchemaMeta("t9_pinyin", "九键"), SchemaMeta("pinyin_14jian", "14键"), SchemaMeta("rime_ice", "拼音"))
+        val schemas = listOf(SchemaMeta("t9_pinyin", "九键"), SchemaMeta("pinyin_17jian", "17键"), SchemaMeta("rime_ice", "拼音"))
         schemas.forEach { File(rime, "${it.schemaId}.schema.yaml").writeText("translator:\n  dictionary: rime_ice\n") }
         CellDictionaryRime.prepare(rime, store, schemas, setOf(entry.id))
         assertFalse(File(rime, "rime_ice.custom.yaml").readText().contains(CellDictionaryEnglish.NAMESPACE))
         assertTrue(File(rime, "rime_ice.custom.yaml").readText().contains("translator/packs/+"))
         CellDictionaryRime.prepare(rime, store, schemas, setOf(entry.id), includeEnglish = true)
         for ((schema, kind) in listOf("t9_pinyin" to CellDictionaryEnglish.Kind.T9,
-                "pinyin_14jian" to CellDictionaryEnglish.Kind.MERGED, "rime_ice" to CellDictionaryEnglish.Kind.ALPHABETIC)) {
+                "pinyin_17jian" to CellDictionaryEnglish.Kind.MERGED, "rime_ice" to CellDictionaryEnglish.Kind.ALPHABETIC)) {
             val custom = File(rime, "$schema.custom.yaml").readText()
             assertTrue(custom.contains("${kind.translator}@zime_cells_en"))
             assertTrue(custom.contains("\"schema/dependencies/+\": [\"${kind.dictionary}\"]"))

@@ -15,10 +15,11 @@ class WordLookupCoreTest {
     @Test
     fun keyboardButtonsCarryOnlyTheKeyboardName() {
         assertEquals("26键", WordLookupCore.keyboardLabel(InputScheme.PINYIN, InputLayout.QWERTY))
-        assertEquals("14键", WordLookupCore.keyboardLabel(InputScheme.PINYIN, InputLayout.MERGED14))
+        val k17 = InputLayout("qwerty_17", "17键", LayoutKind.MERGED)
+        assertEquals("17键", WordLookupCore.keyboardLabel(InputScheme.PINYIN, k17))
         assertEquals("九键", WordLookupCore.keyboardLabel(InputScheme.PINYIN, InputLayout.T9))
         assertEquals("双拼", WordLookupCore.keyboardLabel(InputScheme.DOUBLE_PINYIN, InputLayout.QWERTY))
-        assertEquals("双拼14键", WordLookupCore.keyboardLabel(InputScheme.DOUBLE_PINYIN, InputLayout.MERGED14))
+        assertEquals("双拼17键", WordLookupCore.keyboardLabel(InputScheme.DOUBLE_PINYIN, k17))
         assertNull(WordLookupCore.keyboardLabel(InputScheme.WUBI, InputLayout.QWERTY))
         assertNull(WordLookupCore.keyboardLabel(InputScheme.STROKE, InputLayout.STROKE))
     }
@@ -27,7 +28,6 @@ class WordLookupCoreTest {
     fun eachKeyboardGetsTheKeysItActuallySends() {
         assertEquals("ceshi", WordLookupCore.typedCode("ce shi", null, null, null))
         assertEquals("23744", WordLookupCore.typedCode("ce shi", PersonalDictManager.PhraseKeys.T9, null, null))
-        assertEquals("CEAGU", WordLookupCore.typedCode("ce shi", PersonalDictManager.PhraseKeys.MERGED14, null, null))
         assertEquals("XYZ", WordLookupCore.typedCode("ce shi", null, null) { "XYZ" })
         assertNull(WordLookupCore.typedCode("", null, null, null))
         assertNull(WordLookupCore.typedCode("ㄘㄜ", null, null, null))

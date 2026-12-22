@@ -143,6 +143,11 @@ class SettingsEffectGateTest {
             "qwerty_period_key" to "旧键，现在读 qwerty_period_key_v2；save() 同时写旧键给降级用",
             "custom_keyboard_layout_status" to "自建布局页的结果提示文字（键盘那边写、布局页读），不是开关",
             "contributor" to "词库贡献文件里的匿名编号，只在贡献页生成和用",
+            "zime_sync_is_hub" to "跨端同步内部角色标记（设置页/同步逻辑写读），不是用户开关",
+            "zime_sync_last_hub_name" to "跨端同步记录的上次主设备名，同步流程内部读写",
+            "zime_sync_config_rev" to "跨端同步配置修订号，同步流程内部读写",
+            "lan_userdb_last_sync_ms" to "局域网用户库上次同步时间，同步流程内部读写",
+            "legacy-mac" to "局域网配对里旧 Mac 设备的标识，同步流程内部读写",
         )
 
         /** read() 读了但不必监听的键（理由）。 */
@@ -151,7 +156,7 @@ class SettingsEffectGateTest {
         )
 
         /** 随应用带的中文打字方案（assets/rime_chinese 和上游 assets/rime）。雾凇派生的 26 键全拼、双拼在 tasks-chinese.gradle.kts 里生成，那里用 check 守着。 */
-        val chineseKeyboards = setOf("t9_pinyin", "pinyin_14jian", "double_pinyin_flypy_14jian", "zime_zhuyin",
+        val chineseKeyboards = setOf("t9_pinyin", "zime_zhuyin",
             "zime_cangjie", "zime_quick", "stroke", "wubi86", "wubi98", "wubi86_trad", "wubi86_pinyin", "wubi86_trad_pinyin")
         val notKeyboards = mapOf(
             "stroke_phrase" to "笔画方案查词组用的词典，不直接打字",
@@ -187,8 +192,10 @@ class SettingsEffectGateTest {
             "_zime_digit_tap_off" to "九键邻键纠错", "_zime_digit_swap_off" to "九键顺序纠错",
             "_zime_digit_omission_off" to "九键漏键纠错", "zime_t9_typing_correction" to "九键打字时纠错",
             "_zime_pause_omission_off" to "双拼停顿纠错", "_zime_pause_extra_off" to "双拼停顿纠错",
-            "_zime_pause_swap_off" to "双拼停顿纠错", "_zime_merged_neighbor_off" to "14 键邻键纠错",
+            "_zime_pause_swap_off" to "双拼停顿纠错", "_zime_merged_neighbor_off" to "17/18 键邻键纠错",
             "_zime_l_letter" to "日语长音键",
+            "_zime_calc_off" to "行内计算器",
+            "_zime_cn_en_spacer_off" to "中英自动加空格",
         )
 
         /** 方案接不了的（设置, 方案）和理由。 */
@@ -206,8 +213,6 @@ class SettingsEffectGateTest {
             ("中英混输" to "zime_quick") to "同上",
             ("中英混输" to "stroke") to "笔画键盘没有英文字母",
             ("全拼长句备选" to "t9_pinyin") to "开关写明「全拼」：整句模型备选只接 26 键全拼",
-            ("全拼长句备选" to "pinyin_14jian") to "同上",
-            ("全拼长句备选" to "double_pinyin_flypy_14jian") to "同上",
             ("全拼长句备选" to "zime_zhuyin") to "同上",
             ("全拼长句备选" to "zime_cangjie") to "同上",
             ("全拼长句备选" to "zime_quick") to "同上",

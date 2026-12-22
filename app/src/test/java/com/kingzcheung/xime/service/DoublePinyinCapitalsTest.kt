@@ -6,6 +6,7 @@ import com.kingzcheung.xime.settings.InputLayout
 import com.kingzcheung.xime.settings.InputModes
 import com.kingzcheung.xime.settings.InputProfiles
 import com.kingzcheung.xime.settings.InputScheme
+import com.kingzcheung.xime.settings.LayoutKind
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -20,15 +21,15 @@ class DoublePinyinCapitalsTest {
             assertFalse(id, state.remembersEnglishOnEnter("jbtm"))
             assertFalse(id, state.copy(isAsciiMode = true).typesEnglishCapitals())
             val profile = InputProfiles.describe(id)
-            assertFalse(id, DoublePinyinSchemes.acceptsEnglishCapitals(profile.copy(layout = InputLayout.MERGED14)))
+            assertFalse(id, DoublePinyinSchemes.acceptsEnglishCapitals(profile.copy(layout = InputLayout("qwerty_17", "17键", LayoutKind.MERGED))))
             assertFalse(id, DoublePinyinSchemes.acceptsEnglishCapitals(profile.handwriting()))
         }
     }
 
     @Test fun mergedKeysT9AndImportedSchemesKeepTheirOwnCaseRules() {
-        for (id in listOf("double_pinyin_flypy_14jian", DoublePinyinScheme.t9Id("double_pinyin_flypy"),
+        for (id in listOf("pinyin_17jian", DoublePinyinScheme.t9Id("double_pinyin_flypy"),
             DoublePinyinScheme.LXSQ17_ID, DoublePinyinScheme.layoutVariantId("double_pinyin_flypy", "custom17"),
-            "pinyin_14jian", "t9_pinyin", "flypy", "jaroomaji", "zime_zhuyin")) {
+            "t9_pinyin", "flypy", "jaroomaji", "zime_zhuyin")) {
             assertFalse(id, InputUIState(currentSchemaId = id).typesEnglishCapitals())
         }
         val imported = InputProfiles.describe("third_party", scheme = InputScheme.DOUBLE_PINYIN,

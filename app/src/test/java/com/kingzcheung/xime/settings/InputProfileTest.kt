@@ -59,19 +59,19 @@ class InputProfileTest {
 
     @Test fun `concrete choices preserve compatible layout and custom variant names`() {
         val flypy = entry("double_pinyin_flypy").copy(name = "小鹤双拼")
-        val flypy14 = entry("double_pinyin_flypy_14jian").copy(name = "小鹤双拼")
-        val current = entry("pinyin_14jian")
-        val choices = InputProfileSelection.schemeEntries(listOf(current, flypy, flypy14), current)
-        assertTrue(flypy14 in choices)
+        val current = entry("double_pinyin_lxsq17").copy(name = "乱序十七")
+        val choices = InputProfileSelection.schemeEntries(listOf(current, flypy), current)
+        assertTrue(current in choices)
         assertFalse(flypy in choices)
-        assertTrue(choices.all { it.profile.layout == InputLayout.MERGED14 })
+        assertTrue(choices.all { it.profile.layout == InputLayout("qwerty_lxsq17", "乱序17键", LayoutKind.MERGED) })
     }
 
     @Test fun `pinyin layouts share a scheme but retain distinct backend identities`() {
-        val profiles = listOf("pinyin_simp", "rime_ice", "t9_pinyin", "pinyin_14jian").map { InputProfiles.describe(it) }
+        val profiles = listOf("pinyin_simp", "rime_ice", "t9_pinyin", "pinyin_17jian").map { InputProfiles.describe(it) }
         assertEquals(setOf(InputLanguage.CHINESE), profiles.map { it.language }.toSet())
         assertEquals(setOf(InputScheme.PINYIN), profiles.map { it.scheme }.toSet())
-        assertEquals(listOf(InputLayout.QWERTY, InputLayout.QWERTY, InputLayout.T9, InputLayout.MERGED14), profiles.map { it.layout })
+        assertEquals(listOf(InputLayout.QWERTY, InputLayout.QWERTY, InputLayout.T9,
+            InputLayout("qwerty_17", "17键", LayoutKind.MERGED)), profiles.map { it.layout })
         assertEquals(4, profiles.map { it.engineProfile }.distinct().size)
     }
 
@@ -85,18 +85,20 @@ class InputProfileTest {
         assertEquals(EngineProfile.Direct, InputProfiles.current("rime_ice", true).engineProfile)
     }
 
-    @Test fun `Xiaohe fourteen key is a real double pinyin combination in both selectors`() {
-        val id = "double_pinyin_flypy_14jian"
-        val entries = listOf("pinyin_14jian", "double_pinyin_flypy", id).map(::entry)
+    @Test fun `lxsq17 is a real double pinyin combination in both selectors`() {
+        val id = DoublePinyinScheme.LXSQ17_ID
+        val layout = InputLayout("qwerty_lxsq17", "乱序17键", LayoutKind.MERGED)
+        val entries = listOf("pinyin_17jian", id, "double_pinyin_flypy").map(::entry)
         assertEquals(InputLanguage.CHINESE, entry(id).profile.language)
         assertEquals(InputScheme.DOUBLE_PINYIN, entry(id).profile.scheme)
-        assertEquals(InputLayout.MERGED14, entry(id).profile.layout)
+        assertEquals(layout, entry(id).profile.layout)
         assertEquals(EngineProfile.Rime(id), entry(id).profile.engineProfile)
-        assertEquals(id, InputProfileSelection.changeScheme(entries, entry("pinyin_14jian"), InputScheme.DOUBLE_PINYIN)?.schemaId)
-        assertEquals(id, InputProfileSelection.changeLayout(entries, entry("double_pinyin_flypy"), InputLayout.MERGED14.id)?.schemaId)
-        assertEquals("double_pinyin_flypy", InputProfileSelection.changeLayout(entries, entry(id), InputLayout.QWERTY.id)?.schemaId)
-        assertEquals("pinyin_14jian", InputProfileSelection.changeScheme(entries, entry(id), InputScheme.PINYIN)?.schemaId)
-        assertNull(InputProfileSelection.changeLayout(entries.filterNot { it.schemaId == id }, entry("double_pinyin_flypy"), InputLayout.MERGED14.id))
+        assertEquals(id, InputProfileSelection.changeScheme(entries, entry("pinyin_17jian"), InputScheme.DOUBLE_PINYIN)?.schemaId)
+        assertNull(InputProfileSelection.changeLayout(entries, entry("double_pinyin_flypy"), layout.id))
+        assertNull(InputProfileSelection.changeLayout(entries, entry(id), InputLayout.QWERTY.id))
+        assertEquals("pinyin_17jian", InputProfileSelection.changeScheme(entries, entry(id), InputScheme.PINYIN)?.schemaId)
+        assertEquals(id, InputProfileSelection.switchLayout(entries, entry("double_pinyin_flypy"), layout.id)?.entry?.schemaId)
+        assertEquals("double_pinyin_flypy", InputProfileSelection.switchLayout(entries, entry(id), InputLayout.QWERTY.id)?.entry?.schemaId)
     }
 
     @Test fun `handwriting keeps language and does not invent a foreign recognizer`() {
@@ -148,7 +150,7 @@ class InputProfileTest {
             keyboard:
               t9:
                 schemas: [rime_ice]
-              qwerty_14:
+              qwerty_17:
                 schemas: [t9_pinyin]
                 layout:
                   rows: [[[q, w], [e, r]]]
@@ -167,20 +169,21 @@ class InputProfileTest {
         assertEquals(InputLayout.T9, InputUIState(currentSchemaId = "rime_ice").inputProfile.layout)
         assertEquals("拼音 · 九键", entry("rime_ice").profile.summary)
         assertEquals(InputScheme.PINYIN, InputUIState(currentSchemaId = "rime_ice").inputProfile.scheme)
-        assertEquals(InputLayout.MERGED14, InputProfiles.current("t9_pinyin").layout)
+        assertEquals(InputLayout("qwerty_17", "17键", LayoutKind.MERGED), InputProfiles.current("t9_pinyin").layout)
         // The UI can receive the new scheme while the previous scheme's gesture cache is active.
         KeysConfigHelper.setActiveKeyboardSchema("rime_ice")
         assertEquals(listOf("qw", "er"), KeysConfigHelper.getKeyRows("t9_pinyin", false).first())
         assertEquals("q", KeysConfigHelper.getKeyRows("t9_pinyin", true).first().first())
-        // 14 键可分体（跨中线的双字母键在分体时拆开）；九键不分体。
-        assertTrue(supportsSplitKeyboard("t9_pinyin", false))
-        assertTrue(supportsSplitKeyboard("t9_pinyin", true))
+        // 合并键布局和九键中文都不走分体键盘；切到英文的字母键盘可以。
+        assertFalse(supportsSplitKeyboard("t9_pinyin", false))
         assertFalse(supportsSplitKeyboard("rime_ice", false))
-        File(rime, "xime.custom.yaml").writeText("keyboard:\n  t9:\n    schemas: [t9_pinyin]\n  qwerty_14:\n    schemas: [rime_ice]\n")
+        assertTrue(supportsSplitKeyboard("t9_pinyin", true))
+        assertTrue(supportsSplitKeyboard("rime_ice", true))
+        File(rime, "xime.custom.yaml").writeText("keyboard:\n  t9:\n    schemas: [t9_pinyin]\n  qwerty_17:\n    schemas: [rime_ice]\n")
         KeysConfigHelper.loadConfig(context)
         assertTrue(isT9Schema("t9_pinyin"))
         assertFalse(isT9Schema("rime_ice"))
-        assertEquals(InputLayout.MERGED14, entry("rime_ice").profile.layout)
+        assertEquals(InputLayout("qwerty_17", "17键", LayoutKind.MERGED), entry("rime_ice").profile.layout)
     }
 
     @Test fun `installed metadata is used by both engine predicates and UI and refresh removes stale declarations`() {
@@ -231,9 +234,10 @@ class InputProfileTest {
     }
 
     @Test fun `layout choices are unique and backend variants stay separate`() {
-        val entries = listOf("rime_ice", "pinyin_simp", "t9_pinyin", "pinyin_14jian", "double_pinyin_flypy", "japanese", "handwriting").map(::entry)
+        val entries = listOf("rime_ice", "pinyin_simp", "t9_pinyin", "pinyin_17jian", "double_pinyin_flypy", "japanese", "handwriting").map(::entry)
         assertEquals(listOf(InputScheme.PINYIN, InputScheme.DOUBLE_PINYIN), InputProfileSelection.schemes(entries, InputLanguage.CHINESE))
-        assertEquals(listOf(InputLayout.QWERTY, InputLayout.T9, InputLayout.MERGED14), InputProfileSelection.layouts(entries, entry("rime_ice")))
+        assertEquals(listOf(InputLayout.QWERTY, InputLayout.T9,
+            InputLayout("qwerty_17", "17键", LayoutKind.MERGED)), InputProfileSelection.layouts(entries, entry("rime_ice")))
         assertEquals(listOf("rime_ice", "pinyin_simp"), InputProfileSelection.variants(entries, entry("pinyin_simp")).map { it.schemaId })
         assertEquals("pinyin_simp", InputProfileSelection.changeLayout(entries, entry("pinyin_simp"), InputLayout.QWERTY.id)?.schemaId)
         assertEquals("pinyin_simp", InputProfileSelection.changeScheme(entries, entry("pinyin_simp"), InputScheme.PINYIN)?.schemaId)

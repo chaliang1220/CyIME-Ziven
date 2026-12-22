@@ -16,7 +16,7 @@ class ChemicalFormulaSchemaTest {
     private val symbolsTable = File(chinese, "opencc/zime_symbols.txt")
 
     @Test fun allChineseSchemasCarryTheChemistryFilter() {
-        for (name in listOf("t9_pinyin", "pinyin_14jian", "double_pinyin_flypy_14jian")) {
+        for (name in listOf("t9_pinyin")) {
             val text = File(chinese, "$name.schema.yaml").readText()
             assertTrue(name, text.contains("    - simplifier@zime_symbols\n") && text.contains("    - simplifier@zime_chemistry\n"))
             assertTrue(name, text.indexOf("    - simplifier@zime_symbols\n") < text.indexOf("    - simplifier@zime_chemistry\n"))

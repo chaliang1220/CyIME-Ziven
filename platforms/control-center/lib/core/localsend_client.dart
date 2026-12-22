@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'zime_control_client.dart';
+import 'zime_paths.dart';
 
 /// LocalSend Protocol v2.1 LAN discovery + HTTP server/client implemented in pure Dart.
 /// Compatible with ZIME's macOS/Android LocalSend implementations and official LocalSend apps.
@@ -126,15 +127,10 @@ class LocalSendHubClient {
             : downloadDir.trim(),
         fingerprint = fingerprint ?? _defaultFingerprint();
 
-  static String _defaultDownloadDir() {
-    final home = Platform.environment['HOME'] ?? Platform.environment['USERPROFILE'] ?? '';
-    final env = Platform.environment['ZIME_DOWNLOAD_DIR']?.trim() ?? '';
-    if (env.isNotEmpty) return env;
-    return Platform.isWindows ? '$home\\Downloads\\ZIME-LocalSend' : '$home/Downloads/ZIME-LocalSend';
-  }
+  static String _defaultDownloadDir() => ZimePaths.downloadsDir;
 
   static String _defaultFingerprint() {
-    final home = Platform.environment['HOME'] ?? '';
+    final home = ZimePaths.homeDir;
     final seed = 'zime-hub:${Platform.localHostname}:$home';
     final a = _fnv1a(seed, 0x811c9dc5);
     final b = _fnv1a(seed, 0x9e3779b9);
@@ -178,7 +174,7 @@ class LocalSendHubClient {
         'port': _boundPort > 0 ? _boundPort : multicastPort,
         'protocol': 'http',
         'download': false,
-        if (announce != null) 'announce': announce,
+        'announce': ?announce,
       };
 
   void _change() {

@@ -45,7 +45,7 @@ class T9CandidateNavigationTest {
         assertEquals(0, next.retreatT9Candidate(flypy).spaceCandidateIndex(flypy))
         val predictions = CandidateState(associationCandidates = listOf("明天", "下午"))
         assertEquals(0, predictions.advanceT9Candidate(flypy).focusedT9AssociationIndex)
-        assertFalse(composing.usesT9CandidateNavigation(flypy.copy(layout = InputLayout.MERGED14)))
+        assertFalse(composing.usesT9CandidateNavigation(flypy.copy(layout = InputLayout("qwerty_17", "17键", LayoutKind.MERGED))))
     }
 
     @Test fun previousMovesOnlyTheHighlightAndPreservesTheSpaceSnapshot() {

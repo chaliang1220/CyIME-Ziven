@@ -57,7 +57,7 @@ class CornerHintGestureTest {
     private val layouts = listOf(Board("rime_ice"), Board("double_pinyin_flypy"), Board("rime_ice", english = true),
         Board(Cyletix10Layout.ID), Board(ColemakLayout.ID), Board(TypewiseLayout.ID),
         Board("rime_ice", english = true, englishArrangement = Cyletix10Layout.ID),
-        Board("pinyin_14jian"), Board("double_pinyin_flypy_14jian"), Board("pinyin_17jian"), Board("pinyin_18jian"))
+        Board("pinyin_17jian"), Board("pinyin_18jian"))
 
     private fun show() {
         val app = ApplicationProvider.getApplicationContext<Application>()

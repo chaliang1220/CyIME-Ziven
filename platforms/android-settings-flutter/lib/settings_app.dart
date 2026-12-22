@@ -14,6 +14,7 @@ class AndroidSettingsApp extends StatefulWidget {
 }
 
 class _AndroidSettingsAppState extends State<AndroidSettingsApp> {
+  final _navigatorKey = GlobalKey<NavigatorState>();
   late final SettingsHost _host;
   SettingsOverview? _overview;
   Object? _loadError;
@@ -65,10 +66,85 @@ class _AndroidSettingsAppState extends State<AndroidSettingsApp> {
   }
 
   Future<void> _openNativeRoute(String route) async {
+    if (route == 'app_language') {
+      await _pickAppLanguage();
+      return;
+    }
     try {
       await _host.openNativeRoute(route);
     } catch (_) {
       _showMessage('打开设置页失败');
+    }
+  }
+
+  Future<void> _pickAppLanguage() async {
+    final overview = _overview;
+    if (overview == null) return;
+    if (!overview.appLanguageSupported) {
+      await _openSystemAction('locale_settings');
+      return;
+    }
+    final dialogContextRoot = _navigatorKey.currentContext;
+    if (dialogContextRoot == null) return;
+    final picked = await showDialog<String>(
+      context: dialogContextRoot,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('界面语言 · Language'),
+        content: SizedBox(
+          width: 320,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final option in _appLanguageOptions)
+                InkWell(
+                  onTap: () => Navigator.of(dialogContext).pop(option.$1),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Row(
+                      children: [
+                        Icon(
+                          overview.appLanguage == option.$1
+                              ? Icons.radio_button_checked
+                              : Icons.radio_button_unchecked,
+                          size: 20,
+                          color: Theme.of(dialogContext).colorScheme.primary,
+                        ),
+                        const SizedBox(width: 10),
+                        Text(
+                          option.$2,
+                          style: const TextStyle(fontSize: 15),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              const SizedBox(height: 8),
+              Text(
+                'English 已翻译设置各页；繁體中文、日本語目前只翻了原生设置页，Flutter 首页仍显示简体中文。只改界面文字，不影响输入语言和繁体输出。',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: Theme.of(dialogContext).colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('关闭'),
+          ),
+        ],
+      ),
+    );
+    if (picked == null || picked == overview.appLanguage) return;
+    try {
+      await _host.setAppLanguage(picked);
+      if (!mounted) return;
+      setState(() => _overview = overview.copyWith(appLanguage: picked));
+    } catch (_) {
+      _showMessage('切换界面语言失败');
     }
   }
 
@@ -91,6 +167,7 @@ class _AndroidSettingsAppState extends State<AndroidSettingsApp> {
   Widget build(BuildContext context) {
     final overview = _overview;
     return MaterialApp(
+      navigatorKey: _navigatorKey,
       title: 'ZIME 设置',
       debugShowCheckedModeBanner: false,
       theme: buildRheinmetallTheme(Brightness.light),
@@ -326,7 +403,9 @@ class _TopBar extends StatelessWidget {
             icon: Icon(
               Icons.query_stats_rounded,
               size: 18,
-              color: overview.typingStatsEnabled ? cs.primary : cs.onSurfaceVariant,
+              color: overview.typingStatsEnabled
+                  ? cs.primary
+                  : cs.onSurfaceVariant,
             ),
             label: Text(
               '输入统计',
@@ -445,9 +524,7 @@ class _HeroCard extends StatelessWidget {
             const SizedBox(width: 8),
             Expanded(
               child: Text(
-                active
-                    ? '已启用 · 当前主题：${overview.themeName}'
-                    : '尚未设为默认输入法',
+                active ? '已启用 · 当前主题：${overview.themeName}' : '尚未设为默认输入法',
                 style: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant),
               ),
             ),
@@ -585,10 +662,7 @@ class _SearchResults extends StatelessWidget {
           children: [
             Icon(Icons.search_off, size: 32, color: cs.onSurfaceVariant),
             const SizedBox(height: 10),
-            Text(
-              '没有找到匹配的设置项',
-              style: TextStyle(color: cs.onSurfaceVariant),
-            ),
+            Text('没有找到匹配的设置项', style: TextStyle(color: cs.onSurfaceVariant)),
           ],
         ),
       );
@@ -765,7 +839,9 @@ class _StatusTag extends StatelessWidget {
     Color color;
     if (label.contains('未') || label.contains('失败')) {
       color = tokens.amber;
-    } else if (label.contains('已') || label.contains('在线') || label.contains('下载')) {
+    } else if (label.contains('已') ||
+        label.contains('在线') ||
+        label.contains('下载')) {
       color = tokens.success;
     } else {
       color = cs.primary;
@@ -906,6 +982,30 @@ List<_SettingsSection> _buildSections(SettingsOverview overview) {
           sectionTitle: '输入',
           route: 'layout_display?page=gestures',
         ),
+        _SettingEntry(
+          icon: Icons.auto_awesome,
+          title: '智能联想',
+          subtitle: '中文联想、英文补全和下一词建议',
+          searchKey: '智能联想 联想 英文补全 下一词',
+          sectionTitle: '输入',
+          route: 'smart_prediction',
+        ),
+        _SettingEntry(
+          icon: Icons.gesture,
+          title: '手写',
+          subtitle: '停顿识别、公式标记、手写模型',
+          searchKey: '手写 手写模型 停顿识别 公式',
+          sectionTitle: '输入',
+          route: 'handwriting_settings',
+        ),
+        _SettingEntry(
+          icon: Icons.keyboard_alt_outlined,
+          title: '物理键盘',
+          subtitle: '语言切换快捷键、候选窗与工具栏',
+          searchKey: '物理键盘 外接键盘 快捷键',
+          sectionTitle: '输入',
+          route: 'hardware_keyboard',
+        ),
       ],
     ),
     _SettingsSection(
@@ -968,19 +1068,46 @@ List<_SettingsSection> _buildSections(SettingsOverview overview) {
           sectionTitle: '工具与互联',
           route: 'clipboard_panel',
         ),
+        _SettingEntry(
+          icon: Icons.storefront,
+          title: '扩展',
+          subtitle: '输入方案、模型和插件：下载、已安装、导入',
+          searchKey: '扩展 市场 方案 模型 插件',
+          sectionTitle: '工具与互联',
+          route: 'market',
+        ),
+        _SettingEntry(
+          icon: Icons.backup,
+          title: '备份与恢复',
+          subtitle: '把设置导出为本地文件，或从备份文件恢复',
+          searchKey: '备份与恢复 备份 恢复 导出',
+          sectionTitle: '工具与互联',
+          route: 'backup',
+        ),
       ],
     ),
-    const _SettingsSection(
+    _SettingsSection(
       title: '系统',
       code: 'MODULE // SYSTEM',
       entries: [
         _SettingEntry(
-          icon: Icons.tune,
-          title: '高级设置',
-          subtitle: '智能联想、手写、物理键盘、扩展、备份与性能',
-          searchKey: '高级设置 其他设置 智能联想 手写 备份 性能',
+          icon: Icons.translate,
+          title: '界面语言 · Language',
+          subtitleOf: (overview) => overview.appLanguageSupported
+              ? '设置页的显示语言'
+              : '跟随系统语言，点击前往系统设置',
+          searchKey: '界面语言 显示语言 语言 中文 英文 English Language',
           sectionTitle: '系统',
-          route: 'other_settings',
+          route: 'app_language',
+          statusOf: (overview) => _appLanguageLabel(overview.appLanguage),
+        ),
+        _SettingEntry(
+          icon: Icons.tune,
+          title: '性能与省电',
+          subtitle: '档位、语音模型占用内存',
+          searchKey: '性能与省电 性能 省电 内存',
+          sectionTitle: '系统',
+          route: 'performance',
         ),
         _SettingEntry(
           icon: Icons.info_outline,
@@ -993,6 +1120,21 @@ List<_SettingsSection> _buildSections(SettingsOverview overview) {
       ],
     ),
   ];
+}
+
+const _appLanguageOptions = <(String, String)>[
+  ('SYSTEM', '跟随系统'),
+  ('SIMPLIFIED_CHINESE', '简体中文'),
+  ('TRADITIONAL_CHINESE', '繁體中文'),
+  ('ENGLISH', 'English'),
+  ('JAPANESE', '日本語'),
+];
+
+String _appLanguageLabel(String code) {
+  for (final option in _appLanguageOptions) {
+    if (option.$1 == code) return option.$2;
+  }
+  return '跟随系统';
 }
 
 String _themeStatus(SettingsOverview overview) => overview.themeName;

@@ -19,25 +19,12 @@ class RareCharacterDictionaryTest {
         assertFalse(File(root, "cn_dicts/41448.dict.yaml").exists())
         assertTrue(File(root, "rime_ice.schema.yaml").readText().contains("    - lua_translator@*zime_rare_chars\n"))
         assertTrue(File(root, "lua/zime_rare_chars.lua").isFile)
-        // Nine-key full pinyin reads it too (digits of one syllable); 14 keys do not.
+        // Nine-key full pinyin reads it too (digits of one syllable).
         assertTrue(File("src/main/assets/rime_chinese/t9_pinyin.schema.yaml").readText().contains("    - lua_translator@*zime_rare_chars\n"))
         // Double pinyin (GitHub #72): the base scheme carries the translator and the flag the generated schemes copy.
         val flypy = File(root, "double_pinyin_flypy.schema.yaml").readText()
         assertTrue(flypy.contains("    - script_translator\n    - lua_translator@*zime_rare_chars\n"))
         assertTrue(flypy.contains("\nzime_rare_double_pinyin: true\n"))
-        // 14 keys, full pinyin and double pinyin (2026-11-02): merged keys are read through the scheme's own algebra;
-        // schemes generated from a key table copy both lines from the built-in 14-key flypy.
-        for (name in listOf("pinyin_14jian", "double_pinyin_flypy_14jian")) {
-            val k14 = File("src/main/assets/rime_chinese/$name.schema.yaml").readText()
-            // 12-02 起 script_translator 和生僻字之间多了中英混输（zime_mixed_input）。
-            assertTrue(name, k14.contains("    - script_translator\n"))
-            assertTrue(name, k14.contains("    # 生僻字（设置「生僻字」，默认关；关着时只看一下开关就返回），见 lua/zime_rare_chars.lua。\n    - lua_translator@*zime_rare_chars\n"))
-            assertTrue(name, k14.contains("\nzime_rare_merged_keys: true\n"))
-        }
-        val generated = DoublePinyinScheme.FLYPY.copy(id = DoublePinyinScheme.ZIRANMA_ID)
-            .k14Schema(File("src/main/assets/rime_chinese/double_pinyin_flypy_14jian.schema.yaml").readText())
-        assertTrue(generated.contains("    - lua_translator@*zime_rare_chars\n"))
-        assertTrue(generated.contains("\nzime_rare_merged_keys: true\n"))
     }
 
     @Test fun optionalCharactersIncludeExtensionsAfterExistingCandidates() {
@@ -158,7 +145,7 @@ class RareCharacterDictionaryTest {
         always.forEach { assertFalse(it.toString(), it in common) }
         val rare = File(root, "zime_rare_readings.txt").readLines().filter { it.isNotEmpty() }.map { it.split('\t') }.toSet()
         always.forEach { assertFalse(it.toString(), it in rare) }
-        // 一直开着：lua 里这张表不看开关，主词库外的规范读音在 26 键、九键、14 键、双拼、注音都走同一个翻译器。
+        // 一直开着：lua 里这张表不看开关，主词库外的规范读音在 26 键、九键、双拼、注音都走同一个翻译器。
         val lua = File(root, "lua/zime_rare_chars.lua").readText()
         assertTrue(lua.contains("{ always = true, mark = \"\", readings = \"/zime_standard_readings.txt\" },"))
         assertTrue(lua.contains("if list.always or ctx:get_option(list.option) then"))

@@ -216,6 +216,8 @@ fun AboutContent(
                 deviceId = com.kingzcheung.xime.settings.LanUserDbSync.deviceId(context),
             )
 
+            AppUpdateSection()
+
             SettingsSection(title = "项目与源码") {
                 AboutSettingsRow(
                     icon = Icons.TwoTone.Code,

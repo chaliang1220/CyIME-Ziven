@@ -26,6 +26,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import java.io.File
 
 /**
  * 12-18 平板验收：14 键 qw 在「仅长按」下往下滑到 as 松手什么都不出（合并键开着左右选字母时整个键不走「滑到别的键」）。
@@ -39,15 +40,26 @@ class MergedKeySlideTapTest {
 
     private val typed = mutableListOf<String>()
     private var prefs by mutableStateOf(KeyboardInputPreferences())
+    private var layoutId = ""
 
     @After fun reset() {
         KeysConfigHelper.setActiveKeyboardSchema("")
+        if (layoutId.isNotEmpty()) {
+            val app = ApplicationProvider.getApplicationContext<Application>()
+            File(app.filesDir, "custom-keyboard-layouts.json").delete()
+            com.kingzcheung.xime.settings.CustomKeyboardLayouts.load(app)
+        }
     }
 
     private fun show() {
         val app = ApplicationProvider.getApplicationContext<Application>()
+        val layout = com.kingzcheung.xime.settings.CustomKeyboardLayout.fresh().merge("q").merge("a")
+        layoutId = layout.id
+        File(app.filesDir, "custom-keyboard-layouts.json").writeText(
+            """[{"formatVersion":3,"id":"${layout.id}","name":"自建合并","rows":"${layout.rows.joinToString("/") { it.joinToString(",") }}","redVowels":false,"redMoved":true,"widths":{}}]""")
+        com.kingzcheung.xime.settings.CustomKeyboardLayouts.load(app)
         KeysConfigHelper.loadConfig(app)
-        KeysConfigHelper.setActiveKeyboardSchema("pinyin_14jian")
+        KeysConfigHelper.setActiveKeyboardSchema(layoutId)
         com.kingzcheung.xime.ui.theme.KeyboardThemes.initFromConfig(app)
         AppFonts.initialize(app)
         val vm = KeyboardViewModel(app)
@@ -57,7 +69,7 @@ class MergedKeySlideTapTest {
                     Box(Modifier.requiredSize(800.dp, 320.dp)) {
                         KeyboardLayout({ typed += it }, vm, KeyboardCallbacks(onKeyPress = { _, _ -> }, onCandidateSelect = {},
                             onCommitText = { typed += it }),
-                            KeyboardUiState(currentSchemaId = "pinyin_14jian"), false, Modifier.requiredSize(800.dp, 320.dp))
+                            KeyboardUiState(currentSchemaId = layoutId), false, Modifier.requiredSize(800.dp, 320.dp))
                     }
                 }
             }
@@ -96,11 +108,11 @@ class MergedKeySlideTapTest {
             val s = stored(mode, reverse)
             rule.runOnIdle { prefs = s.forSlideKeyboard(SlideKeyboard.MERGED) }
             rule.waitForIdle()
-            assertTrue("14 键左右选字母应开着", prefs.fourteenLetterSwipeActive)
+            assertTrue("自建合并布局左右选字母应开着", prefs.fourteenLetterSwipeActive)
             val qw = center("qwerty-key:qw")
             val asKey = center("qwerty-key:as")
             val asTap = tap(asKey)
-            val plan = s.planKeyGestures(SlideKeyboard.MERGED, keyGestureSample(SlideKeyboard.MERGED))
+            val plan = s.planKeyGestures(SlideKeyboard.MERGED, keyGestureSample(SlideKeyboard.MERGED, layoutId))
             val expected = (plan.down as? KeyOutcome.Commit)?.let { listOf(it.text) } ?: asTap
             val got = drag(qw, asKey)
             val name = "${mode.label}${if (reverse) " 同向" else " 反向"}"

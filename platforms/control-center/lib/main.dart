@@ -7,7 +7,10 @@ import 'package:flutter/services.dart';
 import 'package:zime_hub_ui/zime_hub_ui.dart';
 
 import 'core/app_auto_switch.dart';
+import 'core/clipboard_history.dart';
+import 'core/clipboard_sync_server.dart';
 import 'core/console_settings.dart';
+import 'core/desktop_shell.dart';
 import 'core/dictionary_repository.dart';
 import 'core/file_picker.dart';
 import 'core/learned_words.dart';
@@ -19,6 +22,7 @@ import 'core/sync_inspector.dart';
 import 'core/typing_extras.dart';
 import 'core/typing_stats_model.dart';
 import 'core/webdav_sync.dart';
+import 'core/windows_ocr.dart';
 import 'core/zime_control_client.dart';
 import 'core/zime_paths.dart';
 import 'core/zime_rust_ffi.dart';
@@ -129,6 +133,11 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
   late final String _userDir = ZimePaths.userDataDir;
   ZimeControlClient? _zimeControl;
   late LocalSendHubClient _localSend;
+  ClipboardSyncServer? _clipboardServer;
+  String _clipboardServerStatus = '';
+  late final DesktopShell _desktopShell = DesktopShell();
+  bool _startupEnabled = false;
+  String _desktopFeedback = '';
 
   late StatsBundle _statsBundle;
   List<ZimePhrase> _phrases = [];
@@ -188,6 +197,12 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
   bool _clipboardAllowSend = true;
   bool _clipboardAllowReceive = true;
   String _clipboardLanIP = '127.0.0.1';
+  ClipboardHistoryStore? _clipboardHistory;
+  ClipboardHistoryMonitor? _clipboardHistoryMonitor;
+  bool _clipboardHistoryEnabled = false;
+  int _clipboardHistoryMaxCount = clipboardHistoryDefaultMaxCount;
+  int _clipboardHistoryKeepDays = clipboardHistoryDefaultKeepDays;
+  String _clipboardHistoryMessage = '';
   bool _localSendNativeEnabled = true;
   bool _localSendNativeAutoAccept = true;
 
@@ -200,6 +215,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
   bool _voiceOnDeviceOnly = true;
   bool _ocrCopyToClipboard = true;
   bool _ocrAutoInsert = true;
+  bool _ocrRunning = false;
 
   final _webdavUrlCtrl = TextEditingController();
   final _webdavUserCtrl = TextEditingController();
@@ -318,6 +334,9 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
     'zime.multimodal.voiceOnDeviceOnly',
     'zime.multimodal.ocrCopyToClipboard',
     'zime.multimodal.ocrAutoInsert',
+    clipboardHistoryEnabledKey,
+    clipboardHistoryMaxCountKey,
+    clipboardHistoryKeepDaysKey,
     'zime.ai.onlineAsrEnabled',
     'zime.ai.onlineAsrBaseURL',
     'zime.ai.onlineAsrApiKey',
@@ -343,6 +362,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
       }
     }
     _initNativeUiValues();
+    _initClipboardHistory();
     _autoAcceptText = widget.settings.autoAcceptText;
     _autoCopyReceivedText = widget.settings.autoCopyReceivedText;
     _aliasCtrl.text = widget.settings.localSendAlias;
@@ -366,6 +386,191 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
     _loadData();
     _initLocalSend();
     _refreshLanIP();
+    if (!Platform.isMacOS) unawaited(_applyClipboardSyncServer());
+    unawaited(_loadStartupState());
+  }
+
+  Future<void> _loadStartupState() async {
+    final enabled = await _desktopShell.isStartupEnabled();
+    if (mounted && enabled != _startupEnabled) {
+      setState(() => _startupEnabled = enabled);
+    }
+  }
+
+  Future<void> _setStartupEnabled(bool value) async {
+    final ok = await _desktopShell.setStartupEnabled(value);
+    if (!mounted) return;
+    setState(() {
+      if (ok) _startupEnabled = value;
+      _desktopFeedback = ok
+          ? (value ? '已启用开机自动启动' : '已关闭开机自动启动')
+          : '开机启动设置失败，请检查系统权限或启动项文件';
+    });
+  }
+
+  Future<void> _showHubWindow() async {
+    final ok = await _desktopShell.showWindow();
+    if (!mounted) return;
+    setState(() {
+      _desktopFeedback = ok ? '已显示 Hub 窗口' : '当前平台桌面外壳尚未提供窗口动作';
+    });
+  }
+
+  void _initClipboardHistory() {
+    final store = ClipboardHistoryStore(
+      filePath: ZimePaths.clipboardHistoryFile,
+      maxEntries: _clipboardHistoryMaxCount,
+      keepDays: _clipboardHistoryKeepDays,
+    )..load();
+    _clipboardHistory = store;
+    _clipboardHistoryMonitor = ClipboardHistoryMonitor(
+      readClipboard: _readSystemClipboard,
+      store: store,
+      onChanged: () {
+        if (mounted) setState(() {});
+      },
+    );
+    _refreshClipboardHistoryMonitor();
+  }
+
+  Future<String?> _readSystemClipboard() async {
+    final data = await Clipboard.getData(Clipboard.kTextPlain);
+    return data?.text;
+  }
+
+  void _refreshClipboardHistoryMonitor() {
+    final monitor = _clipboardHistoryMonitor;
+    if (monitor == null) return;
+    if (_clipboardHistoryEnabled) {
+      monitor.start();
+    } else {
+      monitor.stop();
+    }
+  }
+
+  void _saveClipboardHistorySettings() {
+    final store = _clipboardHistory;
+    if (store != null) {
+      store.maxEntries = _clipboardHistoryMaxCount;
+      store.keepDays = _clipboardHistoryKeepDays;
+      store.applyLimits();
+    }
+    final results = <bool>[
+      _native.writeBool(clipboardHistoryEnabledKey, _clipboardHistoryEnabled),
+      _native.writeInt(clipboardHistoryMaxCountKey, _clipboardHistoryMaxCount),
+      _native.writeInt(clipboardHistoryKeepDaysKey, _clipboardHistoryKeepDays),
+    ];
+    _refreshClipboardHistoryMonitor();
+    if (!mounted) return;
+    setState(() {
+      _clipboardHistoryMessage = _native.isSupported && results.any((ok) => ok)
+          ? '已保存剪贴板历史设置（${_clipboardHistoryEnabled ? '后台记录中' : '已暂停记录'}）'
+          : '已在本机生效';
+    });
+  }
+
+  void _toggleClipboardHistoryPin(String id) {
+    final changed = _clipboardHistory?.togglePin(id) ?? false;
+    if (!changed || !mounted) return;
+    setState(() {
+      _clipboardHistoryMessage = '';
+    });
+  }
+
+  void _removeClipboardHistoryEntry(String id) {
+    final changed = _clipboardHistory?.remove(id) ?? false;
+    if (!changed || !mounted) return;
+    setState(() {
+      _clipboardHistoryMessage = '';
+    });
+  }
+
+  void _clearClipboardHistoryUnpinned() {
+    final changed = _clipboardHistory?.clearUnpinned() ?? false;
+    if (!mounted) return;
+    setState(() {
+      _clipboardHistoryMessage = changed ? '已清理未固定记录' : '没有可清理的未固定记录';
+    });
+  }
+
+  Future<void> _copyClipboardHistoryEntry(String text) async {
+    try {
+      await Clipboard.setData(ClipboardData(text: text));
+      if (mounted) setState(() => _clipboardHistoryMessage = '已复制到剪贴板');
+    } catch (_) {
+      if (mounted) setState(() => _clipboardHistoryMessage = '写入剪贴板失败');
+    }
+  }
+
+  String _formatClipboardHistoryTime(int ms) {
+    final d = DateTime.fromMillisecondsSinceEpoch(ms);
+    String two(int v) => v.toString().padLeft(2, '0');
+    return '${two(d.month)}-${two(d.day)} ${two(d.hour)}:${two(d.minute)}';
+  }
+
+  Future<void> _applyClipboardSyncServer() async {
+    if (Platform.isMacOS) return;
+    final enabled = _clipboardSyncEnabled;
+    final port = _clipboardSyncPort;
+    final code = widget.settings.syncPairingCode.trim();
+    final existing = _clipboardServer;
+    if (!enabled) {
+      _clipboardServer = null;
+      if (existing != null) await existing.stop();
+      if (mounted && _clipboardServerStatus != '未启用') {
+        setState(() => _clipboardServerStatus = '未启用');
+      }
+      return;
+    }
+    if (code.length < 16) {
+      if (mounted) {
+        setState(() => _clipboardServerStatus = '配对码未生成或过短');
+      }
+      return;
+    }
+    if (existing != null &&
+        existing.isRunning &&
+        existing.boundPort == port &&
+        existing.config.pairingCode == code) {
+      existing.updateConfig(
+        ClipboardSyncConfig(
+          port: port,
+          pairingCode: code,
+          allowSend: _clipboardAllowSend,
+          allowReceive: _clipboardAllowReceive,
+        ),
+      );
+      return;
+    }
+    _clipboardServer = null;
+    if (existing != null) await existing.stop();
+    final server = ClipboardSyncServer(
+      store: _HubClipboardStore(),
+      config: ClipboardSyncConfig(
+        port: port,
+        pairingCode: code,
+        allowSend: _clipboardAllowSend,
+        allowReceive: _clipboardAllowReceive,
+      ),
+      rust: _rust,
+    );
+    try {
+      final bound = await server.start();
+      if (!mounted ||
+          !_clipboardSyncEnabled ||
+          _clipboardSyncPort != port ||
+          widget.settings.syncPairingCode.trim() != code) {
+        await server.stop();
+        return;
+      }
+      _clipboardServer = server;
+      setState(() => _clipboardServerStatus = '监听中（端口 $bound）');
+    } catch (e) {
+      await server.stop();
+      if (mounted) {
+        setState(() => _clipboardServerStatus = '启动失败：$e');
+      }
+    }
   }
 
   Future<void> _refreshLanIP() async {
@@ -374,6 +579,16 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
       setState(() => _clipboardLanIP = ip);
     }
   }
+
+  String get _prefsStoreName =>
+      Platform.isMacOS ? 'macOS 原生偏好' : '本机配置文件';
+
+  String get _prefsTargetDesc => Platform.isMacOS
+      ? 'macOS 原生偏好（${_native.domain}）'
+      : '本机配置文件（${_native.storagePath}）';
+
+  String get _notifyNativeSuffix =>
+      Platform.isMacOS ? '，并通知 ZIME 即时应用' : '';
 
   String _readNativeString(String key, String fallback) {
     final v = _nativePrefs[key];
@@ -445,6 +660,28 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
     _clipboardPortCtrl.text = _clipboardSyncPort.toString();
     _clipboardAllowSend = _readNativeBool('zime.sync.allowSend', true);
     _clipboardAllowReceive = _readNativeBool('zime.sync.allowReceive', true);
+    _clipboardHistoryEnabled = _readNativeBool(
+      clipboardHistoryEnabledKey,
+      false,
+    );
+    final historyLimit = _readNativeInt(
+      clipboardHistoryMaxCountKey,
+      clipboardHistoryDefaultMaxCount,
+    );
+    _clipboardHistoryMaxCount = clipboardHistoryCountOptions.contains(historyLimit)
+        ? historyLimit
+        : clipboardHistoryDefaultMaxCount;
+    final historyDays = _readNativeInt(
+      clipboardHistoryKeepDaysKey,
+      clipboardHistoryDefaultKeepDays,
+    );
+    _clipboardHistoryKeepDays = clipboardHistoryDayOptions.contains(historyDays)
+        ? historyDays
+        : clipboardHistoryDefaultKeepDays;
+    _clipboardHistory?..maxEntries = _clipboardHistoryMaxCount
+      ..keepDays = _clipboardHistoryKeepDays
+      ..applyLimits();
+    _refreshClipboardHistoryMonitor();
     _localSendNativeEnabled = _readNativeBool('zime.localsend.enabled', true);
     _localSendNativeAutoAccept = _readNativeBool(
       'zime.localsend.autoAccept',
@@ -585,6 +822,10 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
 
   @override
   void dispose() {
+    final clipboardServer = _clipboardServer;
+    _clipboardServer = null;
+    if (clipboardServer != null) unawaited(clipboardServer.stop());
+    _clipboardHistoryMonitor?.stop();
     _localSend.dispose();
     _codeCtrl.dispose();
     _textCtrl.dispose();
@@ -2877,7 +3118,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
         sharedDataDir: _dicts.sharedDataDir,
       );
       _dictMessage = ok
-          ? '已${enable ? '启用' : '停用'}「${dict.name}」，当前启用 ${_dicts.enabledCount} 个词库${_native.isSupported ? (nativeOk ? '，已同步原生偏好' : '，但原生偏好写入失败') : ''}（重启 ZIME 或重新部署后生效）'
+          ? '已${enable ? '启用' : '停用'}「${dict.name}」，当前启用 ${_dicts.enabledCount} 个词库${_native.isSupported ? (nativeOk ? '，已同步${Platform.isMacOS ? '原生偏好' : '本机配置'}' : '，但本机配置写入失败') : ''}（重启 ZIME 或重新部署后生效）'
           : '词库状态保存失败：无法写入 rime_ice.dict.yaml';
       _dictMessageIsError = !ok;
     });
@@ -3374,7 +3615,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
           ),
           children: [
             Text(
-              '服务状态：${_clipboardSyncEnabled ? '已启用（保存后由原生 ZIME 启动/刷新）' : '未启用'}',
+              '服务状态：${_clipboardSyncEnabled ? (Platform.isMacOS ? '已启用（保存后由原生 ZIME 启动/刷新）' : '已启用${_clipboardServerStatus.isEmpty ? '' : '（$_clipboardServerStatus）'}') : '未启用'}',
               style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
             ),
             const SizedBox(height: 8),
@@ -3468,7 +3709,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                 FilledButton(
                   onPressed: _saveClipboardSyncSettings,
                   child: const Text(
-                    '保存并应用到原生 ZIME',
+                    '保存并应用',
                     style: TextStyle(fontSize: 12),
                   ),
                 ),
@@ -3480,6 +3721,8 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
             ),
           ],
         ),
+        const SizedBox(height: 14),
+        _buildClipboardHistoryCard(cs),
         const SizedBox(height: 14),
         RheinmetallCard(
           title: 'WebDAV 云端同步配置',
@@ -3616,7 +3859,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
             ),
             const SizedBox(height: 8),
             Text(
-              '同步前会先保存配置到控制台 JSON 与 macOS 原生偏好（com.ziven.inputmethod.ZIME）。动作：主节点上传 hub_config + 本机快照并合并其他设备词库/短语/统计；跟随节点拉取 hub_config 应用词库与 AI/语音配置。原生偏好需重启 ZIME 生效。',
+              '同步前会先保存配置到控制台 JSON 与${Platform.isMacOS ? ' macOS 原生偏好（com.ziven.inputmethod.ZIME）' : '本机配置文件（${_native.storagePath}）'}。动作：主节点上传 hub_config + 本机快照并合并其他设备词库/短语/统计；跟随节点拉取 hub_config 应用词库与 AI/语音配置。${Platform.isMacOS ? '原生偏好需重启 ZIME 生效。' : '本机配置由 Hub 与本机后端共享读取。'}',
               style: TextStyle(fontSize: 11.5, color: cs.onSurfaceVariant),
             ),
             if (_syncFeedback.isNotEmpty)
@@ -3786,9 +4029,9 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
         _syncFeedback = jsonOk
             ? (_native.isSupported
                   ? (nativeOk
-                        ? '配置已保存到控制台 JSON 并写回 macOS 原生偏好（zime.webdav.* / zime.sync.*）'
-                        : '配置已保存到控制台 JSON，但部分原生偏好写入失败')
-                  : '配置已保存到控制台 JSON（当前平台不支持写回原生偏好）')
+                        ? '配置已保存到控制台 JSON 并写回$_prefsTargetDesc（zime.webdav.* / zime.sync.*）'
+                        : '配置已保存到控制台 JSON，但部分本机配置写入失败')
+                  : '配置已保存到控制台 JSON（当前平台不支持写回本机配置）')
             : '配置保存失败：无法写入控制台设置文件';
       });
     }
@@ -3812,7 +4055,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
     if (!_native.isSupported) {
       setState(() {
         _syncFeedbackOk = false;
-        _syncFeedback = '当前平台不支持写回 macOS 原生剪贴板同步配置';
+        _syncFeedback = '当前平台不支持写入本机剪贴板同步配置';
       });
       return;
     }
@@ -3831,10 +4074,11 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
       unawaited(ZimeNativeBridge.notifyPreferencesChanged());
       _nativePrefs = _native.readAllSync(_nativePrefKeys);
     }
+    unawaited(_applyClipboardSyncServer());
     setState(() {
       _syncFeedbackOk = ok;
       _syncFeedback = ok
-          ? '局域网剪贴板同步配置已写回原生偏好，并通知 ZIME 即时应用'
+          ? '局域网剪贴板同步配置已写入$_prefsStoreName，供本机后端读取$_notifyNativeSuffix'
           : '部分剪贴板同步配置写入失败（成功 ${results.where((e) => e).length}/${results.length}）';
     });
   }
@@ -3849,11 +4093,12 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
     if (nativeOk && _native.isSupported) {
       unawaited(ZimeNativeBridge.notifyPreferencesChanged());
     }
+    unawaited(_applyClipboardSyncServer());
     setState(() {
       _generatedPairingCode = code;
       _syncFeedbackOk = jsonOk && nativeOk;
       _syncFeedback =
-          '已重新生成配对码${_native.isSupported ? (nativeOk ? '并写回原生偏好' : '（原生偏好写入失败）') : ''}';
+          '已重新生成配对码${_native.isSupported ? (nativeOk ? '并写回$_prefsStoreName' : '（本机配置写入失败）') : ''}';
     });
   }
 
@@ -4069,7 +4314,66 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
         ),
         const SizedBox(height: 14),
         RheinmetallCard(
-          title: 'macOS 原生 ZIME 偏好（写回 com.ziven.inputmethod.ZIME）',
+          title: '桌面与启动',
+          children: [
+            Material(
+              type: MaterialType.transparency,
+              child: RheinmetallSwitchTile(
+                key: const ValueKey('desktop-startup-switch'),
+                contentPadding: EdgeInsets.zero,
+                title: const Text(
+                  '开机自动启动 ZIME Hub',
+                  style: TextStyle(fontSize: 13),
+                ),
+                subtitle: Text(
+                  '当前平台：${Platform.operatingSystem} · ${_desktopShell.trayDescription}',
+                  style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
+                ),
+                value: _startupEnabled,
+                onChanged: (v) => unawaited(_setStartupEnabled(v)),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: () => unawaited(_showHubWindow()),
+                  icon: const Icon(Icons.open_in_new_rounded, size: 15),
+                  label: const Text('显示 Hub 窗口', style: TextStyle(fontSize: 12)),
+                ),
+                Text(
+                  Platform.isMacOS
+                      ? '菜单栏常驻 · 快捷键 ${_desktopShell.shortcutLabel} 打开 Hub · 关闭窗口后隐藏到菜单栏'
+                      : '${_desktopShell.trayDescription} · 快捷键 ${_desktopShell.shortcutLabel}',
+                  style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              '统一接收目录：${ZimePaths.downloadsDir}（可在上方控制台设置中修改）',
+              style: TextStyle(
+                fontFamily: 'monospace',
+                fontSize: 10.5,
+                color: cs.onSurfaceVariant,
+              ),
+            ),
+            if (_desktopFeedback.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  _desktopFeedback,
+                  style: TextStyle(fontSize: 12, color: cs.primary),
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        RheinmetallCard(
+          title: Platform.isMacOS ? 'macOS 原生 ZIME 偏好（写回 com.ziven.inputmethod.ZIME）' : '本机 ZIME 偏好（写回原生配置文件）',
           children: [
             Wrap(
               spacing: 6,
@@ -4081,15 +4385,17 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                 ),
                 FilledButton(
                   onPressed: _saveNativePreferences,
-                  child: const Text('写回原生偏好', style: TextStyle(fontSize: 12)),
+                  child: Text('写回${Platform.isMacOS ? '原生偏好' : '本机配置'}', style: const TextStyle(fontSize: 12)),
                 ),
               ],
             ),
             const SizedBox(height: 8),
             Text(
-              _native.isSupported
-                  ? '通过 defaults / plutil 读写原生 UserDefaults；写入后需重启 ZIME 或重新部署输入法生效。'
-                  : '当前平台（${Platform.operatingSystem}）不支持写回 macOS 原生偏好，仅展示控制台设置。',
+              !_native.isSupported
+                  ? '当前平台不支持读取或写入本机配置，仅保存在控制台设置。'
+                  : Platform.isMacOS
+                  ? '通过 defaults / plutil 读写 macOS 原生 UserDefaults；写入后需重启 ZIME 或重新部署输入法生效。'
+                  : '读写本机配置文件 ${_native.storagePath}，供 Windows/Linux 后端读取；写入后需重启 ZIME 或本机输入法后端生效。',
               style: TextStyle(fontSize: 11.5, color: cs.onSurfaceVariant),
             ),
             const SizedBox(height: 10),
@@ -4475,7 +4781,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
             ),
             const SizedBox(height: 8),
             Text(
-              '偏好域：${_native.domain} · 当前已读取 ${_nativePrefs.length} 项原生键',
+              '${Platform.isMacOS ? '偏好域' : '配置路径'}：${Platform.isMacOS ? _native.domain : _native.storagePath} · 当前已读取 ${_nativePrefs.length} 项配置键',
               style: TextStyle(
                 fontFamily: 'monospace',
                 fontSize: 10.5,
@@ -4549,7 +4855,9 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
         ),
         const SizedBox(height: 14),
         RheinmetallCard(
-          title: '多模态、在线语音与 AI 润色（写回原生 ZIME）',
+          title: Platform.isMacOS
+              ? '多模态、在线语音与 AI 润色（写回原生 ZIME）'
+              : '多模态、在线语音与 AI 润色（写回本机配置）',
           children: [
             Text(
               '长按语音输入 / 多模态动作',
@@ -4565,34 +4873,35 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
               runSpacing: 8,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                SizedBox(
-                  width: 260,
-                  child: RheinmetallDropdown<String>(
-                    key: ValueKey('voice-hold-$_voiceHoldKey'),
-                    value: _voiceHoldKey,
-                    label: '长按触发按键',
-                    items: const [
-                      RheinmetallDropdownItem(value: 'off', label: '关闭'),
-                      RheinmetallDropdownItem(
-                        value: 'rightOption',
-                        label: '右 Option (⌥)（推荐）',
-                      ),
-                      RheinmetallDropdownItem(
-                        value: 'rightCommand',
-                        label: '右 Command (⌘)',
-                      ),
-                      RheinmetallDropdownItem(
-                        value: 'fn',
-                        label: 'Fn / 地球键 (🌐)',
-                      ),
-                      RheinmetallDropdownItem(
-                        value: 'leftOption',
-                        label: '左 Option (⌥)',
-                      ),
-                    ],
-                    onChanged: (v) => setState(() => _voiceHoldKey = v),
+                if (Platform.isMacOS)
+                  SizedBox(
+                    width: 260,
+                    child: RheinmetallDropdown<String>(
+                      key: ValueKey('voice-hold-$_voiceHoldKey'),
+                      value: _voiceHoldKey,
+                      label: '长按触发按键',
+                      items: const [
+                        RheinmetallDropdownItem(value: 'off', label: '关闭'),
+                        RheinmetallDropdownItem(
+                          value: 'rightOption',
+                          label: '右 Option (⌥)（推荐）',
+                        ),
+                        RheinmetallDropdownItem(
+                          value: 'rightCommand',
+                          label: '右 Command (⌘)',
+                        ),
+                        RheinmetallDropdownItem(
+                          value: 'fn',
+                          label: 'Fn / 地球键 (🌐)',
+                        ),
+                        RheinmetallDropdownItem(
+                          value: 'leftOption',
+                          label: '左 Option (⌥)',
+                        ),
+                      ],
+                      onChanged: (v) => setState(() => _voiceHoldKey = v),
+                    ),
                   ),
-                ),
                 SizedBox(
                   width: 250,
                   child: Material(
@@ -4612,43 +4921,89 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                 ),
               ],
             ),
+            if (!Platform.isMacOS)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(
+                  '长按触发按键由各平台输入法后端决定；这里保存语音识别、AI 润色与本地识别偏好。',
+                  style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
+                ),
+              ),
             const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 6,
-              children: [
-                FilledButton.icon(
-                  onPressed: _triggerNativeAction(
-                    ZimeNativeBridge.openVoiceInput,
-                    '已请求原生 ZIME 打开语音输入',
+            if (Platform.isMacOS)
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  FilledButton.icon(
+                    onPressed: _triggerNativeAction(
+                      ZimeNativeBridge.openVoiceInput,
+                      '已请求原生 ZIME 打开语音输入',
+                    ),
+                    icon: const Icon(Icons.mic_rounded, size: 15),
+                    label: const Text(
+                      '打开语音输入',
+                      style: TextStyle(fontSize: 12),
+                    ),
                   ),
-                  icon: const Icon(Icons.mic_rounded, size: 15),
-                  label: const Text('打开语音输入', style: TextStyle(fontSize: 12)),
-                ),
-                OutlinedButton.icon(
-                  onPressed: _triggerNativeAction(
-                    ZimeNativeBridge.openTextRewriteHud,
-                    '已请求原生 ZIME 打开 AI 改写浮窗',
+                  OutlinedButton.icon(
+                    onPressed: _triggerNativeAction(
+                      ZimeNativeBridge.openTextRewriteHud,
+                      '已请求原生 ZIME 打开 AI 改写浮窗',
+                    ),
+                    icon: const Icon(Icons.auto_awesome_rounded, size: 15),
+                    label: const Text(
+                      '打开 AI 改写浮窗',
+                      style: TextStyle(fontSize: 12),
+                    ),
                   ),
-                  icon: const Icon(Icons.auto_awesome_rounded, size: 15),
-                  label: const Text(
-                    '打开 AI 改写浮窗',
-                    style: TextStyle(fontSize: 12),
+                  OutlinedButton.icon(
+                    onPressed: _triggerNativeAction(
+                      ZimeNativeBridge.startScreenOcr,
+                      '已请求原生 ZIME 截屏识字',
+                    ),
+                    icon: const Icon(Icons.document_scanner_rounded, size: 15),
+                    label: const Text(
+                      '截屏识字 (OCR)',
+                      style: TextStyle(fontSize: 12),
+                    ),
                   ),
-                ),
-                OutlinedButton.icon(
-                  onPressed: _triggerNativeAction(
-                    ZimeNativeBridge.startScreenOcr,
-                    '已请求原生 ZIME 截屏识字',
+                ],
+              )
+            else if (Platform.isWindows)
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  FilledButton.icon(
+                    onPressed: _ocrRunning ? null : _runWindowsOcr,
+                    icon: _ocrRunning
+                        ? const SizedBox(
+                            width: 14,
+                            height: 14,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(
+                            Icons.document_scanner_rounded,
+                            size: 15,
+                          ),
+                    label: Text(
+                      _ocrRunning ? '正在识别…' : '截屏识字 (OCR)',
+                      style: const TextStyle(fontSize: 12),
+                    ),
                   ),
-                  icon: const Icon(Icons.document_scanner_rounded, size: 15),
-                  label: const Text(
-                    '截屏识字 (OCR)',
-                    style: TextStyle(fontSize: 12),
+                  Text(
+                    '截屏时 Hub 会暂时隐藏；识别结果可在弹窗复制，直接上屏与语音动作由输入法后端提供。',
+                    style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
                   ),
-                ),
-              ],
-            ),
+                ],
+              )
+            else
+              Text(
+                '截屏识字与语音输入等系统动作暂未在 Linux 提供；当前平台保存同一套接口与识别偏好。',
+                style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
+              ),
             const Divider(height: 22),
             Material(
               type: MaterialType.transparency,
@@ -4797,7 +5152,9 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
             ),
             const Divider(height: 22),
             Text(
-              '本地离线语音兜底与截屏识字（Apple Speech / Vision）',
+              Platform.isMacOS
+                  ? '本地离线语音兜底与截屏识字（Apple Speech / Vision）'
+                  : '本地离线语音兜底与截屏识字偏好（供本机输入法后端读取）',
               style: TextStyle(
                 fontSize: 11.5,
                 fontWeight: FontWeight.w600,
@@ -4906,7 +5263,9 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                   ),
                 ),
                 Text(
-                  '写入后立即通知原生 ZIME 重新加载偏好。',
+                  Platform.isMacOS
+                      ? '写入后立即通知原生 ZIME 重新加载偏好。'
+                      : '写入 ${_native.storagePath}，由本机输入法后端读取。',
                   style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
                 ),
               ],
@@ -4942,6 +5301,217 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
             ),
           ],
         ),
+      ],
+    );
+  }
+
+  Widget _buildClipboardHistoryCard(ColorScheme cs) {
+    final store = _clipboardHistory;
+    final entries = store?.entries ?? const <ClipboardHistoryEntry>[];
+    final listHeight = (entries.length * 56.0).clamp(0.0, 320.0);
+    return RheinmetallCard(
+      title: '剪贴板历史（本机记录）',
+      trailing: entries.isEmpty
+          ? null
+          : OutlinedButton(
+              key: const ValueKey('clipboard-history-clear-unpinned'),
+              onPressed: _clearClipboardHistoryUnpinned,
+              child: const Text('清理未固定', style: TextStyle(fontSize: 12)),
+            ),
+      children: [
+        Text(
+          'Hub 在后台记录复制过的文本，仅保存在本机 ${ZimePaths.clipboardHistoryFile}；固定项不参与条数/天数清理。',
+          style: TextStyle(fontSize: 11.5, color: cs.onSurfaceVariant),
+        ),
+        const SizedBox(height: 8),
+        Material(
+          type: MaterialType.transparency,
+          child: RheinmetallSwitchTile(
+            key: const ValueKey('clipboard-history-enabled'),
+            contentPadding: EdgeInsets.zero,
+            dense: true,
+            title: const Text(
+              '记录复制的文本到本机历史',
+              style: TextStyle(fontSize: 12.5),
+            ),
+            subtitle: Text(
+              _clipboardHistoryEnabled
+                  ? '后台轮询中，复制新文本后自动记入'
+                  : '默认关闭，开启后从当前剪贴板基线开始记录',
+              style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
+            ),
+            value: _clipboardHistoryEnabled,
+            onChanged: (v) {
+              setState(() => _clipboardHistoryEnabled = v);
+              _saveClipboardHistorySettings();
+            },
+          ),
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            SizedBox(
+              width: 170,
+              child: RheinmetallDropdown<int>(
+                key: ValueKey('clipboard-history-count-$_clipboardHistoryMaxCount'),
+                value: _clipboardHistoryMaxCount,
+                label: '保留条数',
+                menuMaxHeight: 180,
+                items: [
+                  for (final value in clipboardHistoryCountOptions)
+                    RheinmetallDropdownItem(
+                      value: value,
+                      label: value == 0 ? '不限' : '$value 条',
+                    ),
+                ],
+                onChanged: (v) {
+                  setState(() => _clipboardHistoryMaxCount = v);
+                  _saveClipboardHistorySettings();
+                },
+              ),
+            ),
+            SizedBox(
+              width: 160,
+              child: RheinmetallDropdown<int>(
+                key: ValueKey('clipboard-history-days-$_clipboardHistoryKeepDays'),
+                value: _clipboardHistoryKeepDays,
+                label: '保留天数',
+                menuMaxHeight: 180,
+                items: [
+                  for (final value in clipboardHistoryDayOptions)
+                    RheinmetallDropdownItem(
+                      value: value,
+                      label: value == 0 ? '不过期' : '$value 天',
+                    ),
+                ],
+                onChanged: (v) {
+                  setState(() => _clipboardHistoryKeepDays = v);
+                  _saveClipboardHistorySettings();
+                },
+              ),
+            ),
+            Text(
+              '当前 ${entries.length} 条（未固定 ${store?.unpinnedCount ?? 0} 条）',
+              style: TextStyle(fontSize: 11.5, color: cs.onSurfaceVariant),
+            ),
+          ],
+        ),
+        if (_clipboardHistoryMessage.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(
+              _clipboardHistoryMessage,
+              style: TextStyle(fontSize: 12, color: cs.primary),
+            ),
+          ),
+        const SizedBox(height: 10),
+        if (entries.isEmpty)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+            decoration: BoxDecoration(
+              color: cs.surfaceContainer,
+              borderRadius: BorderRadius.circular(2),
+            ),
+            child: Text(
+              '还没有记录。开启上方开关后，在任意应用里复制文本，这里会出现历史；可固定、复制或删除单条记录。',
+              style: TextStyle(fontSize: 11.5, color: cs.onSurfaceVariant),
+            ),
+          )
+        else
+          SizedBox(
+            height: listHeight,
+            child: ListView.separated(
+              key: const ValueKey('clipboard-history-list'),
+              shrinkWrap: true,
+              padding: EdgeInsets.zero,
+              itemCount: entries.length,
+              separatorBuilder: (_, _) => const SizedBox(height: 6),
+              itemBuilder: (context, index) {
+                final entry = entries[index];
+                final preview = entry.text.replaceAll('\r', '').replaceAll('\n', ' ');
+                return Container(
+                  key: ValueKey('clipboard-history-entry-${entry.id}'),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: cs.surfaceContainer,
+                    borderRadius: BorderRadius.circular(2),
+                    border: entry.pinned
+                        ? Border.all(color: cs.primary.withValues(alpha: 0.35))
+                        : null,
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        entry.pinned
+                            ? Icons.push_pin_rounded
+                            : Icons.notes_rounded,
+                        size: 16,
+                        color: entry.pinned ? cs.primary : cs.onSurfaceVariant,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              preview,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 12.5),
+                            ),
+                            Text(
+                              _formatClipboardHistoryTime(entry.updatedAt),
+                              style: TextStyle(
+                                fontFamily: 'monospace',
+                                fontSize: 10,
+                                color: cs.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        key: ValueKey('clipboard-history-pin-${entry.id}'),
+                        tooltip: entry.pinned ? '取消固定' : '固定',
+                        onPressed: () => _toggleClipboardHistoryPin(entry.id),
+                        icon: Icon(
+                          entry.pinned
+                              ? Icons.push_pin_rounded
+                              : Icons.push_pin_outlined,
+                          size: 16,
+                        ),
+                        visualDensity: VisualDensity.compact,
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+                      ),
+                      IconButton(
+                        key: ValueKey('clipboard-history-copy-${entry.id}'),
+                        tooltip: '复制到剪贴板',
+                        onPressed: () => _copyClipboardHistoryEntry(entry.text),
+                        icon: const Icon(Icons.content_copy_rounded, size: 15),
+                        visualDensity: VisualDensity.compact,
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+                      ),
+                      IconButton(
+                        key: ValueKey('clipboard-history-remove-${entry.id}'),
+                        tooltip: '删除',
+                        onPressed: () => _removeClipboardHistoryEntry(entry.id),
+                        icon: const Icon(Icons.delete_outline_rounded, size: 16),
+                        visualDensity: VisualDensity.compact,
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
       ],
     );
   }
@@ -5007,8 +5577,8 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
             ),
             child: Text(
               supported
-                  ? '尚未配置应用规则。点击“添加应用”从本机应用中选择，或手动输入 Bundle ID。'
-                  : '当前平台（${Platform.operatingSystem}）不支持按应用自动切换中英文，仅在 macOS 的 ZIME 生效。',
+                  ? '尚未配置应用规则。点击“添加应用”从本机运行中的应用选择，或手动输入标识（macOS Bundle ID / Windows 进程名 / Linux 进程名）。'
+                  : '当前平台（${Platform.operatingSystem}）不支持读写本机配置，无法保存按应用切换规则。',
               style: TextStyle(fontSize: 11.5, color: cs.onSurfaceVariant),
             ),
           )
@@ -5030,7 +5600,9 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
               ),
             ),
             Text(
-              '写入后立即通知原生 ZIME 生效',
+              Platform.isMacOS
+                  ? '写入后立即通知原生 ZIME 生效'
+                  : '写入本机配置；macOS 原生 ZIME 即时生效，Windows/Linux 由输入法后端读取同一规则',
               style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
             ),
           ],
@@ -5128,13 +5700,21 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
 
   Future<List<AppSwitchApp>> _loadAppSwitchApps(bool forceRefresh) async {
     final control = _zimeControl;
-    if (control == null) return const [];
-    final response = await control.request(
-      'appswitch.list_apps',
-      fields: {'force': forceRefresh},
-      timeout: const Duration(seconds: 25),
+    if (control != null) {
+      final response = await control.request(
+        'appswitch.list_apps',
+        fields: {'force': forceRefresh},
+        timeout: const Duration(seconds: 25),
+      );
+      return decodeAppSwitchApps(response);
+    }
+    final apps = await loadRunningAppsForPlatform(
+      os: Platform.operatingSystem,
     );
-    return decodeAppSwitchApps(response);
+    if (apps.isEmpty) {
+      throw Exception('未读取到正在运行的应用，可在下方手动输入标识');
+    }
+    return apps;
   }
 
   Future<void> _addAppSwitchRule() async {
@@ -5181,7 +5761,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
 
   void _saveAppSwitchPrefs() {
     if (!_native.isSupported) {
-      setState(() => _appSwitchFeedback = '当前平台不支持写回 macOS 原生偏好');
+      setState(() => _appSwitchFeedback = '当前平台不支持写入本机配置');
       return;
     }
     final results = <bool>[
@@ -5206,14 +5786,14 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
         );
       }
       _appSwitchFeedback = ok
-          ? '已写回按应用切换设置（${_appSwitchRules.length} 条规则），并通知 ZIME 即时应用'
+          ? '已写回按应用切换设置（${_appSwitchRules.length} 条规则）至 ${Platform.isMacOS ? _native.domain : _native.storagePath}$_notifyNativeSuffix'
           : '按应用切换设置写入失败';
     });
   }
 
   void _reloadNativePrefs() {
     if (!_native.isSupported) {
-      setState(() => _nativeFeedback = '当前平台不支持读取 macOS 原生偏好');
+      setState(() => _nativeFeedback = '当前平台不支持读取本机配置');
       return;
     }
     final prefs = _native.readAllSync(_nativePrefKeys);
@@ -5224,8 +5804,9 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
         'zime.sync.configRevision',
         _syncConfigRevision,
       );
-      _nativeFeedback = '已从原生偏好重新读取 ${prefs.length} 项';
+      _nativeFeedback = '已从$_prefsStoreName重新读取 ${prefs.length} 项';
     });
+    unawaited(_applyClipboardSyncServer());
   }
 
   List<bool> _writeNativePreferences() {
@@ -5271,6 +5852,9 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
         'zime.localsend.autoAccept',
         _localSendNativeAutoAccept,
       ),
+      _native.writeBool(clipboardHistoryEnabledKey, _clipboardHistoryEnabled),
+      _native.writeInt(clipboardHistoryMaxCountKey, _clipboardHistoryMaxCount),
+      _native.writeInt(clipboardHistoryKeepDaysKey, _clipboardHistoryKeepDays),
     ];
   }
 
@@ -5284,7 +5868,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
 
   void _saveNativePreferences() {
     if (!_native.isSupported) {
-      setState(() => _nativeFeedback = '当前平台不支持写回 macOS 原生偏好');
+      setState(() => _nativeFeedback = '当前平台不支持写入本机配置');
       return;
     }
     final results = _writeNativePreferences();
@@ -5295,14 +5879,14 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
     setState(() {
       _nativePrefs = _native.readAllSync(_nativePrefKeys);
       _nativeFeedback = ok
-          ? '已写回 ${results.length} 项原生偏好（${_native.domain}），并通知原生 ZIME 即时应用'
-          : '部分原生偏好写入失败（成功 ${results.where((e) => e).length}/${results.length}）';
+          ? '已写回 ${results.length} 项$_prefsStoreName（${Platform.isMacOS ? _native.domain : _native.storagePath}）$_notifyNativeSuffix'
+          : '部分本机配置写入失败（成功 ${results.where((e) => e).length}/${results.length}）';
     });
   }
 
   void _saveLocalSendNativePrefs() {
     if (!_native.isSupported) {
-      setState(() => _nativeFeedback = '当前平台不支持写回 macOS 原生偏好');
+      setState(() => _nativeFeedback = '当前平台不支持写入本机配置');
       return;
     }
     final results = <bool>[
@@ -5311,18 +5895,100 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
         'zime.localsend.autoAccept',
         _localSendNativeAutoAccept,
       ),
+      _native.writeBool(clipboardHistoryEnabledKey, _clipboardHistoryEnabled),
+      _native.writeInt(clipboardHistoryMaxCountKey, _clipboardHistoryMaxCount),
+      _native.writeInt(clipboardHistoryKeepDaysKey, _clipboardHistoryKeepDays),
     ];
     final ok = results.every((e) => e);
     if (ok) unawaited(ZimeNativeBridge.notifyPreferencesChanged());
     setState(() {
       _nativePrefs = _native.readAllSync(_nativePrefKeys);
-      _nativeFeedback = ok ? '局域网快传原生设置已写回并通知 ZIME 应用' : '局域网快传原生设置写入失败';
+      _nativeFeedback = ok ? '局域网快传设置已写回$_prefsStoreName$_notifyNativeSuffix' : '局域网快传设置写入失败';
     });
+  }
+
+  Future<void> _runWindowsOcr() async {
+    if (_ocrRunning || !Platform.isWindows) return;
+    setState(() {
+      _ocrRunning = true;
+      _nativeFeedback = '正在截屏识别，Hub 窗口会暂时隐藏…';
+    });
+    final canHide = _desktopShell.supportsTray;
+    if (canHide) {
+      await _desktopShell.hideToTray();
+      await Future<void>.delayed(const Duration(milliseconds: 350));
+    }
+    WindowsOcrResult result;
+    try {
+      result = await captureWindowsScreen(locale: _voiceLocale);
+    } finally {
+      if (canHide) await _desktopShell.showWindow();
+    }
+    if (!mounted) return;
+    if (!result.ok) {
+      setState(() {
+        _ocrRunning = false;
+        _nativeFeedback = result.error ?? '截屏识字失败';
+      });
+      return;
+    }
+    final text = result.text.trim();
+    if (text.isEmpty) {
+      setState(() {
+        _ocrRunning = false;
+        _nativeFeedback = 'OCR 完成，但没有识别到文字';
+      });
+      return;
+    }
+    var copied = false;
+    if (_ocrCopyToClipboard) {
+      try {
+        await Clipboard.setData(ClipboardData(text: text));
+        copied = true;
+      } catch (_) {}
+    }
+    if (!mounted) return;
+    setState(() {
+      _ocrRunning = false;
+      _nativeFeedback = copied ? 'OCR 完成，已复制到剪贴板' : 'OCR 完成';
+    });
+    await _showOcrResultDialog(text);
+  }
+
+  Future<void> _showOcrResultDialog(String text) {
+    return showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('截屏识字结果'),
+        content: SizedBox(
+          width: 480,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 360),
+            child: SingleChildScrollView(child: SelectableText(text)),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('关闭'),
+          ),
+          FilledButton(
+            onPressed: () async {
+              try {
+                await Clipboard.setData(ClipboardData(text: text));
+              } catch (_) {}
+              if (ctx.mounted) Navigator.of(ctx).pop();
+            },
+            child: const Text('复制并关闭'),
+          ),
+        ],
+      ),
+    );
   }
 
   void _saveMultimodalNativePrefs() {
     if (!_native.isSupported) {
-      setState(() => _nativeFeedback = '当前平台不支持写回 macOS 原生偏好');
+      setState(() => _nativeFeedback = '当前平台不支持写入本机配置');
       return;
     }
     final results = <bool>[
@@ -5356,8 +6022,8 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
     setState(() {
       _nativePrefs = _native.readAllSync(_nativePrefKeys);
       _nativeFeedback = ok
-          ? '已写回多模态与 AI 偏好（${results.length} 项），并通知 ZIME 即时应用'
-          : '部分多模态偏好写入失败（成功 ${results.where((e) => e).length}/${results.length}）';
+          ? '已写回多模态与 AI 配置（${results.length} 项）至 $_prefsTargetDesc$_notifyNativeSuffix'
+          : '部分多模态与 AI 配置写入失败（成功 ${results.where((e) => e).length}/${results.length}）';
     });
   }
 
@@ -5389,7 +6055,9 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
         setState(() {
           _nativeFeedback = ok
               ? successMessage
-              : '无法通知原生 ZIME（请确认 ZIME 正在运行且为 macOS）';
+              : Platform.isMacOS
+              ? '无法通知原生 ZIME（请确认 ZIME 正在运行）'
+              : '当前平台暂无可调用的原生 ZIME 动作';
         });
       }());
     };
@@ -5641,3 +6309,18 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
 }
 
 const String multicastAddress = LocalSendHubClient.multicastAddr;
+
+
+class _HubClipboardStore extends ClipboardTextStore {
+  @override
+  Future<String?> readText() async {
+    final data = await Clipboard.getData(Clipboard.kTextPlain);
+    return data?.text;
+  }
+
+  @override
+  Future<bool> writeText(String text) async {
+    await Clipboard.setData(ClipboardData(text: text));
+    return true;
+  }
+}

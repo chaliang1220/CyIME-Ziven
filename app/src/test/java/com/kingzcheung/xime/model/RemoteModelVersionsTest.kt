@@ -120,12 +120,11 @@ class RemoteModelVersionsTest {
         assertTrue(RemoteModelVersions.carriesCode(ModelVersion("1", files = listOf(data.copy(name = "x.DEX")))))
         assertFalse(RemoteModelVersions.carriesCode(ModelVersion("1", files = listOf(data))))
         val remote = listOf(
-            ModelInfo(BuiltinModelCatalog.OCR_ENGINE, "", "", ModelCategory.OTHER, versions = listOf(ModelVersion("new", files = listOf(lib)))),
             ModelInfo(BuiltinModelCatalog.JAPANESE_ENGINE, "", "", ModelCategory.OTHER, versions = listOf(ModelVersion("new", files = listOf(data)))),
             ModelInfo("ochwpro", "", "", ModelCategory.HANDWRITING, versions = listOf(ModelVersion("evil", files = listOf(data, lib)))),
         )
         val out = RemoteModelVersions.merge(BuiltinModelCatalog.models, remote)
-        for (id in listOf(BuiltinModelCatalog.OCR_ENGINE, BuiltinModelCatalog.JAPANESE_ENGINE, "ochwpro"))
+        for (id in listOf(BuiltinModelCatalog.JAPANESE_ENGINE, "ochwpro"))
             assertSame(id, BuiltinModelCatalog.models.first { it.id == id }, out.first { it.id == id })
         // App 里没有一个模型是从网上目录拿程序库的
         assertFalse(BuiltinModelCatalog.models.any { it.id == "speech-engine" })

@@ -3,7 +3,10 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zime_control_center/core/app_auto_switch.dart';
+import 'package:zime_control_center/core/clipboard_history.dart';
+import 'package:zime_control_center/core/clipboard_sync_server.dart';
 import 'package:zime_control_center/core/console_settings.dart';
+import 'package:zime_control_center/core/desktop_shell.dart';
 import 'package:zime_control_center/core/dictionary_repository.dart';
 import 'package:zime_control_center/core/learned_words.dart';
 import 'package:zime_control_center/core/localsend_client.dart';
@@ -11,6 +14,8 @@ import 'package:zime_control_center/core/native_preferences.dart';
 import 'package:zime_control_center/core/schema_repository.dart';
 import 'package:zime_control_center/core/typing_stats_model.dart';
 import 'package:zime_control_center/core/webdav_sync.dart';
+import 'package:zime_control_center/core/zime_paths.dart';
+import 'package:zime_control_center/core/windows_ocr.dart';
 import 'package:zime_control_center/core/zime_rust_ffi.dart';
 
 const _macStats =
@@ -113,6 +118,118 @@ void main() {
       'com.apple.Notes',
     );
     expect(filterAppSwitchApps(apps, 'missing'), isEmpty);
+  });
+
+  test('Windows/Linux process lists feed the per-app switch picker', () async {
+    final windows = parseWindowsTasklistCsv(
+      '"Code.exe","4321","Console","1","80,000 K"\n'
+      '"System","4","Services","0","128 K"\n'
+      '"explorer.exe","900","Console","1","40,000 K"\n'
+      '"code.exe","5555","Console","1","10,000 K"\n'
+      '"ZIME Hub.exe","777","Console","1","30,000 K"\r\n'
+      '"bad name.exe","888","Console","1","1 K"\n',
+    );
+    expect(windows.map((a) => a.bundleId), ['Code.exe', 'explorer.exe']);
+    expect(windows.first.name, 'Code');
+    expect(windows.every((a) => a.running), true);
+
+    final linux = parseLinuxProcessList(
+      'firefox\n'
+      'kworker/0:1\n'
+      'code\n'
+      'zime_control_center\n'
+      'firefox\n'
+      '[rcu_gp]\n'
+      'systemd\n'
+      '  chrome\n',
+    );
+    expect(linux.map((a) => a.bundleId), ['chrome', 'code', 'firefox', 'systemd']);
+
+    final commands = <List<String>>[];
+    Future<ProcessResult> fakeRun(List<String> command) async {
+      commands.add(command);
+      return ProcessResult(1, 0, '"Code.exe","1","Console","1","1 K"\n', '');
+    }
+
+    final winApps = await loadRunningAppsForPlatform(
+      os: 'windows',
+      processRunner: fakeRun,
+    );
+    expect(commands.last, ['tasklist', '/FO', 'CSV', '/NH']);
+    expect(winApps.single.name, 'Code');
+
+    await loadRunningAppsForPlatform(
+      os: 'linux',
+      processRunner: (command) async {
+        commands.add(command);
+        return ProcessResult(1, 0, 'code\n', '');
+      },
+    );
+    expect(commands.last, ['ps', '-eo', 'comm=']);
+
+    expect(
+      await loadRunningAppsForPlatform(
+        os: 'macos',
+        processRunner: fakeRun,
+      ),
+      isEmpty,
+    );
+  });
+
+  test('Windows OCR maps locale, parses markers and cleans its script', () async {
+    expect(windowsOcrLanguageTag('zh-CN'), 'zh-Hans-CN');
+    expect(windowsOcrLanguageTag('zh-TW'), 'zh-Hant-TW');
+    expect(windowsOcrLanguageTag('en-US'), 'en-US');
+    expect(windowsOcrLanguageTag('ja-JP'), 'ja-JP');
+    expect(windowsOcrLanguageTag('fr-FR'), 'fr-FR');
+
+    const stdout =
+        'warning\r\nZIME_OCR_BEGIN\r\n第一行\r\nsecond line\r\nZIME_OCR_END\r\n';
+    expect(parseWindowsOcrOutput(stdout), '第一行\nsecond line');
+    expect(parseWindowsOcrOutput('ZIME_OCR_BEGIN\n只有开头'), isNull);
+    expect(parseWindowsOcrOutput('没有标记'), isNull);
+
+    final tmp = Directory.systemTemp.createTempSync('zime_ocr_test_');
+    addTearDown(() {
+      if (tmp.existsSync()) tmp.deleteSync(recursive: true);
+    });
+    List<String>? commandSeen;
+    String? scriptSeen;
+    final result = await captureWindowsScreen(
+      locale: 'zh-CN',
+      tempDir: tmp,
+      operatingSystem: 'windows',
+      processRunner: (command) async {
+        commandSeen = command;
+        scriptSeen = File(command[command.length - 2]).readAsStringSync();
+        return ProcessResult(1, 0, stdout, '');
+      },
+    );
+    expect(result.ok, true);
+    expect(result.text, '第一行\nsecond line');
+    expect(commandSeen!.first, 'powershell.exe');
+    expect(commandSeen!.last, 'zh-Hans-CN');
+    expect(commandSeen, contains('-STA'));
+    expect(scriptSeen, contains('Windows.Media.Ocr.OcrEngine'));
+    expect(scriptSeen, contains('System.Windows.Forms.SystemInformation'));
+    expect(tmp.listSync(), isEmpty);
+
+    final noEngine = await captureWindowsScreen(
+      tempDir: tmp,
+      operatingSystem: 'windows',
+      processRunner: (_) async => ProcessResult(1, 1, '', 'NO_OCR_ENGINE'),
+    );
+    expect(noEngine.ok, false);
+    expect(noEngine.error, contains('OCR 语言包'));
+    expect(tmp.listSync(), isEmpty);
+
+    final linux = await captureWindowsScreen(
+      tempDir: tmp,
+      operatingSystem: 'linux',
+      processRunner: (_) async => ProcessResult(1, 0, stdout, ''),
+    );
+    expect(linux.ok, false);
+    expect(linux.error, contains('仅支持 Windows'));
   });
 
   test('typing stats decode/merge matches v=1 wire schema', () {
@@ -459,6 +576,306 @@ void main() {
     }
   });
 
+  test('NativePreferences local JSON backend stores typed values per domain', () {
+    final root = Directory.systemTemp.createTempSync('zime_prefs_test_');
+    try {
+      final file = '${root.path}/native_preferences.json';
+      const domain = 'com.ziven.inputmethod.ZIME.test';
+      final prefs = NativePreferences(domain: domain, localConfigPath: file);
+      expect(prefs.isSupported, true);
+      expect(prefs.storagePath, file);
+      expect(prefs.readAllSync(['zime.candidate.theme']), isEmpty);
+      expect(prefs.writeString('zime.candidate.theme', 'dark'), true);
+      expect(prefs.writeBool('zime.candidate.showPreedit', false), true);
+      expect(prefs.writeDouble('zime.candidate.fontSize', 17.0), true);
+      expect(prefs.writeInt('zime.sync.configRevision', 3), true);
+      expect(
+        prefs.writeStringArray('zime.dictionaries.enabledIds', [
+          'cell_builtin_a',
+          'cell_custom_demo',
+        ]),
+        true,
+      );
+      final all = prefs.readAllSync([
+        'zime.candidate.theme',
+        'zime.candidate.showPreedit',
+        'zime.candidate.fontSize',
+        'zime.sync.configRevision',
+        'zime.dictionaries.enabledIds',
+        'missing',
+      ]);
+      expect(all, {
+        'zime.candidate.theme': 'dark',
+        'zime.candidate.showPreedit': false,
+        'zime.candidate.fontSize': 17.0,
+        'zime.sync.configRevision': 3,
+        'zime.dictionaries.enabledIds': [
+          'cell_builtin_a',
+          'cell_custom_demo',
+        ],
+      });
+
+      final other = NativePreferences(
+        domain: 'com.ziven.inputmethod.ZIME.other',
+        localConfigPath: file,
+      );
+      expect(other.writeString('zime.candidate.theme', 'light'), true);
+      expect(other.readAllSync(['zime.candidate.theme']), {
+        'zime.candidate.theme': 'light',
+      });
+      expect(prefs.readAllSync(['zime.candidate.theme']), {
+        'zime.candidate.theme': 'dark',
+      });
+      final decoded = jsonDecode(File(file).readAsStringSync()) as Map;
+      expect(decoded['version'], 1);
+      expect((decoded['domains'] as Map).keys, contains(domain));
+
+      File(file).writeAsStringSync('{broken');
+      expect(prefs.readAllSync(['zime.candidate.theme']), isEmpty);
+      expect(prefs.writeString('zime.candidate.theme', 'fresh'), true);
+      expect(prefs.readAllSync(['zime.candidate.theme']), {
+        'zime.candidate.theme': 'fresh',
+      });
+    } finally {
+      root.deleteSync(recursive: true);
+    }
+  });
+
+  test('ClipboardSyncServer speaks clipboard-v1 with Basic auth and ETag', () async {
+    final store = _MemoryClipboardStore('first');
+    const code = 'PairingCode1234567890';
+    final server = ClipboardSyncServer(
+      store: store,
+      config: const ClipboardSyncConfig(
+        port: 0,
+        pairingCode: code,
+        bindLocalhostOnly: true,
+      ),
+    );
+    final port = await server.start();
+    final client = HttpClient();
+    final auth = 'Basic ${base64Encode(utf8.encode('zime:$code'))}';
+
+    Future<({int status, String body, HttpHeaders headers})> request(
+      String method,
+      String path, {
+      String? body,
+      String? authHeader,
+      Map<String, String> extraHeaders = const {},
+    }) async {
+      final req = await client.openUrl(
+        method,
+        Uri.parse('http://127.0.0.1:$port$path'),
+      );
+      if (authHeader != null) {
+        req.headers.set(HttpHeaders.authorizationHeader, authHeader);
+      }
+      extraHeaders.forEach(req.headers.set);
+      if (body != null) {
+        req.headers.contentType = ContentType.json;
+        req.write(body);
+      }
+      final resp = await req.close();
+      final text = await resp.transform(utf8.decoder).join();
+      return (status: resp.statusCode, body: text, headers: resp.headers);
+    }
+
+    try {
+      expect(
+        (await request('GET', '/api/clipboard')).status,
+        HttpStatus.unauthorized,
+      );
+      expect(
+        (await request('GET', '/api/clipboard', authHeader: 'Basic bad'))
+            .status,
+        HttpStatus.unauthorized,
+      );
+
+      final first = await request(
+        'GET',
+        '/api/clipboard',
+        authHeader: auth,
+      );
+      expect(first.status, HttpStatus.ok);
+      final firstProfile = jsonDecode(first.body) as Map<String, dynamic>;
+      expect(firstProfile['text'], 'first');
+      expect(firstProfile['type'], 'text');
+      final hash = firstProfile['hash'] as String;
+      expect(first.headers.value(HttpHeaders.etagHeader), '"$hash"');
+      expect(
+        (await request(
+          'GET',
+          '/api/clipboard',
+          authHeader: auth,
+          extraHeaders: {HttpHeaders.ifNoneMatchHeader: '"$hash"'},
+        )).status,
+        HttpStatus.notModified,
+      );
+
+      final secondProfile = ZimeRustCore.instance.createClipboardProfile(
+        'second',
+        source: 'peer-phone',
+      )!;
+      final put = await request(
+        'PUT',
+        '/api/clipboard',
+        authHeader: auth,
+        body: secondProfile,
+      );
+      expect(put.status, HttpStatus.ok);
+      expect(store.text, 'second');
+      final confirmed = jsonDecode(put.body) as Map<String, dynamic>;
+      expect(confirmed['text'], 'second');
+      expect(confirmed['source'], 'peer-phone');
+      expect(
+        (await request(
+          'PUT',
+          '/api/clipboard',
+          authHeader: auth,
+          body: '{"type":"text","text":"tampered"}',
+        )).status,
+        HttpStatus.badRequest,
+      );
+      expect(store.text, 'second');
+
+      server.updateConfig(
+        const ClipboardSyncConfig(
+          port: 0,
+          pairingCode: code,
+          allowSend: false,
+          allowReceive: false,
+          bindLocalhostOnly: true,
+        ),
+      );
+      expect(
+        (await request('GET', '/api/clipboard', authHeader: auth)).status,
+        HttpStatus.forbidden,
+      );
+      expect(
+        (await request(
+          'PUT',
+          '/api/clipboard',
+          authHeader: auth,
+          body: secondProfile,
+        )).status,
+        HttpStatus.forbidden,
+      );
+
+      store.text = '   ';
+      server.updateConfig(
+        const ClipboardSyncConfig(
+          port: 0,
+          pairingCode: code,
+          bindLocalhostOnly: true,
+        ),
+      );
+      expect(
+        (await request('GET', '/api/clipboard', authHeader: auth)).status,
+        HttpStatus.noContent,
+      );
+    } finally {
+      client.close(force: true);
+      await server.stop();
+    }
+  });
+
+  test('DesktopShell writes per-platform startup items', () async {
+    final root = Directory.systemTemp.createTempSync('zime_startup_test_');
+    try {
+      final mac = DesktopShell(
+        homeDir: root.path,
+        executablePath: '/Applications/ZIME Hub.app/Contents/MacOS/ZIME Hub',
+        operatingSystem: 'macos',
+        environment: const {},
+      );
+      expect(await mac.isStartupEnabled(), false);
+      expect(await mac.setStartupEnabled(true), true);
+      expect(File(mac.macStartupFile).existsSync(), true);
+      expect(mac.macPlistContent, contains('<string>${mac.executablePath}</string>'));
+      expect(mac.macPlistContent, contains('<string>com.ziven.zime.hub</string>'));
+      expect(await mac.isStartupEnabled(), true);
+      expect(await mac.setStartupEnabled(false), true);
+      expect(File(mac.macStartupFile).existsSync(), false);
+
+      final configDir = Directory('${root.path}/xdg')..createSync();
+      final linux = DesktopShell(
+        homeDir: root.path,
+        executablePath: '/opt/zime/zime_hub',
+        operatingSystem: 'linux',
+        environment: {'XDG_CONFIG_HOME': configDir.path},
+      );
+      expect(await linux.setStartupEnabled(true), true);
+      expect(File(linux.linuxStartupFile).existsSync(), true);
+      expect(linux.linuxDesktopEntry, contains('Exec="/opt/zime/zime_hub"'));
+      expect(await linux.isStartupEnabled(), true);
+      expect(await linux.setStartupEnabled(false), true);
+      expect(File(linux.linuxStartupFile).existsSync(), false);
+
+      final commands = <List<String>>[];
+      final windows = DesktopShell(
+        homeDir: r'C:\Users\zime',
+        executablePath: r'C:\Program Files\ZIME\zime_hub.exe',
+        operatingSystem: 'windows',
+        environment: const {},
+        processRunner: (command) async {
+          commands.add(command);
+          return ProcessResult(1, 0, '', '');
+        },
+      );
+      expect(await windows.isStartupEnabled(), true);
+      expect(await windows.setStartupEnabled(true), true);
+      expect(await windows.setStartupEnabled(false), true);
+      expect(commands[0], contains('query'));
+      expect(commands[1], containsAll(['add', '"C:\\Program Files\\ZIME\\zime_hub.exe"']));
+      expect(commands[2], contains('delete'));
+    } finally {
+      root.deleteSync(recursive: true);
+    }
+  });
+
+  test('downloads directory follows platform conventions', () {
+    final root = Directory.systemTemp.createTempSync('zime_downloads_test_');
+    try {
+      expect(
+        ZimePaths.resolveDownloadsDir(
+          os: 'macos',
+          home: '/Users/zime',
+          environment: const {},
+        ),
+        '/Users/zime/Downloads/ZIME-LocalSend',
+      );
+      expect(
+        ZimePaths.resolveDownloadsDir(
+          os: 'windows',
+          home: r'C:\Users\zime',
+          environment: const {'USERPROFILE': r'D:\Profile'},
+        ),
+        r'D:\Profile\Downloads\ZIME-LocalSend',
+      );
+      final configDir = Directory('${root.path}/.config')..createSync();
+      File('${configDir.path}/user-dirs.dirs')
+          .writeAsStringSync('XDG_DOWNLOAD_DIR="\$HOME/下载"\n');
+      expect(
+        ZimePaths.resolveDownloadsDir(
+          os: 'linux',
+          home: root.path,
+          environment: const {},
+        ),
+        '${root.path}/下载/ZIME-LocalSend',
+      );
+      expect(
+        ZimePaths.resolveDownloadsDir(
+          os: 'linux',
+          home: root.path,
+          environment: const {'ZIME_DOWNLOAD_DIR': '/data/zime'},
+        ),
+        '/data/zime',
+      );
+    } finally {
+      root.deleteSync(recursive: true);
+    }
+  });
+
   test('Rust FFI sync envelope roundtrip and wrong passphrase', () {
     final rust = ZimeRustCore.instance;
     expect(rust.isLoaded, true, reason: rust.loadError ?? '');
@@ -663,6 +1080,75 @@ void main() {
     expect(imported.first.text, '北京市朝阳区');
     expect(imported.first.weight, 100);
   });
+
+  test('clipboard history dedupes, pins, expires and enforces count', () {
+    final root = Directory.systemTemp.createTempSync('zime_clip_history_');
+    try {
+      final file = '${root.path}/clipboard_history.json';
+      final store = ClipboardHistoryStore(filePath: file, maxEntries: 2, keepDays: 7);
+      store.load();
+      expect(store.addText('first', nowMs: 1000), true);
+      expect(store.addText('second', nowMs: 2000), true);
+      expect(store.addText('first', nowMs: 3000), true);
+      expect(store.entries.map((e) => e.text), ['first', 'second']);
+      // Pinned entry survives count pruning and reorders to the top.
+      final second = store.entries.firstWhere((e) => e.text == 'second');
+      expect(store.togglePin(second.id), true);
+      expect(store.addText('third', nowMs: 4000), true);
+      expect(store.entries.map((e) => e.text), ['second', 'third', 'first']);
+      expect(store.addText('fourth', nowMs: 5000), true);
+      expect(store.entries.map((e) => e.text), ['second', 'fourth', 'third']);
+      // Expired unpinned entries are pruned; pinned entries never expire.
+      expect(
+        store.addText('fifth', nowMs: 6000 + 8 * 24 * 60 * 60 * 1000),
+        true,
+      );
+      expect(store.entries.map((e) => e.text), ['second', 'fifth']);
+      expect(store.clearUnpinned(), true);
+      expect(store.entries.map((e) => e.text), ['second']);
+
+      final reloaded = ClipboardHistoryStore(filePath: file, maxEntries: 1000);
+      reloaded.load();
+      expect(reloaded.entries.single.text, 'second');
+      expect(reloaded.entries.single.pinned, true);
+    } finally {
+      root.deleteSync(recursive: true);
+    }
+  });
+
+  test('clipboard history monitor seeds baseline then records changes', () async {
+    final root = Directory.systemTemp.createTempSync('zime_clip_monitor_');
+    try {
+      final store = ClipboardHistoryStore(filePath: '${root.path}/history.json');
+      var current = 'before-launch';
+      var notifications = 0;
+      final monitor = ClipboardHistoryMonitor(
+        readClipboard: () async => current,
+        store: store,
+        interval: const Duration(milliseconds: 5),
+        onChanged: () => notifications++,
+      );
+      await monitor.pollOnce();
+      expect(store.entries, isEmpty);
+      current = 'copied while running';
+      await monitor.pollOnce();
+      expect(store.entries.single.text, 'copied while running');
+      expect(notifications, 1);
+      await monitor.pollOnce();
+      expect(store.entries.length, 1);
+      expect(notifications, 1);
+      current = 'second copy';
+      await monitor.pollOnce();
+      expect(store.entries.map((e) => e.text), ['second copy', 'copied while running']);
+
+      monitor.start();
+      expect(monitor.isRunning, true);
+      monitor.stop();
+      expect(monitor.isRunning, false);
+    } finally {
+      root.deleteSync(recursive: true);
+    }
+  });
 }
 
 class _FakeWebDav {
@@ -751,5 +1237,20 @@ class _FakeWebDav {
     }
     res.statusCode = 405;
     await res.close();
+  }
+}
+
+
+class _MemoryClipboardStore extends ClipboardTextStore {
+  String? text;
+  _MemoryClipboardStore(this.text);
+
+  @override
+  Future<String?> readText() async => text;
+
+  @override
+  Future<bool> writeText(String value) async {
+    text = value;
+    return true;
   }
 }

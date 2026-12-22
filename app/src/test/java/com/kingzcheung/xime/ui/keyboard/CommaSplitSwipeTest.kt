@@ -23,7 +23,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
-/** 11-24 反馈「中文逗号下滑分词失效」：开着「逗号键分词」时，中文全拼、14 键、双拼的逗号键往下滑送分词 '。 */
+/** 11-24 反馈「中文逗号下滑分词失效」：开着「逗号键分词」时，中文全拼、17 键、双拼的逗号键往下滑送分词 '。 */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], application = Application::class, qualifiers = "w800dp-h1280dp-xhdpi")
 class CommaSplitSwipeTest {
@@ -94,8 +94,8 @@ class CommaSplitSwipeTest {
         assertEquals(listOf("'"), keys)
     }
 
-    @Test fun fourteenKey() {
-        show("pinyin_14jian", KeyboardInputPreferences(syllableSplitKey = true))
+    @Test fun seventeenKey() {
+        show("pinyin_17jian", KeyboardInputPreferences(syllableSplitKey = true))
         swipeDownOnComma()
         assertEquals(listOf("'"), keys)
     }

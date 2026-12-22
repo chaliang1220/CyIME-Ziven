@@ -26,9 +26,9 @@ class GreekLettersSchemaTest {
         assertFalse(name, text.contains("- name: zime_greek_letters"))
     }
 
-    @Test fun nineAndFourteenKeySchemasCarryTheFilter() {
+    @Test fun nineKeySchemaCarriesTheFilter() {
         assertFalse(KeyboardInputPreferences().greekLetters)
-        for (name in listOf("t9_pinyin", "pinyin_14jian", "double_pinyin_flypy_14jian")) {
+        for (name in listOf("t9_pinyin")) {
             assertFilterPlaced(name, File(chinese, "$name.schema.yaml").readText())
         }
         val gradle = File("build-logic/tasks-chinese.gradle.kts").readText()

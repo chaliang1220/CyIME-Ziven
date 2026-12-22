@@ -218,7 +218,7 @@ fun SettingsMainContent(
                         SettingsItem(
                             icon = Icons.TwoTone.Sync,
                             title = "跨端同步（Mac / 电脑）",
-                            searchKey = "剪贴板同步 跨端同步 词库同步",
+                            searchKey = "跨端同步",
                             subtitle = lanEndpoint?.first?.removePrefix("http://")?.removePrefix("https://")
                                 ?.let { "局域网同步 · $it（剪贴板 / 词库 / 统计）" }
                                 ?: "扫码连接电脑，自动同步剪贴板、词库记忆与输入统计",
@@ -323,7 +323,7 @@ fun SettingsMainContent(
                 })
             }
 
-            // 精简后的首页四组：输入 / 外观 / 工具与互联 / 系统（低频项收纳进「高级设置」，仍支持顶部搜索直达）。
+            // 精简后的首页四组：输入 / 外观 / 工具与互联 / 系统（全部设置项直接归组呈现）。
             item {
                 SettingsSection(title = stringResource(R.string.section_input), searchKey = "输入", content = {
                     SettingsItem(icon = Icons.TwoTone.Language, title = stringResource(R.string.item_languages_title), searchKey = "语言与方案",
@@ -424,6 +424,12 @@ fun SettingsMainContent(
                         thickness = 0.5.dp,
                         color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
                     )
+                    TypingStatsSmartRow { onNavigateToRoute(SettingsRoutes.TypingStats) }
+                    HorizontalDivider(
+                        modifier = Modifier.padding(start = 70.dp, end = 16.dp),
+                        thickness = 0.5.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+                    )
                     SettingsItem(
                         icon = Icons.TwoTone.ContentPaste,
                         title = "剪贴板", searchKey = "剪贴板",
@@ -436,18 +442,6 @@ fun SettingsMainContent(
 
             item {
                 SettingsSection(title = stringResource(R.string.section_system), searchKey = "系统", content = {
-                    SettingsItem(
-                        icon = Icons.TwoTone.Tune,
-                        title = "高级设置", searchKey = "其他设置",
-                        subtitle = "智能联想、手写、物理键盘、扩展、备份与性能",
-                        onClick = { onNavigateToRoute(SettingsRoutes.Other) },
-                        showArrow = true
-                    )
-                    HorizontalDivider(
-                        modifier = Modifier.padding(start = 70.dp, end = 16.dp),
-                        thickness = 0.5.dp,
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
-                    )
                     SettingsItem(
                         icon = Icons.TwoTone.Info,
                         title = stringResource(R.string.item_about_title), searchKey = "关于 ZIME",

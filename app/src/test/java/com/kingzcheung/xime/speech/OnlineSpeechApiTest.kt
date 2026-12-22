@@ -1,6 +1,9 @@
 package com.kingzcheung.xime.speech
 
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowNetworkCapabilities
+import org.robolectric.shadows.ShadowNetworkInfo
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import android.app.Application
@@ -10,6 +13,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -18,6 +22,20 @@ import org.junit.runner.RunWith
 @Config(sdk = [34], application = android.app.Application::class)
 class OnlineSpeechApiTest {
     private val app: Application = ApplicationProvider.getApplicationContext()
+
+    @Before fun onlineNetwork() {
+        val cm = app.getSystemService(android.content.Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+        val shadow = shadowOf(cm)
+        shadow.setActiveNetworkInfo(ShadowNetworkInfo.newInstance(android.net.NetworkInfo.DetailedState.CONNECTED,
+            android.net.ConnectivityManager.TYPE_WIFI, 0, true, android.net.NetworkInfo.State.CONNECTED))
+        val network = cm.activeNetwork ?: return
+        val capabilities = ShadowNetworkCapabilities.newInstance()
+        val shadowCaps = shadowOf(capabilities)
+        shadowCaps.addCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)
+        shadowCaps.addCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+        shadowCaps.addTransportType(android.net.NetworkCapabilities.TRANSPORT_WIFI)
+        shadow.setNetworkCapabilities(network, capabilities)
+    }
 
     @Test fun `OpenAI 地址填到 v1 或填全都行，TokenHub 原样用`() {
         assertEquals("https://api.groq.com/openai/v1/audio/transcriptions", OnlineSpeechApi.endpoint("https://api.groq.com/openai/v1/"))

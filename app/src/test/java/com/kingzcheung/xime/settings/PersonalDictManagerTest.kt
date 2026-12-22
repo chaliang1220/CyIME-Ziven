@@ -70,16 +70,16 @@ class PersonalDictManagerTest {
     fun `shared symbol shortcuts reach each keyboard without replacing private tables or manual translators`() {
         val context = mockContext()
         val dir = File(context.filesDir, "rime").apply { mkdirs() }
-        val schemas = listOf("rime_ice", "double_pinyin_flypy", "t9_pinyin", "pinyin_14jian",
-            "double_pinyin_flypy_t9", "double_pinyin_flypy_14jian")
+        val schemas = listOf("rime_ice", "double_pinyin_flypy", "t9_pinyin", "pinyin_17jian",
+            "double_pinyin_flypy_t9")
         for (schema in schemas) {
             val dict = if (schema == "double_pinyin_flypy") "custom_phrase_double" else "custom_phrase"
             File(dir, "$schema.schema.yaml").writeText(if (schema == "double_pinyin_flypy_t9")
                 DoublePinyinScheme.FLYPY.t9Schema() else "custom_phrase:\n  user_dict: $dict\n")
         }
         val privateFile = File(dir, "custom_phrase_double.txt").apply { writeText("专用短语\tqqw\t99\n") }
-        val private14 = File(dir, "my_symbols.txt").apply { writeText("布局短语\tJJQ\t9\n") }
-        File(dir, "pinyin_14jian.custom.yaml").writeText("patch:\n  \"custom_phrase/user_dict\": my_symbols\n")
+        val private17 = File(dir, "my_symbols.txt").apply { writeText("布局短语\tJJQ\t9\n") }
+        File(dir, "pinyin_17jian.custom.yaml").writeText("patch:\n  \"custom_phrase/user_dict\": my_symbols\n")
         // Upgrade an existing nine-key installation where the translation was appended after the dictionary.
         File(dir, "t9_pinyin.custom.yaml").writeText("patch:\n  \"engine/translators/+\": [table_translator@custom_phrase]\n" +
             "  custom_phrase:\n    dictionary: \"\"\n    user_dict: custom_phrase\n    db_class: stabledb\n    initial_quality: 99\n")
@@ -98,11 +98,11 @@ class PersonalDictManagerTest {
         }
         assertEquals(1, Regex("table_translator@custom_phrase").findAll(configs.getValue("t9_pinyin")).count())
         assertEquals("专用短语\tqqw\t99\n", privateFile.readText())
-        assertEquals("布局短语\tJJQ\t9\n", private14.readText())
-        assertEquals("my_symbols", PersonalDictManager.getCustomPhraseDictName(dir, "pinyin_14jian"))
+        assertEquals("布局短语\tJJQ\t9\n", private17.readText())
+        assertEquals("my_symbols", PersonalDictManager.getCustomPhraseDictName(dir, "pinyin_17jian"))
         assertTrue(configs.getValue("double_pinyin_flypy").contains("table_translator@zime_shared_phrase"))
         assertEquals(entries, PersonalDictManager.loadCustomPhrases(context))
-        for ((dict, code) in listOf("custom_phrase_t9" to "663", "custom_phrase_k14" to "OOD")) {
+        for ((dict, code) in listOf("custom_phrase_t9" to "663")) {
             val rows = PersonalDictManager.parseStableDbEntries(File(dir, "$dict.txt").readText()).filter { it.code == code }
             assertEquals(entries.take(4).map { it.copy(code = code) }, rows)
         }
@@ -115,32 +115,24 @@ class PersonalDictManagerTest {
         }
         PersonalDictManager.saveCustomPhrases(context, entries = entries.drop(1))
         apply()
-        assertFalse(File(dir, "custom_phrase_k14.txt").readText().contains("❤️"))
         assertFalse(File(dir, "custom_phrase_t9.txt").readText().contains("❤️"))
     }
 
-    // ── 九键、14 键的自定义短语按键码 ──
+    // ── 九键的自定义短语按键码 ──
 
     @Test
-    fun `phrase codes become the keys nine and fourteen keys send`() {
+    fun `phrase codes become the keys nine keys send`() {
         assertEquals(listOf("39"), PersonalDictManager.PhraseKeys.T9.codes("dz"))
         assertEquals(listOf("94264"), PersonalDictManager.PhraseKeys.T9.codes("xiang"))
-        // 14 键：点按出合并键大写，l、m 原样；整段左右滑出的字母照样能打。
-        assertEquals(listOf("DZ", "dz"), PersonalDictManager.PhraseKeys.MERGED14.codes("dz"))
-        assertEquals(listOf("lm"), PersonalDictManager.PhraseKeys.MERGED14.codes("lm"))
-        assertEquals(listOf("QEATUCQZTZ", "wrstuvwxyz"), PersonalDictManager.PhraseKeys.MERGED14.codes("wrstuvwxyz"))
         assertEquals(listOf("39"), PersonalDictManager.PhraseKeys.T9.codes("D'Z"))
         // 编码里的数字照原样留着（11-24 数字短语打不出）；0、1 是九键的分词、空格键，九键打不进，不进九键副本。
         assertEquals(emptyList<String>(), PersonalDictManager.PhraseKeys.T9.codes("a1"))
         assertEquals(listOf("392"), PersonalDictManager.PhraseKeys.T9.codes("dz2"))
         // 九键用户直接填按的数字（dh 填 34）。
         assertEquals(listOf("34"), PersonalDictManager.PhraseKeys.T9.codes("34"))
-        assertEquals(listOf("DZ1", "dz1"), PersonalDictManager.PhraseKeys.MERGED14.codes("dz1"))
-        assertEquals(emptyList<String>(), PersonalDictManager.PhraseKeys.MERGED14.codes("a-1"))
         assertEquals(PersonalDictManager.PhraseKeys.T9, PersonalDictManager.PhraseKeys.of("t9_pinyin"))
-        assertEquals(PersonalDictManager.PhraseKeys.MERGED14, PersonalDictManager.PhraseKeys.of("pinyin_14jian"))
-        assertEquals(PersonalDictManager.PhraseKeys.MERGED14, PersonalDictManager.PhraseKeys.of("double_pinyin_flypy_14jian"))
         assertEquals(null, PersonalDictManager.PhraseKeys.of("rime_ice"))
+        assertEquals(null, PersonalDictManager.PhraseKeys.of("pinyin_17jian"))
     }
 
     @Test
@@ -203,9 +195,13 @@ class PersonalDictManagerTest {
         assertEquals(setOf("dh1"), prefixes)
         PersonalDictManager.applyPhraseDigitPattern(patch, prefixes)
         assertTrue(patch.readText().contains("  \"recognizer/patterns/zime_phrase_digits\": \"^(?:dh1)$\"\n"))
-        // 14 键副本的编码是合并键大写，规则跟着副本走。
-        val k14 = PersonalDictManager.keyedPhrases("pinyin_14jian", null)
-        assertEquals(setOf("DG1", "dh1"), PersonalDictManager.phraseDigitPrefixes(dir, k14))
+        // 自建合并布局副本同时收原编码和合并键编码，规则跟着副本走。
+        val merged = CustomKeyboardLayout("custom_pinyin_digits", "合并", listOf(
+            listOf("dh", "a", "e", "i", "o", "u", "q", "w", "r"),
+            listOf("s", "f", "g", "j", "k", "l", "z", "x", "c"),
+            listOf("v", "b", "n", "m", "p", "t", "y")))
+        val keyed = requireNotNull(PersonalDictManager.keyedPhrases(merged.id, null, merged))
+        assertEquals(setOf("dh1", "dd1"), PersonalDictManager.phraseDigitPrefixes(dir, keyed))
         PersonalDictManager.applyPhraseDigitPattern(patch, emptySet())
         assertTrue(!patch.readText().contains("recognizer/patterns"))
         assertTrue(patch.readText().contains("table_translator@custom_phrase"))
@@ -215,12 +211,11 @@ class PersonalDictManagerTest {
     fun `my phrases typed in full pinyin work on double pinyin keyboards`() {
         val context = mockContext()
         val dir = File(context.filesDir, "rime").apply { mkdirs() }
-        val schemas = listOf("double_pinyin_flypy", "double_pinyin_microsoft", "double_pinyin_flypy_t9", "double_pinyin_flypy_14jian")
+        val schemas = listOf("double_pinyin_flypy", "double_pinyin_microsoft", "double_pinyin_flypy_t9")
         for (schema in listOf("double_pinyin_flypy", "double_pinyin_microsoft")) {
             File(dir, "$schema.schema.yaml").writeText("custom_phrase:\n  user_dict: custom_phrase_double\n")
         }
         File(dir, "double_pinyin_flypy_t9.schema.yaml").writeText(DoublePinyinScheme.FLYPY.t9Schema())
-        File(dir, "double_pinyin_flypy_14jian.schema.yaml").writeText("custom_phrase:\n  user_dict: custom_phrase\n")
         val privateFile = File(dir, "custom_phrase_double.txt").apply { writeText("专用短语\tqqw\t99\n") }
         // 上一版：双拼挂的是全拼码的共享表，九键双拼挂的是全拼数字码的那一份。
         File(dir, "double_pinyin_flypy.custom.yaml").writeText("patch:\n" +
@@ -240,9 +235,8 @@ class PersonalDictManagerTest {
         assertEquals(listOf("nihao", "nihc"), codes("double_pinyin_flypy", "你好呀"))
         assertEquals(listOf("nihao", "nihk"), codes("double_pinyin_microsoft", "你好呀"))
         assertTrue("oof" in codes("double_pinyin_flypy", "❤️"))
-        // 九键双拼按双拼键所在的数字，14 键双拼按合并键。
+        // 九键双拼按双拼键所在的数字。
         assertEquals(listOf("29426", "285"), codes("double_pinyin_flypy_t9", "B站"))
-        assertEquals(listOf("BZGAB", "bzhan", "BCJ", "bvj"), codes("double_pinyin_flypy_14jian", "B站"))
 
         // 小鹤自带的专用短语表不动，「我的短语」挂成换好编码的那一份。
         assertEquals("专用短语\tqqw\t99\n", privateFile.readText())
@@ -251,9 +245,8 @@ class PersonalDictManagerTest {
         assertTrue(flypyPatch.contains("    user_dict: custom_phrase_sp_double_pinyin_flypy\n"))
         assertEquals(1, Regex("table_translator@zime_shared_phrase").findAll(flypyPatch).count())
         assertTrue(File(dir, "double_pinyin_microsoft.custom.yaml").readText().contains("custom_phrase_sp_double_pinyin_microsoft"))
-        for (schema in listOf("double_pinyin_flypy_t9", "double_pinyin_flypy_14jian")) {
-            assertEquals("custom_phrase_sp_$schema", PersonalDictManager.getCustomPhraseDictName(dir, schema))
-        }
+        assertEquals("custom_phrase_sp_double_pinyin_flypy_t9",
+            PersonalDictManager.getCustomPhraseDictName(dir, "double_pinyin_flypy_t9"))
         // 再跑一遍不再改配置。
         val configs = schemas.associateWith { File(dir, "$it.custom.yaml").readText() }
         runBlocking { schemas.forEach { PersonalDictManager.ensureSchemaPack(context, it) } }

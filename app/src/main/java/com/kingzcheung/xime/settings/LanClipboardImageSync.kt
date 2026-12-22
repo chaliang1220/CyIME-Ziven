@@ -7,9 +7,9 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
-import android.os.Build
 import android.provider.MediaStore
 import android.util.Base64
+import com.kingzcheung.xime.platform.AndroidPlatform
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
@@ -85,7 +85,7 @@ internal object LanClipboardImageSync {
             val values = ContentValues().apply {
                 put(MediaStore.Images.Media.DISPLAY_NAME, name)
                 put(MediaStore.Images.Media.MIME_TYPE, if (ext == "jpg") "image/jpeg" else "image/png")
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                if (AndroidPlatform.mediaStoreDownloads) {
                     put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/ZIME")
                 }
             }

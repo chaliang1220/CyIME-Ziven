@@ -23,7 +23,6 @@ import com.kingzcheung.xime.keyboard.KeyboardPage
 import com.kingzcheung.xime.keyboard.OverlayRoute
 import com.kingzcheung.xime.rime.RimeEngine
 import com.kingzcheung.xime.service.SIMPLIFIED_DICTIONARY_SCHEMES
-import com.kingzcheung.xime.settings.FourteenKeySymbols
 import com.kingzcheung.xime.settings.InputScheme
 import com.kingzcheung.xime.settings.QwertySwipeSymbols
 import com.kingzcheung.xime.ui.keyboard.KeyButton
@@ -61,12 +60,6 @@ class GithubIssueBatch1209Test {
             assertEquals(0.5f, symbolBoardRowPadWeight(9f, qwertyMax), 1e-4f)
             assertEquals(1.5f, symbolBoardRowPadWeight(7f, qwertyMax), 1e-4f)
 
-            for (row in FourteenKeySymbols.rows) {
-                for (k in row) {
-                    val w = symbolBoardKeyWeight(k, custom = true, evenMerged = evenMerged)
-                    assertTrue("weight must be > 0 for $k: $w", w.isFinite() && w > 0f)
-                }
-            }
         }
         assertEquals(1f, symbolBoardKeyWeight("", custom = true, evenMerged = false), 0f)
         assertEquals(0f, symbolBoardRowPadWeight(10f - 5e-4f, 10f), 0f)

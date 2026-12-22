@@ -54,16 +54,6 @@ class ContactIndexTest {
         assertTrue(t9.lookup("9426").isEmpty())
     }
 
-    @Test fun fourteenKeysMatchPairKeysAndSwipedLetters() {
-        val k14 = index("张三", "诸葛亮").keyed(ContactIndex.Keys(layout = ContactIndex.MERGED14))
-        // z h a n g s a n → zx gh as bn gh as as bn
-        assertEquals("张三", k14.lookup("ZGABGAAB").single().name)
-        // 长按选的精确字母和点按的合并键混着打也认。
-        assertEquals("张三", k14.lookup("zhABGsAn").single().name)
-        assertEquals("诸葛亮", k14.lookup("ZGUGElUABG").single().name)
-        assertEquals("诸葛亮", k14.lookup("ZGl").single().name)
-    }
-
     @Test fun doublePinyinUsesTheSchemeKeys() {
         val idx = index("张三", "欧阳小明", "曾小明", "吕布", "诸葛亮")
         val sp = idx.keyed(flypy)
@@ -80,12 +70,10 @@ class ContactIndexTest {
         assertEquals("吕布", sp.lookup("lvbu").single().name)
     }
 
-    @Test fun doublePinyinOnNineAndFourteenKeys() {
+    @Test fun doublePinyinOnNineKeys() {
         val idx = index("张三")
         val t9 = idx.keyed(ContactIndex.Keys(double = DoublePinyinScheme.FLYPY::code, layout = ContactIndex.T9))
         assertEquals("张三", t9.lookup("8475").single().name)
-        val k14 = idx.keyed(ContactIndex.Keys(double = DoublePinyinScheme.FLYPY::code, layout = ContactIndex.MERGED14))
-        assertEquals("张三", k14.lookup("CGAJ").single().name)
     }
 
     @Test fun customMergedLayoutEncodesBothSides() {

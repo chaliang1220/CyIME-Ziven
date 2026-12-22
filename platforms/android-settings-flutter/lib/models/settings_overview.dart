@@ -11,6 +11,8 @@ class SettingsOverview {
     required this.darkMode,
     required this.syncBadge,
     this.syncHost,
+    this.appLanguageSupported = false,
+    this.appLanguage = 'SYSTEM',
   });
 
   final bool imeEnabled;
@@ -22,6 +24,8 @@ class SettingsOverview {
   final String darkMode;
   final String syncBadge;
   final String? syncHost;
+  final bool appLanguageSupported;
+  final String appLanguage;
 
   bool get imeActive => imeEnabled && imeSelected;
 
@@ -41,6 +45,8 @@ class SettingsOverview {
     String? darkMode,
     String? syncBadge,
     String? syncHost,
+    bool? appLanguageSupported,
+    String? appLanguage,
   }) {
     return SettingsOverview(
       imeEnabled: imeEnabled ?? this.imeEnabled,
@@ -52,6 +58,9 @@ class SettingsOverview {
       darkMode: darkMode ?? this.darkMode,
       syncBadge: syncBadge ?? this.syncBadge,
       syncHost: syncHost ?? this.syncHost,
+      appLanguageSupported:
+          appLanguageSupported ?? this.appLanguageSupported,
+      appLanguage: appLanguage ?? this.appLanguage,
     );
   }
 
@@ -77,6 +86,8 @@ class SettingsOverview {
       darkMode: stringValue('darkMode', 'system'),
       syncBadge: stringValue('syncBadge', '未连接'),
       syncHost: map['syncHost'] is String ? map['syncHost'] as String : null,
+      appLanguageSupported: boolValue('appLanguageSupported', false),
+      appLanguage: stringValue('appLanguage', 'SYSTEM'),
     );
   }
 }

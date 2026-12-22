@@ -267,10 +267,9 @@ class KeySettingsBackupTest {
         assertEquals("!", KeysConfigHelper.getKeyGesture("z", false)!!.swipeUp!!.value)
     }
 
-    /** T06 · 14 键角标与九键数字键动作：合并键符号、空值及九键动作精确还原。 */
+    /** T06 · 九键数字键动作与键盘滑动偏好精确还原。 */
     @Test
-    fun t06_fourteenKeyCornersAndT9SwipesRoundTrip() {
-        FourteenKeySymbols.save(app, mapOf("up.qw" to "①", "down.er" to ""))
+    fun t06_t9SwipesAndKeyboardPreferencesRoundTrip() {
         LetterSwipeBindings.saveT9(app, mapOf("2.lower" to "paste", "9.lower" to "select_all"))
         KeyboardInputPreferences.read(app).copy(
             fourteenLetterSwipe = false,
@@ -281,23 +280,17 @@ class KeySettingsBackupTest {
 
         val exported = KeySettingsBackup.encode(app)
 
-        FourteenKeySymbols.save(app, mapOf("up.qw" to "9", "up.ty" to "残留", "down.er" to "@"))
         LetterSwipeBindings.saveT9(app, mapOf("5.lower" to "cut"))
         KeyboardInputPreferences.read(app).copy(fourteenLetterSwipe = true, t9FlickLetters = false).save(app)
 
         KeySettingsBackup.apply(app, KeySettingsBackup.decode(exported))
 
-        assertEquals(mapOf("up.qw" to "①", "down.er" to ""), FourteenKeySymbols.load(app))
         assertEquals(mapOf("2.lower" to "paste", "9.lower" to "select_all"), LetterSwipeBindings.loadT9(app))
         val restoredPrefs = KeyboardInputPreferences.read(app)
         assertFalse(restoredPrefs.fourteenLetterSwipe)
         assertEquals(36f, restoredPrefs.fourteenLetterSwipeDp, 1e-4f)
         assertTrue(restoredPrefs.t9FlickLetters)
 
-        KeysConfigHelper.setActiveKeyboardSchema("pinyin_14jian")
-        assertEquals("①", KeysConfigHelper.getKeyGesture("qw", false)!!.swipeUp!!.value)
-        assertEquals(GestureAction.NONE, KeysConfigHelper.getKeyGesture("er", false)!!.swipeDown!!.action)
-        assertEquals(FourteenKeySymbols.up.getValue("ty"), KeysConfigHelper.getKeyGesture("ty", false)!!.swipeUp!!.value)
     }
 
     /** T07 · 七类固定符号栏：内容、顺序与尾部空格（如 ", "）原样保留。 */
@@ -417,7 +410,6 @@ class KeySettingsBackupTest {
     @Test
     fun t10_applyingSameBackupTwiceIsIdempotent() {
         QwertySwipeSymbols.save(app, false, mapOf("up.q" to "★", "down.z" to ""), swipes = mapOf("a.left" to "undo"))
-        FourteenKeySymbols.save(app, mapOf("up.qw" to "①"))
         val plan = KeySettingsBackup.decode(KeySettingsBackup.encode(app))
 
         KeySettingsBackup.apply(app, plan)
@@ -452,7 +444,6 @@ class KeySettingsBackupTest {
 
         // 备份后：新增多个按键覆盖值、修改本机其他未备份运行态
         QwertySwipeSymbols.save(app, false, mapOf("up.q" to "残留Q", "up.w" to "改坏W", "down.q" to "?"))
-        FourteenKeySymbols.save(app, mapOf("up.qw" to "残留14"))
         LetterSwipeBindings.saveT9(app, mapOf("3.lower" to "cut"))
         prefs.edit()
             .putString("later_non_key_pref", "stay_merged")
@@ -465,7 +456,6 @@ class KeySettingsBackupTest {
         assertFalse(prefs.contains("qwerty_symbols_zh_up.q"))
         assertEquals("★", prefs.getString("qwerty_symbols_zh_up.w", null))
         assertEquals("", prefs.getString("qwerty_symbols_zh_down.q", null))
-        assertTrue(FourteenKeySymbols.load(app).isEmpty())
         assertTrue(LetterSwipeBindings.loadT9(app).isEmpty())
         assertTrue(prefs.getBoolean("deployment_done", false))
         assertEquals("from_backup", prefs.getString("custom_non_key_pref", null))
@@ -561,12 +551,10 @@ class KeySettingsBackupTest {
     fun t15_portableJsonStillExcludesLocalKeyLayoutsAndPreservesThemOnMerge() {
         QwertySwipeSymbols.save(app, false, mapOf("up.q" to "★"), swipes = mapOf("q.left" to "undo"))
         QwertySwipeSymbols.saveVersion(app, "本机预设", QwertySwipeSymbols.slotIds.associateWith { "P" })
-        FourteenKeySymbols.save(app, mapOf("up.qw" to "①"))
 
         val portableJson = PortablePreferences.export(app).toString()
         assertFalse(portableJson.contains("qwerty_symbols"))
         assertFalse(portableJson.contains("letter_swipes"))
-        assertFalse(portableJson.contains("k14_symbols"))
         assertFalse(portableJson.contains("本机预设"))
 
         val incoming = PortableBackup.decode("""{"schema":1,"preferences":{"Theme":"dark","SwipeUpHints":false},"phrases":[]}""")
@@ -575,7 +563,6 @@ class KeySettingsBackupTest {
         assertEquals(mapOf("up.q" to "★"), QwertySwipeSymbols.load(app, false))
         assertEquals(mapOf("q.left" to "undo"), LetterSwipeBindings.load(app, false))
         assertTrue("本机预设" in QwertySwipeSymbols.versions(app))
-        assertEquals(mapOf("up.qw" to "①"), FourteenKeySymbols.load(app))
     }
 
     /** T16 · 恶意或损坏 JSON：严格拒绝非法键、错误类型、越界数值、非法动作、损坏预设与超大文件。 */

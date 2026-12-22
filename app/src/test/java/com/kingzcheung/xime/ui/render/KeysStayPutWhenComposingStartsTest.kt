@@ -64,7 +64,7 @@ class KeysStayPutWhenComposingStartsTest {
     @Test fun lettersDoNotRecomposeWhenAWordStartsOrCommits() {
         val app = ApplicationProvider.getApplicationContext<Application>()
         KeysConfigHelper.loadConfig(app); KeyboardThemes.initFromConfig(app); AppFonts.initialize(app)
-        val cases = listOf("rime_ice" to SlideKeyboard.CHINESE_LETTERS, "pinyin_14jian" to SlideKeyboard.MERGED, "t9_pinyin" to SlideKeyboard.T9)
+        val cases = listOf("rime_ice" to SlideKeyboard.CHINESE_LETTERS, "pinyin_17jian" to SlideKeyboard.MERGED, "t9_pinyin" to SlideKeyboard.T9)
             // 每个键盘能开的每一种组合都过一遍（含全开得下的、一样不开），再加另外三种角标方式各一例。
             .flatMap { (schema, keyboard) -> combos(keyboard).map { Case(schema, keyboard, it, CornerMode.SWIPE) } +
                 CornerMode.entries.filter { it != CornerMode.SWIPE }.map { Case(schema, keyboard, setOf(KeySlide.CORNER), it) } }

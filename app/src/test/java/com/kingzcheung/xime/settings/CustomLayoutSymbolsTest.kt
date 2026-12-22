@@ -107,12 +107,9 @@ class CustomLayoutSymbolsTest {
             assertEquals("$key 上", up(key).value, shown.getValue("up.$key"))
             assertEquals("$key 下", down(key).value, shown.getValue("down.$key"))
         }
-        // 别的自建布局、内置 14 键不受影响。
+        // 别的自建布局不受影响。
         use(other)
         assertEquals("1", up("q").value)
-        use("pinyin_14jian")
-        assertEquals("1", up("qw").value)
-        assertEquals(FourteenKeySymbols.down.getValue("as"), down("as").value)
     }
 
     @Test fun restoringAndDeletingDropTheLayoutsChanges() {

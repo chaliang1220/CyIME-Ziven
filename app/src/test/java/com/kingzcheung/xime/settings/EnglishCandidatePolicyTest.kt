@@ -40,7 +40,7 @@ class EnglishCandidatePolicyTest {
         KeysConfigHelper.clearSchemaBindingsForTest()
         fun info(id: String, name: String) = SchemaInfo(id, name, "", "", "")
         assertEquals("小鹤双拼 · 26键", info("double_pinyin_flypy", "小鹤双拼").resourceLabel)
-        assertEquals("小鹤双拼 · 14键", info("double_pinyin_flypy_14jian", "小鹤双拼").resourceLabel)
+        assertEquals("乱序十七 · 乱序17键", info("double_pinyin_lxsq17", "乱序十七").resourceLabel)
         assertEquals("Cyletix10 · 自定义", info("custom_pinyin_fixture", "Cyletix10").resourceLabel)
         assertEquals("Cyletix10（实验） · 内置", info(Cyletix10Layout.ID, "Cyletix10（实验）").resourceLabel)
     }

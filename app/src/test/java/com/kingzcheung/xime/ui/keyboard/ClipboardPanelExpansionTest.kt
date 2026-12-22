@@ -28,7 +28,7 @@ class ClipboardPanelExpansionTest {
         }
         for (page in listOf(main, KeyboardPage.Main(MainType.HANDWRITING),
             KeyboardPage.Panel(PanelType.NUMBER, MainType.FULL), overlay(OverlayRoute.Menu),
-            overlay(OverlayRoute.Emoji), overlay(OverlayRoute.Edit))) {
+            overlay(OverlayRoute.Emoji))) {
             assertFalse("$page", clipboardPanelCanExpand(page, false, false))
         }
     }

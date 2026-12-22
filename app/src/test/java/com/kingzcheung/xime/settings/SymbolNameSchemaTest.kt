@@ -13,8 +13,8 @@ class SymbolNameSchemaTest {
     private val chinese = File("src/main/assets/rime_chinese")
     private val table = File(chinese, "opencc/zime_symbols.txt")
 
-    @Test fun nineAndFourteenKeySchemasCarryTheSymbolFilter() {
-        for (name in listOf("t9_pinyin", "pinyin_14jian", "double_pinyin_flypy_14jian")) {
+    @Test fun nineKeySchemaCarriesTheSymbolFilter() {
+        for (name in listOf("t9_pinyin")) {
             val text = File(chinese, "$name.schema.yaml").readText()
             // 表情之后、繁体转换之前：符号紧跟在词后面，表情排在符号后面；繁体输出开着时词照样转正体。
             assertTrue(name, text.contains("    - simplifier@emoji\n") && text.contains("    - simplifier@zime_symbols\n"))

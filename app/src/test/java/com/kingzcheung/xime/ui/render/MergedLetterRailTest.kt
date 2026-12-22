@@ -15,6 +15,9 @@ import com.kingzcheung.xime.rime.PinyinSyllableChoices
 import com.kingzcheung.xime.rime.RimeCandidate
 import com.kingzcheung.xime.rime.T9InputController
 import com.kingzcheung.xime.service.CandidateState
+import com.kingzcheung.xime.settings.CustomKeyboardLayout
+import com.kingzcheung.xime.settings.CustomKeyboardLayouts
+import com.kingzcheung.xime.settings.DoublePinyinScheme
 import com.kingzcheung.xime.settings.KeysConfigHelper
 import com.kingzcheung.xime.settings.SettingsPreferences
 import com.kingzcheung.xime.ui.keyboard.AppFonts
@@ -47,11 +50,17 @@ class MergedLetterRailTest {
         val app = rule.activity.application
         SettingsPreferences.getPrefsPublic(app).edit().putBoolean("fourteen_letter_swipe", false)
             .putString("cursor_gesture_mode", "KEYBOARD").apply()
+        val layout = CustomKeyboardLayout.fresh().merge("a")
+        val json = File(app.filesDir, "custom-keyboard-layouts.json")
+        json.writeText(
+            """[{"formatVersion":3,"id":"${layout.id}","name":"自建合并","rows":"${layout.rows.joinToString("/") { it.joinToString(",") }}","redVowels":false,"redMoved":true,"widths":{}}]""")
+        CustomKeyboardLayouts.load(app)
         KeysConfigHelper.loadConfig(app)
         KeyboardThemes.initFromConfig(app)
         AppFonts.initialize(app)
         val vm = spy(KeyboardViewModel(app))
-        val schema = mutableStateOf("pinyin_14jian")
+        val variant = DoublePinyinScheme.layoutVariantId("double_pinyin_flypy", layout.id)
+        val schema = mutableStateOf(layout.id)
         val state = mutableStateOf(CandidateState())
         fun show(code: String) {
             val words = when (code) {
@@ -90,7 +99,8 @@ class MergedLetterRailTest {
                 modifier = Modifier.size(360.dp, 276.dp).testTag("keyboard"), candidateState = state,
                 inputSessionManagedByHost = true)
         }
-        for (id in listOf("pinyin_14jian", "double_pinyin_flypy_14jian")) {
+        try {
+        for (id in listOf(layout.id, variant)) {
             rule.runOnIdle {
                 vm.setCandidatePageExpanded(false)
                 state.value = CandidateState()
@@ -99,7 +109,7 @@ class MergedLetterRailTest {
                 vm.dispatch(KeyboardDispatchAction.InputSessionStarted(false, id))
             }
             rule.onNodeWithTag("qwerty-key:as", true).performTouchInput { click(center) }
-            assertEquals("as", keys.last())
+            assertEquals("a", keys.last())
             rule.onNodeWithTag("candidate-expansion").performClick()
             val rail = hasAnyAncestor(hasTestTag("expanded-pinyin-options"))
             rule.onNode(hasText("？") and rail, true).assertDoesNotExist()
@@ -111,11 +121,15 @@ class MergedLetterRailTest {
             assertEquals("s", state.value.inputText)
             rule.onNodeWithText("是", true).assertIsDisplayed()
             rule.onNodeWithTag("expanded-filter-key", true).assertIsDisplayed()
-            if (id == "pinyin_14jian") save()
+            if (id == layout.id) save()
             a.performClick()
             assertEquals("a", state.value.inputText)
         }
-        assertEquals(listOf("as", "as"), keys)
+        assertEquals(listOf("a", "a"), keys)
+        } finally {
+            json.delete()
+            CustomKeyboardLayouts.load(app)
+        }
     }
 
     private fun save() {

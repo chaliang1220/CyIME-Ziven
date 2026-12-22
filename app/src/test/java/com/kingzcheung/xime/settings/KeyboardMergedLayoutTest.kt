@@ -11,11 +11,11 @@ import org.junit.Test
 import java.io.File
 
 /**
- * 合并键布局（14/17/18 键）测试：
+ * 合并键布局（17/18 键等）测试：
  * 1. xime.yaml 嵌套 rows 解析（子数组 → 拼接 ID）
  * 2. 前端键位分组与 Rime 方案 xlit 映射串的一致性
  *
- * 14 键随包提供，17/18 键示例供市场分发；一致性校验守护实际方案与前端分组。
+ * 17/18 键示例供市场分发；一致性校验守护实际方案与前端分组。
  */
 class KeyboardMergedLayoutTest {
 
@@ -47,14 +47,14 @@ class KeyboardMergedLayoutTest {
     fun `嵌套子数组解析为拼接 ID`() {
         val yaml = """
             keyboard:
-              qwerty_14:
+              qwerty_17:
                 layout:
                   rows:
                     - [[q, w], [e, r], [t, y], [u, i], [o, p]]
                     - [[a, s], [d, f], [g, h], [j, k], [l]]
                     - [[z, x], [c, v], [b, n], [m]]
         """.trimIndent()
-        val rows = KeysConfigHelper.parseKeyboardLayoutYamlText(yaml, "qwerty_14")
+        val rows = KeysConfigHelper.parseKeyboardLayoutYamlText(yaml, "qwerty_17")
         assertEquals(
             listOf(
                 listOf("qw", "er", "ty", "ui", "op"),
@@ -87,7 +87,7 @@ class KeyboardMergedLayoutTest {
 
     @Test
     fun `section 缺失返回 null`() {
-        assertNull(KeysConfigHelper.parseKeyboardLayoutYamlText("keyboard:\n  t9:\n    side_symbols: []", "qwerty_14"))
+        assertNull(KeysConfigHelper.parseKeyboardLayoutYamlText("keyboard:\n  t9:\n    side_symbols: []", "qwerty_17"))
     }
 
     // ── 方案 → section 映射 ──
@@ -98,13 +98,13 @@ class KeyboardMergedLayoutTest {
     @Test
     fun `已声明的方案解析到对应 section`() {
         val bindings = mapOf(
-            "pinyin_14jian" to "qwerty_14",
             "pinyin_17jian" to "qwerty_17",
             "pinyin_18jian" to "qwerty_18",
+            "double_pinyin_lxsq17" to "qwerty_lxsq17",
         )
-        assertEquals("qwerty_14", KeysConfigHelper.resolveMergedSection("pinyin_14jian", bindings))
         assertEquals("qwerty_17", KeysConfigHelper.resolveMergedSection("pinyin_17jian", bindings))
         assertEquals("qwerty_18", KeysConfigHelper.resolveMergedSection("pinyin_18jian", bindings))
+        assertEquals("qwerty_lxsq17", KeysConfigHelper.resolveMergedSection("double_pinyin_lxsq17", bindings))
     }
 
     @Test
@@ -113,8 +113,8 @@ class KeyboardMergedLayoutTest {
         assertNull(KeysConfigHelper.mergedSectionForSchema("t9_pinyin"))
         assertNull(KeysConfigHelper.mergedSectionForSchema("wubi86"))
         assertNull(KeysConfigHelper.mergedSectionForSchema(""))
-        // id 含 14jian 关键字但未声明 → 同样全键盘（代码不做关键字猜测）
-        assertNull(KeysConfigHelper.mergedSectionForSchema("wanxiang_14jian"))
+        // id 含 17jian 关键字但未声明 → 同样全键盘（代码不做关键字猜测）
+        assertNull(KeysConfigHelper.mergedSectionForSchema("wanxiang_17jian"))
     }
 
     // ── schemas 绑定声明 ──
@@ -123,8 +123,8 @@ class KeyboardMergedLayoutTest {
     fun `schemas 声明解析为绑定表`() {
         val yaml = """
             keyboard:
-              qwerty_14:
-                schemas: [pinyin_14jian, my_14jian]
+              qwerty_17:
+                schemas: [pinyin_17jian, my_17jian]
                 layout:
                   rows:
                     - [[q, w]]
@@ -135,8 +135,8 @@ class KeyboardMergedLayoutTest {
                 side_symbols: ["，"]
         """.trimIndent()
         val bindings = KeysConfigHelper.parseSchemaBindingsYamlText(yaml)
-        assertEquals("qwerty_14", bindings["pinyin_14jian"])
-        assertEquals("qwerty_14", bindings["my_14jian"])
+        assertEquals("qwerty_17", bindings["pinyin_17jian"])
+        assertEquals("qwerty_17", bindings["my_17jian"])
         assertEquals("qwerty_20", bindings["pinyin_20jian"])
         assertEquals(3, bindings.size)
     }
@@ -160,8 +160,8 @@ class KeyboardMergedLayoutTest {
         val bindings = mapOf("my_layout" to "qwerty_20")
         // 已声明的方案按绑定走，即使 id 不含任何关键字
         assertEquals("qwerty_20", KeysConfigHelper.resolveMergedSection("my_layout", bindings))
-        // 未声明 → null（全键盘），即使 id 含 14jian/t9 关键字
-        assertNull(KeysConfigHelper.resolveMergedSection("wanxiang_14jian", bindings))
+        // 未声明 → null（全键盘），即使 id 含 17jian/t9 关键字
+        assertNull(KeysConfigHelper.resolveMergedSection("wanxiang_17jian", bindings))
         assertNull(KeysConfigHelper.resolveMergedSection("t9_pinyin", bindings))
     }
 
@@ -183,9 +183,9 @@ class KeyboardMergedLayoutTest {
     @Test
     fun `内置 xime yaml 三个布局均声明 schemas 绑定`() {
         val bindings = KeysConfigHelper.parseSchemaBindingsYamlText(ximeYamlText())
-        assertEquals("qwerty_14", bindings["pinyin_14jian"])
         assertEquals("qwerty_17", bindings["pinyin_17jian"])
         assertEquals("qwerty_18", bindings["pinyin_18jian"])
+        assertEquals("qwerty_lxsq17", bindings["double_pinyin_lxsq17"])
     }
 
     @Test
@@ -194,12 +194,12 @@ class KeyboardMergedLayoutTest {
             "t9_pinyin" to "t9",
             "stroke" to "stroke",
             "handwriting" to "handwriting",
-            "pinyin_14jian" to "qwerty_14",
+            "pinyin_17jian" to "qwerty_17",
         )
         assertNull(KeysConfigHelper.resolveMergedSection("t9_pinyin", bindings))
         assertNull(KeysConfigHelper.resolveMergedSection("stroke", bindings))
         assertNull(KeysConfigHelper.resolveMergedSection("handwriting", bindings))
-        assertEquals("qwerty_14", KeysConfigHelper.resolveMergedSection("pinyin_14jian", bindings))
+        assertEquals("qwerty_17", KeysConfigHelper.resolveMergedSection("pinyin_17jian", bindings))
     }
 
     @Test
@@ -230,8 +230,7 @@ class KeyboardMergedLayoutTest {
         repoFile("src/main/assets/xime.yaml").readText()
 
     private fun schemaExampleText(schemaId: String): String =
-        repoFile(if (schemaId == "pinyin_14jian") "src/main/assets/rime_chinese/$schemaId.schema.yaml"
-            else "docs/schemas_examples/$schemaId.schema.yaml").readText()
+        repoFile("docs/schemas_examples/$schemaId.schema.yaml").readText()
 
     /** 从合并键方案 schema 提取 xlit 映射：字母 → 代表字母。 */
     private fun xlitMap(schemaText: String): Map<Char, Char> {
@@ -259,39 +258,6 @@ class KeyboardMergedLayoutTest {
         rows.flatten().flatMap { id -> id.map { it to id.first() } }.toMap()
 
     @Test
-    fun `14键点击分组与精确滑动使用不同编码`() {
-        val rows = KeysConfigHelper.parseKeyboardLayoutYamlText(ximeYamlText(), "qwerty_14")
-            ?: error("xime.yaml 缺少 qwerty_14 rows")
-        assertEquals(14, rows.flatten().size)
-        assertEquals(representativeMap(rows), ambiguousTapMap(schemaExampleText("pinyin_14jian")))
-    }
-
-    @Test
-    fun `14 key Xiaohe keeps the pinned two stroke algebra before merging and has its own prism`() {
-        val id = "double_pinyin_flypy_14jian"
-        val text = repoFile("src/main/assets/rime_chinese/$id.schema.yaml").readText()
-        val original = repoFile("build/generated/chinese-assets/rime_ice/double_pinyin_flypy.schema.yaml").readText()
-        fun algebra(source: String): List<String> = source.substringAfter("\nspeller:")
-            .substringAfter("  algebra:").lineSequence()
-            .takeWhile { it.isBlank() || it.startsWith(" ") || it.startsWith("#") }
-            .map { it.substringBefore(" #").trim() }.filter { it.startsWith("- ") }.toList()
-        // 14 键最前面先去掉词库里单个大写字母的音节（3df6d4d5，见 abbreviation-correction-20261017.md）：
-        // 它们和合并键的大写编码同形，会把同一输入里的简拼剪掉；之后原小鹤双拼的规则一条不改，最后才派生合并键。
-        val leading = listOf("- erase/^[A-Z]$/")
-        val rules = algebra(text)
-        assertEquals(leading, rules.take(leading.size))
-        val pinned = rules.drop(leading.size)
-        assertEquals(algebra(original), pinned.take(algebra(original).size))
-        assertTrue(pinned.drop(algebra(original).size).all { it.startsWith("- derive/") })
-        val rows = KeysConfigHelper.parseKeyboardLayoutYamlText(ximeYamlText(), "qwerty_14")!!
-        assertEquals(representativeMap(rows), ambiguousTapMap(text))
-        assertTrue(text.contains("schema_id: $id"))
-        assertTrue(text.contains("dictionary: rime_ice"))
-        assertTrue(text.contains("prism: $id"))
-        assertEquals("qwerty_14", KeysConfigHelper.parseSchemaBindingsYamlText(ximeYamlText())[id])
-    }
-
-    @Test
     fun `17键前端分组与 Rime xlit 映射一致`() {
         val rows = KeysConfigHelper.parseKeyboardLayoutYamlText(ximeYamlText(), "qwerty_17")
             ?: error("xime.yaml 缺少 qwerty_17 rows")
@@ -308,7 +274,7 @@ class KeyboardMergedLayoutTest {
     }
 
     @Test
-    fun `17和18键旧参考映射不受14键精确选择修改影响`() {
+    fun `17和18键参考映射保留合并键代表字母`() {
         assertTrue(
             schemaExampleText("pinyin_17jian")
                 .contains("xlit/QWERTYUIOPASDFGHJKLZXCVBNM/qwwrryyiooassffhjjlzxxvbbm"),
@@ -324,7 +290,7 @@ class KeyboardMergedLayoutTest {
     @Test
     fun `合并键布局不在 yaml 里配角标，统一按 MergedKeySymbols 的读顺序排`() {
         // 角标由 MergedKeySymbols 统一给出（CornerHintConsistencyTest 逐个布局核对），yaml 里写了就会顶替预设。
-        for (section in listOf("qwerty_14", "qwerty_17", "qwerty_18")) {
+        for (section in listOf("qwerty_17", "qwerty_18")) {
             val yaml = ximeYamlText()
             val rows = KeysConfigHelper.parseKeyboardLayoutYamlText(yaml, section)
                 ?: error("xime.yaml 缺少 $section rows")
@@ -338,7 +304,5 @@ class KeyboardMergedLayoutTest {
             val up = MergedKeySymbols.up(keys)
             assertEquals("$section 前 10 个键是 1-0", "1234567890", keys.take(10).joinToString("") { up.getValue(it) })
         }
-        assertEquals(FourteenKeySymbols.up, MergedKeySymbols.up(FourteenKeySymbols.keys))
-        assertEquals(FourteenKeySymbols.down, MergedKeySymbols.down(FourteenKeySymbols.keys))
     }
 }

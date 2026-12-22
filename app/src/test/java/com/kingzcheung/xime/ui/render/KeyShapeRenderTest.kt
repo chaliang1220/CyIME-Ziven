@@ -31,7 +31,6 @@ import com.kingzcheung.xime.settings.FrostedGlassConfig
 import com.kingzcheung.xime.settings.KeysConfigHelper
 import com.kingzcheung.xime.settings.SettingsPreferences
 import com.kingzcheung.xime.settings.TypewiseLayout
-import com.kingzcheung.xime.ui.keyboard.EditKeyboardLayout
 import com.kingzcheung.xime.ui.keyboard.KeyboardCallbacks
 import com.kingzcheung.xime.ui.keyboard.KeyboardInputPreferences
 import com.kingzcheung.xime.ui.keyboard.KeyboardLayoutScreen
@@ -65,7 +64,7 @@ import java.io.File
 
 /**
  * 按键形状（圆角 / 方形 / 直角）× 每个主题 × 深浅 × 玻璃开关，各出一张总图：
- * 行是 26 键、14 键、九键、Typewise、数字、常用符号、符号、编辑面板，列是三种形状。
+ * 行是 26 键、17 键、九键、Typewise、数字、常用符号、符号，列是三种形状。
  * 另出视觉样式 × 形状两张，和设置页的选择卡片。只在设了 ZIME_RENDER_OUT 时出图；
  * ZIME_RENDER_THEMES（逗号分隔）只画其中几个主题。每次渲染前在 progress.txt 记下组合和堆占用，卡住时看最后一行。
  */
@@ -80,12 +79,12 @@ class KeyShapeRenderTest {
         VisualStyles.current = VisualStyle.ORIGINAL
     }
 
-    private val layouts = listOf("26", "14", "t9", "typewise", "num", "common", "symbol", "edit")
+    private val layouts = listOf("26", "17", "t9", "typewise", "num", "common", "symbol")
     private val themes = listOf("transparent_glass", "pure_black", "lavender_purple", "soft_blue", "sakura_pink",
         "sunset_gradient", "aurora_gradient", "mint_green", "cream_beige", "olivcelso_desert")
 
     private fun schemaFor(layout: String) = when (layout) {
-        "14" -> "pinyin_14jian"
+        "17" -> "pinyin_17jian"
         "t9", "num" -> "t9_pinyin"
         "typewise" -> TypewiseLayout.ID
         else -> "rime_ice"
@@ -139,11 +138,6 @@ class KeyShapeRenderTest {
                                 textColor = palette.text, accentColor = palette.accent, keyBgColor = palette.key,
                                 onNumber = {}, shadowEnabled = kbShadow.enabled, shadowElevation = kbShadow.elevation.dp,
                                 shadowShapeRadius = kbShadow.shapeRadius.dp, modifier = body)
-                            "edit" -> EditKeyboardLayout(onAction = {}, onBack = {}, backgroundColor = palette.background,
-                                textColor = palette.text, accentColor = palette.accent, keyBgColor = palette.key,
-                                keyCornerRadius = kbKey.cornerRadius.dp, shadowEnabled = kbShadow.enabled,
-                                shadowElevation = kbShadow.elevation.dp, shadowShapeRadius = kbShadow.shapeRadius.dp,
-                                modifier = body)
                             else -> KeyboardLayoutScreen(
                                 keyboardState = when (layout) {
                                     "t9" -> KeyboardLayoutState.T9Pinyin

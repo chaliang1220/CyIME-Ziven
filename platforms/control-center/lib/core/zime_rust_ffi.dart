@@ -47,6 +47,11 @@ typedef _IntFromStrDart = int Function(ffi.Pointer<Utf8>);
 
 typedef _GenPairingNative = ffi.Pointer<Utf8> Function(ffi.Uint32);
 typedef _GenPairingDart = ffi.Pointer<Utf8> Function(int);
+typedef _TwoArgIntNative = ffi.Int32 Function(
+  ffi.Pointer<Utf8>,
+  ffi.Pointer<Utf8>,
+);
+typedef _TwoArgIntDart = int Function(ffi.Pointer<Utf8>, ffi.Pointer<Utf8>);
 
 class ZimePhrase {
   final String code;
@@ -82,6 +87,9 @@ class ZimeRustCore {
   _TwoArgStrDart? _aiPolishPrompt;
   _OneArgStrDart? _mergeStats;
   _GenPairingDart? _genPairing;
+  _TwoArgStrDart? _clipboardProfileCreate;
+  _OneArgStrDart? _clipboardProfileValidate;
+  _TwoArgIntDart? _clipboardVerifyAuth;
   _IntFromStrDart? _phraseCodeValid;
   _TwoArgStrDart? _envelopeEncode;
   _TwoArgStrDart? _envelopeDecode;
@@ -132,6 +140,23 @@ class ZimeRustCore {
             .lookupFunction<_GenPairingNative, _GenPairingDart>(
               'zime_clipboard_generate_pairing_code',
             );
+        _TwoArgStrDart? clipboardProfileCreate;
+        _OneArgStrDart? clipboardProfileValidate;
+        _TwoArgIntDart? clipboardVerifyAuth;
+        try {
+          clipboardProfileCreate = lib
+              .lookupFunction<_TwoArgStrNative, _TwoArgStrDart>(
+                'zime_clipboard_profile_create',
+              );
+          clipboardProfileValidate = lib
+              .lookupFunction<_OneArgStrNative, _OneArgStrDart>(
+                'zime_clipboard_profile_validate',
+              );
+          clipboardVerifyAuth = lib
+              .lookupFunction<_TwoArgIntNative, _TwoArgIntDart>(
+                'zime_clipboard_verify_basic_auth',
+              );
+        } catch (_) {}
         _IntFromStrDart? codeValid;
         try {
           codeValid = lib.lookupFunction<_IntFromStrNative, _IntFromStrDart>(
@@ -193,6 +218,9 @@ class ZimeRustCore {
         _aiPolishPrompt = aiPrompt;
         _mergeStats = mergeStats;
         _genPairing = genPairing;
+        _clipboardProfileCreate = clipboardProfileCreate;
+        _clipboardProfileValidate = clipboardProfileValidate;
+        _clipboardVerifyAuth = clipboardVerifyAuth;
         _phraseCodeValid = codeValid;
         _envelopeEncode = envelopeEncode;
         _envelopeDecode = envelopeDecode;
@@ -225,6 +253,9 @@ class ZimeRustCore {
     _aiPolishPrompt = null;
     _mergeStats = null;
     _genPairing = null;
+    _clipboardProfileCreate = null;
+    _clipboardProfileValidate = null;
+    _clipboardVerifyAuth = null;
     _phraseCodeValid = null;
     _envelopeEncode = null;
     _envelopeDecode = null;
@@ -260,6 +291,58 @@ class ZimeRustCore {
     }
     return 'ZIME-${DateTime.now().millisecondsSinceEpoch}';
   }
+
+  String? createClipboardProfile(String text, {String? source}) {
+    if (_clipboardProfileCreate == null) return null;
+    final textPtr = text.toNativeUtf8();
+    final sourcePtr = source == null
+        ? ffi.nullptr.cast<Utf8>()
+        : source.toNativeUtf8();
+    try {
+      final out = _takeRustString(
+        _clipboardProfileCreate!(textPtr, sourcePtr),
+      );
+      return out.isEmpty ? null : out;
+    } catch (_) {
+      return null;
+    } finally {
+      calloc.free(textPtr);
+      if (source != null) calloc.free(sourcePtr);
+    }
+  }
+
+  String? validateClipboardProfile(String profileJson) {
+    return _callOne(_clipboardProfileValidate, profileJson);
+  }
+
+  bool verifyClipboardBasicAuth(String authHeader, String pairingCode) {
+    if (_clipboardVerifyAuth == null) {
+      if (pairingCode.length < 16 || pairingCode.length > 128) return false;
+      final expected = base64Encode(utf8.encode('zime:$pairingCode'));
+      final header = 'Basic $expected';
+      if (authHeader.length != header.length) return false;
+      var diff = 0;
+      for (var i = 0; i < header.length; i++) {
+        diff |= authHeader.codeUnitAt(i) ^ header.codeUnitAt(i);
+      }
+      return diff == 0;
+    }
+    final authPtr = authHeader.toNativeUtf8();
+    final codePtr = pairingCode.toNativeUtf8();
+    try {
+      return _clipboardVerifyAuth!(authPtr, codePtr) != 0;
+    } catch (_) {
+      return false;
+    } finally {
+      calloc.free(authPtr);
+      calloc.free(codePtr);
+    }
+  }
+
+  bool get supportsClipboardProtocol =>
+      _clipboardProfileCreate != null &&
+      _clipboardProfileValidate != null &&
+      _clipboardVerifyAuth != null;
 
   bool phraseCodeValid(String code) {
     if (_phraseCodeValid != null) {

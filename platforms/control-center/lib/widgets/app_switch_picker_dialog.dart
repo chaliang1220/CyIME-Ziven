@@ -72,7 +72,7 @@ class _AppSwitchPickerDialogState extends State<AppSwitchPickerDialog> {
   void _submitManual() {
     final id = _manualCtrl.text.trim();
     if (!isValidAppSwitchBundleId(id)) {
-      setState(() => _manualError = '请输入不含空格的 Bundle ID');
+      setState(() => _manualError = '请输入不含空格的 Bundle ID / 进程名');
       return;
     }
     final known = _apps.where((app) => app.bundleId == id);
@@ -150,7 +150,7 @@ class _AppSwitchPickerDialogState extends State<AppSwitchPickerDialog> {
                       style: const TextStyle(fontSize: 12.5),
                       decoration: InputDecoration(
                         isDense: true,
-                        hintText: '搜索应用名称或 Bundle ID',
+                        hintText: '搜索应用名称或标识',
                         prefixIcon: const Padding(
                           padding: EdgeInsets.only(left: 10, right: 6),
                           child: Icon(Icons.search_rounded, size: 17),
@@ -356,8 +356,8 @@ class _AppSwitchPickerDialogState extends State<AppSwitchPickerDialog> {
           padding: const EdgeInsets.symmetric(horizontal: 18),
           child: Text(
             _apps.isEmpty
-                ? '未发现可配置的应用，可在下方手动输入 Bundle ID'
-                : '没有匹配的应用，可调整搜索词或在下方手动输入 Bundle ID',
+                ? '未发现可配置的应用，可在下方手动输入标识'
+                : '没有匹配的应用，可调整搜索词或在下方手动输入标识',
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 11.5, color: cs.onSurfaceVariant),
           ),
@@ -509,7 +509,7 @@ class _AppSwitchPickerDialogState extends State<AppSwitchPickerDialog> {
                 ),
                 decoration: const InputDecoration(
                   isDense: true,
-                  hintText: '手动输入 Bundle ID，如 com.apple.Terminal',
+                  hintText: '手动输入标识，如 com.apple.Terminal / Code.exe',
                   prefixIcon: Padding(
                     padding: EdgeInsets.only(left: 10, right: 6),
                     child: Icon(Icons.keyboard_alt_outlined, size: 16),

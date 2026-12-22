@@ -1,4 +1,5 @@
 import Cocoa
+import Carbon
 import FlutterMacOS
 
 private final class WindowDragAreaView: NSView {
@@ -18,6 +19,10 @@ private final class WindowDragAreaView: NSView {
 class MainFlutterWindow: NSWindow {
   private let titlebarHeight: CGFloat = 36
   private var dragAreaView: NSView?
+  private var statusItem: NSStatusItem?
+  private var hotKeyRef: EventHotKeyRef?
+  private var hotKeyHandlerRef: EventHandlerRef?
+  private var hideOnClose = true
 
   override func awakeFromNib() {
     self.styleMask.insert(.fullSizeContentView)
@@ -51,9 +56,137 @@ class MainFlutterWindow: NSWindow {
 
     installDragArea()
     RegisterGeneratedPlugins(registry: flutterViewController)
+    setupDesktopShell(binaryMessenger: flutterViewController.engine.binaryMessenger)
 
     super.awakeFromNib()
     self.title = "ZIME Hub"
+  }
+
+  deinit {
+    if let hotKeyRef {
+      UnregisterEventHotKey(hotKeyRef)
+    }
+    if let hotKeyHandlerRef {
+      RemoveEventHandler(hotKeyHandlerRef)
+    }
+  }
+
+  override func close() {
+    if hideOnClose {
+      orderOut(nil)
+      return
+    }
+    super.close()
+  }
+
+  func showHub() {
+    if isMiniaturized {
+      deminiaturize(nil)
+    }
+    makeKeyAndOrderFront(nil)
+    NSApp.activate(ignoringOtherApps: true)
+  }
+
+  private func setupDesktopShell(binaryMessenger: FlutterBinaryMessenger) {
+    let channel = FlutterMethodChannel(
+      name: "com.ziven.zime/desktop_shell",
+      binaryMessenger: binaryMessenger
+    )
+    channel.setMethodCallHandler { [weak self] call, result in
+      guard let self else {
+        result(FlutterError(code: "disposed", message: "Window closed", details: nil))
+        return
+      }
+      switch call.method {
+      case "showWindow":
+        self.showHub()
+        result(nil)
+      case "hideWindow":
+        self.orderOut(nil)
+        result(nil)
+      case "quit":
+        self.hideOnClose = false
+        NSApp.terminate(nil)
+        result(nil)
+      case "getCapabilities":
+        result([
+          "tray": true,
+          "shortcut": "⌥⇧⌘Z"
+        ])
+      default:
+        result(FlutterMethodNotImplemented)
+      }
+    }
+    setupStatusItem()
+    setupGlobalHotKey()
+  }
+
+  private func setupStatusItem() {
+    let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+    if let button = item.button {
+      button.title = "Z"
+      button.toolTip = "ZIME Hub（⌥⇧⌘Z）"
+    }
+    let menu = NSMenu()
+    let openItem = NSMenuItem(title: "打开 ZIME Hub", action: #selector(onOpenFromMenu), keyEquivalent: "")
+    openItem.target = self
+    menu.addItem(openItem)
+    let hideItem = NSMenuItem(title: "隐藏窗口", action: #selector(onHideFromMenu), keyEquivalent: "")
+    hideItem.target = self
+    menu.addItem(hideItem)
+    menu.addItem(NSMenuItem.separator())
+    let quitItem = NSMenuItem(title: "退出 ZIME Hub", action: #selector(onQuitFromMenu), keyEquivalent: "q")
+    quitItem.target = self
+    menu.addItem(quitItem)
+    item.menu = menu
+    statusItem = item
+  }
+
+  private func setupGlobalHotKey() {
+    var eventType = EventTypeSpec(
+      eventClass: OSType(kEventClassKeyboard),
+      eventKind: UInt32(kEventHotKeyPressed)
+    )
+    let userData = Unmanaged.passUnretained(self).toOpaque()
+    let callback: EventHandlerUPP = { _, _, userData in
+      guard let userData else { return noErr }
+      let window = Unmanaged<MainFlutterWindow>.fromOpaque(userData).takeUnretainedValue()
+      DispatchQueue.main.async {
+        window.showHub()
+      }
+      return noErr
+    }
+    InstallEventHandler(
+      GetApplicationEventTarget(),
+      callback,
+      1,
+      &eventType,
+      userData,
+      &hotKeyHandlerRef
+    )
+    let hotKeyID = EventHotKeyID(signature: OSType(0x5A494D45), id: 1)
+    let modifiers = UInt32(cmdKey | optionKey | shiftKey)
+    RegisterEventHotKey(
+      UInt32(kVK_ANSI_Z),
+      modifiers,
+      hotKeyID,
+      GetApplicationEventTarget(),
+      0,
+      &hotKeyRef
+    )
+  }
+
+  @objc private func onOpenFromMenu() {
+    showHub()
+  }
+
+  @objc private func onHideFromMenu() {
+    orderOut(nil)
+  }
+
+  @objc private func onQuitFromMenu() {
+    hideOnClose = false
+    NSApp.terminate(nil)
   }
 
   private func installDragArea() {

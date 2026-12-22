@@ -132,7 +132,7 @@ class BlindTypingRenderTest {
             assertEquals(normal.brightest(action), hidden.brightest(action))
         }
         check("26", "rime_ice", KeyboardLayoutState.Chinese, "qwerty-key:q", "qwerty-delete-key")
-        check("14", "pinyin_14jian", KeyboardLayoutState.Chinese, "qwerty-key:qw", "qwerty-delete-key")
+        check("17", "pinyin_17jian", KeyboardLayoutState.Chinese, "qwerty-key:we", "qwerty-delete-key")
         check("9", "t9_pinyin", KeyboardLayoutState.T9Pinyin, null, "t9-delete-key")
         rule.onNodeWithText("分词", useUnmergedTree = true).assertIsDisplayed()
         check("english", "rime_ice", KeyboardLayoutState.English, "qwerty-key:q", "qwerty-delete-key")

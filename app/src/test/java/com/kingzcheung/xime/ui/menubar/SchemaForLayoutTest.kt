@@ -17,7 +17,7 @@ import org.junit.Test
 
 /** 布局面板点一下布局就切换，不用再点方案；布局没有当前方案时照样切换，但要标出来并提示。 */
 class SchemaForLayoutTest {
-    private val entries = listOf("rime_ice", "double_pinyin_flypy", "double_pinyin_flypy_14jian", "pinyin_14jian", "t9_pinyin")
+    private val entries = listOf("rime_ice", "double_pinyin_flypy", "double_pinyin_lxsq17", "pinyin_17jian", "t9_pinyin")
         .map { SchemaInfo(it, it, "", "", "") }
     private fun entry(id: String) = (entries + extra).first { it.schemaId == id }
     private val extra = listOf("double_pinyin_mspy", "wubi86").map { SchemaInfo(it, it, "", "", "") }
@@ -32,12 +32,14 @@ class SchemaForLayoutTest {
         InputProfileSelection.switchLayout(list, entry(id), layoutId, all)
 
     @Test fun keepsCurrentSchemeWhenTheLayoutHasIt() {
-        assertEquals("pinyin_14jian", switch("rime_ice", "qwerty_14")?.entry?.schemaId)
-        assertEquals(true, switch("rime_ice", "qwerty_14")?.keepsScheme)
-        // 小鹤双拼的 14 键条目是同一方案。
-        assertEquals("double_pinyin_flypy_14jian", switch("double_pinyin_flypy", "qwerty_14")?.entry?.schemaId)
-        assertEquals(true, switch("double_pinyin_flypy", "qwerty_14")?.keepsScheme)
-        assertEquals("double_pinyin_flypy", switch("double_pinyin_flypy_14jian", InputLayout.QWERTY.id)?.entry?.schemaId)
+        assertEquals("pinyin_17jian", switch("rime_ice", "qwerty_17")?.entry?.schemaId)
+        assertEquals(true, switch("rime_ice", "qwerty_17")?.keepsScheme)
+        // 17 键全拼换回 26 键仍是拼音方案。
+        assertEquals("rime_ice", switch("pinyin_17jian", InputLayout.QWERTY.id)?.entry?.schemaId)
+        assertEquals(true, switch("pinyin_17jian", InputLayout.QWERTY.id)?.keepsScheme)
+        // 乱序十七自带的 17 键保持乱序十七本身。
+        assertEquals("double_pinyin_lxsq17", switch("double_pinyin_lxsq17", "qwerty_lxsq17")?.entry?.schemaId)
+        assertEquals(true, switch("double_pinyin_lxsq17", "qwerty_lxsq17")?.keepsScheme)
     }
 
     /** 用户反馈：先选小鹤双拼再选九键，九键只有拼音，不能悄悄换。 */
@@ -59,11 +61,11 @@ class SchemaForLayoutTest {
             .contains(InputProfileSelection.MERGED_LAYOUT_NOTE))
     }
 
-    /** 微软双拼换到 14 键只有小鹤双拼 14 键：编码同类但变体不同，也要提示。 */
+    /** 微软双拼换到乱序十七的 17 键：同为双拼但变体不同，也要提示换了方案。 */
     @Test fun otherDoublePinyinVariantIsNotTheSameScheme() {
         val list = entries + extra
-        val result = InputProfileSelection.switchLayout(list, entry("double_pinyin_mspy"), "qwerty_14")!!
-        assertEquals("double_pinyin_flypy_14jian", result.entry.schemaId)
+        val result = InputProfileSelection.switchLayout(list, entry("double_pinyin_mspy"), "qwerty_lxsq17")!!
+        assertEquals("double_pinyin_lxsq17", result.entry.schemaId)
         assertFalse(result.keepsScheme)
         assertFalse(InputProfileSelection.switchLayout(list, entry("wubi86"), "t9")!!.keepsScheme)
     }
@@ -86,7 +88,7 @@ class SchemaForLayoutTest {
 
     @Test fun languageLayoutsListEveryLayoutOfTheLanguage() {
         val layouts = InputProfileSelection.languageLayouts(entries, entry("double_pinyin_flypy")).map { it.id }
-        assertTrue("t9" in layouts && "qwerty_14" in layouts && InputLayout.QWERTY.id in layouts)
+        assertTrue("t9" in layouts && "qwerty_17" in layouts && "qwerty_lxsq17" in layouts && InputLayout.QWERTY.id in layouts)
     }
 
     /** English and Japanese romaji stay on their own entry when a Chinese letter layout is tapped. */
@@ -110,7 +112,7 @@ class SchemaForLayoutTest {
         val all = InputModes.available(entries + japanese + rare, InputModes.defaultModeOrder)
         fun row(language: InputLanguage) =
             InputProfileSelection.layoutRow(all.filter { it.language == language }, all).map { it.id }
-        assertEquals(listOf(InputLayout.QWERTY.id, InputLayout.T9.id, InputLayout.MERGED14.id, "pinyin_cyletix10", "pinyin_colemak"),
+        assertEquals(listOf(InputLayout.QWERTY.id, InputLayout.T9.id, "qwerty_lxsq17", "qwerty_17", "pinyin_cyletix10", "pinyin_colemak"),
             row(InputLanguage.CHINESE))
         assertEquals(listOf(InputLayout.QWERTY.id, InputLayout.KANA.id, "pinyin_cyletix10", "pinyin_colemak"),
             row(InputLanguage.JAPANESE))

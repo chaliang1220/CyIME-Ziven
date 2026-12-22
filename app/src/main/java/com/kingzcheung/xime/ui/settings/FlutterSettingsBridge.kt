@@ -7,6 +7,8 @@ import android.content.SharedPreferences
 import android.provider.Settings
 import android.view.inputmethod.InputMethodManager
 import com.kingzcheung.xime.MainActivity
+import com.kingzcheung.xime.settings.AppLanguage
+import com.kingzcheung.xime.settings.AppLanguages
 import com.kingzcheung.xime.settings.FrostedGlassPreferences
 import com.kingzcheung.xime.settings.LanUserDbSync
 import com.kingzcheung.xime.settings.SettingsPreferences
@@ -54,6 +56,16 @@ internal class FlutterSettingsBridge(
                 SettingsPreferences.setSttEnabled(activity, enabled)
                 result.success(null)
             }
+            "setAppLanguage" -> {
+                val name = call.argument<String>("language")
+                val language = AppLanguage.entries.firstOrNull { it.name == name }
+                if (language == null || !AppLanguages.supported) {
+                    result.error("INVALID_ARGUMENT", "Unsupported app language: $name", null)
+                    return
+                }
+                AppLanguages.set(activity, language)
+                result.success(null)
+            }
             "openNativeRoute" -> {
                 val route = call.argument<String>("route")
                 if (route == null || route !in ALLOWED_ROUTES) {
@@ -63,6 +75,7 @@ internal class FlutterSettingsBridge(
                 activity.startActivity(
                     Intent(activity, MainActivity::class.java)
                         .putExtra("open_fragment", route)
+                        .putExtra(MainActivity.EXTRA_FROM_FLUTTER_SETTINGS, true)
                         .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
                 )
                 result.success(null)
@@ -79,6 +92,8 @@ internal class FlutterSettingsBridge(
                         }
                         imm.showInputMethodPicker()
                     }
+                    "locale_settings" ->
+                        activity.startActivity(Intent(Settings.ACTION_LOCALE_SETTINGS))
                     else -> {
                         result.error("INVALID_ACTION", "Unknown system action", null)
                         return
@@ -120,6 +135,8 @@ internal class FlutterSettingsBridge(
             "darkMode" to darkMode,
             "syncBadge" to syncBadge,
             "syncHost" to syncHost,
+            "appLanguageSupported" to AppLanguages.supported,
+            "appLanguage" to AppLanguages.current(activity).name,
         )
     }
 
@@ -145,7 +162,12 @@ internal class FlutterSettingsBridge(
             SettingsRoutes.Dictionary,
             SettingsRoutes.SpeechToText,
             SettingsRoutes.ClipboardPanel,
-            SettingsRoutes.Other,
+            SettingsRoutes.SmartPrediction,
+            SettingsRoutes.Handwriting,
+            SettingsRoutes.HardwareKeyboard,
+            SettingsRoutes.Market,
+            SettingsRoutes.Backup,
+            SettingsRoutes.Performance,
             SettingsRoutes.About,
             "languages",
         )

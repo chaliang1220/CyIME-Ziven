@@ -135,14 +135,10 @@ class SetupGuideRenderTest {
         // 打字方式：新装是全拼 26 键；键盘三张卡和别的题一样大，问题在设备情况上面。
         rule.onNodeWithTag("setup-typing:FULL_PINYIN").assertIsSelected()
         rule.onNodeWithTag("setup-keyboard:QWERTY").assertIsSelected()
-        for (tag in listOf("setup-keyboard:QWERTY", "setup-keyboard:K14", "setup-keyboard:T9")) {
+        for (tag in listOf("setup-keyboard:QWERTY", "setup-keyboard:T9")) {
             val bounds = rule.onNodeWithTag(tag).getBoundsInRoot()
             assertTrue("$tag 只有 ${bounds.bottom - bounds.top} 高", bounds.bottom - bounds.top >= 76.dp)
         }
-        rule.onNodeWithTag("setup-keyboard:K14").performScrollTo().performClick()
-        rule.waitForIdle()
-        rule.onNodeWithTag("setup-keyboard:K14").assertIsSelected()
-        rule.onNodeWithTag("setup-keyboard:QWERTY").assertIsNotSelected()
         // 选了九键就不再问“也用九键打字吗”。
         rule.onNodeWithTag("setup-keyboard:T9").performScrollTo().performClick()
         rule.waitForIdle()
@@ -183,11 +179,11 @@ class SetupGuideRenderTest {
         rule.waitForIdle()
         rule.onNodeWithTag("setup-double-pinyin:double_pinyin_ziranma").assertIsSelected()
         if (!out.isNullOrEmpty()) shot(out, "double-pinyin")
-        // 微软双拼只有 26 键：14 键、九键两张卡不出现，说明为什么。
+        // 微软双拼只有 26 键：九键卡不出现。
         rule.onNodeWithTag("setup-double-pinyin:double_pinyin_microsoft").performScrollTo().performClick()
         rule.waitForIdle()
         rule.onNodeWithTag("setup-keyboard:QWERTY").assertIsSelected()
-        rule.onNodeWithTag("setup-keyboard:K14").assertDoesNotExist()
+        rule.onNodeWithTag("setup-keyboard:T9").assertDoesNotExist()
         if (out.isNullOrEmpty()) return
         File(out).mkdirs()
         // 出图：停住时钟再点回第一张，存一张颜色、打勾按 CyMotion.GUIDE 变到一半的，再存一张变完的。

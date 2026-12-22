@@ -19,13 +19,13 @@ import org.junit.Test
  */
 class KeySlidesTest {
     private val probe = object : LayoutKeyProbe {
-        override fun tapsLowercaseLetters(layoutId: String) = layoutId.startsWith("custom")
-        override fun hasMergedKeys(layoutId: String) = layoutId.startsWith("custom")
+        override fun tapsLowercaseLetters(layoutId: String) = layoutId.startsWith("custom") || layoutId == "qwerty_17"
+        override fun hasMergedKeys(layoutId: String) = layoutId.startsWith("custom") || layoutId == "qwerty_17"
     }
     private fun traits(layout: InputLayout) = LayoutTraits.of(layout, probe)
     private val qwerty = traits(InputLayout.QWERTY)
     private val t9 = traits(InputLayout.T9)
-    private val k14 = traits(InputLayout.MERGED14)
+    private val k17 = traits(InputLayout("qwerty_17", "17键", LayoutKind.MERGED))
     private val custom18 = traits(InputLayout("custom_pinyin_x", "自建十八键", LayoutKind.MERGED))
     private val flags = LegacySlideFlags(false, false, false, false, true, false, false, false)
     private val C = KeySlide.CORNER; private val L = KeySlide.KEY_LETTERS; private val G = KeySlide.GLIDE
@@ -33,7 +33,7 @@ class KeySlidesTest {
 
     @Test fun keyboardIsDecidedByWhatIsOnTheKeysNotByName() {
         assertEquals(SlideKeyboard.CHINESE_LETTERS, SlideKeyboard.of(InputLanguage.CHINESE, false, true, qwerty))
-        assertEquals(SlideKeyboard.MERGED, SlideKeyboard.of(InputLanguage.CHINESE, false, true, k14))
+        assertEquals(SlideKeyboard.MERGED, SlideKeyboard.of(InputLanguage.CHINESE, false, true, k17))
         assertEquals(SlideKeyboard.MERGED, SlideKeyboard.of(InputLanguage.CHINESE, false, true, custom18))
         assertEquals(SlideKeyboard.T9, SlideKeyboard.of(InputLanguage.CHINESE, false, true, t9))
         // 中文键盘切到英文（ascii）、英文语言：英文键盘那一行，和中文那一行互不相干。
@@ -152,7 +152,7 @@ class KeySlidesTest {
 
     @Test fun upgradeKeepsWhatEachKeyboardDidIn11611() {
         assertEquals(KeySlides(), KeySlides.migrate(flags, cornerOn = true))
-        // 14 键默认左右选字母开着，笔画辅助在 14 键上 1.16.11 从来没生效（GitHub 1044）：升级后 14 键仍是选字母 + 角标。
+        // 合并键默认左右选字母开着，笔画辅助在合并键上 1.16.11 从来没生效（GitHub 1044）：升级后合并键仍是选字母 + 角标。
         val stroke = KeySlides.migrate(flags.copy(stroke = true), cornerOn = true)
         assertEquals(setOf(C, L), stroke.merged)
         // 1.16.11 笔画只在打拼音时接手，平时上下滑照样出角标。

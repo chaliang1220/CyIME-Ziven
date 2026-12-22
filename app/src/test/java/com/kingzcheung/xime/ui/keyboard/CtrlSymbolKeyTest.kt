@@ -263,20 +263,9 @@ class CtrlSymbolKeyTest {
 
     private val shortcutLetters = "acvxzysfwtnorpbi".toList()
 
-    /** 字母在键盘上的位置：单字母键取中心；14 键还没拆开时取双字母键的左半或右半中心。 */
-    private fun letterPoint(letter: Char): Offset {
-        val single = rule.onAllNodesWithTag("qwerty-key:$letter", true).fetchSemanticsNodes()
-        if (single.isNotEmpty()) return single.first().boundsInRoot.center
-        val pair = com.kingzcheung.xime.settings.FourteenKeySymbols.rows.flatten().first { letter in it && it.length == 2 }
-        val b = bounds("qwerty-key:$pair")
-        val x = if (pair[0] == letter) b.left + b.width / 4 else b.right - b.width / 4
-        return Offset(x, b.center.y)
-    }
-
-    @Test fun fourteenKeyQuickSecondFingerTapSendsShortcutsBeforeFacesShow() {
-        show("pinyin_14jian")
-        tapEachLetterWhileHolding(listOf('c', 'v', 'x', 'z', 'a', 'w'), waitForFaces = false)
-    }
+    /** 字母在键盘上的位置：单字母键取中心。 */
+    private fun letterPoint(letter: Char): Offset =
+        rule.onAllNodesWithTag("qwerty-key:$letter", true).fetchSemanticsNodes().first().boundsInRoot.center
 
     @Test fun quickSecondFingerTapSendsShortcutsBeforeFacesShow() {
         show()
@@ -286,30 +275,6 @@ class CtrlSymbolKeyTest {
     @Test fun secondFingerTapSendsEveryShortcut() {
         show()
         tapEachLetterWhileHolding(shortcutLetters + listOf('q', 'k'))
-    }
-
-    @Test fun fourteenKeySecondFingerTapSendsEveryShortcut() {
-        show("pinyin_14jian")
-        tapEachLetterWhileHolding(shortcutLetters + listOf('q', 'k', 'm', 'l'))
-    }
-
-    @Test fun fourteenKeyDragSendsEveryShortcut() {
-        show("pinyin_14jian")
-        for (letter in shortcutLetters) {
-            val symbol = bounds("mode-slot-1")
-            rule.onNodeWithTag("mode-slot-1", true).performTouchInput { down(center) }
-            rule.waitForIdle()
-            // 不等时限直接拖：双字母键还没拆，按拆开后的位置（左半/右半）拖过去。
-            val key = letterPoint(letter)
-            rule.onNodeWithTag("mode-slot-1", true).performTouchInput {
-                val target = key - symbol.topLeft
-                for (step in 1..8) moveTo(center + (target - center) * (step / 8f))
-                up()
-            }
-            rule.waitForIdle()
-        }
-        assertEquals(shortcutLetters.map { "ctrl:$it" }, commands)
-        assertEquals(emptyList<String>(), keys)
     }
 
     @Test fun lettersTypeNormallyOnceTheSymbolKeyIsReleased() {

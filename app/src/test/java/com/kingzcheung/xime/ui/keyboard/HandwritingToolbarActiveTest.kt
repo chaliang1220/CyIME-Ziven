@@ -22,7 +22,7 @@ class HandwritingToolbarActiveTest {
     }
 
     @Test fun offWhileAPanelCoversHandwriting() {
-        for (route in listOf(OverlayRoute.Emoji, OverlayRoute.Clipboard(), OverlayRoute.Symbol, OverlayRoute.Edit, OverlayRoute.Menu)) {
+        for (route in listOf(OverlayRoute.Emoji, OverlayRoute.Clipboard(), OverlayRoute.Symbol, OverlayRoute.Menu)) {
             val covered = KeyboardPage.Overlay(route, emptyList(), handwriting)
             assertFalse("$route 盖着手写板时手写按钮不该亮", handwritingToolbarActive(covered, handwritingShown = true))
         }

@@ -7,7 +7,6 @@ import com.kingzcheung.xime.settings.CustomKeyboardLayouts
 import com.kingzcheung.xime.settings.DoublePinyinScheme
 import com.kingzcheung.xime.settings.EngineProfile
 import com.kingzcheung.xime.settings.InputLanguage
-import com.kingzcheung.xime.settings.InputLayout
 import com.kingzcheung.xime.settings.InputProfile
 import com.kingzcheung.xime.settings.InputProfiles
 import com.kingzcheung.xime.settings.InputScheme
@@ -59,13 +58,11 @@ class CustomMergedSentenceEditTest {
         assertTrue("左栏选读音", LayoutFeatures.supports(LayoutFeature.SYLLABLE_RAIL, pinyin))
         assertTrue("辅助码", LayoutFeatures.supports(LayoutFeature.AUX_CODE, double))
 
-        // 改的时候点 we 键送的是 w：原样接到编码后面，不换成 14 键的大写代表字母。
-        assertEquals("w", sentenceEditKey("w", merged14 = false))
-        assertEquals("e", sentenceEditKey("e", merged14 = false))
+        // 改的时候点 we 键送的是 w：原样接到编码后面。
+        assertEquals("w", sentenceEditKey("w"))
+        assertEquals("e", sentenceEditKey("e"))
 
-        // 14 键另外处理（大写代表字母），不算这一类；没读到的布局不开。
-        assertFalse(KeysConfigHelper.tapsSingleLetters("qwerty_14"))
-        assertTrue(usesSentenceDragEdit(pinyin.copy(layout = InputLayout.MERGED14)))
+        // 没读到的布局不开。
         assertFalse(KeysConfigHelper.tapsSingleLetters("custom_pinyin_" + "0".repeat(32)))
     }
 }

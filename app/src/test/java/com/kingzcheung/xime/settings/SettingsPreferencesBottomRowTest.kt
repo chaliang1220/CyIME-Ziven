@@ -32,7 +32,7 @@ class SettingsPreferencesBottomRowTest {
         assertEquals(QuickActionLayout.seedBottom(toolbar), SettingsPreferences.getBottomButtons(app))
 
         // Customize bottom row with blanks and custom order (skip entries already on default toolbar).
-        val customBottom = listOf("phrases", "blank1", "ocr", "symbol")
+        val customBottom = listOf("phrases", "blank1", "transcribe", "symbol")
         val menuAfterCustomize = SettingsPreferences.getMenuButtons(app) - customBottom.toSet()
         SettingsPreferences.setQuickActions(app, QuickActionLayout(toolbar, menuAfterCustomize, customBottom))
         assertEquals(customBottom, SettingsPreferences.getBottomButtons(app))
@@ -43,7 +43,7 @@ class SettingsPreferencesBottomRowTest {
         assertEquals(emptyList<String>(), SettingsPreferences.getBottomButtons(app))
         val menuWhileOff = SettingsPreferences.getMenuButtons(app)
         assertTrue("phrases" in menuWhileOff)
-        assertTrue("ocr" in menuWhileOff)
+        assertTrue("transcribe" in menuWhileOff)
         assertTrue("symbol" in menuWhileOff)
         assertFalse("blank1" in menuWhileOff)
 
@@ -53,25 +53,25 @@ class SettingsPreferencesBottomRowTest {
         assertEquals(customBottom, SettingsPreferences.getBottomButtons(app))
         val menuAfterReEnable = SettingsPreferences.getMenuButtons(app)
         assertFalse("phrases" in menuAfterReEnable)
-        assertFalse("ocr" in menuAfterReEnable)
+        assertFalse("transcribe" in menuAfterReEnable)
         assertFalse("symbol" in menuAfterReEnable)
     }
 
     @Test fun editingToolbarWhileBottomRowIsOffPreservesSavedBottomButtonsAndDeduplicatesOnReEnable() {
         val initialToolbar = listOf("schema", "emoji", "clipboard")
         val initialMenu = listOf("settings", "sound", "arrange")
-        val customBottom = listOf("ocr", "blank1", "phrases")
+        val customBottom = listOf("transcribe", "blank1", "phrases")
         SettingsPreferences.setQuickActions(app, QuickActionLayout(initialToolbar, initialMenu))
         SettingsPreferences.setBottomRowEnabled(app, true)
         SettingsPreferences.setQuickActions(app, QuickActionLayout(initialToolbar, initialMenu, customBottom))
         SettingsPreferences.setBottomRowEnabled(app, false)
 
-        // While bottom row is off, user rearranges toolbar/menu and moves "ocr" onto toolbar.
-        val updatedToolbar = listOf("schema", "emoji", "clipboard", "ocr")
+        // While bottom row is off, user rearranges toolbar/menu and moves "transcribe" onto toolbar.
+        val updatedToolbar = listOf("schema", "emoji", "clipboard", "transcribe")
         val updatedMenu = listOf("settings", "phrases", "sound", "arrange")
         SettingsPreferences.setQuickActions(app, QuickActionLayout(updatedToolbar, updatedMenu, emptyList()))
 
-        // Re-enable bottom row: saved custom bottom restores without "ocr" (which now lives on toolbar), and "phrases" leaves menu.
+        // Re-enable bottom row: saved custom bottom restores without "transcribe" (which now lives on toolbar), and "phrases" leaves menu.
         SettingsPreferences.setBottomRowEnabled(app, true)
         assertEquals(listOf("blank1", "phrases"), SettingsPreferences.getBottomButtons(app))
         assertEquals(updatedToolbar, SettingsPreferences.getToolbarButtons(app))

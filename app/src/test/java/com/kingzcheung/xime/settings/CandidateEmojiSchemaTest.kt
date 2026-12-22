@@ -8,8 +8,8 @@ import java.io.File
 class CandidateEmojiSchemaTest {
     private val chinese = File("src/main/assets/rime_chinese")
 
-    @Test fun nineAndFourteenKeySchemasCarryTheEmojiFilterOffByDefault() {
-        for (name in listOf("t9_pinyin", "pinyin_14jian", "double_pinyin_flypy_14jian")) {
+    @Test fun nineKeySchemaCarriesTheEmojiFilterOffByDefault() {
+        for (name in listOf("t9_pinyin")) {
             val text = File(chinese, "$name.schema.yaml").readText()
             assertTrue(name, text.contains("  - name: emoji\n    reset: 0\n"))
             // 表情排在繁体转换前面，开着繁体输出时词仍会转成正体，表情原样保留（与雾凇 26 键同序）。

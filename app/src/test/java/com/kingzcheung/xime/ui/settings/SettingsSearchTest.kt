@@ -182,8 +182,8 @@ class SettingsSearchTest {
         assertEquals(titles("繁体输出"), titles("繁體輸出"))
         assertTrue("繁体输出" in titles("繁體"))
         assertTrue("繁体输出" in titles("注音轉簡體"))
-        assertEquals(titles("14键"), titles("十四鍵"))
-        assertTrue(titles("十四鍵").isNotEmpty())
+        assertEquals(titles("17键"), titles("十七鍵"))
+        assertTrue(titles("十七鍵").isNotEmpty())
         assertTrue("剪贴板排列" in titles("剪貼板"))
     }
 
@@ -208,10 +208,10 @@ class SettingsSearchTest {
         assertTrue("希腊字母" in titles("alpha"))
     }
 
-    /** 14 键默认没启用：搜“14键”要能找到启用它的「已安装的方案」，不只是 14 键的手势设置。 */
-    @Test fun fourteenKeySearchFindsWhereToEnableIt() {
-        assertTrue("已安装的方案" in titles("14键"))
-        assertTrue("已安装的方案" in titles("启用14键"))
+    /** 17 键默认没启用：搜“17键”要能找到启用它的「已安装的方案」，不只是合并键的手势设置。 */
+    @Test fun mergedLayoutSearchFindsWhereToEnableIt() {
+        assertTrue("已安装的方案" in titles("17键"))
+        assertTrue("已安装的方案" in titles("启用17键"))
     }
 
     /** 词没有连着出现时按相邻两字近似匹配：“候选字号”“按键声音大小”这类自己组的说法。 */
@@ -232,8 +232,6 @@ class SettingsSearchTest {
     /** 11-01 整理：新功能和用户自己的说法都能找到。 */
     @Test fun newFeaturesAndEverydayWordsAreSearchable() {
         assertTrue("中英混输" in titles("中英混打"))
-        assertTrue("拍照识别模型" in titles("OCR"))
-        assertTrue("拍照识别模型" in titles("拍照识字"))
         assertTrue("逗号键分词" in titles("隔音符"))
         assertTrue("中文滑行" in titles("划词"))
         assertTrue("生僻字" in titles("罕用字"))

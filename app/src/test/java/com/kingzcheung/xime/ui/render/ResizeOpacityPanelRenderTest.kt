@@ -222,7 +222,7 @@ class ResizeOpacityPanelRenderTest {
         val app = ApplicationProvider.getApplicationContext<Application>()
         KeyboardThemes.initFromConfig(app)
         KeysConfigHelper.loadConfig(app)
-        KeysConfigHelper.setActiveKeyboardSchema("pinyin_14jian")
+        KeysConfigHelper.setActiveKeyboardSchema("rime_ice")
         AppFonts.initialize(app)
         val vm = KeyboardViewModel(app)
         val theme = "pure_black"
@@ -247,12 +247,12 @@ class ResizeOpacityPanelRenderTest {
                     Box(Modifier.size(width.dp, height.dp).background(palette.background).testTag("preview")) {
                         Column {
                             CandidateBar(CandidateBarState.Idle,
-                                toolbarActions = listOf(ToolbarButton.EMOJI, ToolbarButton.EDIT, ToolbarButton.CLIPBOARD,
+                                toolbarActions = listOf(ToolbarButton.EMOJI, ToolbarButton.SYMBOL, ToolbarButton.CLIPBOARD,
                                     ToolbarButton.VOICE).map { ToolbarAction(ToolbarButtonItem.Builtin(it)) {} },
                                 visuals = CandidateBarVisuals(palette.background, palette.text, palette.function,
                                     palette.accent, isDarkTheme = true), callbacks = CandidateBarCallbacks({}))
                             KeyboardLayout({}, vm, KeyboardCallbacks(onKeyPress = { _, _ -> }, onCandidateSelect = {}),
-                                KeyboardUiState(currentSchemaId = "pinyin_14jian", isDarkTheme = true, themeId = theme),
+                                KeyboardUiState(currentSchemaId = "rime_ice", isDarkTheme = true, themeId = theme),
                                 false, Modifier.fillMaxSize())
                         }
                         key(scenario.intValue) {
@@ -300,7 +300,7 @@ class ResizeOpacityPanelRenderTest {
                         }
                     }
                 }
-                if (out != null) File(out, "resize-${listOf("14-key", "floating", "split")[i]}.png").outputStream().use {
+                if (out != null) File(out, "resize-${listOf("keyboard", "floating", "split")[i]}.png").outputStream().use {
                     shot.compress(Bitmap.CompressFormat.PNG, 100, it)
                 }
                 if (i == 0) slider.performSemanticsAction(SemanticsActions.SetProgress) { it(0.35f) }

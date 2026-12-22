@@ -54,8 +54,7 @@ class CornerHintConsistencyTest {
         Board("rime_ice", english = true, englishArrangement = Cyletix10Layout.ID),
         Board("rime_ice", english = true, englishArrangement = ColemakLayout.ID),
         Board("rime_ice", english = true, englishArrangement = TypewiseLayout.ID))
-    private val mergedBoards = listOf(Board("pinyin_14jian"), Board("double_pinyin_flypy_14jian"),
-        Board("pinyin_17jian"), Board("pinyin_18jian"), Board(merged))
+    private val mergedBoards = listOf(Board("pinyin_17jian"), Board("pinyin_18jian"), Board(merged))
 
     private val pairs = listOf("（" to "）", "《" to "》", "【" to "】", "「" to "」", "『" to "』", "[" to "]", "<" to ">")
 

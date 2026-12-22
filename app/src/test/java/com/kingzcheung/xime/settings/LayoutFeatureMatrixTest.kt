@@ -26,7 +26,6 @@ class LayoutFeatureMatrixTest {
         Sample("各语言字母键盘(日语、韩语)", InputLayout("qwerty_japanese", "26键", LayoutKind.ALPHABETIC)),
         Sample("自建单字母排列", InputLayout(customId, "自建", LayoutKind.ALPHABETIC)),
         Sample("九键", InputLayout.T9),
-        Sample("14键", InputLayout.MERGED14),
         Sample("17键", InputLayout("qwerty_17", "17键", LayoutKind.MERGED), tapsLowercase = true, merged = true),
         Sample("18键", InputLayout("qwerty_18", "18键", LayoutKind.MERGED), tapsLowercase = true, merged = true),
         Sample("乱序十七", InputLayout("qwerty_lxsq17", "乱序17键", LayoutKind.MERGED), tapsLowercase = true),
@@ -43,7 +42,7 @@ class LayoutFeatureMatrixTest {
     private val builtInSections = mapOf(
         "qwerty" to "26键", "qwerty_en" to "26键", "qwerty_cangjie" to "26键",
         "qwerty_japanese" to "各语言字母键盘(日语、韩语)", "dubeolsik_korean" to "各语言字母键盘(日语、韩语)",
-        "qwerty_14" to "14键", "qwerty_17" to "17键", "qwerty_18" to "18键", "qwerty_lxsq17" to "乱序十七",
+        "qwerty_17" to "17键", "qwerty_18" to "18键", "qwerty_lxsq17" to "乱序十七",
         "zhuyin" to "注音", "japanese_kana" to "假名九键", "t9" to "九键", "stroke" to "笔画", "handwriting" to "手写",
     )
 

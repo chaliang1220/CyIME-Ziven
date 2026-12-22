@@ -16,7 +16,7 @@ import org.mockito.kotlin.whenever
  */
 class LetterLayoutsTest {
     @get:Rule val temporary = TemporaryFolder()
-    private val chinese = listOf("rime_ice", "t9_pinyin", "pinyin_14jian", Cyletix10Layout.ID, ColemakLayout.ID)
+    private val chinese = listOf("rime_ice", "t9_pinyin", Cyletix10Layout.ID, ColemakLayout.ID)
     private val entries = (chinese + listOf("japanese", "japanese_kana")).map { SchemaInfo(it, it, "", "", "") } + InputModes.english
     private fun entry(id: String) = entries.first { it.schemaId == id }
 
@@ -26,7 +26,7 @@ class LetterLayoutsTest {
         LetterLayouts.setForTest(InputLanguage.CHINESE, null)
     }
 
-    /** 双拼（小鹤、自然码、自定义）和英文、日语罗马字一样，能用中文拼音提供的字母布局；14 键版本照旧只有 14 键。 */
+    /** 双拼（小鹤、自然码、自定义）和英文、日语罗马字一样，能用中文拼音提供的字母布局。 */
     @Test fun importedPinyinCanChangeLetterOrderWithoutSwitchingToTheBundledDictionary() {
         val external = SchemaInfo("example_zh", "我的全拼", "", "", "", language = InputLanguage.CHINESE,
             scheme = InputScheme.PINYIN)
@@ -40,13 +40,12 @@ class LetterLayoutsTest {
     }
 
     @Test fun doublePinyinTypesOnTheChineseLetterLayouts() {
-        val all = entries + listOf("double_pinyin_flypy", "double_pinyin_flypy_14jian", DoublePinyinScheme.ZIRANMA_ID)
+        val all = entries + listOf("double_pinyin_flypy", DoublePinyinScheme.ZIRANMA_ID)
             .map { SchemaInfo(it, if (it == DoublePinyinScheme.ZIRANMA_ID) "自然码" else "小鹤双拼", "", "", "") }
         fun e(id: String) = all.first { it.schemaId == id }
         for (id in listOf("double_pinyin_flypy", DoublePinyinScheme.ZIRANMA_ID))
             assertEquals(listOf(InputLayout.QWERTY.id, Cyletix10Layout.ID, ColemakLayout.ID),
                 InputProfileSelection.layoutsOf(e(id), all).map { it.id })
-        assertEquals(listOf(InputLayout.MERGED14.id), InputProfileSelection.layoutsOf(e("double_pinyin_flypy_14jian"), all).map { it.id })
         // 点 Colemak 时保持当前双拼方案，只换按键排列。
         assertEquals(InputProfileSelection.LayoutSwitch(e(DoublePinyinScheme.ZIRANMA_ID), true),
             InputProfileSelection.switchLayout(all, e(DoublePinyinScheme.ZIRANMA_ID), ColemakLayout.ID))
@@ -97,7 +96,7 @@ class LetterLayoutsTest {
             assertEquals(chineseLetterLayouts, offered.drop(1))
         }
         // Kana and Chinese entries offer only their own layout (which one depends on loaded bindings).
-        for (id in listOf("japanese_kana", "pinyin_14jian", "rime_ice"))
+        for (id in listOf("japanese_kana", "t9_pinyin", "rime_ice"))
             assertEquals(listOf(entry(id).profile.layout), InputProfileSelection.layoutsOf(entry(id), entries))
     }
 

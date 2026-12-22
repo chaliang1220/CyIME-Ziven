@@ -25,16 +25,31 @@ class ChineseSchemeDefaultsMigrationTest {
     private val rime get() = SchemaManager.getRimeDir(app)
     private val custom get() = rime.resolve("default.custom.yaml")
     private val flypy = "double_pinyin_flypy"
-    private val merged = "pinyin_14jian"
-    private val flypy14 = "double_pinyin_flypy_14jian"
+    private val layout = "custom_pinyin_" + "2".repeat(32)
+    private val flypyOnLayout = DoublePinyinScheme.layoutVariantId(flypy, layout)
 
     @Before fun installSchemas() {
         rime.mkdirs()
-        (listOf("rime_ice", "t9_pinyin", merged, flypy14, "wubi86", "my_scheme") +
-            ZimeInputDefaults.doublePinyin).forEach { rime.resolve("$it.schema.yaml").writeText("schema: {schema_id: $it}") }
+        (listOf("rime_ice", "t9_pinyin", layout, "wubi86", "my_scheme") +
+            ZimeInputDefaults.doublePinyin).distinct().forEach {
+            rime.resolve("$it.schema.yaml").writeText("schema: {schema_id: $it}")
+        }
+        rime.resolve("$flypyOnLayout.schema.yaml").writeText(
+            DoublePinyinScheme.GENERATED_MARK + flypyOnLayout +
+                "\nschema:\n  schema_id: $flypyOnLayout\n  name: 小鹤双拼\n",
+        )
+        app.filesDir.resolve("custom-keyboard-layouts.json").writeText(
+            """[{"formatVersion":3,"id":"$layout","name":"二十键",""" +
+                """"rows":"qw,er,ty,ui,op/as,df,gh,j,kl/zx,cv,bn,m","redVowels":false,"redMoved":true,"widths":{}}]""",
+        )
     }
 
-    @Test fun missingListOffersFlypyOnBothLayouts() = assertFreshChoices()
+    @Test fun missingListOffersFreshPinyinDefaults() {
+        val ids = SchemaManager.getEnabledSchemas(app)
+        assertEquals(listOf("rime_ice", flypy, "t9_pinyin"), ids)
+        assertTrue(ids.none { it in ZimeInputDefaults.doublePinyin && it != flypy })
+        assertFalse(flypyOnLayout in ids)
+    }
 
     @Test fun enablingAnAlreadyDeployedSchemaNotifiesTheOpenKeyboardAndKeepsCurrentScheme() = runBlocking {
         val initial = SchemaManager.getEnabledSchemas(app) - "my_scheme"
@@ -49,50 +64,46 @@ class ChineseSchemeDefaultsMigrationTest {
         assertEquals("rime_ice", SettingsPreferences.getCurrentSchema(app))
     }
 
-    @Test fun bundledTemplateOffersFlypyOnBothLayouts() {
+    @Test fun bundledTemplateOffersFreshPinyinDefaults() {
         custom.writeText(app.assets.open("default.custom.yaml").bufferedReader().use { it.readText() })
-        assertFreshChoices()
+        assertEquals(listOf("rime_ice", flypy, "t9_pinyin"), SchemaManager.getEnabledSchemas(app))
     }
 
     @Test fun languageSettingsCanSelectACompanionWithoutGivingItAnIndependentSwitch() = runBlocking {
+        SchemaManager.setEnabledSchemas(app, listOf("rime_ice", flypy, layout))
         val model = SchemaSettingsViewModel(app)
         val loaded = withTimeout(10_000) { model.uiState.first { it.allSchemas.isNotEmpty() } }
         val installed = loaded.allSchemas.map { it.schemaId }.toSet()
         val profiles = InputModes.ordered(app, loaded.allSchemas.filter { it.schemaId in loaded.enabledSchemas }.map { it.toSchemaInfo() })
-        assertTrue(flypy14 in installed)
-        assertFalse(ZimeInputDefaults.hasIndependentToggle(flypy14, installed))
-        val result = InputProfileSelection.switchLayout(profiles, profiles.first { it.schemaId == flypy }, InputLayout.MERGED14.id)
-        assertEquals(flypy14, result?.entry?.schemaId)
+        assertTrue(flypyOnLayout in installed)
+        assertFalse(ZimeInputDefaults.hasIndependentToggle(flypyOnLayout, installed))
+        val result = InputProfileSelection.switchLayout(profiles, profiles.first { it.schemaId == flypy }, layout)
+        assertEquals(flypyOnLayout, result?.entry?.schemaId)
+        assertTrue(result?.keepsScheme == true)
     }
 
-    private fun assertFreshChoices() {
-        val ids = SchemaManager.getEnabledSchemas(app)
-        // 新装：小鹤和 14 键默认打开；其余 5 种双拼留给「按设备推荐配置」里问了再开（10-31 走查，不先全列进方案栏）。
-        assertTrue(ids.toString(), ids.containsAll(listOf(flypy, merged, flypy14)))
-        assertTrue(ids.toString(), ids.none { it in ZimeInputDefaults.doublePinyin && it != flypy })
-        val choices = ids.map { SchemaInfo(it, it, "", "", "") }
-        val base = choices.first { it.schemaId == flypy }
-        assertEquals(flypy14, InputProfileSelection.switchLayout(choices, base, InputLayout.MERGED14.id)?.entry?.schemaId)
-    }
-
-    @Test fun upgradeKeepsStandaloneFlypy14WubiCustomOrderAndExplicitDisables() {
-        val saved = listOf("my_scheme", "wubi86", flypy14)
+    @Test fun upgradeKeepsSavedOrderCurrentSchemeAndExplicitDisables() {
+        val saved = listOf("my_scheme", "wubi86", flypy, layout)
         custom.writeText("patch:\n  menu/page_size: 11\n  schema_list:\n" +
             saved.joinToString("\n") { "    - schema: $it" } + "\n")
-        SettingsPreferences.setCurrentSchema(app, flypy14)
+        SettingsPreferences.setCurrentSchema(app, flypy)
         val upgraded = SchemaManager.getEnabledSchemas(app)
         assertEquals(saved.take(2), upgraded.take(2))
-        assertTrue(upgraded.containsAll(listOf(flypy, merged, flypy14)))
-        assertEquals(flypy14, SettingsPreferences.getCurrentSchema(app))
+        assertTrue(upgraded.containsAll(listOf(flypy, layout, flypyOnLayout, "rime_ice", "t9_pinyin")))
+        assertEquals(flypy, SettingsPreferences.getCurrentSchema(app))
         assertEquals(upgraded, SchemaManager.getEnabledSchemas(app))
         assertTrue(custom.readText().contains("menu/page_size: 11"))
 
-        // The settings screen still sends the previous implied variant when a parent is switched off.
+        // Switching the parent off also removes its implied variant but keeps the layout itself.
         SchemaManager.setEnabledSchemas(app, upgraded - flypy)
         val after = SchemaManager.getEnabledSchemas(app)
         assertFalse(flypy in after)
-        assertFalse(flypy14 in after)
-        assertTrue(merged in after)
+        assertFalse(flypyOnLayout in after)
+        assertTrue(layout in after)
         assertEquals(after, SchemaManager.getEnabledSchemas(app))
+
+        // Explicit disables of bundled defaults stay disabled after the first upgrade.
+        SchemaManager.setEnabledSchemas(app, listOf("my_scheme", "wubi86"))
+        assertEquals(listOf("my_scheme", "wubi86"), SchemaManager.getEnabledSchemas(app))
     }
 }

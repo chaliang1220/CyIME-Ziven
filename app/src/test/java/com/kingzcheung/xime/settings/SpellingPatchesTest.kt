@@ -123,14 +123,14 @@ class SpellingPatchesTest {
         assertEquals("", SpellingPatches.patch(patched, emptyList())!!.replace("patch:\n", ""))
     }
 
-    /** 双拼在自建合并键布局上的版本也写模糊音：只认这些版本的方案文件，不认全拼布局、14 键和补丁文件。 */
+    /** 双拼在自建合并键布局上的版本也写模糊音：只认这些版本的方案文件，不认全拼布局和补丁文件。 */
     @Test fun doublePinyinLayoutVariantsAreListedFromTheRimeDirectory() {
         val dir = kotlin.io.path.createTempDirectory("spelling").toFile()
         try {
             val layout = "custom_pinyin_" + "2".repeat(32)
             val flypy = DoublePinyinScheme.layoutVariantId(DoublePinyinScheme.FLYPY.id, layout)
             val ziranma = DoublePinyinScheme.layoutVariantId(DoublePinyinScheme.ZIRANMA_ID, layout)
-            for (id in listOf("rime_ice", DoublePinyinScheme.FLYPY.id, layout, ziranma, flypy, DoublePinyinScheme.k14Id(DoublePinyinScheme.ZIRANMA_ID)))
+            for (id in listOf("rime_ice", DoublePinyinScheme.FLYPY.id, layout, ziranma, flypy))
                 java.io.File(dir, "$id.schema.yaml").writeText("schema:\n  schema_id: $id\n")
             java.io.File(dir, "$flypy.custom.yaml").writeText("patch:\n")
             assertEquals(listOf(flypy, ziranma), SpellingPatches.doublePinyinLayoutVariants(dir))
@@ -178,17 +178,6 @@ class SpellingPatchesTest {
             assertTrue(item.title, item.rules.all { it.startsWith("derive/") })
         }
         assertEquals(SpellingPatches.Fuzzy.entries.size, SpellingPatches.Fuzzy.entries.map { it.id }.toSet().size)
-    }
-
-    /** 14 键全拼也写模糊音（11-01 反馈：设置在「九键与 14 键」页，14 键开了却不模糊）：规则排在合并键派生前面。 */
-    @Test fun builtinFourteenKeyPinyinGetsFuzzyRulesBeforeItsMergedKeyRules() {
-        assertTrue("pinyin_14jian" in SpellingPatches.builtinFullPinyinSchemas)
-        val algebra = SpellingPatches.algebraOf(java.io.File("src/main/assets/rime_chinese/pinyin_14jian.schema.yaml").readText())!!
-        assertTrue(algebra.any { it.contains("[as]") })
-        val items = linkedSetOf(SpellingPatches.Fuzzy.S, SpellingPatches.Fuzzy.AN, SpellingPatches.Fuzzy.EN)
-        val custom = SpellingPatches.patch("", SpellingPatches.fuzzyLines(algebra, items))!!
-        val erased = algebra.takeWhile { !it.startsWith("xform/") && !it.startsWith("xlit/") }.filter { it.startsWith("erase/") }
-        assertEquals(erased + items.flatMap { it.penalized } + algebra, algebraIn(custom))
     }
 
     /** 按 Rime 的意思跑一遍拼写规则（xform 改、derive/abbrev 加、erase 删、xlit 换字），只用于检查规则之间的先后。 */
@@ -268,18 +257,34 @@ class SpellingPatchesTest {
     }
 
     /**
-     * 14 键双拼（11-15）：模糊音、简拼和 26 键双拼一样写在最前，派生出的近音拼音、简拼都再换成合并键，
-     * 所以 zi 也能打出 zhi 的 14 键编码，zhong 能打 Z。
+     * 自建合并键布局上的双拼：模糊音、简拼和 26 键双拼一样写在最前，派生出的近音拼音、简拼都再换成合并键，
+     * 所以 zi 也能打出 zhi 的合并键编码，zhong 能打简拼 z。
      */
-    @Test fun fourteenKeyDoublePinyinGetsFuzzyAndAbbreviationBeforeItsMergedKeys() {
-        val base = java.io.File("src/main/assets/rime_chinese/double_pinyin_flypy_14jian.schema.yaml").readText()
+    @Test fun mergedLayoutDoublePinyinGetsFuzzyAndAbbreviationBeforeItsMergedKeys() {
+        val base = """
+            schema:
+              schema_id: double_pinyin_flypy
+              name: 小鹤双拼
+            translator:
+              dictionary: rime_ice
+              prism: double_pinyin_flypy
+              preedit_format:
+                - xform/^([a-z]+)$/$1/
+            speller:
+              alphabet: zyxwvutsrqponmlkjihgfedcba
+              algebra:
+                - erase/^xx$/
+            """.trimIndent() + "\n"
+        val layout = "custom_pinyin_" + "2".repeat(32)
+        val groups = listOf("q", "we", "r", "t", "yu", "i", "op", "as", "d", "f", "g", "h", "jk", "l", "z", "x", "cv", "b", "n", "m")
         for (scheme in listOf(DoublePinyinScheme.FLYPY, DoublePinyinScheme.BUILTINS.first { it.id == DoublePinyinScheme.ZIRANMA_ID })) {
-            val algebra = if (scheme == DoublePinyinScheme.FLYPY) SpellingPatches.algebraOf(base)!!
-                else SpellingPatches.algebraOf(scheme.k14Schema(base).lineSequence().drop(1).joinToString("\n"))!!
+            val id = DoublePinyinScheme.layoutVariantId(scheme.id, layout)
+            val base26 = if (scheme.id == DoublePinyinScheme.FLYPY.id) base else scheme.schema(base)
+            val algebra = SpellingPatches.algebraOf(scheme.layoutSchema(base26, id, "二十键", groups))!!
             val abbreviation = SpellingPatches.abbreviationRules(scheme)
             val rules = SpellingPatches.Fuzzy.Z.penalized + abbreviation.first + algebra + abbreviation.second
             assertTrue(scheme.id, spellingsOf(rules, "zi").containsAll(spellingsOf(algebra, "zhi")))
-            assertTrue(scheme.id, "Z" in spellingsOf(rules, "zhong"))
+            assertTrue(scheme.id, "z" in spellingsOf(rules, "zhong"))
             assertTrue(scheme.id, spellingsOf(rules, "zhong").none { '#' in it })
         }
     }
@@ -301,9 +306,9 @@ class SpellingPatchesTest {
             SpellingPatches.typoParts(iceSchema, all - SpellingPatches.Typo.TRANSPOSITION).flatMap { it.lines })
         // 没有这些键的方案什么都不写。
         assertTrue(SpellingPatches.typoParts(schema, emptySet()).all { it.lines.isEmpty() })
-        // 14 键（11-20）：停顿纠错一个索引管三种，开关由会话选项各管各的，关了漏键也不把索引写成空名。
-        val k14 = schema + "zime_omission_schema: zime_pause_14jian\nzime_pause_correction:\n  margin: 3.0\n  letters: true\n"
-        assertTrue(SpellingPatches.typoParts(k14, emptySet()).all { it.lines.isEmpty() })
+        // 合并键方案（11-20）：停顿纠错一个索引管三种，开关由会话选项各管各的，关了漏键也不把索引写成空名。
+        val pause17 = schema + "zime_omission_schema: zime_pause_17jian\nzime_pause_correction:\n  margin: 3.0\n  letters: true\n"
+        assertTrue(SpellingPatches.typoParts(pause17, emptySet()).all { it.lines.isEmpty() })
         // 写出来是合法补丁，Rime 读到的是 false 和空名。
         val custom = SpellingPatches.patch("", lines)!!
         val patch = (SchemaManager.yaml.parseToYamlNode(custom) as YamlMap).entries.entries.single { it.key.content == "patch" }.value as YamlMap
@@ -386,17 +391,13 @@ class SpellingPatchesTest {
         assertEquals(listOf("\"t9/correction_lead_bias\": -2.3"), SpellingPatches.leadLines({ ice }, TypoStrength.Lead.EAGER))
         // 不纠错的方案（没有 bias，也没有纠错门槛）什么都不写。
         assertTrue(SpellingPatches.leadLines({ schema }, TypoStrength.Lead.NEVER).isEmpty())
-        // 14 键：方案里只有 slip_correction_margin（在默认档上调的），写和默认档的差；默认档不写（12-14 审计：原来滑条管不到 14 键）。
-        val k14 = "t9:\n  slip_correction_margin: 7.0\n  slip_whole_words: true\n"
-        assertTrue(SpellingPatches.leadLines({ k14 }, TypoStrength.LEAD_DEFAULT).isEmpty())
-        assertEquals(listOf("\"t9/correction_lead_bias\": -0.8"), SpellingPatches.leadLines({ k14 }, TypoStrength.Lead.STANDARD))
-        assertEquals(listOf("\"t9/correction_lead_bias\": 2.3"), SpellingPatches.leadLines({ k14 }, TypoStrength.Lead.CAREFUL_MORE))
-        assertEquals(listOf("\"t9/correction_lead_bias\": 96.7"), SpellingPatches.leadLines({ k14 }, TypoStrength.Lead.NEVER))
-        assertEquals(listOf("\"t9/correction_lead_bias\": -4.6"), SpellingPatches.leadLines({ k14 }, TypoStrength.Lead.EAGER))
-        // 出厂 14 键方案真有这道门槛（防止以后改名后这条又悄悄失效）。
-        val shipped14 = listOf(java.io.File("src/main/assets/rime_chinese/pinyin_14jian.schema.yaml"),
-            java.io.File("app/src/main/assets/rime_chinese/pinyin_14jian.schema.yaml")).first { it.isFile }.readText()
-        assertFalse(SpellingPatches.leadLines({ shipped14 }, TypoStrength.Lead.STANDARD).isEmpty())
+        // 合并键方案里只有 slip_correction_margin（在默认档上调的），写和默认档的差；默认档不写（12-14 审计：原来滑条管不到合并键）。
+        val merged = "t9:\n  slip_correction_margin: 7.0\n  slip_whole_words: true\n"
+        assertTrue(SpellingPatches.leadLines({ merged }, TypoStrength.LEAD_DEFAULT).isEmpty())
+        assertEquals(listOf("\"t9/correction_lead_bias\": -0.8"), SpellingPatches.leadLines({ merged }, TypoStrength.Lead.STANDARD))
+        assertEquals(listOf("\"t9/correction_lead_bias\": 2.3"), SpellingPatches.leadLines({ merged }, TypoStrength.Lead.CAREFUL_MORE))
+        assertEquals(listOf("\"t9/correction_lead_bias\": 96.7"), SpellingPatches.leadLines({ merged }, TypoStrength.Lead.NEVER))
+        assertEquals(listOf("\"t9/correction_lead_bias\": -4.6"), SpellingPatches.leadLines({ merged }, TypoStrength.Lead.EAGER))
         val nine = "t9:\n  joint_decoder: true\n  digit_edit_margin: ${TypoStrength.DIGIT_DEFAULT.margin}\n"
         assertTrue(SpellingPatches.digitLines({ nine }, TypoStrength.DIGIT_DEFAULT).isEmpty())
         assertEquals(listOf("\"t9/digit_edit_margin\": 6.0"), SpellingPatches.digitLines({ nine }, TypoStrength.Digit.STRICT))
@@ -412,19 +413,18 @@ class SpellingPatchesTest {
     }
 
     /**
-     * 14 键按权重让容错读音领先（12-08 DO 出 都）：开着模糊音时写成 0，照打的词照旧第一（n/l 开着 ne 不出 了）。
-     * 模糊音关着不读方案文件；方案里没有这个键（雾凇等）不写。出厂 14 键方案里有这个键。
+     * 合并键按权重让容错读音领先（12-08 DO 出 都）：方案里有 translator/zime_fuzzy_lead_margin 时，
+     * 开着模糊音写成 0，照打的词照旧第一；模糊音关着不读方案文件；方案里没有这个键不写。
      */
-    @Test fun fuzzyPinyinTurnsTheFourteenKeyWeightLeadOff() {
-        val k14 = java.io.File("src/main/assets/rime_chinese/pinyin_14jian.schema.yaml").readText()
-        assertTrue(Regex("(?m)^  zime_fuzzy_lead_margin: [1-9]").containsMatchIn(k14))
+    @Test fun fuzzyPinyinTurnsTheMergedLayoutWeightLeadOff() {
+        val merged = "translator:\n  dictionary: rime_ice\n  zime_fuzzy_lead_margin: 2.0\n"
         var read = 0
-        assertTrue(SpellingPatches.fuzzyLeadLines({ read++; k14 }, emptySet()).isEmpty())
+        assertTrue(SpellingPatches.fuzzyLeadLines({ read++; merged }, emptySet()).isEmpty())
         assertEquals(0, read)
         val nl = setOf(SpellingPatches.Fuzzy.NL)
-        assertEquals(listOf("\"translator/zime_fuzzy_lead_margin\": 0"), SpellingPatches.fuzzyLeadLines({ k14 }, nl))
+        assertEquals(listOf("\"translator/zime_fuzzy_lead_margin\": 0"), SpellingPatches.fuzzyLeadLines({ merged }, nl))
         assertTrue(SpellingPatches.fuzzyLeadLines({ schema }, nl).isEmpty())
-        val custom = SpellingPatches.patch("", SpellingPatches.fuzzyLeadLines({ k14 }, nl))!!
+        val custom = SpellingPatches.patch("", SpellingPatches.fuzzyLeadLines({ merged }, nl))!!
         val patch = (SchemaManager.yaml.parseToYamlNode(custom) as YamlMap).entries.entries.single { it.key.content == "patch" }.value as YamlMap
         assertEquals("0", (patch.entries.entries.single { it.key.content == "translator/zime_fuzzy_lead_margin" }.value as YamlScalar).content)
     }

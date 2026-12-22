@@ -654,47 +654,8 @@ class DoublePinyinSchemeTest {
         assertEquals("zhong sh", apply(rules, "vsu"))
     }
 
-    private val base14 = listOf("src/main/assets", "app/src/main/assets").map { java.io.File(it, "rime_chinese/double_pinyin_flypy_14jian.schema.yaml") }
-        .first { it.isFile }.readText()
-
-    /** 14 键、合并键布局没有分号键：分号（微软双拼的 ing）也能用 L 键打。 */
+    /** 合并键布局没有分号键：分号（微软双拼的 ing）也能用 L 键打。 */
     private fun onL(code: String) = setOf(code, code.replace(';', 'l'))
-
-    private fun text14(scheme: DoublePinyinScheme) = scheme.k14Schema(base14).substringAfter("  algebra:\n").lines()
-        .takeWhile { it.startsWith("    - ") }.map { it.removePrefix("    - \"").removeSuffix("\"").replace("\\\"", "\"").replace("\\\\", "\\") }
-
-    @Test fun fourteenKeyVersionTypesEachKeyExactlyOrMerged() {
-        val groups = mapOf("qw" to 'Q', "er" to 'E', "ty" to 'T', "ui" to 'U', "op" to 'O', "as" to 'A', "df" to 'D',
-            "gh" to 'G', "jk" to 'J', "zx" to 'Z', "cv" to 'C', "bn" to 'B')
-        fun merged(c: Char) = groups.entries.firstOrNull { c in it.key }?.value ?: c
-        // 14 键没有分号键：微软双拼的 ing（分号）并到 L 键，x; 也能打 xl、Zl。
-        for (scheme in DoublePinyinScheme.BUILTINS.drop(1) + custom) {
-            val id = DoublePinyinScheme.k14Id(scheme.id)
-            val text = scheme.k14Schema(base14)
-            assertTrue(text.startsWith(DoublePinyinScheme.GENERATED_MARK + id + "\n"))
-            assertTrue(text.contains("  schema_id: $id\n"))
-            assertTrue(text.contains("  name: ${org.json.JSONObject.quote(scheme.name)}\n"))
-            assertTrue(text.contains("  language: zh\n  input_scheme: double_pinyin\n"))
-            assertTrue(text.contains("  prism: $id\n"))
-            assertFalse(text.contains("double_pinyin_flypy_14jian"))
-            // 词库、候选规则、符号和编码显示照 14 键小鹤双拼。
-            for (line in listOf("  dictionary: rime_ice\n", "    - zime_candidate_policy\n", "  alphabet: zyxwvutsrqponmlkjihgfedcbaQETUOADGJZCB\n",
-                "    - xlit/QETUOADGJZCB/qetuoadgjzcb/\n", "  __include: zime_punctuator:/punctuator\n"))
-                assertTrue(line, text.contains(line))
-            val rules = text.substringAfter("  algebra:\n").lines().takeWhile { it.startsWith("    - ") }
-                .map { it.removePrefix("    - \"").removeSuffix("\"").replace("\\\"", "\"").replace("\\\\", "\\") }
-            assertEquals("erase/^[A-Z]$/", rules.first())
-            assertEquals(1 + scheme.algebra().size + (if (scheme.usesSemicolon) 1 else 0) + 24, rules.size)
-            for (syllable in DoublePinyinScheme.SYLLABLES) {
-                val result = spellings(rules, syllable)
-                val expected = codes(scheme, syllable).flatMap(::onL).flatMap { setOf(it, "${merged(it[0])}${it[1]}", "${it[0]}${merged(it[1])}", "${merged(it[0])}${merged(it[1])}") }.toSet()
-                assertEquals(syllable, expected, result)
-            }
-        }
-        // 自然码 zhong = VS：点 CV 键、AS 键，或侧滑出 V、S。
-        assertEquals("CA", DoublePinyinScheme.ZIRANMA.code("zhong")!!.map(::merged).joinToString(""))
-        assertTrue("Zl" in spellings(text14(DoublePinyinScheme.MICROSOFT), "xing"))
-    }
 
     /** 自己排的 20 键（we、yu、op、as、jk、cv 合并）上的双拼：每一位都可以点合并键（送键上第一个字母）或长按选精确字母。 */
     @Test fun layoutVersionTypesEachKeyExactlyOrMerged() {
@@ -756,22 +717,7 @@ class DoublePinyinSchemeTest {
                 assertEquals(syllable, expected, spellings(rules, syllable).filterNot { '\'' in it }.toSet())
             }
         }
-        assertEquals(null, DoublePinyinScheme.splitLayoutVariant(DoublePinyinScheme.k14Id(DoublePinyinScheme.ZIRANMA_ID)))
         assertEquals(null, DoublePinyinScheme.splitLayoutVariant("custom_pinyin_" + "2".repeat(32)))
-    }
-
-    @Test fun flypyFourteenKeyAssetMatchesTheGeneratedRules() {
-        // 随应用内置的 14 键小鹤双拼和由键位表生成的 14 键版本打出同样的编码（两边都有 ju→jv 的写法）。
-        val asset = base14.substringAfter("  algebra:\n").lines().takeWhile { it.startsWith("    - ") || it.startsWith("    #") }
-            .filter { it.startsWith("    - ") }.map { it.removePrefix("    - ").removeSurrounding("\"") }
-        val generated = DoublePinyinScheme.FLYPY.copy(id = DoublePinyinScheme.ZIRANMA_ID).k14Schema(base14)
-            .substringAfter("  algebra:\n").lines().takeWhile { it.startsWith("    - ") }
-            .map { it.removePrefix("    - \"").removeSuffix("\"").replace("\\\"", "\"").replace("\\\\", "\\") }
-        for (syllable in DoublePinyinScheme.SYLLABLES) {
-            val fromAsset = spellings(asset, syllable)
-            val fromTable = spellings(generated, syllable)
-            assertTrue("$syllable $fromTable $fromAsset", fromAsset.containsAll(fromTable))
-        }
     }
 
     /**
@@ -795,7 +741,7 @@ class DoublePinyinSchemeTest {
         assertEquals("ni hao", apply(format, "njhb"))
     }
 
-    /** 乱序十七自带 17 键：不进默认补进方案栏的那几种双拼，九键、14 键版本也不生成；小鹤等六种的规则一字不变。 */
+    /** 乱序十七自带 17 键：不进默认补进方案栏的那几种双拼，九键、布局版本也不生成；小鹤等六种的规则一字不变。 */
     @Test fun lxsq17IsBuiltinButNotADefaultDoublePinyin() {
         assertFalse(DoublePinyinScheme.LXSQ17_ID in ZimeInputDefaults.doublePinyin)
         assertEquals(DoublePinyinScheme.BUILTINS + DoublePinyinScheme.LXSQ17, DoublePinyinScheme.ALL_BUILTINS)

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 const appSwitchEnabledKey = 'zime.appSwitch.enabled';
 const appSwitchRulesKey = 'zime.appSwitch.rules';
@@ -150,4 +151,89 @@ List<AppSwitchApp> filterAppSwitchApps(
           app.bundleId.toLowerCase().contains(q))
         app,
   ];
+}
+
+
+typedef AppListProcessRunner = Future<ProcessResult> Function(
+  List<String> command,
+);
+
+const _skipAppIds = <String>{
+  'system idle process',
+  'system',
+  'registry',
+  'memcompression',
+  'secure system',
+  'zime_control_center',
+  'zime_hub',
+  'zime_control_center.exe',
+  'zime_hub.exe',
+};
+
+final _linuxKernelThread = RegExp(
+  r'^(kworker|ksoftirqd|rcu|migration|watchdog|cpuhp|idle_inject|kswapd|khugepaged|kcompactd|kdevtmpfs|kauditd|kthreadd|pool_workqueue|writeback|scsi_eh|irq/|card[0-9]|kworker/)',
+);
+
+String _displayAppName(String id) => id.toLowerCase().endsWith('.exe')
+    ? id.substring(0, id.length - 4)
+    : id;
+
+List<AppSwitchApp> parseWindowsTasklistCsv(String output) {
+  final seen = <String>{};
+  final apps = <AppSwitchApp>[];
+  for (final rawLine in const LineSplitter().convert(output)) {
+    final line = rawLine.trim();
+    if (line.isEmpty) continue;
+    final match = RegExp(r'^"([^"]+)"').firstMatch(line);
+    final image = match?.group(1)?.trim();
+    if (image == null || !isValidAppSwitchBundleId(image)) continue;
+    final key = image.toLowerCase();
+    if (_skipAppIds.contains(key) || !seen.add(key)) continue;
+    apps.add(
+      AppSwitchApp(
+        bundleId: image,
+        name: _displayAppName(image),
+        running: true,
+      ),
+    );
+  }
+  apps.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+  return apps;
+}
+
+List<AppSwitchApp> parseLinuxProcessList(String output) {
+  final seen = <String>{};
+  final apps = <AppSwitchApp>[];
+  for (final rawLine in const LineSplitter().convert(output)) {
+    final name = rawLine.trim();
+    if (name.isEmpty ||
+        !isValidAppSwitchBundleId(name) ||
+        name.toLowerCase().startsWith('[') ||
+        _linuxKernelThread.hasMatch(name)) {
+      continue;
+    }
+    final key = name.toLowerCase();
+    if (_skipAppIds.contains(key) || !seen.add(key)) continue;
+    apps.add(AppSwitchApp(bundleId: name, name: name, running: true));
+  }
+  apps.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+  return apps;
+}
+
+Future<List<AppSwitchApp>> loadRunningAppsForPlatform({
+  required String os,
+  AppListProcessRunner? processRunner,
+}) async {
+  final run = processRunner ?? (command) => Process.run(command.first, command.sublist(1));
+  if (os == 'windows') {
+    final result = await run(['tasklist', '/FO', 'CSV', '/NH']);
+    if (result.exitCode != 0) return const [];
+    return parseWindowsTasklistCsv(result.stdout.toString());
+  }
+  if (os == 'linux') {
+    final result = await run(['ps', '-eo', 'comm=']);
+    if (result.exitCode != 0) return const [];
+    return parseLinuxProcessList(result.stdout.toString());
+  }
+  return const [];
 }

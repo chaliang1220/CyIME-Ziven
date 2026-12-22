@@ -299,7 +299,7 @@ class SetupGuidePlanTest {
     @Test fun keyboardQuestionStartsAtTheCurrentKeyboardAndChangesNothingWhenKept() {
         val f = typingFacts()
         assertEquals(KeyboardWay.QWERTY, SetupGuidePlanner.suggest(f).keyboard)
-        assertEquals(listOf(KeyboardWay.QWERTY, KeyboardWay.K14, KeyboardWay.T9),
+        assertEquals(listOf(KeyboardWay.QWERTY, KeyboardWay.T9),
             SetupGuidePlanner.keyboards(f, SetupGuidePlanner.suggest(f)))
         // QWJRTK 等字母排列也算 26 键：回答不变就不切，不会被换回 QWERTY。
         val input = SetupGuidePlanner.plan(f, SetupGuidePlanner.suggest(f)).input
@@ -307,21 +307,6 @@ class SetupGuidePlanTest {
         assertTrue(input.enable.isEmpty())
         // 五笔只问打法，不问键盘。
         assertTrue(SetupGuidePlanner.keyboards(f, SetupGuidePlanner.suggest(f).copy(typing = TypingWay.WUBI)).isEmpty())
-    }
-
-    @Test fun choosingFourteenKeysTurnsTheLayoutOnAndSwitchesToIt() {
-        val f = typingFacts()
-        val full = SetupGuidePlanner.plan(f, SetupGuidePlanner.suggest(f).copy(keyboard = KeyboardWay.K14)).input
-        assertEquals("pinyin_14jian", full.switchTo)
-        assertEquals(listOf("pinyin_14jian"), full.enable)
-        assertTrue(full.lines.toString(), "中文换成 14 键，用全拼打。" in full.lines)
-        // 双拼 14 键：打开双拼和中文14键，14 键版本随两者自动出现，不单独打开。
-        val double = SetupGuidePlanner.plan(f, SetupGuidePlanner.suggest(f).copy(typing = TypingWay.DOUBLE_PINYIN,
-            keyboard = KeyboardWay.K14)).input
-        assertEquals("double_pinyin_flypy_14jian", double.switchTo)
-        assertEquals("double_pinyin_flypy", double.showDoublePinyin)
-        assertEquals(listOf("pinyin_14jian"), double.enable)
-        assertTrue(double.lines.toString(), "中文换成 14 键，用小鹤双拼打。" in double.lines)
     }
 
     @Test fun nineKeysForDoublePinyinUsesItsNineKeyVersion() {
@@ -347,7 +332,7 @@ class SetupGuidePlanTest {
     @Test fun microsoftDoublePinyinOnlyOffersTwentySixKeys() {
         val f = typingFacts()
         val answers = SetupGuidePlanner.suggest(f).copy(typing = TypingWay.DOUBLE_PINYIN, doublePinyin = "double_pinyin_microsoft",
-            keyboard = KeyboardWay.K14)
+            keyboard = KeyboardWay.T9)
         assertEquals(listOf(KeyboardWay.QWERTY), SetupGuidePlanner.keyboards(f, answers))
         assertEquals(KeyboardWay.QWERTY, SetupGuidePlanner.keyboardOf(f, answers))
         val input = SetupGuidePlanner.plan(f, answers).input

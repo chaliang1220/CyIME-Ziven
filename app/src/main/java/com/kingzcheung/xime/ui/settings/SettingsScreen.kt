@@ -26,6 +26,7 @@ fun SettingsScreen(
     onThemeChanged: () -> Unit = {},
     onWizardBack: () -> Unit = {},
     navigationRequest: SettingsNavigationRequest? = null,
+    standaloneRoute: Boolean = false,
 ) {
     val navController = rememberNavController()
     val startDestination = if (initialRoute == "manage_dict") SettingsRoutes.Dictionary
@@ -40,7 +41,14 @@ fun SettingsScreen(
         val route = if (initialRoute == "model_management") SettingsRoutes.ModelLocal else initialRoute
         // 起始页已处理的几个之外，图里有的页面都可直接进（键盘菜单长按跳到对应设置）；不认识的留在首页。
         if (route != null && route !in setOf(SettingsRoutes.Main, "manage_dict", SettingsRoutes.Schema, SettingsRoutes.Plugins)) {
-            runCatching { navController.navigate(route) { launchSingleTop = true } }
+            runCatching {
+                navController.navigate(route) {
+                    launchSingleTop = true
+                    if (standaloneRoute) {
+                        popUpTo(navController.graph.startDestinationId) { inclusive = true }
+                    }
+                }
+            }
         }
     }
 
@@ -71,7 +79,7 @@ fun SettingsScreen(
         } else if (navController.currentDestination?.route != destination) {
             runCatching {
                 navController.navigate(destination) {
-                    popUpTo(navController.graph.startDestinationId) { inclusive = false }
+                    popUpTo(navController.graph.startDestinationId) { inclusive = standaloneRoute }
                     launchSingleTop = true
                 }
             }
@@ -82,6 +90,11 @@ fun SettingsScreen(
     val entry by navController.currentBackStackEntryAsState()
     val back = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
     val context = androidx.compose.ui.platform.LocalContext.current
+    val goBack: () -> Unit = {
+        if (!navController.popBackStack() && standaloneRoute) {
+            (context as? android.app.Activity)?.finish()
+        }
+    }
     // 说明里的「」指路：亮哪一项和搜索点开一样；已经在那一页就只滚过去高亮，不再压一层。
     val jump: (SettingsSearchEntry) -> Unit = { target ->
         SettingsSearchFocus.open(target)
@@ -134,10 +147,10 @@ fun SettingsScreen(
                 )
             }
         }
-        composable(SettingsRoutes.TypingStats) { TypingStatsScreen { navController.popBackStack() } }
-        composable(SettingsRoutes.HardwareKeyboard) { HardwareKeyboardSettingsContent { navController.popBackStack() } }
+        composable(SettingsRoutes.TypingStats) { TypingStatsScreen { goBack() } }
+        composable(SettingsRoutes.HardwareKeyboard) { HardwareKeyboardSettingsContent { goBack() } }
         composable("languages") {
-            LanguageSettingsContent(onBack = { navController.popBackStack() },
+            LanguageSettingsContent(onBack = { goBack() },
                 onOpenSchemaResources = { navController.navigate(SettingsRoutes.Schema) },
                 onImportSchema = { navController.navigate(SettingsRoutes.SchemaImport) },
                 onOpenDoublePinyin = { navController.navigate(SettingsRoutes.DoublePinyin) },
@@ -146,25 +159,29 @@ fun SettingsScreen(
                 onOpenEnglishInput = { navController.navigate(SettingsRoutes.EnglishInput) },
                 onOpenJapaneseInput = { navController.navigate(SettingsRoutes.JapaneseInput) })
         }
-        composable(SettingsRoutes.ChineseInput) { ChineseInputSettingsContent { navController.popBackStack() } }
-        composable(SettingsRoutes.EnglishInput) { EnglishInputSettingsContent { navController.popBackStack() } }
+        composable(SettingsRoutes.ChineseInput) { ChineseInputSettingsContent { goBack() } }
+        composable(SettingsRoutes.EnglishInput) { EnglishInputSettingsContent { goBack() } }
         composable(SettingsRoutes.JapaneseInput) {
             JapaneseInputSettingsContent(
-                onBack = { navController.popBackStack() },
+                onBack = { goBack() },
                 onOpenLookup = { navController.navigate(SettingsRoutes.Dictionary) },
             )
         }
-        composable(SettingsRoutes.DoublePinyin) { DoublePinyinSettingsContent { navController.popBackStack() } }
-        composable(SettingsRoutes.AuxCode) { AuxCodeSettingsContent { navController.popBackStack() } }
+        composable(SettingsRoutes.DoublePinyin) { DoublePinyinSettingsContent { goBack() } }
+        composable(SettingsRoutes.AuxCode) { AuxCodeSettingsContent { goBack() } }
         composable(SettingsRoutes.Schema) {
             val leaveSchema = {
                 if (initialRoute == "schema") {
-                    // 从键盘「方案管理」直接进来时起始页就是方案页，首页不在栈里：换成首页，不压在方案页上面。
-                    // 以前 popUpTo(首页) 找不到首页，栈成了「方案 → 首页」，首页按返回又回到方案页，来回跳出不去（#491）。
-                    navController.navigate(SettingsRoutes.Main) {
-                        popUpTo(navController.graph.id) { inclusive = true }
+                    if (standaloneRoute) {
+                        (context as? android.app.Activity)?.finish()
+                    } else {
+                        // 从键盘「方案管理」直接进来时起始页就是方案页，首页不在栈里：换成首页，不压在方案页上面。
+                        // 以前 popUpTo(首页) 找不到首页，栈成了「方案 → 首页」，首页按返回又回到方案页，来回跳出不去（#491）。
+                        navController.navigate(SettingsRoutes.Main) {
+                            popUpTo(navController.graph.id) { inclusive = true }
+                        }
                     }
-                } else navController.popBackStack()
+                } else goBack()
                 onWizardBack()
             }
             BackHandler(enabled = initialRoute == "schema", onBack = leaveSchema)
@@ -175,7 +192,7 @@ fun SettingsScreen(
         }
         composable(SettingsRoutes.SchemaImport) {
             SchemaSettingsContent(
-                onBack = { navController.popBackStack() },
+                onBack = { goBack() },
                 onNavigateToRimeFileBrowser = { navController.navigate(SettingsRoutes.RimeFileBrowser) },
                 startImport = true,
             )
@@ -186,7 +203,7 @@ fun SettingsScreen(
         ) { entry ->
             MarketHubContent(
                 initialTab = entry.arguments?.getInt("tab")?.coerceIn(0, 2) ?: 0,
-                onBack = { navController.popBackStack() },
+                onBack = { goBack() },
                 onNavigateToDetail = { schemeId ->
                     navController.navigate("schema_market_detail/$schemeId")
                 },
@@ -200,14 +217,14 @@ fun SettingsScreen(
                 onNavigateToLanguages = { navController.navigate("languages") },
                 onNavigateToPlugins = {
                     if (navController.previousBackStackEntry?.destination?.route == SettingsRoutes.Plugins)
-                        navController.popBackStack()
+                        goBack()
                     else navController.navigate(SettingsRoutes.Plugins)
                 },
             )
         }
         composable(SettingsRoutes.ModelLocal) {
             ModelLocalContent(
-                onBack = { navController.popBackStack() },
+                onBack = { goBack() },
             )
         }
         composable(
@@ -217,7 +234,7 @@ fun SettingsScreen(
             val schemeId = backStackEntry.arguments?.getString("schemeId") ?: return@composable
             MarketSchemeDetailContent(
                 schemeId = schemeId,
-                onBack = { navController.popBackStack() },
+                onBack = { goBack() },
             )
         }
         composable(
@@ -227,7 +244,7 @@ fun SettingsScreen(
             val modelId = backStackEntry.arguments?.getString("modelId") ?: return@composable
             MarketModelDetailContent(
                 modelId = modelId,
-                onBack = { navController.popBackStack() },
+                onBack = { goBack() },
             )
         }
         composable(
@@ -237,22 +254,22 @@ fun SettingsScreen(
             val pluginId = backStackEntry.arguments?.getString("pluginId") ?: return@composable
             PluginDetailContent(
                 pluginId = pluginId,
-                onBack = { navController.popBackStack() },
+                onBack = { goBack() },
                 onOpenSettings = { id -> navController.navigate("${SettingsRoutes.PluginSettings}/$id") },
             )
         }
         composable(SettingsRoutes.Theme) {
             ThemeSettingsContent(
-                onBack = { navController.popBackStack() },
+                onBack = { goBack() },
                 onThemeChanged = onThemeChanged
             )
         }
         composable(SettingsRoutes.Plugins) {
             PluginsSettingsContent(
-                onBack = { navController.popBackStack() },
+                onBack = { goBack() },
                 onNavigateToPluginMarket = {
                     if (navController.previousBackStackEntry?.destination?.route == "${SettingsRoutes.Market}?tab={tab}")
-                        navController.popBackStack()
+                        goBack()
                     else navController.navigate(SettingsRoutes.MarketPlugins)
                 },
                 onNavigateToPluginSettings = { pluginId ->
@@ -270,41 +287,41 @@ fun SettingsScreen(
             val pluginId = backStackEntry.arguments?.getString("pluginId")
             PluginSettingsContent(
                 pluginId = pluginId ?: "",
-                onBack = { navController.popBackStack() }
+                onBack = { goBack() }
             )
         }
         composable(SettingsRoutes.Performance) {
-            PerformanceSettingsContent(onBack = { navController.popBackStack() },
+            PerformanceSettingsContent(onBack = { goBack() },
                 onOpenSetupGuide = { navController.navigate(SettingsRoutes.SetupGuide) })
         }
         composable(SettingsRoutes.KeyEffect) {
             KeyEffectSettingsContent(
-                onBack = { navController.popBackStack() }
+                onBack = { goBack() }
             )
         }
         composable("${SettingsRoutes.LayoutDisplay}?page={page}",
             arguments = listOf(navArgument("page") { type = NavType.StringType; nullable = true; defaultValue = null })) { entry ->
             LayoutDisplaySettingsContent(
-                onBack = { navController.popBackStack() },
+                onBack = { goBack() },
                 onOpenLayout = { navController.navigate(it) },
                 initialPage = entry.arguments?.getString("page"),
             )
         }
         LayoutInputCategory.entries.forEach { category ->
             composable(category.route) {
-                LayoutInputSettingsContent(category, onBack = { navController.popBackStack() },
+                LayoutInputSettingsContent(category, onBack = { goBack() },
                     onNavigate = { navController.navigate(it) })
             }
         }
         composable(SettingsRoutes.GlideContribute) {
-            GlideContributeScreen(onBack = { navController.popBackStack() })
+            GlideContributeScreen(onBack = { goBack() })
         }
         composable(SettingsRoutes.SmartPrediction) {
-            SmartPredictionSettingsContent(onBack = { navController.popBackStack() })
+            SmartPredictionSettingsContent(onBack = { goBack() })
         }
         composable(SettingsRoutes.SpeechToText) {
             SpeechToTextSettingsContent(
-                onBack = { navController.popBackStack() },
+                onBack = { goBack() },
                 onNavigateToSetupGuide = { navController.navigate(SettingsRoutes.SetupGuide) },
                 onNavigateToPluginSettings = { pluginId ->
                     navController.navigate("${SettingsRoutes.PluginSettings}/$pluginId")
@@ -313,61 +330,58 @@ fun SettingsScreen(
         }
         composable(SettingsRoutes.Dictionary) {
             DictionarySettingsContent(
-                onBack = { navController.popBackStack() },
+                onBack = { goBack() },
                 onCellDictionaries = { navController.navigate(SettingsRoutes.CellDictionaries) },
                 onContribute = { navController.navigate(SettingsRoutes.DictContribute) }
             )
         }
         composable(SettingsRoutes.DictContribute) {
-            DictContributeScreen(onBack = { navController.popBackStack() })
+            DictContributeScreen(onBack = { goBack() })
         }
         composable(SettingsRoutes.TypoReport) {
-            TypoReportScreen(onBack = { navController.popBackStack() })
+            TypoReportScreen(onBack = { goBack() })
         }
         composable(SettingsRoutes.CellDictionaries) {
-            CellDictionarySettingsContent(onBack = { navController.popBackStack() })
+            CellDictionarySettingsContent(onBack = { goBack() })
         }
         composable(SettingsRoutes.RimeFileBrowser) {
             RimeFileBrowserContent(
-                onBack = { navController.popBackStack() }
+                onBack = { goBack() }
             )
         }
         composable(SettingsRoutes.ClipboardSync) {
             ClipboardSyncSettingsContent(
-                onBack = { navController.popBackStack() },
+                onBack = { goBack() },
                 onNavigateToPlugins = { navController.navigate(SettingsRoutes.Plugins) },
                 onOpenWebDav = { navController.navigate(SettingsRoutes.WebDav) },
             )
         }
         composable(SettingsRoutes.ClipboardPanel) {
             ClipboardPanelSettingsContent(
-                onBack = { navController.popBackStack() },
+                onBack = { goBack() },
                 onNavigateToGroups = { navController.navigate(SettingsRoutes.ClipboardGroups) },
                 onNavigateToSync = { navController.navigate(SettingsRoutes.ClipboardSync) },
             )
         }
         composable(SettingsRoutes.ClipboardGroups) {
-            ClipboardGroupSettingsContent(onBack = { navController.popBackStack() })
+            ClipboardGroupSettingsContent(onBack = { goBack() })
         }
         composable(SettingsRoutes.KeyboardResize) {
-            KeyboardPanelSettingsContent(com.kingzcheung.xime.keyboard.KeyboardPanelLaunch.Panel.RESIZE) { navController.popBackStack() }
+            KeyboardPanelSettingsContent(com.kingzcheung.xime.keyboard.KeyboardPanelLaunch.Panel.RESIZE) { goBack() }
         }
         composable(SettingsRoutes.ToolbarArrange) {
-            KeyboardPanelSettingsContent(com.kingzcheung.xime.keyboard.KeyboardPanelLaunch.Panel.ARRANGE) { navController.popBackStack() }
-        }
-        composable(SettingsRoutes.Other) {
-            OtherSettingsContent(onBack = { navController.popBackStack() }, onNavigateToRoute = { navController.navigate(it) })
+            KeyboardPanelSettingsContent(com.kingzcheung.xime.keyboard.KeyboardPanelLaunch.Panel.ARRANGE) { goBack() }
         }
         composable(SettingsRoutes.Backup) {
-            BackupSettingsContent(onBack = { navController.popBackStack() },
+            BackupSettingsContent(onBack = { goBack() },
                 onOpenWebDav = { navController.navigate(SettingsRoutes.WebDav) })
         }
         composable(SettingsRoutes.WebDav) {
-            WebDavSettingsContent(onBack = { navController.popBackStack() })
+            WebDavSettingsContent(onBack = { goBack() })
         }
         composable(SettingsRoutes.About) {
             AboutContent(
-                onBack = { navController.popBackStack() },
+                onBack = { goBack() },
                 onNavigateToPrivacy = { navController.navigate(SettingsRoutes.Privacy) },
                 onNavigateToLicenses = { navController.navigate(SettingsRoutes.Licenses) },
                 onNavigateToCredits = { navController.navigate(SettingsRoutes.Credits) },
@@ -378,42 +392,42 @@ fun SettingsScreen(
             )
         }
         composable(SettingsRoutes.SetupGuide) {
-            SetupGuideScreen(firstRun = false, onDone = { navController.popBackStack() },
+            SetupGuideScreen(firstRun = false, onDone = { goBack() },
                 onOpenPerformance = { navController.navigate(SettingsRoutes.Performance) },
                 onOpenRoute = { navController.navigate(it) })
         }
         composable(SettingsRoutes.StorageSpace) {
             StorageSpaceScreen(
-                onBack = { navController.popBackStack() },
+                onBack = { goBack() },
                 onNavigateToPlugins = { navController.navigate(SettingsRoutes.Plugins) },
                 onNavigateToModels = { navController.navigate(SettingsRoutes.ModelLocal) },
                 onNavigateToPerformance = { navController.navigate(SettingsRoutes.Performance) }
             )
         }
         composable(SettingsRoutes.Feedback) {
-            FeedbackScreen(onBack = { navController.popBackStack() })
+            FeedbackScreen(onBack = { goBack() })
         }
         composable(SettingsRoutes.LogViewer) {
             LogViewerScreen(
-                onBack = { navController.popBackStack() }
+                onBack = { goBack() }
             )
         }
         composable(SettingsRoutes.Handwriting) {
-            HandwritingSettingsContent(onBack = { navController.popBackStack() },
+            HandwritingSettingsContent(onBack = { goBack() },
                 onOpenModels = { navController.navigate(SettingsRoutes.ModelLocal) },
                 onOpenTraining = { navController.navigate(SettingsRoutes.HandwritingTraining) },
                 onOpenContribute = { navController.navigate(SettingsRoutes.HandwritingContribute) })
         }
         composable(SettingsRoutes.HandwritingContribute) {
             HandwritingTrainingScreen(
-                onBack = { navController.popBackStack() },
+                onBack = { goBack() },
                 contribute = true,
             )
         }
         composable(SettingsRoutes.HandwritingTraining) {
             val context = androidx.compose.ui.platform.LocalContext.current
             HandwritingTrainingScreen(
-                onBack = { navController.popBackStack() },
+                onBack = { goBack() },
                 // 上次停在贡献题就接着写贡献题
                 contribute = androidx.compose.runtime.remember {
                     com.kingzcheung.xime.handwriting.training.HandwritingContribution.lastOpened(context)
@@ -422,19 +436,19 @@ fun SettingsScreen(
         }
         composable(SettingsRoutes.Privacy) {
             PrivacyPolicyContent(
-                onBack = { navController.popBackStack() }
+                onBack = { goBack() }
             )
         }
         composable(SettingsRoutes.Licenses) {
             LicensesContent(
-                onBack = { navController.popBackStack() }
+                onBack = { goBack() }
             )
         }
         composable(SettingsRoutes.Credits) {
-            CreditsContent(onBack = { navController.popBackStack() })
+            CreditsContent(onBack = { goBack() })
         }
         composable(SettingsRoutes.ReleaseNotes) {
-            ReleaseNotesContent(onBack = { navController.popBackStack() })
+            ReleaseNotesContent(onBack = { goBack() })
         }
     }
     }

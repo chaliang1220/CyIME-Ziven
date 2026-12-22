@@ -7,6 +7,8 @@ abstract class SettingsHost {
 
   Future<void> setSttEnabled(bool enabled);
 
+  Future<void> setAppLanguage(String language);
+
   Future<void> openNativeRoute(String route);
 
   Future<void> openSystemAction(String action);
@@ -47,6 +49,13 @@ class MethodChannelSettingsHost implements SettingsHost {
   @override
   Future<void> setSttEnabled(bool enabled) {
     return _channel.invokeMethod<void>('setSttEnabled', {'enabled': enabled});
+  }
+
+  @override
+  Future<void> setAppLanguage(String language) {
+    return _channel.invokeMethod<void>('setAppLanguage', {
+      'language': language,
+    });
   }
 
   @override

@@ -94,7 +94,7 @@ class SettingsStylePreviewTest {
         val vm = spy(KeyboardViewModel(app))
         var bounds = android.graphics.Rect()
         var expanded by mutableStateOf(false)
-        var ids by mutableStateOf(listOf("settings", "glass", "emoji", "edit", "clipboard"))
+        var ids by mutableStateOf(listOf("settings", "glass", "emoji", "handwriting_lookup", "clipboard"))
         var launches = 0
         val callbacks = KeyboardCallbacks(onKeyPress = { _, _ -> }, onCandidateSelect = {},
             onSettings = { launches++ }, onUpdateToolbarButtons = { ids = it }, onUpdateQuickActions = {})
@@ -117,7 +117,7 @@ class SettingsStylePreviewTest {
         fun node(id: String) = rule.onNodeWithTag(id, useUnmergedTree = true)
         fun rect(id: String) = node(id).fetchSemanticsNode().boundsInWindow
         val start = rect("toolbar-visual:settings").center
-        val end = rect("toolbar-visual:edit").center
+        val end = rect("toolbar-visual:handwriting_lookup").center
         val header = rect("quick-actions-header")
         assertTrue("service must admit touches on toolbar icons", bounds.contains(start.x.toInt(), start.y.toInt()))
         assertTrue(bounds.contains(header.center.x.toInt(), header.center.y.toInt()))
@@ -129,12 +129,12 @@ class SettingsStylePreviewTest {
             up()
         }
         rule.runOnIdle {
-            assertEquals(listOf("glass", "emoji", "edit", "settings", "clipboard"), ids)
+            assertEquals(listOf("glass", "emoji", "handwriting_lookup", "settings", "clipboard"), ids)
             assertEquals(0, launches)
             assertFalse(expanded)
         }
         assertEquals(end.x, rect("toolbar-visual:settings").center.x, 1f)
-        assertTrue(rect("quick-action:emoji").top < rect("quick-action:edit").top)
+        assertTrue(rect("quick-action:emoji").top < rect("quick-action:handwriting_lookup").top)
         node("toolbar-visual:emoji").performTouchInput {
             down(center)
             moveBy(androidx.compose.ui.geometry.Offset(0f, -120f))
@@ -171,7 +171,7 @@ class SettingsStylePreviewTest {
         val original = com.kingzcheung.xime.settings.SettingsPreferences.getCurrentSchema(app)
         fun example(which: KeyboardPanelLaunch.Example, id: String) = which.sampleLayout(
             com.kingzcheung.xime.settings.InputProfiles.current(id), id)
-        assertEquals("pinyin_14jian", example(KeyboardPanelLaunch.Example.Keypad, "pinyin_14jian"))
+        assertEquals("pinyin_17jian", example(KeyboardPanelLaunch.Example.Keypad, "pinyin_17jian"))
         assertEquals("t9_pinyin", example(KeyboardPanelLaunch.Example.Keypad, "rime_ice"))
         assertEquals("rime_ice", example(KeyboardPanelLaunch.Example.Letters, "t9_pinyin"))
         assertEquals("double_pinyin_flypy", example(KeyboardPanelLaunch.Example.DoublePinyin, "rime_ice"))

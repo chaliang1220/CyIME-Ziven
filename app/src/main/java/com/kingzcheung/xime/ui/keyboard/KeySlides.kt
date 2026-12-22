@@ -82,7 +82,7 @@ fun decodeSlideSet(raw: String?): SlideSet? {
 enum class SlideKeyboard(val title: String, val prefKey: String, val options: List<KeySlide>) {
     CHINESE_LETTERS("中文 26 键（及自建单字母）", "key_slide_chinese_letters",
         listOf(KeySlide.CORNER, KeySlide.CURSOR, KeySlide.STROKE, KeySlide.HANDWRITING, KeySlide.GLIDE, KeySlide.OFF)),
-    MERGED("14 键、17/18 键（合并键）", "key_slide_merged",
+    MERGED("17/18 键、自建合并键", "key_slide_merged",
         listOf(KeySlide.CORNER, KeySlide.KEY_LETTERS, KeySlide.CURSOR, KeySlide.STROKE, KeySlide.HANDWRITING, KeySlide.OFF)),
     T9("中文九键", "key_slide_t9",
         listOf(KeySlide.CORNER, KeySlide.CURSOR, KeySlide.STROKE, KeySlide.KEY_LETTERS, KeySlide.GLIDE, KeySlide.OFF)),
