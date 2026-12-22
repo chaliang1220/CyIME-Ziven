@@ -54,6 +54,15 @@ public struct ClipboardProfileV1: Codable, Equatable {
 public protocol ClipboardStorage: AnyObject {
     func readText() -> String?
     func writeText(_ text: String) -> Bool
+    func readImageData() -> (data: Data, contentType: String, hash: String)?
+    func writeImageData(_ data: Data) -> Bool
+    func currentChangeCount() -> Int
+}
+
+public extension ClipboardStorage {
+    func readImageData() -> (data: Data, contentType: String, hash: String)? { nil }
+    func writeImageData(_ data: Data) -> Bool { false }
+    func currentChangeCount() -> Int { 0 }
 }
 
 public final class InMemoryClipboardStorage: ClipboardStorage {
@@ -103,6 +112,9 @@ public final class ClipboardSyncServer {
     private var listener: NWListener?
     private let storage: ClipboardStorage
     private var config: Config
+    private var sseClients: [ObjectIdentifier: NWConnection] = [:]
+    private var sseTimer: DispatchSourceTimer?
+    private var lastBroadcastChangeCount: Int = -1
 
     public private(set) var isRunning: Bool = false
     public var onStatusChanged: ((Bool, String) -> Void)?
@@ -162,6 +174,10 @@ public final class ClipboardSyncServer {
     }
 
     public func stop() {
+        sseTimer?.cancel()
+        sseTimer = nil
+        for (_, c) in sseClients { c.cancel() }
+        sseClients.removeAll()
         listener?.cancel()
         listener = nil
         isRunning = false
@@ -197,8 +213,8 @@ public final class ClipboardSyncServer {
                     self.sendResponse(conn: conn, status: 400, statusText: "Bad Request")
                     return
                 }
-                let isUserDb = headerStr.hasPrefix("POST /api/userdb/sync ")
-                let maxBody = isUserDb ? 16_000_000 : 262_144
+                let isLargeBody = headerStr.hasPrefix("POST /api/userdb/sync ") || headerStr.hasPrefix("PUT /api/clipboard/image ")
+                let maxBody = isLargeBody ? 16_000_000 : 262_144
                 if contentLength > maxBody {
                     self.sendResponse(conn: conn, status: 413, statusText: "Payload Too Large")
                     return
@@ -252,7 +268,10 @@ public final class ClipboardSyncServer {
             }
         }
 
-        guard path == "/api/clipboard" || path == "/api/userdb/sync" else {
+        guard path == "/api/clipboard"
+                || path == "/api/userdb/sync"
+                || path == "/api/clipboard/image"
+                || path == "/api/clipboard/events" else {
             sendResponse(conn: conn, status: 404, statusText: "Not Found")
             return
         }
@@ -291,6 +310,27 @@ public final class ClipboardSyncServer {
                     )
                 }
             }
+            return
+        }
+
+        if path == "/api/clipboard/image" {
+            switch method {
+            case "GET":
+                handleGetImage(conn: conn, headers: headers)
+            case "PUT":
+                handlePutImage(conn: conn, body: body)
+            default:
+                sendResponse(conn: conn, status: 405, statusText: "Method Not Allowed")
+            }
+            return
+        }
+
+        if path == "/api/clipboard/events" {
+            guard method == "GET" else {
+                sendResponse(conn: conn, status: 405, statusText: "Method Not Allowed")
+                return
+            }
+            handleSseSubscribe(conn: conn)
             return
         }
 
@@ -366,6 +406,111 @@ public final class ClipboardSyncServer {
             extraHeaders: ["Content-Type": "application/json; charset=utf-8", "ETag": etag],
             body: respBody
         )
+    }
+
+    private func handleGetImage(conn: NWConnection, headers: [String: String]) {
+        guard config.allowSendToPhone else {
+            sendResponse(conn: conn, status: 403, statusText: "Forbidden")
+            return
+        }
+        guard let img = storage.readImageData(), !img.data.isEmpty else {
+            sendResponse(conn: conn, status: 204, statusText: "No Content")
+            return
+        }
+        let etag = "\"\(img.hash)\""
+        if let inm = headers["if-none-match"], inm == etag || inm == img.hash {
+            sendResponse(conn: conn, status: 304, statusText: "Not Modified", extraHeaders: ["ETag": etag])
+            return
+        }
+        sendResponse(
+            conn: conn,
+            status: 200,
+            statusText: "OK",
+            extraHeaders: [
+                "Content-Type": img.contentType,
+                "ETag": etag,
+                "X-Image-Hash": img.hash
+            ],
+            body: img.data
+        )
+    }
+
+    private func handlePutImage(conn: NWConnection, body: Data) {
+        guard config.allowReceiveFromPhone else {
+            sendResponse(conn: conn, status: 403, statusText: "Forbidden")
+            return
+        }
+        guard !body.isEmpty, body.count <= 6_000_000 else {
+            sendResponse(conn: conn, status: 413, statusText: "Payload Too Large")
+            return
+        }
+        guard storage.writeImageData(body) else {
+            sendResponse(conn: conn, status: 400, statusText: "Bad Request")
+            return
+        }
+        let ack = Data("{\"ok\":true,\"size\":\(body.count)}".utf8)
+        sendResponse(
+            conn: conn,
+            status: 200,
+            statusText: "OK",
+            extraHeaders: ["Content-Type": "application/json; charset=utf-8"],
+            body: ack
+        )
+    }
+
+    private func handleSseSubscribe(conn: NWConnection) {
+        let id = ObjectIdentifier(conn)
+        sseClients[id] = conn
+        conn.stateUpdateHandler = { [weak self] state in
+            if case .cancelled = state { self?.removeSseClient(id) }
+            if case .failed = state { self?.removeSseClient(id) }
+        }
+        let header = [
+            "HTTP/1.1 200 OK",
+            "Content-Type: text/event-stream; charset=utf-8",
+            "Cache-Control: no-cache",
+            "Connection: keep-alive",
+            "",
+            ": connected\n\n"
+        ].joined(separator: "\r\n")
+        conn.send(content: Data(header.utf8), completion: .contentProcessed { [weak self] err in
+            if err != nil { self?.removeSseClient(id) }
+        })
+        ensureSseWatcherLocked()
+    }
+
+    private func removeSseClient(_ id: ObjectIdentifier) {
+        queue.async { [weak self] in
+            guard let self else { return }
+            self.sseClients.removeValue(forKey: id)
+            if self.sseClients.isEmpty {
+                self.sseTimer?.cancel()
+                self.sseTimer = nil
+            }
+        }
+    }
+
+    private func ensureSseWatcherLocked() {
+        guard sseTimer == nil else { return }
+        lastBroadcastChangeCount = storage.currentChangeCount()
+        let timer = DispatchSource.makeTimerSource(queue: queue)
+        timer.schedule(deadline: .now() + 0.35, repeating: 0.35)
+        timer.setEventHandler { [weak self] in
+            guard let self, !self.sseClients.isEmpty else { return }
+            let current = self.storage.currentChangeCount()
+            guard current != self.lastBroadcastChangeCount else { return }
+            self.lastBroadcastChangeCount = current
+            let hasImage = self.storage.readImageData() != nil
+            let kind = hasImage ? "image" : "text"
+            let eventPayload = Data("event: clipboard\ndata: {\"kind\":\"\(kind)\",\"changeCount\":\(current)}\n\n".utf8)
+            for (id, client) in self.sseClients {
+                client.send(content: eventPayload, completion: .contentProcessed { [weak self] err in
+                    if err != nil { self?.removeSseClient(id) }
+                })
+            }
+        }
+        timer.resume()
+        sseTimer = timer
     }
 
     private func sendResponse(

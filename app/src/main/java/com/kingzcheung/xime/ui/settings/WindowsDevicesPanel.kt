@@ -12,6 +12,8 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -60,6 +62,8 @@ fun WindowsDevicesPanel() {
 
     var scanning by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var imageSyncMessage by remember { mutableStateOf<String?>(null) }
+    var imageBusy by remember { mutableStateOf(false) }
     var endpointVersion by remember { mutableIntStateOf(0) }
 
     val userDbSyncStatus by LanUserDbSync.status.collectAsState()
@@ -71,6 +75,17 @@ fun WindowsDevicesPanel() {
         LanUserDbSync.configuredEndpoint(context)
     }
     val scope = rememberCoroutineScope()
+    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) {
+            imageBusy = true
+            imageSyncMessage = "正在压缩并发送图片到电脑剪贴板…"
+            scope.launch {
+                val res = com.kingzcheung.xime.settings.LanClipboardImageSync.pushImageToMac(context, uri)
+                imageBusy = false
+                imageSyncMessage = res.fold(onSuccess = { it }, onFailure = { "发图失败：${it.message}" })
+            }
+        }
+    }
 
     fun isEnabled() = SettingsPreferences.isClipboardSyncEnabled(context) &&
         SettingsPreferences.getClipboardSyncPluginId(context) == WindowsDevices.ID
@@ -133,12 +148,13 @@ fun WindowsDevicesPanel() {
         SyncHeroStatusCard(
             endpointUrl = lanEndpoint?.first,
             connState = connState,
-            syncing = userDbSyncing,
-            syncStatusMessage = userDbSyncStatus,
+            syncing = userDbSyncing || imageBusy,
+            syncStatusMessage = imageSyncMessage ?: userDbSyncStatus,
             lastSyncOk = lastSyncOk,
             errorMessage = error,
             onSyncNow = {
                 error = null
+                imageSyncMessage = null
                 scope.launch { LanUserDbSync.syncNow(context) }
             },
             onProbe = {
@@ -149,6 +165,20 @@ fun WindowsDevicesPanel() {
                 WindowsDevices.cancelPairing()
                 error = null
                 scanning = true
+            },
+            onPushImage = {
+                error = null
+                imagePicker.launch("image/*")
+            },
+            onPullImage = {
+                error = null
+                imageBusy = true
+                imageSyncMessage = "正在从电脑剪贴板拉取图片…"
+                scope.launch {
+                    val res = com.kingzcheung.xime.settings.LanClipboardImageSync.pullImageFromMac(context)
+                    imageBusy = false
+                    imageSyncMessage = res.fold(onSuccess = { it }, onFailure = { "拉取失败：${it.message}" })
+                }
             },
         )
 
@@ -347,6 +377,8 @@ private fun SyncHeroStatusCard(
     onSyncNow: () -> Unit,
     onProbe: () -> Unit,
     onScan: () -> Unit,
+    onPushImage: () -> Unit = {},
+    onPullImage: () -> Unit = {},
 ) {
     val cs = MaterialTheme.colorScheme
     val greenAccent = Color(0xFF2E9E57)
@@ -641,6 +673,31 @@ private fun SyncHeroStatusCard(
                     Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
                     Text("检测连接", maxLines = 1, softWrap = false)
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                OutlinedButton(
+                    onClick = onPushImage,
+                    enabled = !syncing,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(38.dp),
+                    shape = RoundedCornerShape(6.dp),
+                ) {
+                    Text("发图到电脑", maxLines = 1, softWrap = false)
+                }
+                OutlinedButton(
+                    onClick = onPullImage,
+                    enabled = !syncing,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(38.dp),
+                    shape = RoundedCornerShape(6.dp),
+                ) {
+                    Text("拉取电脑截图", maxLines = 1, softWrap = false)
                 }
             }
         } else {

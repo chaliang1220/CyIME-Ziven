@@ -1,4 +1,5 @@
 import Cocoa
+import CryptoKit
 import ZIMECore
 
 final class SystemClipboardStorage: ClipboardStorage {
@@ -21,6 +22,54 @@ final class SystemClipboardStorage: ClipboardStorage {
             return work()
         }
         return DispatchQueue.main.sync(execute: work)
+    }
+
+    func currentChangeCount() -> Int {
+        if Thread.isMainThread {
+            return NSPasteboard.general.changeCount
+        }
+        return DispatchQueue.main.sync { NSPasteboard.general.changeCount }
+    }
+
+    func readImageData() -> (data: Data, contentType: String, hash: String)? {
+        let work: () -> (Data, String, String)? = {
+            let pb = NSPasteboard.general
+            guard let img = NSImage(pasteboard: pb),
+                  let tiff = img.tiffRepresentation,
+                  let rep = NSBitmapImageRep(data: tiff) else {
+                return nil
+            }
+            let png = rep.representation(using: .png, properties: [:])
+            let outData: Data
+            let mime: String
+            if let png, png.count <= 1_500_000 {
+                outData = png
+                mime = "image/png"
+            } else if let jpeg = rep.representation(using: .jpeg, properties: [.compressionFactor: 0.85]),
+                      jpeg.count <= 5_500_000 {
+                outData = jpeg
+                mime = "image/jpeg"
+            } else if let jpegLow = rep.representation(using: .jpeg, properties: [.compressionFactor: 0.65]),
+                      jpegLow.count <= 5_500_000 {
+                outData = jpegLow
+                mime = "image/jpeg"
+            } else {
+                return nil
+            }
+            let digest = SHA256.hash(data: outData).map { String(format: "%02x", $0) }.joined()
+            return (outData, mime, digest)
+        }
+        return Thread.isMainThread ? work() : DispatchQueue.main.sync(execute: work)
+    }
+
+    func writeImageData(_ data: Data) -> Bool {
+        guard let image = NSImage(data: data) else { return false }
+        let work: () -> Bool = {
+            let pb = NSPasteboard.general
+            pb.clearContents()
+            return pb.writeObjects([image])
+        }
+        return Thread.isMainThread ? work() : DispatchQueue.main.sync(execute: work)
     }
 }
 
