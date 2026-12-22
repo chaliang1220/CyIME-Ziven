@@ -38,8 +38,8 @@ internal fun pauseLookupWanted(
  * 停顿纠错查的输入：26 键只有小写字母；14 键只有合并键的大写代表字母（QETUOADGJZCB）和 l、m。
  * 14 键里选过拼音后出现的单个精确字母（小写 a、s 等）纠错索引不认，这时不查。
  */
-internal fun pauseInputLetters(input: String, merged14: Boolean): Boolean =
-    if (merged14) input.all { it in "QETUOADGJZCBlm" } else input.all { it in 'a'..'z' }
+internal fun pauseInputLetters(input: String, merged14: Boolean = false): Boolean =
+    input.all { it in 'a'..'z' }
 
 /** 方案里也有、但由设置页开关决定的 Rime 开关：不从 user.yaml 恢复，见 [ImeSessionController.applyCandidateOptions]。 */
 private val SETTING_SWITCHES = setOf("traditionalization", "emoji")
@@ -82,17 +82,13 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
         // 乱序十七这类每键一个字母的合并键盘。由 LayoutFeatures 按布局能力定，没做的（合并键双拼、自建合并键等）在那里登记。
         val doublePinyin = profile.scheme == com.kingzcheung.xime.settings.InputScheme.DOUBLE_PINYIN
         val traits = com.kingzcheung.xime.settings.LayoutTraits.of(profile.layout)
-        val merged14 = profile.scheme == com.kingzcheung.xime.settings.InputScheme.PINYIN &&
-            traits.tap == com.kingzcheung.xime.settings.TapCode.MERGED_CAPITAL
         if (ascii || !service.isChineseMode || !state.isComposing || state.hasPrevPage ||
             profile.language != InputLanguage.CHINESE ||
             !com.kingzcheung.xime.settings.LayoutFeatures.supports(
                 com.kingzcheung.xime.settings.LayoutFeature.PAUSE_CORRECTION, profile, traits) ||
             profile.mode != com.kingzcheung.xime.settings.InputMode.KEYBOARD ||
-            state.inputText.length !in 4..80 || !pauseInputLetters(state.inputText, merged14)) return
-        // 停顿后只补漏键和打反两种读法（双拼、14 键还有多键）：都关了就不再算一遍（引擎也不查，这里省掉这次调用）。
-        // 14 键全拼停一下后引擎还要拿词组模型拼的整句和首选比一次（方案里的 t9/model_sentences_on_pause），纠错都关了也要算。
-        if (!merged14 && !pauseLookupWanted(doublePinyin || merged14, SettingsPreferences.getPrefsPublic(service).getBoolean("neighbor_correction", true)) {
+            state.inputText.length !in 4..80 || !pauseInputLetters(state.inputText)) return
+        if (!pauseLookupWanted(doublePinyin, SettingsPreferences.getPrefsPublic(service).getBoolean("neighbor_correction", true)) {
                 com.kingzcheung.xime.settings.SpellingPatches.typo(service, it)
             }) return
         val length = state.inputText.length

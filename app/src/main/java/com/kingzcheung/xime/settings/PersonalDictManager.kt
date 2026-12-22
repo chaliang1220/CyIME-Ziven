@@ -322,9 +322,7 @@ object PersonalDictManager {
      */
     internal enum class PhraseKeys(val dictName: String) {
         /** abc→2 … wxyz→9, the digits the nine keys send. */
-        T9("custom_phrase_t9"),
-        /** A pair key taps its capital (qw→Q, er→E …; l and m stay); letters swiped one by one stay as written. */
-        MERGED14("custom_phrase_k14");
+        T9("custom_phrase_t9");
 
         /**
          * 编码里的数字照原样留着（dz1、wx2 这类快捷短语码，用户 11-24：数字短语打不出）。九键上 2～9 就是那个数字键，
@@ -336,19 +334,16 @@ object PersonalDictManager {
             return when (this) {
                 T9 -> if (letters.any { it == '0' || it == '1' }) emptyList()
                     else listOf(letters.map { if (it in 'a'..'z') T9_DIGITS[it - 'a'] else it }.joinToString(""))
-                MERGED14 -> listOf(letters.map { if (it in 'a'..'z') MERGED14_KEYS[it - 'a'] else it }.joinToString(""), letters).distinct()
             }
         }
 
         companion object {
             private const val T9_DIGITS = "22233344455566677778889999"
-            private const val MERGED14_KEYS = "ABCDEDGGUJJlmBOOQEATUCQZTZ"
             fun of(schemaId: String): PhraseKeys? {
                 val profile = if (KeysConfigHelper.hasLoadedLayoutBindings) InputProfiles.current(schemaId)
                     else InputProfiles.describe(schemaId)
                 return when {
                     profile.layout.kind == LayoutKind.T9 -> T9
-                    profile.layout == InputLayout.MERGED14 -> MERGED14
                     else -> null
                 }
             }
@@ -683,7 +678,7 @@ object PersonalDictManager {
     /** 旧版文件名映射（兼容性），新文件不存在时用于兜底读取。 */
     private fun legacyPackFile(rimeDir: File, schemaId: String): File? {
         val oldName = when (schemaId) {
-            "pinyin_simp", "t9_pinyin", "pinyin_14jian", "pinyin_17jian", "pinyin_18jian" -> "user_simp_pinyin"
+            "pinyin_simp", "t9_pinyin", "pinyin_17jian", "pinyin_18jian" -> "user_simp_pinyin"
             "wubi86", "wubi86_pinyin" -> "user_simp_wubi"
             else -> return null
         }

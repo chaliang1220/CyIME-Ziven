@@ -1,11 +1,16 @@
 import Cocoa
 import InputMethodKit
+import os
 import ZIMECore
+
+private let zimeLog = Logger(subsystem: "com.ziven.inputmethod.ZIME", category: "Controller")
 
 @objc(ZIMEInputController)
 public final class ZIMEInputController: IMKInputController {
     private var sessionId: UInt = 0
     private var shiftPressedAlone = false
+    private var voiceHoldWorkItem: DispatchWorkItem?
+    private var voiceHoldActive = false
     private var schemaObserver: NSObjectProtocol?
     private var optionsObserver: NSObjectProtocol?
     private var retainedMenu: NSMenu?
@@ -64,9 +69,15 @@ public final class ZIMEInputController: IMKInputController {
         RimeEngine.shared.setOption(sessionId: sessionId, name: "ascii_punct", value: !prefs.chinesePunctuation)
     }
 
+    override public func recognizedEvents(_ sender: Any!) -> Int {
+        let mask: NSEvent.EventTypeMask = [.keyDown, .flagsChanged]
+        return Int(mask.rawValue)
+    }
+
     override public func activateServer(_ sender: Any!) {
         super.activateServer(sender)
         ensureActiveSession()
+        zimeLog.notice("activateServer ready=\(RimeEngine.shared.isReady, privacy: .public) session=\(self.sessionId, privacy: .public)")
         CandidateWindowController.shared.onSelectCandidate = { [weak self] index in
             guard let self, let client = self.client() else { return }
             self.ensureActiveSession()
@@ -84,6 +95,12 @@ public final class ZIMEInputController: IMKInputController {
     }
 
     override public func deactivateServer(_ sender: Any!) {
+        cancelVoiceHoldTimer()
+        if voiceHoldActive {
+            voiceHoldActive = false
+            VoiceInputService.shared.stopListening()
+        }
+        TypingStatsManager.shared.flush()
         CandidateWindowController.shared.hide()
         super.deactivateServer(sender)
     }
@@ -93,10 +110,12 @@ public final class ZIMEInputController: IMKInputController {
             CandidateWindowController.shared.hide()
             return
         }
+        let schemaId = RimeEngine.shared.status(sessionId: sessionId)?.schemaId ?? ""
         if RimeEngine.shared.commitComposition(sessionId: sessionId),
            let committed = RimeEngine.shared.consumeCommitText(sessionId: sessionId),
            !committed.isEmpty {
             client.insertText(committed, replacementRange: NSRange(location: NSNotFound, length: 0))
+            TypingStatsManager.shared.recordCommit(text: committed, source: TypingSource.fromRimeSchema(schemaId))
         }
         RimeEngine.shared.clearComposition(sessionId: sessionId)
         client.setMarkedText("", selectionRange: NSRange(location: 0, length: 0), replacementRange: NSRange(location: NSNotFound, length: 0))
@@ -104,7 +123,11 @@ public final class ZIMEInputController: IMKInputController {
     }
 
     override public func handle(_ event: NSEvent!, client sender: Any!) -> Bool {
-        guard let event, let client = sender as? IMKTextInput else { return false }
+        guard let event else { return false }
+        guard let client = (sender as? IMKTextInput) ?? self.client() else {
+            zimeLog.error("handle: nil client (sender type=\(String(describing: type(of: sender)), privacy: .public))")
+            return false
+        }
 
         if event.type == .flagsChanged {
             return handleFlagsChanged(event, client: client)
@@ -112,8 +135,17 @@ public final class ZIMEInputController: IMKInputController {
 
         guard event.type == .keyDown else { return false }
 
-        // Any key pressed while Shift is held cancels pure Shift-tap toggle
+        // Esc 键随时立即中断正在进行的语音录音、在线识别或 AI 润色
+        if event.keyCode == 53 && (VoiceInputService.shared.isListening || VoiceInputService.shared.isProcessing) {
+            cancelVoiceHoldTimer()
+            voiceHoldActive = false
+            VoiceHUDController.shared.hide()
+            return true
+        }
+
+        // Any key pressed while Shift/VoiceHold is held cancels pure tap/hold trigger
         shiftPressedAlone = false
+        cancelVoiceHoldTimer()
 
         let flags = event.modifierFlags
         // Never intercept Command shortcuts (Cmd+C/V/Space/Tab, etc.)
@@ -122,7 +154,10 @@ public final class ZIMEInputController: IMKInputController {
         }
 
         ensureActiveSession()
-        guard sessionId != 0 else { return false }
+        guard sessionId != 0 else {
+            zimeLog.error("handle: sessionId==0 ready=\(RimeEngine.shared.isReady, privacy: .public)")
+            return false
+        }
 
         guard let keyCode = RimeKeyCodeMap.rimeKeyCode(
             macKeyCode: event.keyCode,
@@ -142,20 +177,103 @@ public final class ZIMEInputController: IMKInputController {
 
         // When in ASCII mode and not composing, pass regular keys straight through
         // (still allow F4 / Ctrl+` to open Rime schema switcher)
+        let isDeleteKey = (event.keyCode == 51 || event.keyCode == 117)
         let isSwitcherHotkey = (keyCode == RimeKeyCodeMap.XK_F4) ||
             (flags.contains(.control) && keyCode == Int32(Character("`").asciiValue!))
         if !isSwitcherHotkey,
            let st = RimeEngine.shared.status(sessionId: sessionId),
            st.isAsciiMode && !st.isComposing {
+            if !flags.contains(.control) && !flags.contains(.option) {
+                if isDeleteKey {
+                    TypingStatsManager.shared.recordKeyDown(isDelete: true)
+                } else if let chars = event.characters, TypingStatsRecord.countVisibleChars(chars) > 0 {
+                    TypingStatsManager.shared.recordKeyDown(isDelete: false)
+                    TypingStatsManager.shared.recordCommit(text: chars, source: .english)
+                }
+            }
+            zimeLog.notice("handle: pass-through asciiMode=true schema=\(st.schemaId, privacy: .public)")
             return false
         }
 
+        let preCtx = RimeEngine.shared.context(sessionId: sessionId)
+        if !flags.contains(.control) && !flags.contains(.option) {
+            TypingStatsManager.shared.recordKeyDown(isDelete: isDeleteKey)
+        }
         let handled = RimeEngine.shared.processKey(sessionId: sessionId, keyCode: keyCode, mask: mask)
-        syncStateToClient(client)
+        let ctx = RimeEngine.shared.context(sessionId: sessionId)
+        zimeLog.notice("handle: macKey=\(event.keyCode, privacy: .public) handled=\(handled, privacy: .public) cands=\(ctx?.candidates.count ?? 0, privacy: .public)")
+        let pickedFirst: Bool? = {
+            guard let pre = preCtx, !pre.candidates.isEmpty else { return nil }
+            if event.keyCode == 49 { // Space selects highlighted candidate
+                return pre.highlightedIndex == 0
+            }
+            if let ch = event.charactersIgnoringModifiers?.first, ch >= "1" && ch <= "9" {
+                return ch == "1"
+            }
+            return nil
+        }()
+        syncStateToClient(client, isFirstPick: pickedFirst)
         return handled
     }
 
+    private func cancelVoiceHoldTimer() {
+        voiceHoldWorkItem?.cancel()
+        voiceHoldWorkItem = nil
+    }
+
+    private func handleVoiceHoldFlagsChanged(_ event: NSEvent, client: IMKTextInput) -> Bool {
+        let holdKey = ZIMEPreferences.shared.voiceHoldKey
+        guard let targetKeyCode = holdKey.macKeyCode else { return false }
+
+        let relevantFlags = event.modifierFlags.intersection([.shift, .control, .option, .command, .function])
+        let isTargetKey = (event.keyCode == targetKeyCode)
+
+        let expectedFlag: NSEvent.ModifierFlags = {
+            switch holdKey {
+            case .rightOption, .leftOption: return .option
+            case .rightCommand: return .command
+            case .fn: return .function
+            case .off: return []
+            }
+        }()
+
+        // Target key pressed alone -> start 0.28s hold timer
+        if isTargetKey && relevantFlags == expectedFlag {
+            cancelVoiceHoldTimer()
+            let item = DispatchWorkItem { [weak self] in
+                guard let self else { return }
+                self.voiceHoldActive = true
+                VoiceHUDController.shared.onCommitText = { [weak self] text in
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(text, forType: .string)
+                    if let activeClient = self?.client() ?? (client as IMKTextInput?) {
+                        activeClient.insertText(text, replacementRange: NSRange(location: NSNotFound, length: 0))
+                        TypingStatsManager.shared.recordCommit(text: text, source: .voice)
+                    }
+                }
+                VoiceHUDController.shared.showAndStartListening(
+                    autoCommitOnFinish: ZIMEPreferences.shared.voiceHoldAutoCommit
+                )
+            }
+            voiceHoldWorkItem = item
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.28, execute: item)
+            return false
+        }
+
+        // Target key released (or another modifier interrupted)
+        cancelVoiceHoldTimer()
+        if voiceHoldActive && (!relevantFlags.contains(expectedFlag) || isTargetKey) {
+            voiceHoldActive = false
+            VoiceInputService.shared.stopListening()
+            return true
+        }
+        return false
+    }
+
     private func handleFlagsChanged(_ event: NSEvent, client: IMKTextInput) -> Bool {
+        if handleVoiceHoldFlagsChanged(event, client: client) {
+            return true
+        }
         guard ZIMEPreferences.shared.shiftToggleAscii else { return false }
 
         let relevantFlags = event.modifierFlags.intersection([.shift, .control, .option, .command])
@@ -173,10 +291,12 @@ public final class ZIMEInputController: IMKInputController {
 
             // Commit any ongoing preedit before switching mode
             if let ctx = RimeEngine.shared.context(sessionId: sessionId), !ctx.isEmpty {
+                let schemaId = RimeEngine.shared.status(sessionId: sessionId)?.schemaId ?? ""
                 if RimeEngine.shared.commitComposition(sessionId: sessionId),
                    let committed = RimeEngine.shared.consumeCommitText(sessionId: sessionId),
                    !committed.isEmpty {
                     client.insertText(committed, replacementRange: NSRange(location: NSNotFound, length: 0))
+                    TypingStatsManager.shared.recordCommit(text: committed, source: TypingSource.fromRimeSchema(schemaId))
                 }
                 RimeEngine.shared.clearComposition(sessionId: sessionId)
                 client.setMarkedText("", selectionRange: NSRange(location: 0, length: 0), replacementRange: NSRange(location: NSNotFound, length: 0))
@@ -196,12 +316,15 @@ public final class ZIMEInputController: IMKInputController {
         return false
     }
 
-    private func syncStateToClient(_ client: IMKTextInput) {
+    private func syncStateToClient(_ client: IMKTextInput, isFirstPick: Bool? = nil) {
+        let status = RimeEngine.shared.status(sessionId: sessionId)
         if let committed = RimeEngine.shared.consumeCommitText(sessionId: sessionId), !committed.isEmpty {
             client.insertText(committed, replacementRange: NSRange(location: NSNotFound, length: 0))
+            let source: TypingSource = (status?.isAsciiMode == true)
+                ? .english
+                : TypingSource.fromRimeSchema(status?.schemaId ?? "")
+            TypingStatsManager.shared.recordCommit(text: committed, source: source, isFirstPick: isFirstPick)
         }
-
-        let status = RimeEngine.shared.status(sessionId: sessionId)
         if let ctx = RimeEngine.shared.context(sessionId: sessionId), !ctx.isEmpty {
             if ZIMEPreferences.shared.preeditPosition == .inline {
                 let displayPreedit = ctx.preedit
@@ -336,6 +459,7 @@ public final class ZIMEInputController: IMKInputController {
             NSPasteboard.general.setString(text, forType: .string)
             if let client = self?.client() {
                 client.insertText(text, replacementRange: NSRange(location: NSNotFound, length: 0))
+                TypingStatsManager.shared.recordCommit(text: text, source: .voice)
             }
         }
         VoiceHUDController.shared.showAndStartListening()

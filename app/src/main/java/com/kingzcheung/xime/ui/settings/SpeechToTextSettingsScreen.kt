@@ -237,6 +237,7 @@ fun SpeechToTextSettingsContent(
                 OnlineTextCorrectionSection(useLocal = useLocalSpeech)
                 OnlineSpeechApiSection(onUseLocalChanged = { useLocalSpeech = it })
             }
+            VoiceAiPolishSection()
             Spacer(modifier = Modifier.height(8.dp))
         }
     }
@@ -565,5 +566,125 @@ internal fun OnlineSpeechApiSection(onUseLocalChanged: (Boolean) -> Unit = {}) {
                 SettingsPreferences.setSttUseLocal(context, !it)
                 onUseLocalChanged(!it)
             })
+    }
+}
+
+/**
+ * 语音识别后自动 AI 调整表述方式与润色（去口水词、补标点、切换正式/精简/口语风格）。
+ * 与 macOS 端共用同一套配置结构，支持局域网自动同步。
+ */
+@Composable
+internal fun VoiceAiPolishSection() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val api = com.kingzcheung.xime.speech.VoiceAiPolisher
+    var cfg by remember { mutableStateOf(api.config(context)) }
+    var testing by remember { mutableStateOf(false) }
+    var testResult by remember { mutableStateOf<String?>(null) }
+
+    fun update(next: com.kingzcheung.xime.speech.VoiceAiPolisher.Config) {
+        cfg = next
+        api.save(context, next)
+    }
+
+    SettingsSection(title = "AI 自动调整表述与润色") {
+        SettingsToggleItem(
+            icon = Icons.TwoTone.GraphicEq,
+            title = "语音识别后自动 AI 润色",
+            subtitle = "自动去除口水词（嗯/呃/就是说）、补全标点并按选定风格优化表述",
+            checked = cfg.enabled,
+            onCheckedChange = { checked -> update(cfg.copy(enabled = checked)) },
+        )
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text("润色风格", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                com.kingzcheung.xime.speech.VoiceAiPolisher.Style.entries.forEach { style ->
+                    val selected = cfg.style == style
+                    androidx.compose.material3.FilterChip(
+                        selected = selected,
+                        onClick = { update(cfg.copy(style = style)) },
+                        label = { Text(style.label, maxLines = 1) },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+
+            Text("快捷厂商预设", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                api.presets.take(4).forEach { preset ->
+                    val active = cfg.baseUrl == preset.baseUrl
+                    androidx.compose.material3.FilterChip(
+                        selected = active,
+                        onClick = { update(cfg.copy(baseUrl = preset.baseUrl, model = preset.model)) },
+                        label = { Text(preset.name, maxLines = 1) },
+                    )
+                }
+            }
+
+            androidx.compose.material3.OutlinedTextField(
+                value = cfg.baseUrl,
+                onValueChange = { update(cfg.copy(baseUrl = it)) },
+                label = { Text("接口地址 (OpenAI 兼容)") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            androidx.compose.material3.OutlinedTextField(
+                value = cfg.apiKey,
+                onValueChange = { update(cfg.copy(apiKey = it)) },
+                label = { Text("API Key") },
+                singleLine = true,
+                visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            androidx.compose.material3.OutlinedTextField(
+                value = cfg.model,
+                onValueChange = { update(cfg.copy(model = it)) },
+                label = { Text("模型名称") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                androidx.compose.material3.Button(
+                    onClick = {
+                        testing = true
+                        testResult = null
+                        scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                            val res = api.polish(
+                                context,
+                                "嗯那个就是说我觉得咱们明天下午三点开个会吧，呃把那个方案再过一遍"
+                            )
+                            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                                testing = false
+                                testResult = res.fold(
+                                    onSuccess = { "润色成功：$it" },
+                                    onFailure = { "测试失败：${it.message}" },
+                                )
+                            }
+                        }
+                    },
+                    enabled = !testing && cfg.apiKey.isNotBlank(),
+                ) {
+                    Text(if (testing) "测试中…" else "测试 AI 润色")
+                }
+            }
+            testResult?.let { msg ->
+                Text(
+                    text = msg,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (msg.startsWith("润色成功")) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                )
+            }
+        }
     }
 }

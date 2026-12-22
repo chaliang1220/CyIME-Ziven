@@ -55,6 +55,15 @@ if [ -d "$ZIME_RIME_CHINESE" ]; then
   done
 fi
 
+# 2.5. Copy ZIME built-in topic / cell dictionaries (*.dict.yaml) shared with Android
+ZIME_CELL_DICTS="$REPO_ROOT/app/src/main/assets/cell_dictionaries"
+if [ -d "$ZIME_CELL_DICTS" ]; then
+  for f in "$ZIME_CELL_DICTS"/cell_builtin_*.dict.yaml; do
+    [ -e "$f" ] || continue
+    cp -f "$f" "$OUT_DIR/$(basename "$f")"
+  done
+fi
+
 # 3. Install ZIME desktop default.custom.yaml baseline
 cp -f "$SCRIPT_DIR/desktop.default.custom.yaml" "$OUT_DIR/default.custom.yaml"
 

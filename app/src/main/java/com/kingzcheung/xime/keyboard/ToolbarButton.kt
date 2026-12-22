@@ -41,13 +41,11 @@ enum class ToolbarButton(
 ) {
     EMOJI("emoji", "表情", Icons.TwoTone.EmojiEmotions),
     CLIPBOARD("clipboard", "剪贴板", Icons.AutoMirrored.TwoTone.Assignment),
-    OCR("ocr", "拍照识别", Icons.Default.DocumentScanner),
     SCHEMA("schema", "输入方式", Icons.TwoTone.KeyboardAlt),
     SYMBOL("symbol", "符号", Icons.TwoTone.Paid),
     // 保留已保存的旧 ID，悬浮模式统一在键盘调节中设置。
     FLOAT("float", "键盘调节", Icons.TwoTone.Tune),
     HANDWRITING_LOOKUP("handwriting_lookup", "手写", Icons.TwoTone.Draw),
-    EDIT("edit", "编辑", Icons.TwoTone.OpenWith),
     VOICE("voice", "语音", Icons.TwoTone.Mic),
     // 以下原为菜单专属；工具栏与菜单共用一组入口，可放在任一处或不使用。
     SETTINGS("settings", "设置", Icons.TwoTone.Settings),
@@ -88,10 +86,10 @@ enum class ToolbarButton(
 
     companion object {
         // 仅在用户还没有保存工具栏偏好时使用，保留已有选择及顺序。
-        val DEFAULT_VISIBLE = linkedSetOf(SCHEMA, EMOJI, EDIT, CLIPBOARD, HANDWRITING_LOOKUP, VOICE)
+        val DEFAULT_VISIBLE = linkedSetOf(SCHEMA, EMOJI, CLIPBOARD, HANDWRITING_LOOKUP, VOICE)
 
         /** 菜单默认一页 8 项（另加末尾的“排列”）：只放打字时会临时调整的入口，其余可在“排列”中加入。 */
-        val DEFAULT_MENU = listOf(SETTINGS, FLOAT, OCR, SOUND, GLASS, INCOGNITO, FULL_SHAPE, ARRANGE)
+        val DEFAULT_MENU = listOf(SETTINGS, FLOAT, SOUND, GLASS, INCOGNITO, FULL_SHAPE, ARRANGE)
         /** 布局手势开关：默认排在菜单的“排列”之前（见 QuickActionLayout.defaultMenu），每个布局只显示适用的一两个。 */
         val LAYOUT_GESTURES = listOf(GLIDE, T9_FLICK, FOURTEEN_SWIPE, KANA_HINTS, FLICK_DISC)
         /** 开关类入口：菜单中显示开/关状态，工具栏中开启时高亮。 */
@@ -102,14 +100,11 @@ enum class ToolbarButton(
         /** 已移除的旧版“固定内容”（quick_phrase）并入剪贴板。 */
         private const val LEGACY_QUICK_PHRASE = "quick_phrase"
 
-        /**
-         * 已移除的全选、复制、粘贴、段首、段尾入口（用户 2026-10-31：编辑面板里都有）：
-         * 放过它们的位置换成“编辑”，同一处已有“编辑”就只留一个。
-         */
-        private val LEGACY_EDITING = setOf("select_all", "copy", "paste", "home", "end")
+        /** 已移除的编辑面板、拍照识别与旧版全选/复制/粘贴/段首/段尾入口：从旧偏好中自动清理。 */
+        private val REMOVED_IDS = setOf("edit", "ocr", "select_all", "copy", "paste", "home", "end")
 
         fun normalizeIds(ids: List<String>): List<String> =
-            ids.map { when (it) { LEGACY_QUICK_PHRASE -> CLIPBOARD.id; in LEGACY_EDITING -> EDIT.id; else -> it } }
+            ids.mapNotNull { when (it) { LEGACY_QUICK_PHRASE -> CLIPBOARD.id; in REMOVED_IDS -> null; else -> it } }
                 .distinct()
 
         fun fromId(id: String): ToolbarButton? =

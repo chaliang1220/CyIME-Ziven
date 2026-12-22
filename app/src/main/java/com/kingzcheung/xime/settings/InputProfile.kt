@@ -48,7 +48,6 @@ data class InputLayout(val id: String, val displayName: String, val kind: Layout
     companion object {
         val QWERTY = InputLayout("qwerty", "26键", LayoutKind.ALPHABETIC)
         val T9 = InputLayout("t9", "九键", LayoutKind.T9)
-        val MERGED14 = InputLayout("qwerty_14", "14键", LayoutKind.MERGED)
         val KANA = InputLayout("japanese_kana", "假名九键", LayoutKind.KANA_KEYPAD)
         val STROKE = InputLayout("stroke", "笔画键盘", LayoutKind.STROKE_KEYPAD)
         val HANDWRITING = InputLayout("handwriting", "手写板", LayoutKind.HANDWRITING)
@@ -107,7 +106,7 @@ object InputProfiles {
     fun schemePreview(profile: InputProfile): String = when (profile.scheme) {
         InputScheme.PINYIN -> "pin'yin"
         InputScheme.DOUBLE_PINYIN -> when ((profile.engineProfile as? EngineProfile.Rime)?.schemaId) {
-            "double_pinyin_flypy", "double_pinyin_flypy_14jian" -> "xn'he'ul'pb"
+            "double_pinyin_flypy" -> "xn'he'ul'pb"
             else -> DoublePinyinSchemes.find((profile.engineProfile as? EngineProfile.Rime)?.schemaId.orEmpty())
                 ?.preview() ?: "双拼编码"
         }
@@ -125,8 +124,8 @@ object InputProfiles {
     private val descriptions = java.util.concurrent.ConcurrentHashMap<String, InputProfile>()
     @Volatile private var installed: Map<String, InputProfile> = emptyMap()
     private val pinyinIds = setOf("rime_ice", "pinyin_simp", "luna_pinyin", "luna_pinyin_simp",
-        "luna_pinyin_fluency", "t9", "t9_pinyin", "pinyin_14jian", "pinyin_17jian", "pinyin_18jian")
-    private val doublePinyinIds = setOf("double_pinyin", "double_pinyin_flypy", "double_pinyin_flypy_14jian", "double_pinyin_abc",
+        "luna_pinyin_fluency", "t9", "t9_pinyin", "pinyin_17jian", "pinyin_18jian")
+    private val doublePinyinIds = setOf("double_pinyin", "double_pinyin_flypy", "double_pinyin_abc",
         "double_pinyin_mspy", "double_pinyin_sogou", "double_pinyin_ziguang", "double_pinyin_pyjj")
     private val wubiIds = setOf("wubi86", "wubi86_trad", "wubi98")
     /**
@@ -200,7 +199,6 @@ object InputProfiles {
         }
         val layout = when {
             id == "t9_pinyin" || id == "t9" || DoublePinyinSchemes.isT9(id) -> InputLayout.T9
-            id == "pinyin_14jian" || DoublePinyinSchemes.isK14(id) -> InputLayout.MERGED14
             id == "pinyin_17jian" -> InputLayout("qwerty_17", "17键", LayoutKind.MERGED)
             id == "pinyin_18jian" -> InputLayout("qwerty_18", "18键", LayoutKind.MERGED)
             id == "japanese_kana" -> InputLayout.KANA
@@ -244,7 +242,6 @@ object InputProfiles {
         "zhuyin" -> InputLayout.ZHUYIN
         else -> if (custom != null) customLayout(custom) else when (section) {
             null -> InputLayout.QWERTY
-            "qwerty_14" -> InputLayout.MERGED14
             "qwerty_17" -> InputLayout("qwerty_17", "17键", LayoutKind.MERGED)
             "qwerty_18" -> InputLayout("qwerty_18", "18键", LayoutKind.MERGED)
             // 乱序十七（DoublePinyinScheme.LXSQ17）自带的 17 键；导入的同名键盘段也用这个名字，布局栏不再显示 qwerty_lxsq17。

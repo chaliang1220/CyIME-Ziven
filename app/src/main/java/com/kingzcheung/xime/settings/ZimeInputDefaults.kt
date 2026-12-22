@@ -4,15 +4,15 @@ package com.kingzcheung.xime.settings
 object ZimeInputDefaults {
     val recommended = listOf("rime_ice", "t9_pinyin")
 
-    /** 首装就提供小鹤及 14 键，组合由实际安装的方案文件派生。升级保留原先的启停选择。 */
+    /** 首装默认提供小鹤双拼与九键，组合由实际安装的方案文件派生。升级保留原先的启停选择。 */
     fun firstDefaults(freshInstall: Boolean): List<String> = if (freshInstall)
-        listOf("rime_ice", "double_pinyin_flypy", "t9_pinyin", "pinyin_14jian") else recommended
+        listOf("rime_ice", "double_pinyin_flypy", "t9_pinyin") else recommended
 
     /**
      * 「已安装的方案」里关着也直接列出、不收进「其他已安装方案（高级）」的。
      * 英文单词方案（11-09）也在这里：关着也列在「语言与方案」英文的方案里，点了才启用，不加进默认启用。
      */
-    val listedWhenOff: List<String> get() = recommended + "pinyin_14jian" + doublePinyin + shapeAndStroke + InputModes.ENGLISH_WORDS
+    val listedWhenOff: List<String> get() = recommended + doublePinyin + shapeAndStroke + InputModes.ENGLISH_WORDS
 
     /**
      * 形码、笔画、注音（用户 11-04：收在「其他已安装方案」里，以为没有）：随包的仓颉、速成、笔画、注音和下载后的五笔
@@ -23,7 +23,7 @@ object ZimeInputDefaults {
      * 只给别的方案查表用的方案，不在方案列表里出现：双拼辅助码的形码表（SpellingPatches.AuxCode）、
      * 小鹤音形自带的单字反查和拼字表（flypydz、flypyok，CuratedRimeSchemes.flypy）。
      */
-    val dependencies = setOf("zime_t9_english", "zime_k14_english", "zime_cn_en", "zime_omission", "zime_letter_swap",
+    val dependencies = setOf("zime_t9_english", "zime_cn_en", "zime_omission", "zime_letter_swap",
         "zime_digit_edit", "zime_digit_tap", "melt_eng", "radical_pinyin", "numbers", "handwriting", "stroke_phrase",
         "flypydz", "flypyok") + SpellingPatches.AuxCode.schemaIds
 
@@ -42,7 +42,6 @@ object ZimeInputDefaults {
      * 返回组合需要的方案（双拼方案在前）；不是组合配置时为 null。
      */
     fun companionNeeds(id: String): List<String>? = when {
-        DoublePinyinSchemes.isK14(id) -> listOf(id.removeSuffix(DoublePinyinScheme.K14_SUFFIX), "pinyin_14jian")
         DoublePinyinSchemes.isOnLayout(id) -> listOf(DoublePinyinSchemes.baseId(id), DoublePinyinSchemes.layoutOf(id)!!)
         else -> null
     }
@@ -105,7 +104,7 @@ object ZimeInputDefaults {
     fun hasIndependentToggle(id: String, available: Set<String>) = !isCompanion(id) && visibleSchema(id, available)
 
     fun description(id: String): String? = when (id) {
-        "t9_pinyin", "rime_ice", "pinyin_14jian", "double_pinyin_flypy" -> "雾凇词库 · 可从方案市场更新"
+        "t9_pinyin", "rime_ice", "double_pinyin_flypy" -> "雾凇词库 · 可从方案市场更新"
         "japanese", "japanese_kana" -> "共享日语词库 · 可从方案市场更新"
         else -> null
     }

@@ -713,7 +713,7 @@ object KeysConfigHelper {
 
     /** 合并键方案（pinyin_14jian 等）对应的 xime.yaml 键盘 section，非合并键方案返回 null。 */
     internal fun mergedSectionForSchema(schemaId: String): String? =
-        resolveMergedSection(schemaId, _schemaSectionBindings) ?: generatedSection(schemaId)
+        resolveMergedSection(schemaId, _schemaSectionBindings)
 
     /** 方案自己在 xime.yaml / xime.custom.yaml 里绑的 section。 */
     fun ownSectionForSchema(schemaId: String): String? = _schemaSectionBindings[schemaId]
@@ -733,7 +733,6 @@ object KeysConfigHelper {
      * 14 键送大写代表字母，另外处理；键送大写、数字、符号的导入布局不算，仍用长按首选里的拆词重选。
      */
     internal fun tapsSingleLetters(layoutId: String): Boolean {
-        if (layoutId == "qwerty_14") return false
         CustomKeyboardLayouts.find(layoutId)?.let { layout ->
             return layout.valid() && layout.typingRows().flatten().all { it == ";" || it.isNotEmpty() && it.all { c -> c in 'a'..'z' } }
         }
@@ -756,14 +755,7 @@ object KeysConfigHelper {
 
     /** 查询方案声明的键盘 section（任意类型，含代码布局），未声明返回 null。 */
     fun boundSectionForSchema(schemaId: String): String? = _schemaSectionBindings[schemaId]
-        ?: "t9".takeIf { DoublePinyinSchemes.isT9(schemaId) } ?: generatedSection(schemaId)
-
-    /**
-     * 由键位表生成的双拼 14 键版本不写进 xime.yaml，用 14 键小鹤双拼的布局；用户在 xime.custom.yaml
-     * 给它声明了别的布局时以声明为准（上面先查绑定）。
-     */
-    private fun generatedSection(schemaId: String): String? =
-        _schemaSectionBindings[DoublePinyinScheme.k14Id("double_pinyin_flypy")]?.takeIf { DoublePinyinSchemes.isK14(schemaId) }
+        ?: "t9".takeIf { DoublePinyinSchemes.isT9(schemaId) }
 
     /** 查询方案绑定的代码布局 section（t9 九键 / stroke 笔画），未绑定返回 null。 */
     fun codeLayoutForSchema(schemaId: String): String? =
@@ -986,7 +978,6 @@ object KeysConfigHelper {
     private var symbolFollowsZh: Map<CornerVariant, Set<String>> = emptyMap()
     private var symbolCustomZh: Map<String, KeyGestureConfig> = emptyMap()
     private var symbolCustomEn: Map<String, KeyGestureConfig> = emptyMap()
-    private var symbolOverridesK14: Map<String, String> = emptyMap()
     /** 自建双字母布局各自的角标修改，按布局 id。 */
     private var symbolOverridesCustom: Map<String, Map<String, String>> = emptyMap()
 
@@ -1016,7 +1007,6 @@ object KeysConfigHelper {
             symbolOverridesEn = CornerVariant.entries.associateWith { QwertySwipeSymbols.load(context, true, it) }
             symbolFollowsZh = CornerVariant.entries.associateWith {
                 QwertySwipeSymbols.follows(false, it, QwertySwipeSymbols.loadFollows(context, false, it)) }
-            symbolOverridesK14 = FourteenKeySymbols.load(context)
             symbolOverridesCustom = customLayouts.filter(CustomLayoutSymbols::editable)
                 .associate { it.id to CustomLayoutSymbols.load(context, it) }
             // 键盘手势（从原始 YAML 手动解析）
@@ -1963,18 +1953,6 @@ object KeysConfigHelper {
         }
     }
 
-    internal fun fourteenSymbolEditorValues(context: Context): Map<String, String> {
-        val overrides = FourteenKeySymbols.load(context)
-        val custom = _mergedGestureConfigs[InputLayout.MERGED14.id].orEmpty()
-        return buildMap {
-            for (key in FourteenKeySymbols.keys) {
-                val gesture = FourteenKeySymbols.apply(key, custom[key], overrides)!!
-                put("up.$key", gesture.swipeUp!!.value.ifEmpty { gesture.swipeUp.label })
-                put("down.$key", gesture.swipeDown!!.value.ifEmpty { gesture.swipeDown.label })
-            }
-        }
-    }
-
     /**
      * 西班牙、德、法、俄、韩语键盘（[LetterLanguage]）长按字母总是弹出 á ä ß ё ㄲ 这些字母（打这些语言离不开），
      * 不受「长按弹出字母气泡」开关影响；返回长按选中后当作字母打进去的那些字母，其他键盘为空。
@@ -2085,15 +2063,11 @@ object KeysConfigHelper {
             // Shift 或分体把双字母键拆成单字母时，两个字母都沿用原来那个键的角标，符号位置不跟着变。
             LayoutKind.MERGED -> {
                 if (profile.language != InputLanguage.CHINESE) return config[normalized]
-                val fourteen = profile.layout == InputLayout.MERGED14
-                val keys = if (fourteen) FourteenKeySymbols.keys
-                    else zhRows.flatten().filter { cell -> cell.isNotEmpty() && cell.all { it in 'a'..'z' } }
+                val keys = zhRows.flatten().filter { cell -> cell.isNotEmpty() && cell.all { it in 'a'..'z' } }
                 val owner = MergedKeySymbols.ownerOf(keys, normalized)
                 if (owner !in keys) return config[normalized]
-                // 自建布局的手势表按旧的位置填过 swipe，不算用户写的；内置 14/17/18 键只认 xime.custom.yaml 写的。
                 val configured = config[owner]?.let { if (custom != null) it.copy(swipeUp = null, swipeDown = null) else it }
-                // 14 键和自建布局在符号设置页改的；17/18 键没有设置页。
-                val overrides = if (fourteen) symbolOverridesK14 else custom?.let { symbolOverridesCustom[it.id] }.orEmpty()
+                val overrides = custom?.let { symbolOverridesCustom[it.id] }.orEmpty()
                 val symbols = MergedKeySymbols.apply(keys, owner, configured, overrides)
                 if (owner == normalized) symbols
                 else (config[normalized] ?: KeyGestureConfig()).copy(swipeUp = symbols?.swipeUp, swipeDown = symbols?.swipeDown)

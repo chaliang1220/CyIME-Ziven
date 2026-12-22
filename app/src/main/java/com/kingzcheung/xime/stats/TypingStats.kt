@@ -18,6 +18,8 @@ import java.util.concurrent.Executors
  */
 object TypingStats {
     private const val FILE_NAME = "typing_stats.txt"
+    private const val MAC_REMOTE_FILE_NAME = "typing_stats_mac.txt"
+    private const val PEERS_DIR_NAME = "typing_stats_peers"
     const val PREF_ENABLED = "typing_stats_enabled"
 
     private val lock = Any()
@@ -26,6 +28,7 @@ object TypingStats {
     @Volatile private var enabled = true
     @Volatile private var loaded = false
     private var data = TypingStatsData()
+    private val peerStatsMap = LinkedHashMap<String, TypingStatsData>()
     private var dirty = false
 
     // 速度：按键、点候选、上屏之间不超过 5 秒的时间算打字时间，见 TypingSpeedClock（11-27 改）。
@@ -162,16 +165,66 @@ object TypingStats {
         io.execute { save() }
     }
 
-    /** 给统计页：读盘（如还没读）后的一份拷贝。在后台线程调用。 */
+    /** 给统计页：读盘（如还没读）后的一份拷贝（自动合并所有已同步关联设备统计）。在后台线程调用。 */
     fun snapshot(context: Context): TypingStatsData {
         init(context)
         ensureLoaded()
         synchronized(lock) {
-            val copy = data.copy()
+            var copy = data.copy()
+            for (peer in peerStatsMap.values) {
+                if (!peer.isEmpty()) copy = copy.plus(peer)
+            }
             // 正在打的这一段也算进最快纪录，页面上不用等键盘收起。
             copy.bestSpeed = maxOf(copy.bestSpeed, clock.bestIncludingCurrent())
             return copy
         }
+    }
+
+    /** 已合并的其他设备数量。 */
+    fun syncedPeerCount(context: Context): Int {
+        init(context)
+        ensureLoaded()
+        return synchronized(lock) { peerStatsMap.size }
+    }
+
+    /** 仅导出本机（Android 端）独立打字统计，供多端无重合并。 */
+    fun localStatsText(context: Context): String? {
+        init(context)
+        ensureLoaded()
+        val copy = synchronized(lock) {
+            if (data.isEmpty() && data.combos.isEmpty()) return null
+            ensureLineageLocked()
+            data.copy()
+        }
+        return copy.encode()
+    }
+
+    /** 按设备 ID 更新某台关联设备的纯本机统计（N 端独立文件持久化，绝不互相覆盖）。 */
+    fun updatePeerStats(context: Context, deviceId: String, text: String?) {
+        if (deviceId.isBlank() || text.isNullOrBlank()) return
+        val decoded = runCatching { TypingStatsData.decode(text) }.getOrNull() ?: return
+        if (decoded.isEmpty() && decoded.combos.isEmpty()) return
+        init(context)
+        ensureLoaded()
+        val safeId = deviceId.replace(Regex("[^A-Za-z0-9._-]"), "_")
+        synchronized(lock) {
+            peerStatsMap.remove("legacy-mac")
+            peerStatsMap[safeId] = decoded
+        }
+        val dir = peersDir() ?: return
+        val encoded = decoded.encode()
+        runCatching {
+            if (!dir.exists()) dir.mkdirs()
+            val target = File(dir, "$safeId.txt")
+            val tmp = File(dir, "$safeId.txt.tmp")
+            tmp.writeText(encoded)
+            if (!tmp.renameTo(target)) { target.delete(); tmp.renameTo(target) }
+        }
+    }
+
+    /** 兼容旧调用：默认以 "mac-default" 作为对端 ID。 */
+    fun updateMacRemoteStats(context: Context, text: String?) {
+        updatePeerStats(context, "mac-default", text)
     }
 
     /**
@@ -260,6 +313,8 @@ object TypingStats {
     }
 
     private fun file(): File? = appContext?.filesDir?.let { File(it, FILE_NAME) }
+    private fun macRemoteFile(): File? = appContext?.filesDir?.let { File(it, MAC_REMOTE_FILE_NAME) }
+    private fun peersDir(): File? = appContext?.filesDir?.let { File(it, PEERS_DIR_NAME) }
 
     private val loadLock = Any()
 
@@ -269,8 +324,27 @@ object TypingStats {
             if (loaded) return
             val stored = runCatching { file()?.takeIf { it.exists() }?.readText() }.getOrNull()
                 ?.let { runCatching { TypingStatsData.decode(it) }.getOrNull() }
+            val peersLoaded = LinkedHashMap<String, TypingStatsData>()
+            peersDir()?.takeIf { it.isDirectory }?.listFiles()?.forEach { f ->
+                if (f.isFile && f.name.endsWith(".txt")) {
+                    val id = f.name.removeSuffix(".txt")
+                    val decoded = runCatching { TypingStatsData.decode(f.readText()) }.getOrNull()
+                    if (decoded != null && !decoded.isEmpty()) {
+                        peersLoaded[id] = decoded
+                    }
+                }
+            }
+            if (peersLoaded.isEmpty()) {
+                val macStored = runCatching { macRemoteFile()?.takeIf { it.exists() }?.readText() }.getOrNull()
+                    ?.let { runCatching { TypingStatsData.decode(it) }.getOrNull() }
+                if (macStored != null && !macStored.isEmpty()) {
+                    peersLoaded["legacy-mac"] = macStored
+                }
+            }
             synchronized(lock) {
                 if (stored != null) data = stored.plus(data)
+                peerStatsMap.clear()
+                peerStatsMap.putAll(peersLoaded)
                 loaded = true
             }
         }

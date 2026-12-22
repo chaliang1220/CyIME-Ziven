@@ -32,7 +32,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kingzcheung.xime.keyboard.QuickActionLayout
@@ -83,56 +85,114 @@ fun ToolbarCustomizeView(
     val order = dragOrder.order
     val menuEnd = order.indexOf(QuickActionLayout.BOTTOM_DIVIDER).takeIf { it >= 0 } ?: order.indexOf(QuickActionLayout.UNUSED_DIVIDER)
     val menuCount = (menuEnd - order.indexOf(QuickActionLayout.MENU_DIVIDER) - 1).coerceAtLeast(0)
-    val rowColor = lerp(keyBgColor, keyTextColor, .04f)
+    val rowColor = lerp(keyBgColor, keyTextColor, .02f)
+    val hairline = keyTextColor.copy(alpha = 0.10f)
+    val doneFg = if (accentColor.luminance() > 0.55f) Color(0xFF14181D) else Color.White
 
     Column(modifier.fillMaxWidth().keyboardPanelBackground(backgroundColor).padding(bottom = bottomPaddingDp.dp)) {
         // 和剪贴板一样：按住标题栏往上拉把面板拉高，多露出几行；列表在最上面时往下拉收回。
-        Row(Modifier.fillMaxWidth().clipboardPanelExpandGesture().height(50.dp).padding(horizontal = 12.dp)
-            .testTag("quick-actions-header"), verticalAlignment = Alignment.CenterVertically) {
-            Text(if (bottomRowEnabled) "工具栏、菜单与底部按钮排序" else "工具栏与菜单排序", color = keyTextColor, fontSize = 16.sp,
-                modifier = Modifier.weight(1f))
-            Box(Modifier.size(32.dp).clip(CircleShape).background(lerp(keyBgColor, accentColor, .25f))
-                .clickable(onClick = onDismiss).testTag("quick-actions-done"), contentAlignment = Alignment.Center) {
-                Icon(Icons.Default.Check, contentDescription = "完成", tint = keyTextColor, modifier = Modifier.size(22.dp))
+        Row(
+            Modifier.fillMaxWidth().clipboardPanelExpandGesture().height(46.dp).padding(horizontal = 12.dp)
+                .testTag("quick-actions-header"),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Box(
+                Modifier.width(3.dp).height(15.dp).clip(RoundedCornerShape(1.5.dp)).background(accentColor)
+            )
+            Text(
+                text = if (bottomRowEnabled) "工具栏、菜单与底部按钮排序" else "工具栏与菜单排序",
+                color = keyTextColor,
+                fontSize = 14.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.weight(1f),
+            )
+            Row(
+                Modifier
+                    .height(30.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(accentColor)
+                    .clickable(onClick = onDismiss)
+                    .padding(horizontal = 10.dp)
+                    .testTag("quick-actions-done"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Icon(Icons.Default.Check, contentDescription = "完成", tint = doneFg, modifier = Modifier.size(16.dp))
+                Text("完成", color = doneFg, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
             }
         }
+        Box(Modifier.fillMaxWidth().height(0.7.dp).background(hairline))
         LazyColumn(Modifier.fillMaxWidth().weight(1f).testTag("quick-actions-list")
             .clipboardPanelCollapseGesture(dragOrder.dragging == null) { !dragOrder.list.canScrollBackward },
             state = dragOrder.list,
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp)) {
             item(key = "#toolbar") {
-                SectionHeader("工具栏", "长按并拖动按钮可调整顺序，拖过分隔线可更改显示区域。添加“空位”可调整按钮间距。", keyTextColor)
+                SectionHeader("工具栏", "长按拖动排序，跨过分隔区可移动位置", keyTextColor, accentColor)
             }
             items(order, key = { it }) { id ->
                 when (id) {
                     QuickActionLayout.MENU_DIVIDER -> Box(dragOrderItem(dragOrder, id, enabled = false)) {
-                        SectionHeader("菜单", if (menuCount > 8) "共 $menuCount 项，超过 8 项会分页" else "打开工具栏右侧的菜单后显示",
-                            keyTextColor)
+                        SectionHeader("菜单", if (menuCount > 8) "共 $menuCount 项 · 超过 8 项自动分页" else "点击工具栏菜单后显示",
+                            keyTextColor, accentColor)
                     }
                     QuickActionLayout.BOTTOM_DIVIDER -> Box(dragOrderItem(dragOrder, id, enabled = false)) {
-                        SectionHeader("键盘底部按钮", "可添加“空位”调整间距。开启底部留白滑动移光标后，在按钮间的空白处滑动即可。横屏、悬浮或高度不足时，按钮移至菜单。",
-                            keyTextColor)
+                        SectionHeader("键盘底部按钮", "横屏或悬浮时自动移至菜单",
+                            keyTextColor, accentColor)
                     }
                     QuickActionLayout.UNUSED_DIVIDER -> Box(dragOrderItem(dragOrder, id, enabled = false)) {
-                        SectionHeader("不使用", if (bottomRowEnabled) "请在工具栏、菜单或键盘底部按钮中保留“设置”"
-                            else "请在工具栏或菜单中保留“设置”", keyTextColor)
+                        SectionHeader("未使用", if (bottomRowEnabled) "需在工具栏、菜单或底部保留「设置」"
+                            else "需在工具栏或菜单中保留「设置」", keyTextColor, accentColor)
                     }
                     else -> {
                         val item = itemById[id] ?: return@items
                         val dragging = dragOrder.dragging == id
-                        Row(Modifier.fillMaxWidth().then(dragOrderItem(dragOrder, id))
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(if (dragging) lerp(rowColor, accentColor, .2f) else rowColor)
-                            .border(if (dragging) 2.dp else 0.dp, if (dragging) accentColor else Color.Transparent, RoundedCornerShape(12.dp))
-                            .padding(horizontal = 12.dp, vertical = 10.dp)
-                            .testTag("quick-action:$id"),
-                            verticalAlignment = Alignment.CenterVertically) {
-                            ToolbarButtonIcon(item = item, tint = keyTextColor.copy(alpha = .8f), modifier = Modifier.size(22.dp), active = isActive(id))
-                            Spacer(Modifier.width(12.dp))
-                            Text(item.label, color = keyTextColor, fontSize = 15.sp, modifier = Modifier.weight(1f))
-                            Icon(Icons.Default.DragIndicator, contentDescription = "长按拖动${item.label}",
-                                tint = keyTextColor.copy(alpha = .45f), modifier = Modifier.size(20.dp))
+                        val active = isActive(id)
+                        Row(
+                            Modifier.fillMaxWidth().then(dragOrderItem(dragOrder, id))
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(if (dragging) lerp(rowColor, accentColor, .16f) else rowColor)
+                                .border(
+                                    width = if (dragging) 1.5.dp else 0.7.dp,
+                                    color = if (dragging) accentColor else hairline,
+                                    shape = RoundedCornerShape(8.dp),
+                                )
+                                .padding(horizontal = 10.dp, vertical = 7.dp)
+                                .testTag("quick-action:$id"),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Box(
+                                Modifier
+                                    .size(30.dp)
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(
+                                        if (active) accentColor.copy(alpha = 0.14f)
+                                        else keyTextColor.copy(alpha = 0.06f)
+                                    ),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                ToolbarButtonIcon(
+                                    item = item,
+                                    tint = if (active) accentColor else keyTextColor.copy(alpha = .82f),
+                                    modifier = Modifier.size(19.dp),
+                                    active = active,
+                                )
+                            }
+                            Spacer(Modifier.width(10.dp))
+                            Text(
+                                text = item.label,
+                                color = keyTextColor,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Medium,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Icon(
+                                Icons.Default.DragIndicator,
+                                contentDescription = "长按拖动${item.label}",
+                                tint = if (dragging) accentColor else keyTextColor.copy(alpha = .35f),
+                                modifier = Modifier.size(18.dp),
+                            )
                         }
                     }
                 }
@@ -142,9 +202,14 @@ fun ToolbarCustomizeView(
 }
 
 @Composable
-private fun SectionHeader(title: String, hint: String, textColor: Color) {
-    Column(Modifier.fillMaxWidth().padding(start = 4.dp, top = 10.dp, bottom = 2.dp)) {
-        Text(title, color = textColor, fontSize = 14.sp)
-        Text(hint, color = textColor.copy(alpha = .6f), fontSize = 12.sp)
+private fun SectionHeader(title: String, hint: String, textColor: Color, accentColor: Color) {
+    Row(
+        Modifier.fillMaxWidth().padding(start = 2.dp, top = 8.dp, bottom = 3.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Box(Modifier.size(width = 2.5.dp, height = 11.dp).clip(RoundedCornerShape(1.dp)).background(accentColor.copy(alpha = 0.85f)))
+        Text(title, color = textColor, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+        Text("· $hint", color = textColor.copy(alpha = .55f), fontSize = 11.5.sp, maxLines = 1)
     }
 }

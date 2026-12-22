@@ -15,9 +15,9 @@ object DoublePinyinSchemes {
     const val FILE = "custom-double-pinyin.json"
     private const val BASE = "double_pinyin_flypy"
 
-    fun isGenerated(id: String) = isT9(id) || isK14(id) || isBuiltin(id) && id != BASE || isCustom(id) || isOnLayout(id)
+    fun isGenerated(id: String) = isT9(id) || isBuiltin(id) && id != BASE || isCustom(id) || isOnLayout(id)
     fun isCustom(id: String) = id.startsWith(DoublePinyinScheme.CUSTOM_PREFIX) &&
-        !id.endsWith(DoublePinyinScheme.T9_SUFFIX) && !id.endsWith(DoublePinyinScheme.K14_SUFFIX) &&
+        !id.endsWith(DoublePinyinScheme.T9_SUFFIX) &&
         DoublePinyinScheme.splitLayoutVariant(id) == null
     private fun isBuiltin(id: String) = DoublePinyinScheme.ALL_BUILTINS.any { it.id == id }
 
@@ -33,16 +33,9 @@ object DoublePinyinSchemes {
     fun isT9(id: String) = id.endsWith(DoublePinyinScheme.T9_SUFFIX) && id.removeSuffix(DoublePinyinScheme.T9_SUFFIX).let {
         isBuiltin(it) || isCustom(it)
     }
-    /**
-     * 双拼方案的 14 键版本（小鹤的随应用内置，其余由键位表生成）：和 14 键小鹤双拼一样是组合配置，
-     * 这个双拼方案和中文14键都启用时自动提供，在 14 键上切换时保持当前双拼方案。
-     */
-    fun isK14(id: String) = id.endsWith(DoublePinyinScheme.K14_SUFFIX) && id.removeSuffix(DoublePinyinScheme.K14_SUFFIX).let {
-        isBuiltin(it) || isCustom(it)
-    }
 
     /**
-     * 双拼方案在自建合并键布局（如自己排的 20 键）上的版本，和 14 键版本一样是组合配置：
+     * 双拼方案在自建合并键布局（如自己排的 20 键）上的版本：
      * 这个双拼方案和那个布局都启用时自动提供，在那个布局上切换时保持当前双拼方案。
      * 内置、自建双拼和导入的中文拼写方案都有；导入方案的版本要登记过（[noteImportedLayoutVariants]）才算。
      */
@@ -65,10 +58,9 @@ object DoublePinyinSchemes {
     }
     /** 布局版本所在的自建布局 id；不是布局版本时为 null。 */
     fun layoutOf(id: String): String? = DoublePinyinScheme.splitLayoutVariant(id)?.takeIf { isOnLayout(id) }?.second
-    /** 九键、14 键、布局版本对应的 26 键双拼方案 id；其他 id 原样返回。 */
+    /** 九键、布局版本对应的 26 键双拼方案 id；其他 id 原样返回。 */
     fun baseId(id: String): String = when {
         isT9(id) -> id.removeSuffix(DoublePinyinScheme.T9_SUFFIX)
-        isK14(id) -> id.removeSuffix(DoublePinyinScheme.K14_SUFFIX)
         isOnLayout(id) -> DoublePinyinScheme.splitLayoutVariant(id)!!.first
         else -> id
     }
@@ -77,7 +69,6 @@ object DoublePinyinSchemes {
 
     /** 方案卡片的示例编码用；自定义方案在读过一次键位表后可查到。 */
     fun find(id: String): DoublePinyinScheme? = if (isT9(id)) find(id.removeSuffix(DoublePinyinScheme.T9_SUFFIX))
-        else if (isK14(id)) find(id.removeSuffix(DoublePinyinScheme.K14_SUFFIX))
         else if (isOnLayout(id)) find(baseId(id))
         else DoublePinyinScheme.ALL_BUILTINS.firstOrNull { it.id == id } ?: cached.firstOrNull { it.id == id }
 
@@ -166,10 +157,6 @@ object DoublePinyinSchemes {
                 writeIfChanged(File(rimeDir, "${DoublePinyinScheme.pauseId(scheme.id)}.schema.yaml"), scheme.pauseSchema())
             writeRadicalSchema(rimeDir, scheme, base.readText())
             writeIfChanged(File(rimeDir, "${scheme.id}.schema.yaml"), scheme.schema(base.readText()))
-            val base14 = File(rimeDir, "${DoublePinyinScheme.k14Id(BASE)}.schema.yaml")
-            // 14 键、九键没有分号键：ing 在分号上的方案（微软双拼）把分号并到 L 键（DoublePinyinScheme.k14Schema、t9Schema）。
-            if (base14.isFile) writeIfChanged(File(rimeDir, "${DoublePinyinScheme.k14Id(scheme.id)}.schema.yaml"),
-                scheme.k14Schema(base14.readText()))
             val flypyTable = File(rimeDir, "en_dicts/cn_en_flypy.txt")
             if (flypyTable.isFile) {
                 val table = File(rimeDir, "en_dicts/${DoublePinyinScheme.cnEnName(scheme.id)}.txt")
@@ -424,8 +411,7 @@ object DoublePinyinSchemes {
         // 新打开的双拼排在已打开的方案最后，不挤动用户原来的顺序（11-23）。
         if (enabled) InputModes.placeNewlyEnabledLast(context,
             SchemaManager.discoverSchemas(context).map { it.toSchemaInfo() }, current, listOf(id))
-        // 隐藏方案时它的 14 键版本跟着隐藏，正在用 14 键版本也要换掉。
-        if (!enabled && SettingsPreferences.getCurrentSchema(context).let { it == id || it == DoublePinyinScheme.k14Id(id) ||
+        if (!enabled && SettingsPreferences.getCurrentSchema(context).let { it == id ||
                 isOnLayout(it) && baseId(it) == id })
             SettingsPreferences.setCurrentSchema(context, updated.firstOrNull { InputProfiles.describe(it).language == InputLanguage.CHINESE } ?: updated.first())
         SchemaManager.setEnabledSchemas(context, updated)
@@ -466,7 +452,6 @@ object DoublePinyinSchemes {
             // 只删本方案的配置和混输词表；词库、用户词和学习记录都保留。
             File(rimeDir, "$id.schema.yaml").delete()
             File(rimeDir, "${DoublePinyinScheme.t9Id(id)}.schema.yaml").delete()
-            File(rimeDir, "${DoublePinyinScheme.k14Id(id)}.schema.yaml").delete()
             File(rimeDir, "${DoublePinyinScheme.pauseId(id)}.schema.yaml").delete()
             File(rimeDir, "${DoublePinyinScheme.radicalId(id)}.schema.yaml").delete()
             File(rimeDir, "en_dicts/${DoublePinyinScheme.cnEnName(id)}.txt").delete()
@@ -474,7 +459,7 @@ object DoublePinyinSchemes {
             File(rimeDir, "${DoublePinyinScheme.cnEnDictName(id)}.schema.yaml").delete()
             layoutVariantFiles(rimeDir, id).forEach { (file, _) -> file.delete() }
         }
-        val ids = setOf(id, DoublePinyinScheme.t9Id(id), DoublePinyinScheme.k14Id(id))
+        val ids = setOf(id, DoublePinyinScheme.t9Id(id))
         val fallback = if (File(SchemaManager.getRimeDir(context), "$BASE.schema.yaml").isFile) BASE else "rime_ice"
         fun removed(schemaId: String) = schemaId in ids || isOnLayout(schemaId) && baseId(schemaId) == id
         if (removed(SettingsPreferences.getCurrentSchema(context))) SettingsPreferences.setCurrentSchema(context, fallback)

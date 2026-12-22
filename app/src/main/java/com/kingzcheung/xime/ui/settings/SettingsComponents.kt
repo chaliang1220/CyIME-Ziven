@@ -75,13 +75,19 @@ fun SettingsSection(
     Column {
         SettingsGroupTitle(title)
         Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .border(
+                    width = 0.85.dp,
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f),
+                    shape = RoundedCornerShape(10.dp)
+                ),
+            shape = RoundedCornerShape(10.dp),
             color = MaterialTheme.colorScheme.surfaceContainerLow,
             shadowElevation = 0.dp
         ) {
             Column(Modifier.settingsSearchAnchor(searchKey)
-                .visualMaterial(VisualStyles.current, 12.dp, level = com.kingzcheung.xime.ui.theme.MaterialLevel.RAISED), content = content)
+                .visualMaterial(VisualStyles.current, 10.dp, level = com.kingzcheung.xime.ui.theme.MaterialLevel.RAISED), content = content)
         }
     }
 }
@@ -92,7 +98,7 @@ fun SettingsSection(
  */
 @Composable
 internal fun SettingsGroupRow(index: Int, count: Int, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    val radius = 12.dp
+    val radius = 10.dp
     val top = if (index == 0) radius else 0.dp
     val bottom = if (index >= count - 1) radius else 0.dp
     Column(modifier.fillMaxWidth()
@@ -103,26 +109,37 @@ internal fun SettingsGroupRow(index: Int, count: Int, modifier: Modifier = Modif
     }
 }
 
-/** 卡片里两行之间的分隔线，和设置首页相同。 */
+/** 卡片里两行之间的分隔线，与 Material 3 列表文字起点对齐。 */
 @Composable
 internal fun SettingsRowDivider(modifier: Modifier = Modifier) {
-    HorizontalDivider(modifier.padding(start = 16.dp), thickness = 0.5.dp,
-        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+    HorizontalDivider(modifier.padding(horizontal = 16.dp), thickness = 0.5.dp,
+        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
 }
 
 /**
- * 卡片上方的组名。[SettingsSection] 和各页自己排的组名都走这里，所有设置页的组名同一个样子。
- * 组名比卡片里的项大一号、加粗，左边一条主题色短竖条，上方多留一点空：滑得快时也一眼分得出哪是组、哪是项
- * （以前组名是 14sp 主题色小字，比项的标题还小，快速滑动认不出来）。
+ * 卡片上方的组名：Material 3 风格主题色小标题，清晰区分分组又不喧宾夺主。
  */
 @Composable
 internal fun SettingsGroupTitle(title: String, modifier: Modifier = Modifier) {
-    Row(modifier.padding(top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(width = 4.dp, height = 18.dp).clip(RoundedCornerShape(2.dp))
-            .background(MaterialTheme.colorScheme.primary))
-        Spacer(Modifier.width(8.dp))
-        Text(title, style = MaterialTheme.typography.titleMedium, fontSize = 18.sp, fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.semantics { heading() })
+    Row(
+        modifier.padding(start = 4.dp, top = 6.dp, bottom = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(7.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .width(3.dp)
+                .height(13.dp)
+                .background(MaterialTheme.colorScheme.primary)
+        )
+        Text(
+            title,
+            style = MaterialTheme.typography.labelLarge.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace),
+            fontSize = 12.5.sp,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.semantics { heading() }
+        )
     }
 }
 
@@ -171,44 +188,65 @@ fun SettingsItem(
             .padding(16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // 图标圆角背景
+        // Material 3 Tonal 图标胶囊背景
         Box(
             modifier = Modifier
                 .size(40.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
+                .clip(RoundedCornerShape(12.dp))
+                .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(22.dp)
+                modifier = Modifier.size(21.dp)
             )
         }
-        Spacer(modifier = Modifier.width(16.dp))
-        Column(modifier = Modifier.weight(1f)) {
+        Spacer(modifier = Modifier.width(14.dp))
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 text = title,
                 style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.Medium
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurface
             )
-            Text(
+            if (subtitle.isNotEmpty()) Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
         if (status != null) {
-            Spacer(Modifier.width(12.dp))
-            Text(status, style = MaterialTheme.typography.labelMedium, color = statusTone.color(),
-                maxLines = 1, modifier = Modifier.testTag("settings-status:$searchKey"))
+            Spacer(Modifier.width(10.dp))
+            val toneColor = statusTone.color()
+            val pillBg = when (statusTone) {
+                SettingsStatusTone.OK -> toneColor.copy(alpha = 0.14f)
+                SettingsStatusTone.WARNING -> MaterialTheme.colorScheme.error.copy(alpha = 0.14f)
+                SettingsStatusTone.NEUTRAL -> MaterialTheme.colorScheme.surfaceContainerHigh
+            }
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(pillBg)
+                    .padding(horizontal = 10.dp, vertical = 4.dp)
+            ) {
+                Text(
+                    status,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = toneColor,
+                    maxLines = 1,
+                    modifier = Modifier.testTag("settings-status:$searchKey")
+                )
+            }
         }
         if (showArrow) {
+            Spacer(Modifier.width(4.dp))
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                modifier = Modifier.size(20.dp)
             )
         }
     }
@@ -265,19 +303,19 @@ fun SettingsToggleItem(
         Box(
             modifier = Modifier
                 .size(40.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
+                .clip(RoundedCornerShape(12.dp))
+                .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(22.dp)
+                modifier = Modifier.size(21.dp)
             )
         }
-        Spacer(modifier = Modifier.width(16.dp))
-        Column(modifier = Modifier.weight(1f)) {
+        Spacer(modifier = Modifier.width(14.dp))
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 text = title,
                 style = MaterialTheme.typography.bodyLarge,

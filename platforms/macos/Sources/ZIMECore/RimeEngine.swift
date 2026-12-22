@@ -7,13 +7,15 @@ public struct RimeCandidateItem: Identifiable, Equatable {
     public let label: String
     public let text: String
     public let comment: String?
+    public let isLearned: Bool
 
-    public init(index: Int, label: String, text: String, comment: String?) {
+    public init(index: Int, label: String, text: String, comment: String?, isLearned: Bool = false) {
         self.id = index
         self.index = index
         self.label = label
         self.text = text
         self.comment = comment
+        self.isLearned = isLearned
     }
 }
 
@@ -65,6 +67,8 @@ public final class RimeEngine {
     private var isStarted = false
     private var _isReady = false
     private var _cachedSchemas: [RimeSchemaItem] = []
+    private var _learnedWords: Set<String> = []
+    private var _rankedHotwords: [String] = []
     private var sharedDataDir: String = ""
     private var userDataDir: String = ""
     private var logDir: String?
@@ -116,6 +120,7 @@ public final class RimeEngine {
             _cachedSchemas = schemas
             _isReady = true
             stateLock.unlock()
+            reloadLearnedWords()
         }
     }
 
@@ -126,6 +131,9 @@ public final class RimeEngine {
                 return
             }
             DispatchQueue.main.async { self.onDeployStatusChanged?("start") }
+            self.stateLock.lock()
+            self._isReady = false
+            self.stateLock.unlock()
             rimeApi.pointee.finalize()
             self.withTraits(sharedDir: self.sharedDataDir, userDir: self.userDataDir, logDir: self.logDir) { traitsPtr in
                 rimeApi.pointee.initialize(traitsPtr)
@@ -135,6 +143,7 @@ public final class RimeEngine {
             let schemas = self.readSchemaListLocked(rimeApi: rimeApi)
             self.stateLock.lock()
             self._cachedSchemas = schemas
+            self._isReady = true
             self.stateLock.unlock()
             DispatchQueue.main.async {
                 self.onDeployStatusChanged?("success")
@@ -151,15 +160,29 @@ public final class RimeEngine {
         }
     }
 
+    /// Runs librime's native userdb sync (merges all *.userdb.txt in sync/*/ and exports current userdb snapshots).
+    @discardableResult
+    public func syncUserData() -> Bool {
+        guard isReady else { return false }
+        return queue.sync {
+            guard isStarted, let rimeApi = api else { return false }
+            let ok = rimeApi.pointee.sync_user_data() != 0
+            rimeApi.pointee.join_maintenance_thread()
+            if ok { self.reloadLearnedWords() }
+            return ok
+        }
+    }
+
     public func createSession() -> UInt {
-        queue.sync {
+        guard isReady else { return 0 }
+        return queue.sync {
             guard isStarted, let rimeApi = api else { return 0 }
             return rimeApi.pointee.create_session()
         }
     }
 
     public func destroySession(_ sessionId: UInt) {
-        guard sessionId != 0 else { return }
+        guard sessionId != 0, isReady else { return }
         queue.sync {
             guard isStarted, let rimeApi = api else { return }
             _ = rimeApi.pointee.destroy_session(sessionId)
@@ -167,7 +190,8 @@ public final class RimeEngine {
     }
 
     public func ensureSession(_ sessionId: UInt) -> UInt {
-        queue.sync {
+        guard isReady else { return 0 }
+        return queue.sync {
             guard isStarted, let rimeApi = api else { return 0 }
             if sessionId != 0 && rimeApi.pointee.find_session(sessionId) != 0 {
                 return sessionId
@@ -177,7 +201,7 @@ public final class RimeEngine {
     }
 
     public func processKey(sessionId: UInt, keyCode: Int32, mask: Int32) -> Bool {
-        guard sessionId != 0 else { return false }
+        guard sessionId != 0, isReady else { return false }
         return queue.sync {
             guard isStarted, let rimeApi = api else { return false }
             return rimeApi.pointee.process_key(sessionId, keyCode, mask) != 0
@@ -185,7 +209,7 @@ public final class RimeEngine {
     }
 
     public func commitComposition(sessionId: UInt) -> Bool {
-        guard sessionId != 0 else { return false }
+        guard sessionId != 0, isReady else { return false }
         return queue.sync {
             guard isStarted, let rimeApi = api else { return false }
             return rimeApi.pointee.commit_composition(sessionId) != 0
@@ -193,7 +217,7 @@ public final class RimeEngine {
     }
 
     public func clearComposition(sessionId: UInt) {
-        guard sessionId != 0 else { return }
+        guard sessionId != 0, isReady else { return }
         queue.sync {
             guard isStarted, let rimeApi = api else { return }
             rimeApi.pointee.clear_composition(sessionId)
@@ -201,7 +225,7 @@ public final class RimeEngine {
     }
 
     public func consumeCommitText(sessionId: UInt) -> String? {
-        guard sessionId != 0 else { return nil }
+        guard sessionId != 0, isReady else { return nil }
         return queue.sync {
             guard isStarted, let rimeApi = api else { return nil }
             var commit = RimeCommit()
@@ -209,12 +233,117 @@ public final class RimeEngine {
             guard rimeApi.pointee.get_commit(sessionId, &commit) != 0 else { return nil }
             defer { _ = rimeApi.pointee.free_commit(&commit) }
             guard let cStr = commit.text else { return nil }
-            return String(cString: cStr)
+            let committed = String(cString: cStr)
+            if committed.count >= 2 && committed.count <= 16 {
+                stateLock.lock()
+                _learnedWords.insert(committed)
+                if !_rankedHotwords.contains(committed) {
+                    _rankedHotwords.insert(committed, at: 0)
+                    if _rankedHotwords.count > 200 { _rankedHotwords.removeLast() }
+                }
+                stateLock.unlock()
+            }
+            return committed
+        }
+    }
+
+    /// 返回按「自定义短语 → 最近高频养成词」排序的个人热词表，供在线语音大模型与 AI 润色参考。
+    public func topPersonalHotwords(limit: Int = 80) -> [String] {
+        stateLock.lock()
+        let list = _rankedHotwords
+        stateLock.unlock()
+        return Array(list.prefix(limit))
+    }
+
+    public func reloadLearnedWords() {
+        let dir = userDataDir
+        guard !dir.isEmpty else { return }
+        DispatchQueue.global(qos: .utility).async { [weak self] in
+            guard let self else { return }
+            var words = Set<String>()
+            var customList: [String] = []
+            var userdbScored: [String: (tick: Int64, commits: Int)] = [:]
+            let fm = FileManager.default
+
+            // 1. Load custom phrases first (highest priority for cloud hotwords)
+            let customPath = (dir as NSString).appendingPathComponent("custom_phrase.txt")
+            if let text = try? String(contentsOfFile: customPath, encoding: .utf8) {
+                for line in text.split(whereSeparator: \.isNewline) {
+                    if line.hasPrefix("#") { continue }
+                    let cols = line.split(separator: "\t")
+                    if cols.count >= 2 {
+                        let w = String(cols[0]).trimmingCharacters(in: .whitespaces)
+                        if w.count >= 2 && w.count <= 12 {
+                            words.insert(w)
+                            customList.append(w)
+                        }
+                    }
+                }
+            }
+
+            // 2. Load synced userdb snapshots (Mac + Android synced words with frequency & recency)
+            let syncRoot = (dir as NSString).appendingPathComponent("sync")
+            if let subdirs = try? fm.contentsOfDirectory(atPath: syncRoot) {
+                for sub in subdirs {
+                    let subPath = (syncRoot as NSString).appendingPathComponent(sub)
+                    guard let files = try? fm.contentsOfDirectory(atPath: subPath) else { continue }
+                    for f in files where f.hasSuffix(".userdb.txt") {
+                        let full = (subPath as NSString).appendingPathComponent(f)
+                        if let text = try? String(contentsOfFile: full, encoding: .utf8) {
+                            for line in text.split(whereSeparator: \.isNewline) {
+                                if line.hasPrefix("#") { continue }
+                                let cols = line.split(separator: "\t")
+                                if cols.count >= 2 {
+                                    let w = String(cols[1]).trimmingCharacters(in: .whitespaces)
+                                    guard w.count >= 2 && w.count <= 12 else { continue }
+                                    words.insert(w)
+                                    var commits = 1
+                                    var tick: Int64 = 0
+                                    if cols.count >= 3 {
+                                        for tok in cols[2].split(separator: " ") {
+                                            if tok.hasPrefix("c="), let c = Int(tok.dropFirst(2)) { commits = c }
+                                            else if tok.hasPrefix("t="), let t = Int64(tok.dropFirst(2)) { tick = t }
+                                        }
+                                    }
+                                    if commits >= 2 {
+                                        if let old = userdbScored[w] {
+                                            userdbScored[w] = (max(old.tick, tick), max(old.commits, commits))
+                                        } else {
+                                            userdbScored[w] = (tick, commits)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            let rankedUserdb = userdbScored
+                .sorted { a, b in
+                    if a.value.tick != b.value.tick { return a.value.tick > b.value.tick }
+                    return a.value.commits > b.value.commits
+                }
+                .map { $0.key }
+
+            var ordered: [String] = []
+            var seen = Set<String>()
+            for w in customList + rankedUserdb {
+                if seen.insert(w).inserted {
+                    ordered.append(w)
+                    if ordered.count >= 200 { break }
+                }
+            }
+
+            self.stateLock.lock()
+            self._learnedWords.formUnion(words)
+            self._rankedHotwords = ordered
+            self.stateLock.unlock()
         }
     }
 
     public func context(sessionId: UInt) -> RimeContextSnapshot? {
-        guard sessionId != 0 else { return nil }
+        guard sessionId != 0, isReady else { return nil }
         return queue.sync {
             guard isStarted, let rimeApi = api else { return nil }
             var ctx = RimeContext()
@@ -231,6 +360,10 @@ public final class RimeEngine {
                 selectKeyChars = Array(String(cString: sk))
             }
 
+            stateLock.lock()
+            let learnedSnapshot = _learnedWords
+            stateLock.unlock()
+
             var items: [RimeCandidateItem] = []
             if count > 0, let rawCandidates = ctx.menu.candidates {
                 items.reserveCapacity(count)
@@ -246,7 +379,8 @@ public final class RimeEngine {
                     } else {
                         label = "\(i + 1)"
                     }
-                    items.append(RimeCandidateItem(index: i, label: label, text: text, comment: comment))
+                    let learned = text.count >= 2 && learnedSnapshot.contains(text)
+                    items.append(RimeCandidateItem(index: i, label: label, text: text, comment: comment, isLearned: learned))
                 }
             }
 
@@ -266,7 +400,7 @@ public final class RimeEngine {
     }
 
     public func status(sessionId: UInt) -> RimeStatusSnapshot? {
-        guard sessionId != 0 else { return nil }
+        guard sessionId != 0, isReady else { return nil }
         return queue.sync {
             guard isStarted, let rimeApi = api else { return nil }
             var st = RimeStatus()
@@ -289,7 +423,7 @@ public final class RimeEngine {
     }
 
     public func setOption(sessionId: UInt, name: String, value: Bool) {
-        guard sessionId != 0 else { return }
+        guard sessionId != 0, isReady else { return }
         queue.sync {
             guard isStarted, let rimeApi = api else { return }
             name.withCString { cName in
@@ -299,7 +433,7 @@ public final class RimeEngine {
     }
 
     public func getOption(sessionId: UInt, name: String) -> Bool {
-        guard sessionId != 0 else { return false }
+        guard sessionId != 0, isReady else { return false }
         return queue.sync {
             guard isStarted, let rimeApi = api else { return false }
             return name.withCString { cName in
@@ -309,7 +443,7 @@ public final class RimeEngine {
     }
 
     public func selectCandidateOnCurrentPage(sessionId: UInt, index: Int) -> Bool {
-        guard sessionId != 0 else { return false }
+        guard sessionId != 0, isReady else { return false }
         return queue.sync {
             guard isStarted, let rimeApi = api else { return false }
             if let fn = rimeApi.pointee.select_candidate_on_current_page {
@@ -325,7 +459,7 @@ public final class RimeEngine {
     }
 
     public func changePage(sessionId: UInt, backward: Bool) -> Bool {
-        guard sessionId != 0 else { return false }
+        guard sessionId != 0, isReady else { return false }
         return queue.sync {
             guard isStarted, let rimeApi = api else { return false }
             if let fn = rimeApi.pointee.change_page {
@@ -365,7 +499,7 @@ public final class RimeEngine {
     }
 
     public func selectSchema(sessionId: UInt, schemaId: String) -> Bool {
-        guard sessionId != 0 else { return false }
+        guard sessionId != 0, isReady else { return false }
         return queue.sync {
             guard isStarted, let rimeApi = api else { return false }
             return schemaId.withCString { cId in

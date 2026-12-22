@@ -60,7 +60,7 @@ import com.kingzcheung.xime.ui.keyboard.toggleKeySlide
 /** 行上的名字（短，不带括号）。 */
 internal fun SlideKeyboard.rowTitle(): String = when (this) {
     SlideKeyboard.CHINESE_LETTERS -> "中文 26 键"
-    SlideKeyboard.MERGED -> "14 键、17/18 键"
+    SlideKeyboard.MERGED -> "17/18 键、自建合并键"
     SlideKeyboard.T9 -> "中文九键"
     SlideKeyboard.OTHER_LETTERS -> "英文及其他语言"
 }

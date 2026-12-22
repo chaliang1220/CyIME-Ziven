@@ -117,8 +117,6 @@ class ContactIndex private constructor(
             '冯' to "feng", '和' to "he", '朝' to "chao", '阚' to "kan", '晟' to "sheng", '洗' to "xian",
         )
         private const val T9_DIGITS = "22233344455566677778889999"
-        /** 14 键：qw→Q、er→E …，l、m 单独一键（同 xime.yaml qwerty_14 和短语副本 PhraseKeys.MERGED14）。 */
-        private const val MERGED14_KEYS = "ABCDEDGGUJJlmBOOQEATUCQZTZ"
         private val BRACKETS = Regex("[(（\\[【<《].*?[)）\\]】>》]")
         private val SPACES = Regex("\\s+")
 
@@ -127,12 +125,6 @@ class ContactIndex private constructor(
             if (text.all { it in '2'..'9' }) text
             else if (text.all { it in 'a'..'z' || it in 'A'..'Z' }) text.lowercase().map { T9_DIGITS[it - 'a'] }.joinToString("")
             else null
-        }
-
-        /** 14 键：点按送的大写代表字母原样，小写（长按选的精确字母、拼音）换成所在的合并键。 */
-        val MERGED14: (String) -> String? = { text ->
-            if (text.any { it !in 'a'..'z' && it !in 'A'..'Z' }) null
-            else text.map { if (it in 'a'..'z') MERGED14_KEYS[it - 'a'] else it }.joinToString("")
         }
 
         fun build(names: List<String>, readings: (Int) -> String?): ContactIndex {

@@ -199,8 +199,7 @@ internal fun sentenceDragApplies(firstCandidate: String?, enabled: Boolean): Boo
  * 拖选改局部时按下的键接到编码后面的样子；不是编码键时为 null。26 键是小写字母；内置 14 键的合并键（qw）
  * 换成大写代表字母（Q），同打字时送给引擎的一样，l、m 和点选的单个字母照旧小写。
  */
-internal fun sentenceEditKey(key: String, merged14: Boolean): String? = when {
-    com.kingzcheung.xime.rime.MergedLetterInput.isGroup(key, merged14) -> key.first().uppercase()
+internal fun sentenceEditKey(key: String, merged14: Boolean = false): String? = when {
     key.length == 1 && (key[0].lowercaseChar() in 'a'..'z' || key == ";" || key == "'") -> key.lowercase()
     else -> null
 }
@@ -1140,8 +1139,7 @@ fun KeyboardView(
                 ({ exitPreeditEditor() }) else null
             callbacks.onPreeditKeyInput = if (sentenceEdit != null) ({ key ->
                 val owner = sentenceEdit
-                val typed = sentenceEditKey(key,
-                    state.inputProfile.layout == com.kingzcheung.xime.settings.InputLayout.MERGED14 && !state.isAsciiMode)
+                val typed = sentenceEditKey(key)
                 when {
                     owner == null -> false
                     sentenceApplying -> true
@@ -1209,10 +1207,7 @@ fun KeyboardView(
                 } else if (strokeCode && (key == "word_separator" || key == "*")) {
                     editPreedit(key = if (key == "*") "*" else "'"); true
                 } else if (key == "delete" || key == "'" || key.length == 1 &&
-                    (key[0].lowercaseChar() in 'a'..'z' || t9 && key[0] in '1'..'9') ||
-                    // 14 键的合并键（qw）：挪过光标后接着点，插在光标处（11-13：原来关掉编辑，插到哪、显示什么都乱）。
-                    com.kingzcheung.xime.rime.MergedLetterInput.isGroup(key,
-                        state.inputProfile.layout == com.kingzcheung.xime.settings.InputLayout.MERGED14 && !state.isAsciiMode)) {
+                    (key[0].lowercaseChar() in 'a'..'z' || t9 && key[0] in '1'..'9')) {
                     editPreedit(key = key); true
                 } else { closePreeditEditor(); false }
             }) else null
@@ -1289,10 +1284,6 @@ fun KeyboardView(
                         // 打开时落在排在最前的分组（没有分组就是「全部」）；常用语开着时点它收起，剪贴板开着时点它切到常用语（#874）。
                         viewModel.toggleOverlay(OverlayRoute.Clipboard(0, phrases = true))
                     })
-                    ToolbarButton.OCR -> ({
-                        com.kingzcheung.xime.ocr.OcrGallerySelection.uri.value = null
-                        viewModel.toggleOverlay(OverlayRoute.Ocr)
-                    })
                     ToolbarButton.SCHEMA -> ({ viewModel.toggleOverlay(OverlayRoute.SchemaList) })
                     ToolbarButton.SYMBOL -> ({ viewModel.toggleOverlay(OverlayRoute.Symbol) })
                     ToolbarButton.FLOAT -> ({ viewModel.closeOverlay(); callbacks.onKeyboardResize?.invoke() })
@@ -1303,7 +1294,6 @@ fun KeyboardView(
                         }
                         callbacks.onHandwritingToggle?.invoke()
                     })
-                    ToolbarButton.EDIT -> ({ viewModel.toggleOverlay(OverlayRoute.Edit) })
                     ToolbarButton.SETTINGS -> ({ callbacks.onSettings?.invoke(); viewModel.closeOverlay() })
                     ToolbarButton.TRANSCRIBE -> if (com.kingzcheung.xime.transcribe.TranscribePlugin.isActive(quickContext))
                         ({ viewModel.closeOverlay(); com.kingzcheung.xime.transcribe.TranscribeActivity.open(quickContext) }) else return null
@@ -1390,11 +1380,9 @@ fun KeyboardView(
             return ToolbarAction(item, onLongClick = openSettings, pressMenu = pressMenu, active = if (item is ToolbarButtonItem.Plugin)
                 item.action == "open_panel" && toolPanelOpenFor(state.toolPanelVisible, state.toolPanelPluginId, item.pluginId)
                 else item is ToolbarButtonItem.Builtin && when (item.button) {
-                ToolbarButton.EDIT -> (page as? KeyboardPage.Overlay)?.route == OverlayRoute.Edit
                 ToolbarButton.EMOJI -> (page as? KeyboardPage.Overlay)?.route == OverlayRoute.Emoji
                 ToolbarButton.CLIPBOARD -> ((page as? KeyboardPage.Overlay)?.route as? OverlayRoute.Clipboard)?.phrases == false
                 ToolbarButton.PHRASES -> ((page as? KeyboardPage.Overlay)?.route as? OverlayRoute.Clipboard)?.phrases == true
-                ToolbarButton.OCR -> (page as? KeyboardPage.Overlay)?.route == OverlayRoute.Ocr
                 ToolbarButton.SYMBOL -> (page as? KeyboardPage.Overlay)?.route == OverlayRoute.Symbol
                 ToolbarButton.SCHEMA -> (page as? KeyboardPage.Overlay)?.route == OverlayRoute.SchemaList
                 // 表情、剪贴板等面板盖住手写板时只亮面板那个按钮（#185）
@@ -1584,20 +1572,7 @@ fun KeyboardView(
                 }
             }
 
-            if (state.showQuickSendForm && state.ocrDraft) {
-                val ocrContext = LocalContext.current
-                com.kingzcheung.xime.ocr.OcrReviewEditor(
-                    text = state.quickSendEditingItemText, textColor = keyTextColor, background = keyBgColor, accent = accentColor,
-                    onFocus = { callbacks.onQuickSendFormFocusChange?.invoke(it) },
-                    onSave = { text ->
-                        val result = com.kingzcheung.xime.ocr.saveOcrDraft(ocrContext, text)
-                        if (result == ClipboardDraftSaveResult.ACCEPTED) callbacks.onHideQuickSendForm?.invoke()
-                        else QuickSendFormEditTextHolder.editText?.error = result.errorMessage
-                    },
-                    onCancel = { callbacks.onHideQuickSendForm?.invoke(); viewModel.closeOverlay() },
-                    onRetake = { callbacks.onHideQuickSendForm?.invoke(); viewModel.showOverlay(OverlayRoute.Ocr) },
-                )
-            } else if (state.showQuickSendForm && state.kaomojiDraft) {
+            if (state.showQuickSendForm && state.kaomojiDraft) {
                 val kaomojiContext = LocalContext.current
                 QuickSendFormArea(
                     title = "添加颜文字",
@@ -2143,6 +2118,10 @@ fun KeyboardView(
                             callbacks.onKeyPress("clear_composition", false)
                         }
                     },
+                    onCancelVoice = {
+                        toolbarFeedback()
+                        callbacks.onVoiceHoldCancel?.invoke()
+                    },
                     onDismissClipboardPreview = {
                         toolbarFeedback()
                         callbacks.onDismissClipboardPreview?.invoke()
@@ -2385,7 +2364,6 @@ fun KeyboardView(
                         com.kingzcheung.xime.settings.LayoutFeature.SYLLABLE_RAIL, state.inputProfile) &&
                     state.inputProfile.language == com.kingzcheung.xime.settings.InputLanguage.CHINESE &&
                     state.inputProfile.capabilities.editablePinyin && candidateState.value.isComposing
-                val merged14 = state.inputProfile.layout == com.kingzcheung.xime.settings.InputLayout.MERGED14
                 // 选音和撤销已经返回新一版读音，保留到下一帧，避免等第二次查询时退格误删原码。
                 var syllableSnapshot by remember(state.inputSessionId, state.currentSchemaId, state.inputProfile.layout, canChooseSyllable) {
                     mutableStateOf<PinyinSyllableChoices?>(null)
@@ -2497,7 +2475,7 @@ fun KeyboardView(
                     if (!usesQwerty) null else {
                         val custom = KeysConfigHelper.letterLayout(state.currentSchemaId, ascii)
                         candidateQwertyGeometry(custom?.typingRows() ?: KeysConfigHelper.getKeyRows(state.currentSchemaId, ascii),
-                            fourteenKey = !ascii && state.inputProfile.layout == com.kingzcheung.xime.settings.InputLayout.MERGED14,
+                            fourteenKey = false,
                             custom = custom != null,
                             split = inputPreferences.splitKeyboardEnabled && supportsSplitKeyboard(state.currentSchemaId, ascii))
                     }
@@ -2527,7 +2505,7 @@ fun KeyboardView(
                         singleCharFilter = singleCharFilter,
                         // 拼音还在组字、却查不出能改的读音（导入方案的编码对不上、打了辅助码）：左栏空着，
                         // 不换成会直接上屏的标点（#847）；不在组字时 canChooseSyllable 为假，照旧是快捷标点。
-                        railSymbols = if (sentenceEdit != null || syllablePending || canChooseSyllable && (merged14 || syllableChoices == null))
+                        railSymbols = if (sentenceEdit != null || syllablePending || canChooseSyllable && syllableChoices == null)
                             emptyList() else customRailSymbols?.takeIf { it.isNotEmpty() },
                         railPinyinOptions = if (sentenceEdit != null) sentenceOptions.map { it.pinyin } else railPinyinOptions,
                         railSyllableStart = syllableChoices?.options?.firstOrNull()?.start,
@@ -3281,13 +3259,6 @@ fun KeyboardView(
                         hiddenActions = unusedQuickActions,
                         modifier = panelMaterial.fillMaxWidth().fillMaxHeight(),
                     )
-                    is OverlayRoute.Ocr -> com.kingzcheung.xime.ocr.OcrCameraPanel(
-                        active = (page as? KeyboardPage.Overlay)?.route == OverlayRoute.Ocr,
-                        background = keyboardBgColor, textColor = keyTextColor, accent = accentColor,
-                        onClose = { viewModel.closeOverlay(); com.kingzcheung.xime.ocr.DocumentOcrActivity.finishHost() },
-                        onConfirmed = { callbacks.onReviewOcrText?.invoke(it) },
-                        modifier = Modifier.fillMaxSize().padding(bottom = renderedBottomPaddingDp.dp),
-                    )
                     is OverlayRoute.SchemaList -> SchemaListView(
                         availableSchemas = state.schemas,
                         schemas = com.kingzcheung.xime.settings.InputModes.inCurrentLanguage(state.schemas,
@@ -3349,7 +3320,6 @@ fun KeyboardView(
                         imagesExpanded = state.clipboardImagesExpanded,
                         onExpandImages = callbacks.onExpandClipboardImages,
                         onCollapseImages = callbacks.onCollapseClipboardImages,
-                        onRecognizeDocument = { viewModel.showOverlay(OverlayRoute.Ocr) },
                         onOpenSearch = callbacks.onClipboardSearchOpen,
                         onTranslateText = { text ->
                             val handler = callbacks.onClipboardTranslate
@@ -3386,32 +3356,6 @@ fun KeyboardView(
                             if (arrangePreview == null || onPreviewArrangePositioned == null) Modifier
                             else Modifier.onGloballyPositioned { arrangePreview.positioned(it, false, onPreviewArrangePositioned) })
                     )
-                    is OverlayRoute.Edit -> {
-                        val editAction: (String) -> Unit = { action ->
-                            if (action != "select_reset") callbacks.onKeyPressDown?.invoke(action)
-                            when (action) {
-                                "delete" -> callbacks.onKeyPress("delete", false)
-                                "enter" -> callbacks.onKeyPress("enter", false)
-                                else -> callbacks.onToolbarEditingAction?.invoke(action)
-                            }
-                        }
-                        EditKeyboardLayout(
-                            onAction = editAction,
-                            showBackKey = false,
-                            onBack = { toolbarFeedback(); viewModel.closeOverlay() },
-                            backgroundColor = keyboardBgColor,
-                            textColor = keyTextColor,
-                            accentColor = accentColor,
-                            keyBgColor = keyBgColor,
-                            bottomPaddingDp = renderedBottomPaddingDp,
-                            keyCornerRadius = kbKey.cornerRadius.dp,
-                            shadowEnabled = kbShadow.enabled,
-                            shadowElevation = kbShadow.elevation.dp,
-                            shadowShapeRadius = kbShadow.shapeRadius.dp,
-                            modifier = panelMaterial.fillMaxWidth().fillMaxHeight(),
-                            enterKeyText = state.enterKeyText,
-                        )
-                    }
                     is OverlayRoute.Emoji -> EmojiKeyboardLayout(
                         onOpenSearch = callbacks.onEmojiSearchOpen?.let { open -> { toolbarFeedback(); open() } },
                         onAddPersonalKaomoji = callbacks.onAddPersonalKaomoji,

@@ -454,7 +454,7 @@ private fun AnswerSection(facts: SetupFacts, answers: SetupAnswers, onAnswers: (
             Triple(SetupGuidePlanner.WUBI, "五笔86", "用的人最多的一版；" + where(facts.wubiInstalled, 2)),
             Triple(SetupGuidePlanner.WUBI98, "五笔98", "另一版字根，方案带繁体字；" + where(facts.wubi98Installed, 1)),
         ), answers.wubi, "setup-wubi",
-            note = "五笔仅支持 26 键布局。14 键和九键的单个按键对应多组字根，无法用于五笔输入。") { onAnswers(answers.copy(wubi = it)) }
+            note = "五笔仅支持 26 键布局。九键的单个按键对应多组字根，无法用于五笔输入。") { onAnswers(answers.copy(wubi = it)) }
     }
     if (answers.typing == TypingWay.DOUBLE_PINYIN && facts.doublePinyinChoices.isNotEmpty()) {
         GuideQuestion("双拼方案", facts.doublePinyinChoices.map { choice ->
@@ -468,20 +468,19 @@ private fun AnswerSection(facts: SetupFacts, answers: SetupAnswers, onAnswers: (
         GuideQuestion("键盘布局", keyboards.map { way ->
             Triple(way, if (way == KeyboardWay.KEEP) "保持现在的${facts.keyboardName.ifEmpty { "键盘" }}" else way.title, when (way) {
                 KeyboardWay.QWERTY -> "每键对应一个字母，排列与电脑键盘相同" + if (double) "；每个字按两个键" else ""
-                KeyboardWay.K14 -> "每键对应两个字母。点击自动组词，左右滑动可选择单个字母。"
                 KeyboardWay.T9 -> if (double) "按双拼字母对应的数字键，每个音节按两次，适合单手输入" else "按字母对应的数字键，适合单手输入"
                 KeyboardWay.KEEP -> "不换键盘"
             })
         }, keyboard, "setup-keyboard",
             note = "可随时在键盘的「输入方式」中切换布局。".takeIf { keyboards.size > 1 }
-                ?: "${facts.doublePinyinChoices.firstOrNull { it.id == answers.doublePinyin }?.name ?: "这种双拼"}只有 26 键(ing 在分号键上，14 键、九键没有分号键)。") {
+                ?: "${facts.doublePinyinChoices.firstOrNull { it.id == answers.doublePinyin }?.name ?: "这种双拼"}只有 26 键(ing 在分号键上，九键没有分号键)。") {
             onAnswers(answers.copy(keyboard = it))
         }
     }
     if (answers.typing == TypingWay.FULL_PINYIN) {
         // 多选：可以同时分不清几组；“都分得清”和其他互斥，让“一个都不选”也是看得见的选择。
         GuideHeading("哪些读音需要模糊匹配？")
-        Text("启用后，相近读音可匹配同一组候选字。支持 26 键、14 键和九键全拼。",
+        Text("启用后，相近读音可匹配同一组候选字。支持 26 键和九键全拼。",
             style = GuideText.body(), color = MaterialTheme.colorScheme.onSurfaceVariant)
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             GuideOption(answers.fuzzy.isEmpty(), "都分得清", "仅匹配标准拼音", "setup-fuzzy:none") {
@@ -513,8 +512,8 @@ private fun AnswerSection(facts: SetupFacts, answers: SetupAnswers, onAnswers: (
         Triple(true, "用九键", "使用整句模型改善九键长句选词"),
         // 轻量版一律留一档整句模型（12-14 他），不说「不保留」。
         Triple(false, "不用九键", if (SetupGuidePlanner.usesPinyin(facts, answers) || facts.sentenceModelRequired)
-            "使用 26 键、14 键或手写，拼音输入仍使用整句模型"
-            else "使用 26 键、14 键或手写，不保留整句模型"),
+            "使用 26 键或手写，拼音输入仍使用整句模型"
+            else "使用 26 键或手写，不保留整句模型"),
     ), answers.t9, "setup-t9") { onAnswers(answers.copy(t9 = it)) }
     // 12-02 他：整句模型让人在小模型和完整模型里选，强烈推荐小模型。手机上、安装包里已经有一档就不问。
     if (SetupGuidePlanner.asksSentenceModel(facts, answers)) {
@@ -523,9 +522,9 @@ private fun AnswerSection(facts: SetupFacts, answers: SetupAnswers, onAnswers: (
             Triple(CandidateModelCatalog.NGRAM_LITE, "轻量版${size(CandidateModelCatalog.NGRAM_LITE)}（推荐）",
                 "下载量较小，适合日常输入"),
             Triple(CandidateModelCatalog.NGRAM, "完整版${size(CandidateModelCatalog.NGRAM)}",
-                "优先提升九键和 14 键的选词准确率，建议使用 Wi-Fi 下载"),
+                "优先提升九键的选词准确率，建议使用 Wi-Fi 下载"),
         ), answers.sentenceModel ?: CandidateModelCatalog.NGRAM_LITE, "setup-sentence-model",
-            note = "整句模型用于改善九键、14 键、26 键和双拼的长句选词。") { onAnswers(answers.copy(sentenceModel = it)) }
+            note = "整句模型用于改善九键、26 键和双拼的长句选词。") { onAnswers(answers.copy(sentenceModel = it)) }
     }
     GuideQuestion("语音输入模式", listOf(
         Triple(VoiceUse.OFTEN, "边说边出字", "说话时实时显示文字，停顿后自动纠错并添加标点"),

@@ -16,19 +16,6 @@ class SpellingKeyGeometry(
     val codeOfGroup: ((String) -> Char?)? = null,
 )
 
-/**
- * 14 键的键码，和引擎一致：两个字母的键是第一个字母的大写（qw → Q），单独的 l、m 是小写。不是 14 键的组给 null。
- */
-fun fourteenKeyCode(group: String): Char? {
-    val g = group.lowercase()
-    return when {
-        g in com.kingzcheung.xime.rime.MergedLetterInput.groups -> g[0].uppercaseChar()
-        g == "l" || g == "m" -> g[0]
-        else -> null
-    }
-}
-
-/** 14 键的 14 个键码（QETUOADGJZCB 和 l、m）。 */
 /** 九键拼音的八个字母键（数字 2–9）。 */
 val NINE_KEY_CODES: Set<Char> = ('2'..'9').toSet()
 
@@ -45,20 +32,6 @@ class NineKeyNeighbors(private val publish: (String) -> Unit) {
             publish(encodeKeyNeighbors(keys.toMap(), NINE_KEY_CODES, ";"))
     }
 }
-
-val FOURTEEN_KEY_CODES: Set<Char> =
-    com.kingzcheung.xime.rime.MergedLetterInput.groups.mapTo(sortedSetOf()) { it[0].uppercaseChar() } + setOf('l', 'm')
-
-/**
- * 14 键的邻键按屏幕上量出来的键位算（12-14 他：「所有布局、所有键位都按实际距离」），和 26 键、注音同一个 [encodeKeyNeighbors]：
- * 分体、换了键宽、折叠屏都按实际键位。引擎（librime NearSearchCorrector.RefreshNeighbors）有量出来的表时用它，
- * 方案里写死的 zime_merged_key_neighbors 只在没量到（实体键盘、还没画出来）时用。
- */
-val FOURTEEN_KEY_NEIGHBORS = SpellingKeyGeometry(
-    code = { null },
-    encode = { keys -> encodeKeyNeighbors(keys, FOURTEEN_KEY_CODES, ";") },
-    codeOfGroup = ::fourteenKeyCode,
-)
 
 fun encodeLetterNeighbors(keys: Map<Char, LetterKeyRect>): String =
     encodeKeyNeighbors(keys, ('a'..'z').toSet(), ";")

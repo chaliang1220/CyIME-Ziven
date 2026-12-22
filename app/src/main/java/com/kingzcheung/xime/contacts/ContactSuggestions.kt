@@ -144,7 +144,7 @@ object ContactSuggestions {
         val double = if (profile.scheme == InputScheme.DOUBLE_PINYIN) DoublePinyinSchemes.find(schemaId) ?: return null else null
         val layout = profile.layout
         // 乱序十七自带的 17 键：双拼两键本身就是键上的字母，不用再换。
-        val custom = if (layout.kind == LayoutKind.MERGED && layout != InputLayout.MERGED14 && double?.ownLayout != layout.id)
+        val custom = if (layout.kind == LayoutKind.MERGED && double?.ownLayout != layout.id)
             CustomKeyboardLayouts.find(layout.id) ?: return null else null
         val slot = slots[schemaId]
         if (slot != null && slot.matches(table, layout, double, custom)) return slot.keyed
@@ -169,7 +169,6 @@ object ContactSuggestions {
     internal fun keysFor(layout: InputLayout, double: DoublePinyinScheme?, custom: CustomKeyboardLayout?): ContactIndex.Keys? {
         val keys: ((String) -> String?)? = when {
             layout.kind == LayoutKind.T9 -> ContactIndex.T9
-            layout == InputLayout.MERGED14 -> ContactIndex.MERGED14
             custom != null -> { text ->
                 text.lowercase().takeIf { t -> t.all { it in 'a'..'z' || it == ';' } }?.let(custom::encode)
             }

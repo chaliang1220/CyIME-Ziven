@@ -1,6 +1,8 @@
 package com.kingzcheung.xime.ui.settings
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -10,7 +12,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -22,59 +23,61 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
-import androidx.compose.material.icons.automirrored.twotone.OpenInNew
-import androidx.compose.material.icons.filled.BugReport
-import androidx.compose.material.icons.filled.Code
-import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.PrivacyTip
 import androidx.compose.material.icons.twotone.BugReport
 import androidx.compose.material.icons.twotone.Code
 import androidx.compose.material.icons.twotone.Description
 import androidx.compose.material.icons.twotone.EmojiEmotions
 import androidx.compose.material.icons.twotone.Favorite
 import androidx.compose.material.icons.twotone.Feedback
+import androidx.compose.material.icons.twotone.Language
 import androidx.compose.material.icons.twotone.NewReleases
 import androidx.compose.material.icons.twotone.PersonOutline
 import androidx.compose.material.icons.twotone.PrivacyTip
 import androidx.compose.material.icons.twotone.Storage
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material.icons.twotone.Sync
+import androidx.compose.material.icons.twotone.SystemUpdate
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
-import com.kingzcheung.xime.ui.i18n.Text
+import androidx.compose.material3.Surface
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kingzcheung.xime.BuildConfig
+import com.kingzcheung.xime.R
+import com.kingzcheung.xime.model.DownloadMirrors
+import com.kingzcheung.xime.platform.AndroidPlatform
 import com.kingzcheung.xime.settings.SettingsPreferences
+import com.kingzcheung.xime.ui.i18n.Text
 import com.kingzcheung.xime.ui.theme.MaterialLevel
 import com.kingzcheung.xime.ui.theme.VisualStyles
 import com.kingzcheung.xime.ui.theme.visualMaterial
-import com.kingzcheung.xime.model.DownloadMirrors
 import com.kingzcheung.xime.update.AppUpdateCatalog
 import com.kingzcheung.xime.util.FileLogger
-import com.kingzcheung.xime.platform.AndroidPlatform
+
+private const val ZIME_REPO_URL = "https://github.com/chaliang1220/CyIME-Ziven"
+private const val ZIME_DOCS_URL = "$ZIME_REPO_URL/blob/main/docs/usage.md"
+private const val CYIME_URL = "https://github.com/Cyletix/CyIME"
+private const val DEVELOPER_URL = "https://github.com/chaliang1220"
+private const val UPSTREAM_AUTHOR_URL = "https://github.com/Cyletix"
 
 data class LicenseItem(
     val name: String,
@@ -82,76 +85,80 @@ data class LicenseItem(
     val url: String
 )
 
+data class LicenseGroup(
+    val title: String,
+    val items: List<LicenseItem>
+)
+
 object AppInfo {
     val versionName: String = BuildConfig.VERSION_NAME
     val versionCode: Int = BuildConfig.VERSION_CODE
     val gitHash: String = BuildConfig.GIT_HASH
-    
+
     val androidVersion: String = AndroidPlatform.versionLabel
     val deviceModel: String = AndroidPlatform.deviceLabel
-    
-    val dependencies = listOf(
-        LicenseItem(
-            name = "ZIME(由 Cyletix 维护开发)",
-            license = "GPL-3.0",
-            url = "https://github.com/Cyletix/CyIME/blob/main/LICENSE"
+
+    val licenseGroups: List<LicenseGroup> = listOf(
+        LicenseGroup(
+            title = "应用与上游",
+            items = listOf(
+                LicenseItem("ZIME（本 fork）", "GPL-3.0", ZIME_REPO_URL),
+                LicenseItem("CyIME（上游）", "GPL-3.0", CYIME_URL),
+                LicenseItem("Xime（CyIME 的上游）", "GPL-3.0", "https://github.com/ximeiorg/Xime"),
+            )
         ),
-        LicenseItem(
-            name = "librime",
-            license = "BSD-3-Clause",
-            url = "https://github.com/rime/librime"
+        LicenseGroup(
+            title = "输入与语言",
+            items = listOf(
+                LicenseItem("Rime / librime", "BSD-3-Clause", "https://github.com/rime/librime"),
+                LicenseItem("OpenCC", "Apache-2.0", "https://github.com/BYVoid/OpenCC"),
+                LicenseItem("Boost", "BSL-1.0", "https://www.boost.org"),
+                LicenseItem("KaTeX", "MIT", "https://github.com/KaTeX/KaTeX"),
+                LicenseItem("azooKey", "MIT", "https://github.com/azooKey/AzooKeyKanaKanjiConverter"),
+                LicenseItem("slimt（离线翻译）", "GPL-2.0", "https://github.com/jerinphilip/slimt"),
+            )
         ),
-        LicenseItem(
-            name = "AndroidX Core",
-            license = "Apache-2.0",
-            url = "https://developer.android.com/jetpack/androidx"
+        LicenseGroup(
+            title = "语音与模型",
+            items = listOf(
+                LicenseItem("sherpa-onnx", "Apache-2.0", "https://github.com/k2-fsa/sherpa-onnx"),
+                LicenseItem("ONNX Runtime", "MIT", "https://github.com/microsoft/onnxruntime"),
+                LicenseItem("SenseVoice 模型", "FunASR 模型许可", "https://github.com/FunAudioLLM/SenseVoice"),
+                LicenseItem("Paraformer 模型", "Apache-2.0", "https://github.com/modelscope/FunASR"),
+                LicenseItem("Silero VAD", "MIT", "https://github.com/snakers4/silero-vad"),
+            )
         ),
-        LicenseItem(
-            name = "Jetpack Compose",
-            license = "Apache-2.0",
-            url = "https://developer.android.com/jetpack/compose"
+        LicenseGroup(
+            title = "字体与资源",
+            items = listOf(
+                LicenseItem("Plangothic（ZIME Han Ext 字体）", "SIL OFL 1.1",
+                    "https://github.com/Fitzgerald-Porthmouth-Koenigsegg/Plangothic-Project"),
+            )
         ),
-        LicenseItem(
-            name = "Material Design Icons",
-            license = "Apache-2.0",
-            url = "https://fonts.google.com/icons"
+        LicenseGroup(
+            title = "界面与运行库",
+            items = listOf(
+                LicenseItem("Kotlin", "Apache-2.0", "https://kotlinlang.org"),
+                LicenseItem("Jetpack Compose", "Apache-2.0", "https://developer.android.com/jetpack/compose"),
+                LicenseItem("AndroidX", "Apache-2.0", "https://developer.android.com/jetpack/androidx"),
+                LicenseItem("Navigation Compose", "Apache-2.0",
+                    "https://developer.android.com/jetpack/compose/navigation"),
+                LicenseItem("Lifecycle", "Apache-2.0",
+                    "https://developer.android.com/jetpack/androidx/releases/lifecycle"),
+                LicenseItem("Material Design Icons", "Apache-2.0", "https://fonts.google.com/icons"),
+                LicenseItem("OkHttp", "Apache-2.0", "https://square.github.io/okhttp/"),
+                LicenseItem("Coil", "Apache-2.0", "https://github.com/coil-kt/coil"),
+                LicenseItem("ZXing", "Apache-2.0", "https://github.com/zxing/zxing"),
+                LicenseItem("CameraX", "Apache-2.0", "https://developer.android.com/jetpack/androidx/releases/camera"),
+                LicenseItem("OpenCV", "Apache-2.0", "https://github.com/opencv/opencv"),
+                LicenseItem("sora-editor", "LGPL-2.1", "https://github.com/Rosemoe/sora-editor"),
+                LicenseItem("Apache Commons Compress", "Apache-2.0",
+                    "https://commons.apache.org/proper/commons-compress/"),
+            )
         ),
-        LicenseItem(
-            name = "Kotlin",
-            license = "Apache-2.0",
-            url = "https://kotlinlang.org"
-        ),
-        LicenseItem(
-            name = "Navigation Compose",
-            license = "Apache-2.0",
-            url = "https://developer.android.com/jetpack/compose/navigation"
-        ),
-        LicenseItem(
-            name = "Lifecycle",
-            license = "Apache-2.0",
-            url = "https://developer.android.com/jetpack/androidx/releases/lifecycle"
-        ),
-        LicenseItem(
-            name = "Boost",
-            license = "BSL-1.0",
-            url = "https://www.boost.org"
-        ),
-        LicenseItem(
-            name = "OpenCC (Open Chinese Convert)",
-            license = "Apache-2.0",
-            url = "https://github.com/BYVoid/OpenCC"
-        ),
-        LicenseItem(
-            name = "KaTeX",
-            license = "MIT",
-            url = "https://github.com/KaTeX/KaTeX"
-        ),
-        LicenseItem(
-            name = "Xime(ZIME 基于它开发)",
-            license = "GPL-3.0",
-            url = "https://github.com/ximeiorg/Xime"
-        )
     )
+
+    val dependencies: List<LicenseItem> = licenseGroups.flatMap { it.items }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -173,7 +180,7 @@ fun AboutContent(
         mutableStateOf(SettingsPreferences.isVerboseLoggingEnabled(context))
     }
     var launchAdEgg by remember { mutableStateOf(SettingsPreferences.isLaunchAdEggEnabled(context)) }
-    
+
     Scaffold(
         containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
@@ -202,192 +209,41 @@ fun AboutContent(
                 .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // App 信息
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .visualMaterial(VisualStyles.current, 12.dp, level = MaterialLevel.RAISED)
-                            .padding(16.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text(
-                            text = "ZIME",
-                            fontSize = 28.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = "Cyletix 维护开发的开源输入法。支持全拼、双拼、九键、十四键与自建合并键，以及五笔、仓颉、注音、日语、英文与拆字；提供本地手写、滑行输入、离线语音识别与拍照识字。核心打字与本地模型完全离线运行，在线语音、文本校正、翻译、剪贴板跨设备同步与更新检查仅在主动开启或触发时联网。基于 Rime 引擎，遵循 GNU GPLv3 开源协议。",
-                            fontSize = 13.sp,
-                            lineHeight = 19.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(modifier = Modifier.height(16.dp))
-                        Text(
-                            text = "版本 ${AppInfo.versionName} (${AppInfo.versionCode})",
-                            fontSize = 14.sp,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = "构建: ${AppInfo.gitHash}",
-                            fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(modifier = Modifier.height(12.dp))
-                        
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                // 国内打开魔搭上的同一份安装包，海外打开 GitHub 发布页。
-                                .clickable { uriHandler.openUri(AppUpdateCatalog.releasesPage(DownloadMirrors.prefersDomestic(context))) },
-                            horizontalArrangement = Arrangement.Center,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.OpenInNew,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp),
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = "查看最新版本",
-                                fontSize = 14.sp,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                    }
-                }
-            
-            SettingsSection(title = "项目与开源") {
+            AboutHeroCard(
+                versionName = AppInfo.versionName,
+                versionCode = AppInfo.versionCode,
+                gitHash = AppInfo.gitHash,
+                deviceId = com.kingzcheung.xime.settings.LanUserDbSync.deviceId(context),
+            )
+
+            SettingsSection(title = "项目与源码") {
                 AboutSettingsRow(
                     icon = Icons.TwoTone.Code,
-                    title = "开源仓库",
-                    subtitle = "github.com/Cyletix/CyIME",
-                    onClick = { uriHandler.openUri("https://github.com/Cyletix/CyIME") },
-                    trailing = {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.OpenInNew,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                )
-                HorizontalDivider(
-                    modifier = Modifier.padding(start = 56.dp),
-                    thickness = 0.5.dp,
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                )
-                AboutSettingsRow(
-                    icon = Icons.TwoTone.BugReport,
-                    title = "GitHub Issues",
-                    subtitle = "公开缺陷追踪与功能建议",
-                    onClick = { uriHandler.openUri("https://github.com/Cyletix/CyIME/issues") },
-                    trailing = {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.OpenInNew,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                )
-                HorizontalDivider(
-                    modifier = Modifier.padding(start = 56.dp),
-                    thickness = 0.5.dp,
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                )
-                AboutSettingsRow(
-                    icon = Icons.TwoTone.PersonOutline,
-                    title = "开发者主页",
-                    subtitle = "Cyletix · github.com/Cyletix",
-                    onClick = { uriHandler.openUri("https://github.com/Cyletix") },
-                    trailing = {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.OpenInNew,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
+                    title = "ZIME 开源仓库",
+                    subtitle = "chaliang1220/CyIME-Ziven · macOS & Android 多端源码",
+                    onClick = { uriHandler.openUri(ZIME_REPO_URL) },
+                    trailing = { ExternalLinkIcon() }
                 )
             }
 
-            AppUpdateSection()
-
-            SettingsSection(title = "更新与诊断") {
-                AboutSettingsRow(
-                    icon = Icons.TwoTone.NewReleases,
-                    title = "更新内容",
-                    subtitle = "本机内置各版本更新说明与提示开关",
-                    onClick = onNavigateToReleaseNotes
-                )
-                HorizontalDivider(
-                    modifier = Modifier.padding(start = 56.dp),
-                    thickness = 0.5.dp,
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                )
-                AboutSettingsRow(
-                    icon = Icons.TwoTone.Feedback,
-                    title = "问题反馈",
-                    subtitle = "提交 GitHub Issue 或导出脱敏诊断包",
-                    onClick = onNavigateToFeedback
-                )
-                HorizontalDivider(
-                    modifier = Modifier.padding(start = 56.dp),
-                    thickness = 0.5.dp,
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                )
-                AboutSettingsRow(
+            SettingsSection(title = "本机诊断与维护") {
+                SettingsItem(
                     icon = Icons.TwoTone.Storage,
                     title = "存储空间",
-                    subtitle = "查看运行内存、本地存储占用并按项清理",
-                    onClick = onNavigateToStorageSpace
+                    subtitle = "查看词库、模型与本地缓存占用并按项清理",
+                    onClick = onNavigateToStorageSpace,
+                    showArrow = true
                 )
-                HorizontalDivider(
-                    modifier = Modifier.padding(start = 56.dp),
-                    thickness = 0.5.dp,
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                )
-                AboutSettingsRow(
+                SettingsRowDivider()
+                SettingsItem(
                     icon = Icons.TwoTone.BugReport,
                     title = "日志查看器",
                     subtitle = "查看或导出本机运行与崩溃日志",
-                    onClick = onNavigateToLogViewer
-                )
-                HorizontalDivider(
-                    modifier = Modifier.padding(start = 56.dp),
-                    thickness = 0.5.dp,
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                )
-                AboutSettingsRow(
-                    icon = Icons.TwoTone.Description,
-                    title = "使用文档",
-                    subtitle = "查看在线功能说明与常见问题",
-                    onClick = { uriHandler.openUri("https://github.com/Cyletix/CyIME/blob/main/docs/usage.md") },
-                    trailing = {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.OpenInNew,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
+                    onClick = onNavigateToLogViewer,
+                    showArrow = true
                 )
                 if (BuildConfig.DEBUG) {
-                    HorizontalDivider(
-                        modifier = Modifier.padding(start = 56.dp),
-                        thickness = 0.5.dp,
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                    )
+                    SettingsRowDivider()
                     SettingsToggleItem(
                         icon = Icons.TwoTone.BugReport,
                         title = "调试日志",
@@ -402,85 +258,140 @@ fun AboutContent(
                 }
             }
 
-            SettingsSection(title = "许可与声明") {
-                AboutSettingsRow(
+            SettingsSection(title = "许可与致谢") {
+                SettingsItem(
                     icon = Icons.TwoTone.PrivacyTip,
-                    title = "隐私策略",
-                    subtitle = "本地处理边界、可选联网功能与数据同步说明",
-                    onClick = onNavigateToPrivacy
+                    title = "隐私说明",
+                    subtitle = "本地离线边界、可选在线语音与多端同步说明",
+                    onClick = onNavigateToPrivacy,
+                    showArrow = true
                 )
-                HorizontalDivider(
-                    modifier = Modifier.padding(start = 56.dp),
-                    thickness = 0.5.dp,
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                )
-                AboutSettingsRow(
+                SettingsRowDivider()
+                SettingsItem(
                     icon = Icons.TwoTone.Description,
                     title = "开源许可证",
-                    subtitle = "GNU GPLv3 及第三方开源组件许可清单",
-                    onClick = onNavigateToLicenses
+                    subtitle = "GNU GPLv3 · 含上游 CyIME / Xime / Rime 许可清单",
+                    onClick = onNavigateToLicenses,
+                    showArrow = true
                 )
-                HorizontalDivider(
-                    modifier = Modifier.padding(start = 56.dp),
-                    thickness = 0.5.dp,
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                )
-                AboutSettingsRow(
+                SettingsRowDivider()
+                SettingsItem(
                     icon = Icons.TwoTone.Favorite,
-                    title = "鸣谢",
-                    subtitle = "上游项目、词库方案与社区贡献致谢",
-                    onClick = onNavigateToCredits
+                    title = "开源鸣谢",
+                    subtitle = "致谢 Rime、雾凇拼音、CyIME 与开源社区",
+                    onClick = onNavigateToCredits,
+                    showArrow = true
                 )
-                if (!BuildConfig.ELDER) {
-                    HorizontalDivider(
-                        modifier = Modifier.padding(start = 56.dp),
-                        thickness = 0.5.dp,
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                    )
-                    SettingsToggleItem(
-                        icon = Icons.TwoTone.EmojiEmotions,
-                        title = "启用开屏广告",
-                        subtitle = "",
-                        checked = launchAdEgg,
-                        onCheckedChange = { enabled ->
-                            launchAdEgg = enabled
-                            SettingsPreferences.setLaunchAdEggEnabled(context, enabled)
-                            if (enabled) LaunchAdEgg.preview()
-                        }
-                    )
-                }
             }
-            
-            // 设备信息
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-                ) {
-                    Column(
+
+            SettingsSection(title = "设备信息") {
+                InfoRow(label = "系统版本", value = AppInfo.androidVersion)
+                SettingsRowDivider()
+                InfoRow(label = "设备型号", value = AppInfo.deviceModel)
+            }
+        }
+    }
+}
+
+@Composable
+private fun AboutHeroCard(
+    versionName: String,
+    versionCode: Int,
+    gitHash: String,
+    deviceId: String,
+) {
+    val cs = MaterialTheme.colorScheme
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(8.dp))
+            .background(cs.surfaceContainerLow)
+            .border(0.85.dp, cs.outlineVariant.copy(alpha = 0.75f), RoundedCornerShape(8.dp))
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Image(
+                painter = painterResource(R.drawable.zime_facet),
+                contentDescription = "ZIME",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(RoundedCornerShape(8.dp)),
+            )
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    "ZIME",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = cs.onSurface,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Box(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .visualMaterial(VisualStyles.current, 12.dp, level = MaterialLevel.RAISED)
-                            .padding(16.dp)
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(cs.primary.copy(alpha = 0.12f))
+                            .border(0.6.dp, cs.primary.copy(alpha = 0.35f), RoundedCornerShape(4.dp))
+                            .padding(horizontal = 7.dp, vertical = 2.dp),
                     ) {
                         Text(
-                            text = "设备信息",
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold
+                            "多端协同输入法",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = cs.primary,
+                            fontWeight = FontWeight.SemiBold,
                         )
-                        Spacer(modifier = Modifier.height(12.dp))
-                        InfoRow(label = "系统版本", value = AppInfo.androidVersion)
-                        InfoRow(label = "设备型号", value = AppInfo.deviceModel)
+                    }
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(cs.surfaceContainerHigh)
+                            .padding(horizontal = 7.dp, vertical = 2.dp),
+                    ) {
+                        Text(
+                            "GNU GPLv3",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = cs.onSurfaceVariant,
+                        )
                     }
                 }
+            }
+        }
+        Text(
+            text = "基于 Rime 引擎与雾凇词库打造的多端协同输入法，覆盖 Android 与 macOS。支持局域网与 WebDAV N 端无冲突同步词频记忆、短语与输入统计，可选接入在线语音大模型与 AI 实时润色；核心打字完全本地离线运行。",
+            style = MaterialTheme.typography.bodySmall,
+            color = cs.onSurfaceVariant,
+            lineHeight = 19.sp,
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(6.dp))
+                .background(cs.surfaceContainer)
+                .border(0.6.dp, cs.outlineVariant.copy(alpha = 0.6f), RoundedCornerShape(6.dp))
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "v$versionName ($versionCode) · $gitHash",
+                style = MaterialTheme.typography.labelSmall,
+                color = cs.onSurface,
+                fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+            )
+            Text(
+                text = deviceId,
+                style = MaterialTheme.typography.labelSmall,
+                color = cs.onSurfaceVariant,
+                fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+            )
         }
     }
 }
 
 @Composable
 private fun AboutSettingsRow(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: ImageVector,
     title: String,
     subtitle: String? = null,
     onClick: () -> Unit,
@@ -497,19 +408,22 @@ private fun AboutSettingsRow(
         Box(
             modifier = Modifier
                 .size(40.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
+                .clip(RoundedCornerShape(12.dp))
+                .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(22.dp)
+                modifier = Modifier.size(21.dp)
             )
         }
-        Spacer(modifier = Modifier.width(16.dp))
-        Column(modifier = Modifier.weight(1f)) {
+        Spacer(Modifier.width(14.dp))
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
             Text(
                 text = title,
                 style = MaterialTheme.typography.bodyLarge,
@@ -523,17 +437,28 @@ private fun AboutSettingsRow(
                 )
             }
         }
-        Spacer(modifier = Modifier.width(12.dp))
+        Spacer(Modifier.width(12.dp))
         if (trailing != null) {
             trailing()
         } else {
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                modifier = Modifier.size(20.dp)
             )
         }
     }
+}
+
+@Composable
+private fun ExternalLinkIcon() {
+    Icon(
+        imageVector = Icons.AutoMirrored.Filled.OpenInNew,
+        contentDescription = null,
+        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.size(18.dp)
+    )
 }
 
 @Composable
@@ -541,17 +466,19 @@ private fun InfoRow(label: String, value: String) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 4.dp),
-        horizontalArrangement = Arrangement.SpaceBetween
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
             text = label,
-            fontSize = 14.sp,
+            style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+        Spacer(Modifier.width(12.dp))
         Text(
             text = value,
-            fontSize = 14.sp,
+            style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurface
         )
     }
@@ -562,8 +489,42 @@ private fun InfoRow(label: String, value: String) {
 fun PrivacyPolicyContent(
     onBack: () -> Unit
 ) {
+    val cs = MaterialTheme.colorScheme
+    val sections = listOf(
+        PrivacyBlock(
+            icon = Icons.TwoTone.Storage,
+            title = "本地处理与存储",
+            content = "日常打字、词库、个人调频、手写识别、滑行输入、离线语音识别与离线翻译均在设备本地运行。设置、用户词库、短语与剪贴板历史默认仅保存在本机，备份文件仅导出至您手动选择的路径。您可随时在「存储空间」中查看并按项清理本地数据。"
+        ),
+        PrivacyBlock(
+            icon = Icons.TwoTone.Language,
+            title = "可选联网服务",
+            content = "网络权限用于下载输入方案与模型、检查与下载应用更新，以及您主动开启的联网功能。使用在线语音识别、AI 文本改写或在线翻译时，相应的音频或待处理文本会发送到您配置的服务接口，其数据处理遵循对应服务商的隐私政策；未开启时不会向外部发送输入音频或文本。"
+        ),
+        PrivacyBlock(
+            icon = Icons.TwoTone.Sync,
+            title = "剪贴板与跨设备同步",
+            content = "剪贴板历史默认仅存于本机，密码与验证码等敏感记录会按设置自动遮罩或定时清理。仅当您主动配置剪贴板同步时，数据才会在已配对设备间通过局域网直连传输，或经端到端加密后写入您自行配置的 WebDAV 网盘，不经过第三方中转服务。"
+        ),
+        PrivacyBlock(
+            icon = Icons.TwoTone.SystemUpdate,
+            title = "更新检查与下载源",
+            content = "仅当您点击「检查更新」或开启「自动检查更新」「自动更新模型」时，应用才会向 GitHub、魔搭社区（ModelScope）或您配置的下载源查询版本号并下载对应安装包与模型文件，查询过程不包含任何个人输入内容。"
+        ),
+        PrivacyBlock(
+            icon = Icons.TwoTone.BugReport,
+            title = "诊断反馈与自愿贡献",
+            content = "「问题反馈」与日志记录仅在您手动开启时记录运行状态，按键与输入正文在写入前即做脱敏替换；日志默认仅存于本机，只有在您主动分享诊断文件或跳转提交 GitHub Issue 时才会对外发出。手写样本、滑行轨迹、词库与错词反馈等贡献均默认关闭，仅在您明确同意并选择条目后上传所选样本，日常输入原文不会自动上传。"
+        ),
+        PrivacyBlock(
+            icon = Icons.TwoTone.Code,
+            title = "开源可审计",
+            content = "ZIME 基于 CyIME 并以 GNU GPL-3.0 协议开源，完整源代码公开于 GitHub，任何人都可以通过源码核验上述本地存储与网络传输行为。"
+        )
+    )
+
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.surface,
+        containerColor = cs.surface,
         topBar = {
             TopAppBar(
                 title = { Text("隐私策略") },
@@ -576,8 +537,8 @@ fun PrivacyPolicyContent(
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    titleContentColor = MaterialTheme.colorScheme.onSurface
+                    containerColor = cs.surface,
+                    titleContentColor = cs.onSurface
                 )
             )
         }
@@ -585,66 +546,85 @@ fun PrivacyPolicyContent(
         val listState = rememberLazyListState()
         LazyColumn(
             state = listState,
-            modifier = Modifier.settingsGutterScroll(listState)
+            modifier = Modifier
+                .settingsGutterScroll(listState)
                 .fillMaxSize()
                 .padding(paddingValues)
-                .padding(horizontal = 16.dp)
+                .padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+            contentPadding = PaddingValues(bottom = 24.dp)
         ) {
             item {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(cs.surfaceContainerLow)
+                        .border(0.75.dp, cs.outlineVariant.copy(alpha = 0.35f), RoundedCornerShape(20.dp))
+                        .visualMaterial(VisualStyles.current, 20.dp, level = MaterialLevel.RAISED)
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(cs.primaryContainer.copy(alpha = 0.6f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.TwoTone.PrivacyTip,
+                                contentDescription = null,
+                                tint = cs.primary,
+                                modifier = Modifier.size(23.dp)
+                            )
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                text = "ZIME 隐私策略",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "更新日期：2026年12月21日",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = cs.onSurfaceVariant
+                            )
+                        }
+                    }
+                    Text(
+                        text = "ZIME 默认在设备本地处理输入，核心打字与本地模型不联网。只有在您主动开启或触发对应功能时，才会访问网络或上传数据。",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = cs.onSurface,
+                        lineHeight = 21.sp
+                    )
+                }
+            }
+            item {
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .border(
+                            width = 0.75.dp,
+                            color = cs.outlineVariant.copy(alpha = 0.35f),
+                            shape = RoundedCornerShape(20.dp)
+                        ),
+                    shape = RoundedCornerShape(20.dp),
+                    color = cs.surfaceContainerLow,
+                    shadowElevation = 0.dp
                 ) {
                     Column(
-                        modifier = Modifier
-                            .visualMaterial(VisualStyles.current, 12.dp, level = MaterialLevel.RAISED)
-                            .padding(16.dp)
+                        Modifier.visualMaterial(VisualStyles.current, 20.dp, level = MaterialLevel.RAISED)
                     ) {
-                        Text(
-                            text = "ZIME 隐私策略",
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Spacer(modifier = Modifier.height(16.dp))
-
-                        PrivacySection(
-                            title = "本地处理与存储",
-                            content = "日常打字、词库、个人调频、手写识别、滑行输入、离线语音识别与拍照识字均在设备本地运行。设置、用户词库、短语与剪贴板历史默认仅保存在本机，备份文件仅导出至您手动选择的路径。您可随时在「存储空间」中查看并按项清理本地数据。"
-                        )
-
-                        PrivacySection(
-                            title = "可选联网服务",
-                            content = "网络权限仅用于下载输入方案与离线模型、检查与下载应用更新，以及您主动开启的联网功能。启用在线语音识别、语音 AI 文本校正或在线翻译时，相应的音频或待处理文本会发往您所配置的服务接口，其数据处理遵循对应服务商的隐私政策；未开启时不会外传任何输入音频或文本。"
-                        )
-
-                        PrivacySection(
-                            title = "剪贴板与跨设备同步",
-                            content = "剪贴板历史默认仅存于本机，密码与验证码等敏感记录按设置自动遮罩或定时清理。仅当您主动配置剪贴板同步时，数据才会在局域网配对设备间通过 TLS 加密直传，或经端到端加密后同步至您自行配置的 WebDAV 服务器，不经过任何第三方中转服务。"
-                        )
-
-                        PrivacySection(
-                            title = "更新检查与下载源",
-                            content = "仅当您点击「检查更新」或开启「自动检查更新」「自动更新模型」时，应用才会向 GitHub 或魔搭社区（ModelScope）查询版本号并下载对应安装包或模型文件，查询过程不包含任何个人输入内容。"
-                        )
-
-                        PrivacySection(
-                            title = "诊断反馈与自愿贡献",
-                            content = "「问题反馈」与「记录日志」仅在您手动开启时记录运行状态，按键与输入正文在落盘前即做脱敏替换；日志默认仅存于本机，只有在您主动分享诊断文件或跳转提交 GitHub Issue 时才会对外发出。「手写贡献」「贡献滑行轨迹」「贡献词库」与「错词反馈」均默认关闭，仅在您明确勾选条目或同意 CC0 1.0 协议后上传所选样本，日常输入原文绝不自动上传。"
-                        )
-
-                        PrivacySection(
-                            title = "开源可审计",
-                            content = "ZIME 基于 GNU GPLv3 协议开源，完整源代码公开于 GitHub，任何人均可通过源码核验上述本地存储与网络传输行为。"
-                        )
-
-                        Spacer(modifier = Modifier.height(16.dp))
-                        Text(
-                            text = "更新日期：2026年12月10日",
-                            fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        sections.forEachIndexed { index, section ->
+                            if (index > 0) SettingsRowDivider()
+                            PrivacySection(section)
+                        }
                     }
                 }
             }
@@ -652,21 +632,50 @@ fun PrivacyPolicyContent(
     }
 }
 
+private data class PrivacyBlock(
+    val icon: ImageVector,
+    val title: String,
+    val content: String
+)
+
 @Composable
-private fun PrivacySection(title: String, content: String) {
-    Column(modifier = Modifier.padding(vertical = 8.dp)) {
-        Text(
-            text = title,
-            fontSize = 16.sp,
-            fontWeight = FontWeight.Medium
-        )
-        Spacer(modifier = Modifier.height(4.dp))
-        Text(
-            text = content,
-            fontSize = 14.sp,
-            color = MaterialTheme.colorScheme.onSurface,
-            lineHeight = 20.sp
-        )
+private fun PrivacySection(section: PrivacyBlock) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(16.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(36.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = section.icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(19.dp)
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text(
+                text = section.title,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.SemiBold
+            )
+            Text(
+                text = section.content,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                lineHeight = 20.sp
+            )
+        }
     }
 }
 
@@ -676,9 +685,10 @@ fun LicensesContent(
     onBack: () -> Unit
 ) {
     val uriHandler = LocalUriHandler.current
-    
+    val cs = MaterialTheme.colorScheme
+
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.surface,
+        containerColor = cs.surface,
         topBar = {
             TopAppBar(
                 title = { Text("开源许可证") },
@@ -691,8 +701,8 @@ fun LicensesContent(
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    titleContentColor = MaterialTheme.colorScheme.onSurface
+                    containerColor = cs.surface,
+                    titleContentColor = cs.onSurface
                 )
             )
         }
@@ -700,54 +710,135 @@ fun LicensesContent(
         val listState = rememberLazyListState()
         LazyColumn(
             state = listState,
-            modifier = Modifier.settingsGutterScroll(listState)
+            modifier = Modifier
+                .settingsGutterScroll(listState)
                 .fillMaxSize()
                 .padding(paddingValues)
                 .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = PaddingValues(bottom = 24.dp)
         ) {
-            items(AppInfo.dependencies) { item ->
-                Card(
+            item {
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable {
-                            uriHandler.openUri(item.url)
-                        },
-                    shape = RoundedCornerShape(12.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(cs.surfaceContainerLow)
+                        .border(0.75.dp, cs.outlineVariant.copy(alpha = 0.35f), RoundedCornerShape(20.dp))
+                        .visualMaterial(VisualStyles.current, 20.dp, level = MaterialLevel.RAISED)
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .visualMaterial(VisualStyles.current, 12.dp, level = MaterialLevel.RAISED)
-                            .padding(16.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(cs.primaryContainer.copy(alpha = 0.6f)),
+                            contentAlignment = Alignment.Center
                         ) {
-                            Text(
-                                text = item.name,
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Medium
-                            )
                             Icon(
-                                imageVector = Icons.AutoMirrored.Filled.OpenInNew,
+                                imageVector = Icons.TwoTone.Code,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(18.dp)
+                                tint = cs.primary,
+                                modifier = Modifier.size(23.dp)
                             )
                         }
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = item.license,
-                            fontSize = 14.sp,
-                            color = MaterialTheme.colorScheme.primary
-                        )
+                        Spacer(Modifier.width(12.dp))
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                text = "开源许可",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "GNU GPLv3",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = cs.primary
+                            )
+                        }
+                    }
+                    Text(
+                        text = "ZIME 以 GNU GPL-3.0 开源。下列组件按各自许可证分发，点击可打开项目主页；完整清单与版权声明见「鸣谢」与包内 NOTICE。",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = cs.onSurfaceVariant,
+                        lineHeight = 21.sp
+                    )
+                }
+            }
+            items(AppInfo.licenseGroups) { group ->
+                Column {
+                    Text(
+                        text = group.title,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = cs.primary,
+                        modifier = Modifier.padding(start = 6.dp, bottom = 8.dp)
+                    )
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .border(
+                                width = 0.75.dp,
+                                color = cs.outlineVariant.copy(alpha = 0.35f),
+                                shape = RoundedCornerShape(20.dp)
+                            ),
+                        shape = RoundedCornerShape(20.dp),
+                        color = cs.surfaceContainerLow,
+                        shadowElevation = 0.dp
+                    ) {
+                        Column(
+                            Modifier.visualMaterial(VisualStyles.current, 20.dp, level = MaterialLevel.RAISED)
+                        ) {
+                            group.items.forEachIndexed { index, item ->
+                                if (index > 0) SettingsRowDivider()
+                                LicenseRow(item) { uriHandler.openUri(item.url) }
+                            }
+                        }
                     }
                 }
             }
+            item {
+                Text(
+                    text = "点击组件可打开项目主页。完整清单与版权声明见「鸣谢」与包内 NOTICE。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = cs.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)
+                )
+            }
         }
+    }
+}
+
+@Composable
+private fun LicenseRow(item: LicenseItem, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = item.name,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Medium
+            )
+            Text(
+                text = item.license,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.primary
+            )
+        }
+        Spacer(Modifier.width(10.dp))
+        ExternalLinkIcon()
     }
 }

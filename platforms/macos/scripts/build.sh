@@ -50,6 +50,11 @@ done
 # Generate monochrome template PDF menu bar icon (like native macOS ABC / Squirrel)
 swift "$SCRIPT_DIR/gen_menu_icon.swift" "$APP_BUNDLE/Contents/Resources/zime_menu.pdf"
 
+# Copy macOS AppIcon.icns for Finder / System Settings / Settings window
+if [ -f "$MACOS_DIR/Resources/AppIcon.icns" ]; then
+  cp "$MACOS_DIR/Resources/AppIcon.icns" "$APP_BUNDLE/Contents/Resources/AppIcon.icns"
+fi
+
 echo "[ZIME macOS] 3/4 Syncing shared Rime schemas & dictionaries..."
 "$SHARED_SYNC" "$RIME_ICE_DIR" "$APP_BUNDLE/Contents/Resources/SharedSupport"
 

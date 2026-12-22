@@ -58,13 +58,35 @@ internal val LocalKeyboardPalette = staticCompositionLocalOf<KeyboardPalette?> {
 internal fun softDarkKeyContainer(accent: Color): Color =
     lerp(Color(0xFF30343C), accent, 0.30f)
 
+/** 莱茵金属双色独立主题（日间拉丝钛银 / 夜间阳极氧化枪灰）：与 macOS 端精密工业风格统一，不污染其他主题。 */
+object RheinmetallTheme {
+    const val ID = "rheinmetall"
+
+    fun create() = KeyboardColorScheme(
+        id = ID,
+        name = "莱茵金属",
+        keyboardBgLight = Color(0xFFE3E7ED), keyboardBgDark = Color(0xFF111418),
+        candidateBarBgLight = Color(0xFFE3E7ED), candidateBarBgDark = Color(0xFF111418),
+        surfaceLight = Color(0xFFE3E7ED), surfaceDark = Color(0xFF111418),
+        keyBgLight = Color(0xFFF8FAFC), keyBgDark = Color(0xFF262D36),
+        specialKeyLight = Color(0xFFCFD6E0), specialKeyDark = Color(0xFF1A1F26),
+        specialKeyTextColorLight = Color(0xFF14181D), specialKeyTextColorDark = Color(0xFFE6EDF3),
+        enterKeyLight = Color(0xFFBFDBFE), enterKeyDark = Color(0xFF2563EB),
+        keyTextColorLight = Color(0xFF14181D), keyTextColorDark = Color(0xFFE6EDF3),
+        candidateTextColorLight = Color(0xFF3B434E), candidateTextColorDark = Color(0xFFC9D1D9),
+        candidateSelectedTextColorLight = Color(0xFF1E40AF), candidateSelectedTextColorDark = Color(0xFF60A5FA),
+        accentLight = Color(0xFF1E40AF), accentDark = Color(0xFF3B82F6),
+        primaryLight = Color(0xFF1E40AF), primaryDark = Color(0xFF3B82F6),
+        primaryContainerLight = Color(0xFFDBEAFE), primaryContainerDark = Color(0xFF1E293B),
+        dividerColorLight = Color(0xFFC4CCD6), dividerColorDark = Color(0xFF2D3540),
+        useThemeColors = true,
+    )
+}
+
 /** 中性黑白配色：浅色保持浅底深字，深色使用纯黑画布，键帽保留可辨边界。 */
 object PureBlackTheme {
     const val ID = "pure_black"
 
-    // 浅色：按键与底色对比 ≥1.2，功能键比字母键更突出；数值见 tools/theme_audit.py。
-    // 深色以黑为主（2026-10-22 用户选定）：底纯黑，按键近黑、功能键与回车再浅一档，靠填充看出键边；
-    // 玻璃下近黑键帽不提亮（FrostedKeyColors.NEAR_BLACK_KEY_PEAK），面板卡片只描边不铺灰。
     fun create() = SoftBlueTheme.create(ID, "黑白").copy(
         keyboardBgLight = Color(0xFFE8E8EA), keyboardBgDark = Color.Black,
         candidateBarBgLight = Color(0xFFE8E8EA), candidateBarBgDark = Color.Black,

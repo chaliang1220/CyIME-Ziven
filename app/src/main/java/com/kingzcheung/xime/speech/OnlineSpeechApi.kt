@@ -56,6 +56,7 @@ object OnlineSpeechApi {
         Preset("Groq", "https://api.groq.com/openai/v1", "whisper-large-v3-turbo"),
         Preset("硅基流动", "https://api.siliconflow.cn/v1", "FunAudioLLM/SenseVoiceSmall"),
         Preset("小米 MiMo", "https://api.xiaomimimo.com/v1", "mimo-v2.5-asr"),
+        Preset("千问 Omni", "https://cn-beijing.maas.qianwenaiapi.com/compatible-mode/v1", "qwen3.5-omni-flash"),
         Preset("阿里百炼", "https://dashscope.aliyuncs.com/compatible-mode/v1", "qwen3-asr-flash"),
         Preset("腾讯 TokenHub", "https://tokenhub.tencentmaas.com/v1/wand/asrproxy/sync_transcribe", "hy-asr-3.0-preview"),
         Preset("火山引擎（豆包）", "wss://openspeech.bytedance.com/api/v3/sauc/bigmodel_async", VolcengineSpeechApi.DEFAULT_STREAM_RESOURCE),
@@ -72,8 +73,20 @@ object OnlineSpeechApi {
     internal fun isDeepSeekAsr(url: String): Boolean = url.trim().trimEnd('/').lowercase().endsWith("/tools/asr")
 
     private val client by lazy {
-        OkHttpClient.Builder().connectTimeout(10, TimeUnit.SECONDS)
-            .readTimeout(30, TimeUnit.SECONDS).writeTimeout(30, TimeUnit.SECONDS).build()
+        OkHttpClient.Builder().connectTimeout(4, TimeUnit.SECONDS)
+            .readTimeout(10, TimeUnit.SECONDS).writeTimeout(8, TimeUnit.SECONDS).build()
+    }
+
+    /** 立即中止所有在途的云端语音识别请求（用户点击中断时秒级释放线程与网络）。 */
+    fun cancelInFlight() {
+        runCatching { client.dispatcher.cancelAll() }
+    }
+
+    private fun hasNetwork(context: Context): Boolean {
+        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager ?: return true
+        val net = cm.activeNetwork ?: return false
+        val caps = cm.getNetworkCapabilities(net) ?: return false
+        return caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)
     }
 
     /** 可空：测试里的假 Context 可能没有这个设置文件，此时按未填写处理。 */
@@ -168,7 +181,8 @@ object OnlineSpeechApi {
         val url = baseUrl.trim().trimEnd('/').lowercase()
         val m = model.trim().lowercase()
         return url.endsWith("/chat/completions") || "xiaomimimo.com" in url ||
-            m.startsWith("mimo-") || m.startsWith("qwen3-asr") || m.startsWith("qwen-audio-asr")
+            "qianwenaiapi.com" in url || "dashscope.aliyuncs.com" in url ||
+            m.startsWith("mimo-") || m.startsWith("qwen3-asr") || m.startsWith("qwen-audio") || "omni" in m
     }
 
     /** 用户填的地址 → 实际请求地址：填到 /v1 为止也行，填全也行。 */
@@ -186,17 +200,28 @@ object OnlineSpeechApi {
         return "$url/chat/completions"
     }
 
-    /** 对话接口识别的请求体：一条用户消息只带音频；语种只给中文、英文，其他交给接口自己认。 */
-    internal fun chatAudioBody(model: String, wav: ByteArray, language: InputLanguage): JSONObject {
+    /** 对话接口识别的请求体：一条用户消息带音频；Omni 多模态模型附带精确转写指令与用户个人热词。 */
+    internal fun chatAudioBody(model: String, wav: ByteArray, language: InputLanguage, hotwords: List<String> = emptyList()): JSONObject {
+        val normalizedModel = if (model.endsWith("-filetrans")) model.removeSuffix("-filetrans") else model
         val audio = JSONObject().put("data", "data:audio/wav;base64," + Base64.getEncoder().encodeToString(wav)).put("format", "wav")
         val content = JSONArray().put(JSONObject().put("type", "input_audio").put("input_audio", audio))
-        return JSONObject().put("model", model)
+        if ("omni" in normalizedModel.lowercase()) {
+            val hint = if (hotwords.isEmpty()) "" else "\n参考用户个人常用词库（若发音相近请优先采用这些准确词形）：${hotwords.joinToString("、")}"
+            content.put(
+                JSONObject()
+                    .put("type", "text")
+                    .put("text", "请逐字精确转写这段语音内容，只输出转写后的文本本身，不要回复、不要解释、不要加引号。如果音频为空或无有效人声，只输出空字符串。" + hint)
+            )
+        }
+        return JSONObject().put("model", normalizedModel)
             .put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", content)))
             .apply {
-                when (language) {
-                    InputLanguage.CHINESE -> put("asr_options", JSONObject().put("language", "zh"))
-                    InputLanguage.ENGLISH -> put("asr_options", JSONObject().put("language", "en"))
-                    else -> Unit
+                if ("omni" !in normalizedModel.lowercase()) {
+                    when (language) {
+                        InputLanguage.CHINESE -> put("asr_options", JSONObject().put("language", "zh"))
+                        InputLanguage.ENGLISH -> put("asr_options", JSONObject().put("language", "en"))
+                        else -> Unit
+                    }
                 }
             }
     }
@@ -227,6 +252,7 @@ object OnlineSpeechApi {
 
     /** [pcm] 为 16 kHz 单声道 16 位小端 PCM。在后台线程调用。 */
     fun transcribe(context: Context, pcm: ByteArray, language: InputLanguage): Result<String> = runCatching {
+        if (!hasNetwork(context)) error("当前无网络，已切换本地模型")
         val config = config(context)
         require(config.apiKey.isNotBlank()) { "未填写密钥" }
         // 请求头只能是英文字符；密钥里混进中文或符号时 OkHttp 会把整个密钥写进报错，这里先拦下。
@@ -240,8 +266,9 @@ object OnlineSpeechApi {
         }
         val url = endpoint(config.baseUrl, config.model)
         val wav = wav(pcm)
+        val hotwords = VoiceWords.cloudHotwords(context, 80)
         try {
-            post(url, config, wav, language)
+            post(url, config, wav, language, hotwords)
         } catch (e: HttpFailure) {
             // 不认识的服务商：OpenAI 式地址 404，换成对话接口再试一次；还不行就把两个地址都写出来。
             // 服务商明说是模型名不对（Groq：The model `x` does not exist）时不换接口，直接说模型名。
@@ -249,7 +276,7 @@ object OnlineSpeechApi {
             val fallback = if (e.code == 404 && !isChatAudio(config.baseUrl, config.model)) chatFallback(config.baseUrl) else null
             if (fallback == null) throw e
             try {
-                post(fallback, config, wav, language)
+                post(fallback, config, wav, language, hotwords)
             } catch (second: HttpFailure) {
                 if (second.code != 404) throw second
                 error("接口地址或模型名不对（404）：试过 ${e.url} 和 ${second.url}" + (e.detail?.let { "（$it）" } ?: ""))
@@ -270,7 +297,7 @@ object OnlineSpeechApi {
     }
 
     /** 发一次识别请求，返回文字。HTTP 失败抛 [HttpFailure]。 */
-    private fun post(url: String, config: Config, wav: ByteArray, language: InputLanguage): String {
+    private fun post(url: String, config: Config, wav: ByteArray, language: InputLanguage, hotwords: List<String> = emptyList()): String {
         val chat = url.endsWith("/chat/completions")
         val body = when {
             config.bodyTemplate.isNotBlank() -> {
@@ -285,7 +312,7 @@ object OnlineSpeechApi {
             // 语种不传：中英混说、方言都交给接口自己认。
             isTokenHub(url) -> JSONObject().put("model", config.model).put("data", Base64.getEncoder().encodeToString(wav))
                 .put("voice_encode_format", "wav").toString().toRequestBody("application/json".toMediaType())
-            chat -> chatAudioBody(config.model, wav, language).toString().toRequestBody("application/json".toMediaType())
+            chat -> chatAudioBody(config.model, wav, language, hotwords).toString().toRequestBody("application/json".toMediaType())
             // DeepSeek：文档只列 file 一个字段，不多传 model、language、response_format。
             isDeepSeekAsr(url) -> deepSeekBody(wav)
             else -> MultipartBody.Builder().setType(MultipartBody.FORM)

@@ -298,6 +298,9 @@ class SpeechRecognitionManager(
         loadingCancelled = true
         stopAfterLoad = false
         releasePreStart()
+        // 立刻中止在途的云端 ASR 与 AI 润色网络请求，避免工作线程卡在网络等待里
+        OnlineSpeechApi.cancelInFlight()
+        VoiceAiPolisher.cancelInFlight()
         Log.d(TAG, "Canceling recognition")
         val thread = recordingThread
         if (thread == null) {
@@ -626,10 +629,32 @@ class SpeechRecognitionManager(
             @Volatile var reportedError: String? = null
             fun receive(text: String, partial: Boolean) {
                 if (!active) return
+                val rawTrimmed = text.trim()
+                val shouldPolish = !partial && rawTrimmed.length >= 3 && VoiceAiPolisher.isActive(context)
+                if (shouldPolish && !switching) {
+                    // 先把实时转写出来的原文即时展示给用户，再集中做 AI 润色替换
+                    val draftSeg = SpeechSegment(
+                        text = rawTrimmed,
+                        language = language,
+                        serverPunctuation = currentBackend.resultKeepsPunctuation,
+                        localStopFinal = false,
+                    )
+                    val draftResult = prefix + draftSeg
+                    postForSession(session) {
+                        if (!active || cancelRequested) return@postForSession
+                        val segmented = segmentedTextCallback
+                        if (segmented != null) segmented(draftResult, true)
+                        else partialResultCallback?.invoke(draftResult.joinToString(" ") { it.text })
+                    }
+                }
+                val aiPolished = if (shouldPolish) {
+                    VoiceAiPolisher.polish(context, rawTrimmed).getOrNull()?.takeIf { it.isNotBlank() }
+                } else null
+                val finalText = aiPolished ?: rawTrimmed
                 val segment = SpeechSegment(
-                    text = text.trim(),
+                    text = finalText,
                     language = language,
-                    serverPunctuation = !partial && currentBackend.resultKeepsPunctuation,
+                    serverPunctuation = !partial && (currentBackend.resultKeepsPunctuation || aiPolished != null),
                     localStopFinal = !partial && finishingBackend && currentBackend.isLocalBackend,
                 )
                 val result = if (segment.text.isEmpty()) prefix else prefix + segment

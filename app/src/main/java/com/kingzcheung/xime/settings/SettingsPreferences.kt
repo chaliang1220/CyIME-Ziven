@@ -21,10 +21,10 @@ object SettingsPreferences {
     fun setRoundedKeyboardBottom(context: Context, enabled: Boolean) {
         getPrefs(context).edit().putBoolean(KEY_ROUNDED_KEYBOARD_BOTTOM, enabled).apply()
     }
-    /** 固定键盘顶部两角是否圆角；默认开（原样）。悬浮键盘是卡片，四角始终圆。 */
+    /** 固定键盘顶部两角是否圆角；默认关（顶部直角平齐，与输入框无缝衔接）。悬浮键盘是卡片，四角始终圆。 */
     const val KEY_ROUNDED_KEYBOARD_TOP = "rounded_keyboard_top"
     fun roundedKeyboardTop(context: Context): Boolean =
-        getPrefs(context).getBoolean(KEY_ROUNDED_KEYBOARD_TOP, true)
+        getPrefs(context).getBoolean(KEY_ROUNDED_KEYBOARD_TOP, false)
     fun setRoundedKeyboardTop(context: Context, enabled: Boolean) {
         getPrefs(context).edit().putBoolean(KEY_ROUNDED_KEYBOARD_TOP, enabled).apply()
     }

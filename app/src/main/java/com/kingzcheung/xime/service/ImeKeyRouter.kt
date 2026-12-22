@@ -1645,10 +1645,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
         if (profile.layout.kind == com.kingzcheung.xime.settings.LayoutKind.T9) return speculateT9DigitDown(key)
         val merged = profile.layout.kind == com.kingzcheung.xime.settings.LayoutKind.MERGED
         if (!merged && profile.layout.kind != com.kingzcheung.xime.settings.LayoutKind.ALPHABETIC) return
-        // 14 键的合并键（qw、er……）照抬手时一样按组的第一个字母取码；单字母键（l、m）和 26 键一样。
-        val group = merged && com.kingzcheung.xime.rime.MergedLetterInput.isGroup(key, true)
         val letter = when {
-            group -> key[0]
             key.length == 1 && key[0] in 'a'..'z' -> key[0]
             else -> return
         }
@@ -1665,7 +1662,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                 InputCommandOwner.requireOwner().requireCurrent(service.inputReadiness, service.uiState.value.inputSessionId)
                 if (!service.inputReadiness.accepts(admission) || hasPendingCandidateCommit ||
                     service.uiState.value.currentSchemaId != schemaId) return@spec
-                val code = if (group) service.rimeEngine.mergedLetterKeyCode(letter) else letter.code
+                val code = letter.code
                 // 首键的上文：和抬手时 routeKeyPress 读 letterContext 同一条件、同一读法（在锁外读）。
                 val context = if (service.candidateState.value.inputText.isEmpty() &&
                     service.t9PartialSegments.isEmpty() && !service.isSecretEditor())

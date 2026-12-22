@@ -4,19 +4,31 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
 import android.view.inputmethod.InputMethodManager
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -43,6 +55,7 @@ import androidx.compose.material.icons.twotone.Palette
 import androidx.compose.material.icons.twotone.QueryStats
 import androidx.compose.material.icons.twotone.Storefront
 import androidx.compose.material.icons.twotone.Straighten
+import androidx.compose.material.icons.twotone.Sync
 import androidx.compose.material.icons.twotone.ContentPaste
 import androidx.compose.material.icons.twotone.TableChart
 import androidx.compose.material.icons.twotone.ToggleOn
@@ -111,6 +124,7 @@ fun SettingsMainContent(
     val waitingModelBytes by com.kingzcheung.xime.model.DefaultModelInstaller.waitingForWifiBytes.collectAsState()
     val updateState by com.kingzcheung.xime.update.AppUpdater.state.collectAsState()
     LaunchedEffect(Unit) { com.kingzcheung.xime.update.AppUpdater.checkIfDue(context) }
+    LaunchedEffect(Unit) { com.kingzcheung.xime.settings.LanUserDbSync.syncIfDue(context) }
     val skippedUpdate by com.kingzcheung.xime.update.AppUpdater.skipped.collectAsState()
     val updatePrompt = rememberAppUpdatePrompt()
     AppUpdatePromptDialogs(updatePrompt)
@@ -161,6 +175,47 @@ fun SettingsMainContent(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             item { SettingsSearchField(searchQuery, { searchQuery = it }) }
+            if (searchQuery.isBlank()) item {
+                val lanEndpoint = remember(entryStatus) {
+                    com.kingzcheung.xime.settings.LanUserDbSync.configuredEndpoint(context)
+                }
+                val lanConnState by com.kingzcheung.xime.settings.LanUserDbSync.connectionState.collectAsState()
+                val lanSyncing by com.kingzcheung.xime.settings.LanUserDbSync.syncing.collectAsState()
+                val syncBadge = when {
+                    lanSyncing -> "同步中"
+                    lanConnState == com.kingzcheung.xime.settings.LanUserDbSync.ConnectionState.ONLINE -> "已连接"
+                    lanEndpoint != null -> "已配对"
+                    else -> "未连接"
+                }
+                val syncTone = when {
+                    lanSyncing -> SettingsStatusTone.NEUTRAL
+                    lanConnState == com.kingzcheung.xime.settings.LanUserDbSync.ConnectionState.ONLINE || lanEndpoint != null -> SettingsStatusTone.OK
+                    else -> SettingsStatusTone.NEUTRAL
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    ZimeM3HeroCard(
+                        imeActive = entryStatus.imeEnabled && entryStatus.imeSelected,
+                        themeName = entryStatus.themeName,
+                        onOpenTheme = onNavigateToTheme,
+                        onOpenSync = { onNavigateToRoute(SettingsRoutes.ClipboardSync) },
+                        onOpenLanguages = onNavigateToLanguages,
+                    )
+                    SettingsSection(title = "跨端互联", searchKey = "跨端同步", content = {
+                        SettingsItem(
+                            icon = Icons.TwoTone.Sync,
+                            title = "跨端同步（Mac / 电脑）",
+                            searchKey = "剪贴板同步 跨端同步 词库同步",
+                            subtitle = lanEndpoint?.first?.removePrefix("http://")?.removePrefix("https://")
+                                ?.let { "局域网同步 · $it（剪贴板 / 词库 / 统计）" }
+                                ?: "扫码连接电脑，自动同步剪贴板、词库记忆与输入统计",
+                            status = syncBadge,
+                            statusTone = syncTone,
+                            onClick = { onNavigateToRoute(SettingsRoutes.ClipboardSync) },
+                            showArrow = true,
+                        )
+                    })
+                }
+            }
             com.kingzcheung.xime.model.SentenceModelGuarantee.noticeText(sentenceModel)?.let { notice ->
                 item {
                     SettingsSection(title = stringResource(R.string.section_model_download), searchKey = "模型下载", content = {
@@ -235,9 +290,9 @@ fun SettingsMainContent(
                         }
                     )
                     HorizontalDivider(
-                        modifier = Modifier.padding(start = 56.dp),
+                        modifier = Modifier.padding(start = 70.dp, end = 16.dp),
                         thickness = 0.5.dp,
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
                     )
                     SettingsItem(
                         icon = Icons.TwoTone.ToggleOn,
@@ -254,15 +309,15 @@ fun SettingsMainContent(
                 })
             }
 
-            // 首页五组按用户 10-21 的分法：配置选择 / 输入 / 外观 / 智能 / 系统。
+            // 精简后的首页四组：输入 / 外观 / 工具与互联 / 系统（低频项收纳进「高级设置」，仍支持顶部搜索直达）。
             item {
                 SettingsSection(title = stringResource(R.string.section_input), searchKey = "输入", content = {
                     SettingsItem(icon = Icons.TwoTone.Language, title = stringResource(R.string.item_languages_title), searchKey = "语言与方案",
                         subtitle = stringResource(R.string.item_languages_summary), onClick = onNavigateToLanguages, showArrow = true)
                     HorizontalDivider(
-                        modifier = Modifier.padding(start = 56.dp),
+                        modifier = Modifier.padding(start = 70.dp, end = 16.dp),
                         thickness = 0.5.dp,
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
                     )
                     SettingsItem(
                         icon = Icons.TwoTone.Keyboard,
@@ -272,9 +327,9 @@ fun SettingsMainContent(
                         showArrow = true
                     )
                     HorizontalDivider(
-                        modifier = Modifier.padding(start = 56.dp),
+                        modifier = Modifier.padding(start = 70.dp, end = 16.dp),
                         thickness = 0.5.dp,
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
                     )
                     SettingsItem(
                         icon = Icons.TwoTone.Swipe,
@@ -283,15 +338,6 @@ fun SettingsMainContent(
                         onClick = { onNavigateToRoute("${SettingsRoutes.LayoutDisplay}?page=gestures") },
                         showArrow = true
                     )
-                    HorizontalDivider(
-                        modifier = Modifier.padding(start = 56.dp),
-                        thickness = 0.5.dp,
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                    )
-                    SettingsItem(icon = Icons.TwoTone.KeyboardAlt, title = stringResource(R.string.item_hardware_title), searchKey = "物理键盘",
-                        subtitle = stringResource(R.string.item_hardware_summary), onClick = onNavigateToHardwareKeyboard,
-                        status = if (entryStatus.keyboardConnected) stringResource(R.string.status_connected) else stringResource(R.string.status_not_connected),
-                        statusTone = if (entryStatus.keyboardConnected) SettingsStatusTone.OK else SettingsStatusTone.NEUTRAL)
                 })
             }
 
@@ -306,9 +352,9 @@ fun SettingsMainContent(
                         showArrow = true
                     )
                     HorizontalDivider(
-                        modifier = Modifier.padding(start = 56.dp),
+                        modifier = Modifier.padding(start = 70.dp, end = 16.dp),
                         thickness = 0.5.dp,
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
                     )
                     SettingsItem(
                         icon = Icons.TwoTone.TableChart,
@@ -318,9 +364,9 @@ fun SettingsMainContent(
                         showArrow = true
                     )
                     HorizontalDivider(
-                        modifier = Modifier.padding(start = 56.dp),
+                        modifier = Modifier.padding(start = 70.dp, end = 16.dp),
                         thickness = 0.5.dp,
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
                     )
                     SettingsItem(
                         icon = Icons.TwoTone.Vibration,
@@ -333,7 +379,7 @@ fun SettingsMainContent(
             }
 
             item {
-                SettingsSection(title = stringResource(R.string.section_smart), searchKey = "智能", content = {
+                SettingsSection(title = "工具与互联", searchKey = "智能", content = {
                     SettingsItem(
                         icon = Icons.AutoMirrored.TwoTone.MenuBook,
                         title = stringResource(R.string.item_dictionary_title), searchKey = "词库",
@@ -342,23 +388,10 @@ fun SettingsMainContent(
                         showArrow = true
                     )
                     HorizontalDivider(
-                        modifier = Modifier.padding(start = 56.dp),
+                        modifier = Modifier.padding(start = 70.dp, end = 16.dp),
                         thickness = 0.5.dp,
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
                     )
-                    SettingsItem(
-                        icon = Icons.TwoTone.AutoAwesome,
-                        title = stringResource(R.string.item_prediction_title), searchKey = "智能联想",
-                        subtitle = stringResource(R.string.item_prediction_summary),
-                        onClick = onNavigateToSmartPrediction,
-                        showArrow = true
-                    )
-                    HorizontalDivider(
-                        modifier = Modifier.padding(start = 56.dp),
-                        thickness = 0.5.dp,
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                    )
-                    // 首页这一行右边就是语音开关，点开关直接开关语音，点行进语音页（用户 10-20 要求恢复）。
                     var sttEnabled by remember(entryStatus.sttEnabled) { mutableStateOf(entryStatus.sttEnabled) }
                     SettingsToggleItem(
                         icon = Icons.TwoTone.GraphicEq,
@@ -373,77 +406,33 @@ fun SettingsMainContent(
                         }
                     )
                     HorizontalDivider(
-                        modifier = Modifier.padding(start = 56.dp),
+                        modifier = Modifier.padding(start = 70.dp, end = 16.dp),
                         thickness = 0.5.dp,
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
                     )
                     SettingsItem(
-                        icon = Icons.TwoTone.Draw,
-                        title = stringResource(R.string.item_handwriting_title), searchKey = "手写",
-                        subtitle = stringResource(R.string.item_handwriting_summary),
-                        onClick = { onNavigateToRoute(SettingsRoutes.Handwriting) },
+                        icon = Icons.TwoTone.ContentPaste,
+                        title = "剪贴板", searchKey = "剪贴板",
+                        subtitle = "剪贴板历史、常用语与验证码识别",
+                        onClick = onNavigateToClipboard,
                         showArrow = true
                     )
-                    HorizontalDivider(
-                        modifier = Modifier.padding(start = 56.dp),
-                        thickness = 0.5.dp,
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                    )
-                    TypingStatsSmartRow { onNavigateToRoute(SettingsRoutes.TypingStats) }
                 })
             }
 
             item {
                 SettingsSection(title = stringResource(R.string.section_system), searchKey = "系统", content = {
                     SettingsItem(
-                        icon = Icons.TwoTone.ContentPaste,
-                        title = stringResource(R.string.item_clipboard_title), searchKey = "剪贴板",
-                        subtitle = stringResource(R.string.item_clipboard_summary),
-                        onClick = onNavigateToClipboard,
-                        showArrow = true
-                    )
-                    HorizontalDivider(
-                        modifier = Modifier.padding(start = 56.dp),
-                        thickness = 0.5.dp,
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                    )
-                    SettingsItem(
-                        icon = Icons.TwoTone.Storefront,
-                        title = stringResource(R.string.item_extensions_title), searchKey = "扩展",
-                        subtitle = stringResource(R.string.item_extensions_summary),
-                        onClick = onNavigateToMarket,
-                        showArrow = true
-                    )
-                    HorizontalDivider(
-                        modifier = Modifier.padding(start = 56.dp),
-                        thickness = 0.5.dp,
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                    )
-                    SettingsItem(
                         icon = Icons.TwoTone.Tune,
-                        title = stringResource(R.string.item_setup_guide_title), searchKey = "按设备推荐配置",
-                        subtitle = stringResource(R.string.item_setup_guide_summary),
-                        onClick = { onNavigateToRoute(SettingsRoutes.SetupGuide) },
-                        showArrow = true
-                    )
-                    HorizontalDivider(
-                        modifier = Modifier.padding(start = 56.dp),
-                        thickness = 0.5.dp,
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                    )
-                    // 备份、性能与省电、界面语言收进「其他设置」（11-02「系统塞得太多了」）。
-                    SettingsItem(
-                        icon = Icons.TwoTone.MoreHoriz,
-                        title = stringResource(R.string.item_other_title), searchKey = "其他设置",
-                        subtitle = stringResource(if (com.kingzcheung.xime.BuildConfig.DEV_TOOLS || com.kingzcheung.xime.BuildConfig.DEBUG)
-                            R.string.item_other_summary_with_language else R.string.item_other_summary),
+                        title = "高级设置", searchKey = "其他设置",
+                        subtitle = "智能联想、手写、物理键盘、扩展、备份与性能",
                         onClick = { onNavigateToRoute(SettingsRoutes.Other) },
                         showArrow = true
                     )
                     HorizontalDivider(
-                        modifier = Modifier.padding(start = 56.dp),
+                        modifier = Modifier.padding(start = 70.dp, end = 16.dp),
                         thickness = 0.5.dp,
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
                     )
                     SettingsItem(
                         icon = Icons.TwoTone.Info,
@@ -538,5 +527,97 @@ private fun TypingStatsTitleEntry(onClick: () -> Unit) {
     TextButton(onClick = onClick) {
         Text("今天 ${com.kingzcheung.xime.stats.TypingStatsText.count(stats.chars(today))} 字",
             style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, maxLines = 1)
+    }
+}
+
+@Composable
+private fun ZimeM3HeroCard(
+    imeActive: Boolean,
+    themeName: String,
+    onOpenTheme: () -> Unit,
+    onOpenSync: () -> Unit,
+    onOpenLanguages: () -> Unit,
+) {
+    val cs = MaterialTheme.colorScheme
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(cs.surfaceContainerLow)
+            .border(1.dp, cs.outlineVariant.copy(alpha = 0.7f), RoundedCornerShape(12.dp))
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            androidx.compose.foundation.Image(
+                painter = androidx.compose.ui.res.painterResource(R.drawable.zime_facet),
+                contentDescription = "ZIME",
+                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(RoundedCornerShape(10.dp)),
+            )
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        "ZIME",
+                        style = MaterialTheme.typography.titleMedium.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace),
+                        fontWeight = FontWeight.Bold,
+                        color = cs.onSurface,
+                    )
+                    Text(
+                        "RHEINMETALL // ANDROID",
+                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace),
+                        color = cs.primary,
+                    )
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Box(
+                        Modifier
+                            .size(7.dp)
+                            .clip(CircleShape)
+                            .background(if (imeActive) Color(0xFF1E8E3E) else cs.error)
+                    )
+                    Text(
+                        if (imeActive) "已启用 · 当前主题：$themeName" else "尚未设为默认输入法",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = cs.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            M3QuickPill(label = "外观主题", modifier = Modifier.weight(1f), onClick = onOpenTheme)
+            M3QuickPill(label = "跨端同步", modifier = Modifier.weight(1f), onClick = onOpenSync)
+            M3QuickPill(label = "语言方案", modifier = Modifier.weight(1f), onClick = onOpenLanguages)
+        }
+    }
+}
+
+@Composable
+private fun M3QuickPill(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(8.dp))
+            .background(cs.surfaceContainerHigh)
+            .border(0.85.dp, cs.outlineVariant.copy(alpha = 0.7f), RoundedCornerShape(8.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 9.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            label,
+            style = MaterialTheme.typography.labelLarge.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace),
+            color = cs.onSurface,
+            maxLines = 1,
+        )
     }
 }

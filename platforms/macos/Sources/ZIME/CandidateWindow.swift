@@ -31,6 +31,7 @@ private final class CandidateState: ObservableObject {
 }
 
 private struct CandidateBarView: View {
+    @Environment(\.colorScheme) private var envColorScheme
     @ObservedObject var state: CandidateState
     @ObservedObject var prefs: ZIMEPreferences
     let onSelect: (Int) -> Void
@@ -44,58 +45,69 @@ private struct CandidateBarView: View {
         }
     }
 
+    private var effectivePalette: M3Palette {
+        let isDark: Bool
+        switch prefs.theme {
+        case .light: isDark = false
+        case .dark: isDark = true
+        case .system, .glass: isDark = (envColorScheme == .dark)
+        }
+        return M3Palette(isDark: isDark)
+    }
+
     var body: some View {
+        let m3 = effectivePalette
+        let showHeader = (prefs.preeditPosition == .candidate) && !ctxPreeditIsEmpty
         Group {
             if let ctx = state.context, !ctx.isEmpty {
-                VStack(alignment: .leading, spacing: 4) {
-                    if (prefs.showPreeditInCandidate || prefs.preeditPosition == .candidate) && !ctx.preedit.isEmpty {
-                        HStack(spacing: 6) {
+                VStack(alignment: .leading, spacing: 5) {
+                    if showHeader {
+                        HStack(spacing: 8) {
                             Text(ctx.preedit)
-                                .font(.system(size: max(12, prefs.fontSize - 2), weight: .medium))
-                                .foregroundStyle(.secondary)
+                                .font(.system(size: max(12.5, prefs.fontSize - 1.5), weight: .medium))
+                                .foregroundStyle(m3.primary)
                                 .lineLimit(1)
-                            Spacer(minLength: 8)
+
+                            Spacer(minLength: 12)
+
                             if ctx.pageNo > 0 || !ctx.isLastPage {
-                                HStack(spacing: 2) {
-                                    Button(action: { onPageChange(true) }) {
-                                        Image(systemName: "chevron.left")
-                                            .font(.system(size: 10, weight: .semibold))
-                                    }
-                                    .buttonStyle(.plain)
-                                    .disabled(ctx.pageNo == 0)
-                                    .opacity(ctx.pageNo == 0 ? 0.3 : 0.8)
-
-                                    Text("\(ctx.pageNo + 1)")
-                                        .font(.system(size: 10, design: .monospaced))
-                                        .foregroundStyle(.secondary)
-
-                                    Button(action: { onPageChange(false) }) {
-                                        Image(systemName: "chevron.right")
-                                            .font(.system(size: 10, weight: .semibold))
-                                    }
-                                    .buttonStyle(.plain)
-                                    .disabled(ctx.isLastPage)
-                                    .opacity(ctx.isLastPage ? 0.3 : 0.8)
-                                }
+                                pagerControl(ctx: ctx, m3: m3)
                             }
                         }
-                        .padding(.horizontal, 4)
+                        .padding(.horizontal, 6)
 
-                        Divider().opacity(0.35)
+                        Rectangle()
+                            .fill(m3.outlineVariant.opacity(0.4))
+                            .frame(height: 0.75)
+                            .padding(.horizontal, 2)
                     }
 
                     if !ctx.candidates.isEmpty {
                         if prefs.orientation == .horizontal {
                             HStack(spacing: 4) {
                                 ForEach(ctx.candidates) { item in
-                                    candidateCell(item, highlighted: item.index == ctx.highlightedIndex)
+                                    candidateCell(item, highlighted: item.index == ctx.highlightedIndex, m3: m3)
+                                }
+                                if !showHeader && (ctx.pageNo > 0 || !ctx.isLastPage) {
+                                    Rectangle()
+                                        .fill(m3.outlineVariant.opacity(0.35))
+                                        .frame(width: 0.75, height: 16)
+                                        .padding(.horizontal, 3)
+                                    pagerControl(ctx: ctx, m3: m3)
                                 }
                             }
                         } else {
-                            VStack(alignment: .leading, spacing: 2) {
+                            VStack(alignment: .leading, spacing: 3) {
                                 ForEach(ctx.candidates) { item in
-                                    candidateCell(item, highlighted: item.index == ctx.highlightedIndex)
+                                    candidateCell(item, highlighted: item.index == ctx.highlightedIndex, m3: m3)
                                         .frame(maxWidth: .infinity, alignment: .leading)
+                                }
+                                if !showHeader && (ctx.pageNo > 0 || !ctx.isLastPage) {
+                                    HStack {
+                                        Spacer()
+                                        pagerControl(ctx: ctx, m3: m3)
+                                    }
+                                    .padding(.top, 2)
                                 }
                             }
                         }
@@ -103,11 +115,18 @@ private struct CandidateBarView: View {
                 }
                 .padding(.horizontal, 8)
                 .padding(.vertical, 6)
-                .background(backgroundView)
-                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .background(backgroundView(m3: m3))
+                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                 .overlay(
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .strokeBorder(Color.primary.opacity(0.12), lineWidth: 0.8)
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .strokeBorder(
+                            LinearGradient(
+                                colors: [m3.steelHighlight, m3.outlineVariant.opacity(0.6)],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            ),
+                            lineWidth: 1
+                        )
                 )
                 .fixedSize()
             }
@@ -115,41 +134,95 @@ private struct CandidateBarView: View {
         .preferredColorScheme(colorSchemeOverride)
     }
 
+    private var ctxPreeditIsEmpty: Bool {
+        state.context?.preedit.isEmpty ?? true
+    }
+
     @ViewBuilder
-    private var backgroundView: some View {
-        switch prefs.theme {
-        case .glass:
-            VisualEffectBackground(material: .popover, blendingMode: .behindWindow)
-        case .light:
-            Color(nsColor: .windowBackgroundColor)
-        case .dark:
-            Color(nsColor: .windowBackgroundColor)
-        case .system:
-            Color(nsColor: .windowBackgroundColor)
+    private func pagerControl(ctx: RimeContextSnapshot, m3: M3Palette) -> some View {
+        HStack(spacing: 3) {
+            pagerButton(systemName: "chevron.left", disabled: ctx.pageNo == 0, m3: m3) {
+                onPageChange(true)
+            }
+            Text("\(ctx.pageNo + 1)")
+                .font(.system(size: 11, weight: .medium, design: .monospaced))
+                .foregroundStyle(m3.onSurfaceVariant)
+                .frame(minWidth: 14)
+            pagerButton(systemName: "chevron.right", disabled: ctx.isLastPage, m3: m3) {
+                onPageChange(false)
+            }
         }
     }
 
-    private func candidateCell(_ item: RimeCandidateItem, highlighted: Bool) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 4) {
+    @ViewBuilder
+    private func backgroundView(m3: M3Palette) -> some View {
+        switch prefs.theme {
+        case .glass:
+            ZStack {
+                VisualEffectBackground(material: .underWindowBackground, blendingMode: .behindWindow)
+                m3.surfaceContainerLow.opacity(0.78)
+            }
+        case .light, .dark, .system:
+            m3.surfaceContainerLow
+        }
+    }
+
+    private func pagerButton(systemName: String, disabled: Bool, m3: M3Palette, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: systemName)
+                .font(.system(size: 9.5, weight: .bold))
+                .foregroundStyle(disabled ? m3.onSurfaceVariant.opacity(0.3) : m3.onSurfaceVariant)
+                .frame(width: 20, height: 20)
+                .background(
+                    Circle()
+                        .fill(disabled ? Color.clear : m3.surfaceContainerHigh)
+                )
+        }
+        .buttonStyle(.plain)
+        .disabled(disabled)
+    }
+
+    private func candidateCell(_ item: RimeCandidateItem, highlighted: Bool, m3: M3Palette) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 5) {
             Text(item.label)
-                .font(.system(size: max(11, prefs.fontSize - 3), weight: .medium, design: .monospaced))
-                .foregroundStyle(highlighted ? Color.white.opacity(0.9) : Color.secondary)
+                .font(.system(size: max(11, prefs.fontSize - 3), weight: .semibold, design: .monospaced))
+                .foregroundStyle(highlighted ? m3.candidateHighlightFg.opacity(0.68) : m3.onSurfaceVariant.opacity(0.72))
+                .lineLimit(1)
+                .fixedSize()
 
             Text(item.text)
-                .font(.system(size: prefs.fontSize, weight: highlighted ? .semibold : .regular))
-                .foregroundStyle(highlighted ? Color.white : Color.primary)
+                .font(.system(size: prefs.fontSize, weight: highlighted ? .medium : .regular))
+                .foregroundStyle(highlighted ? m3.candidateHighlightFg : m3.onSurface)
+                .lineLimit(1)
+                .fixedSize()
+                .overlay(alignment: .topTrailing) {
+                    if item.isLearned {
+                        Circle()
+                            .fill(highlighted ? m3.candidateHighlightFg.opacity(0.78) : m3.primary.opacity(0.78))
+                            .frame(width: 3.5, height: 3.5)
+                            .offset(x: 4.5, y: 1)
+                    }
+                }
+                .padding(.trailing, item.isLearned ? 4 : 0)
 
             if prefs.candidateComments != .hide, let comment = item.comment, !comment.isEmpty {
                 Text(comment)
-                    .font(.system(size: max(10, prefs.fontSize - 4)))
-                    .foregroundStyle(highlighted ? Color.white.opacity(0.78) : Color.secondary.opacity(0.8))
+                    .font(.system(size: max(10.5, prefs.fontSize - 3.5), design: .monospaced))
+                    .foregroundStyle(highlighted ? m3.candidateHighlightFg.opacity(0.68) : m3.onSurfaceVariant.opacity(0.72))
+                    .lineLimit(1)
+                    .fixedSize()
             }
         }
-        .padding(.horizontal, 7)
-        .padding(.vertical, 3)
+        .fixedSize()
+        .padding(.horizontal, 10)
+        .padding(.vertical, 5)
         .background(
             RoundedRectangle(cornerRadius: 6, style: .continuous)
-                .fill(highlighted ? Color.accentColor : Color.clear)
+                .fill(highlighted ? m3.candidateHighlightBg : Color.clear)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                .strokeBorder(highlighted ? m3.candidateHighlightBorder : Color.clear, lineWidth: 0.75)
         )
         .contentShape(Rectangle())
         .onTapGesture {
@@ -175,7 +248,7 @@ public final class CandidateWindowController {
 
     private init() {
         panel = NonActivatingPanel(
-            contentRect: NSRect(x: 0, y: 0, width: 200, height: 44),
+            contentRect: NSRect(x: 0, y: 0, width: 220, height: 48),
             styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
             defer: false
@@ -199,6 +272,8 @@ public final class CandidateWindowController {
             }
         )
         hostingView = NSHostingView(rootView: rootView)
+        hostingView.wantsLayer = true
+        hostingView.layer?.backgroundColor = NSColor.clear.cgColor
         hostingView.translatesAutoresizingMaskIntoConstraints = false
         panel.contentView = hostingView
     }
@@ -213,11 +288,12 @@ public final class CandidateWindowController {
 
         hostingView.layoutSubtreeIfNeeded()
         let size = hostingView.fittingSize
-        let width = max(size.width, 60)
-        let height = max(size.height, 34)
+        let width = max(size.width, 64)
+        let height = max(size.height, 36)
 
         let origin = computeOrigin(caretRect: caretRect, panelSize: NSSize(width: width, height: height))
         panel.setFrame(NSRect(origin: origin, size: NSSize(width: width, height: height)), display: true)
+        panel.invalidateShadow()
         if !panel.isVisible {
             panel.orderFrontRegardless()
         }
@@ -234,19 +310,16 @@ public final class CandidateWindowController {
         let screen = NSScreen.screens.first(where: { $0.frame.contains(caretRect.origin) }) ?? NSScreen.main
         let visible = screen?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
 
-        let margin: CGFloat = 6
+        let margin: CGFloat = 8
         var x = caretRect.minX
         var y = caretRect.minY - panelSize.height - margin
 
-        // Flip above caret if overflowing bottom
         if y < visible.minY + margin {
             y = caretRect.maxY + margin
         }
-        // Clamp vertically
         if y + panelSize.height > visible.maxY - margin {
             y = visible.maxY - panelSize.height - margin
         }
-        // Clamp horizontally
         if x + panelSize.width > visible.maxX - margin {
             x = visible.maxX - panelSize.width - margin
         }
@@ -257,16 +330,44 @@ public final class CandidateWindowController {
     }
 }
 
+private final class ToastState: ObservableObject {
+    @Published var text: String = "中"
+}
+
+private struct M3ModeToastView: View {
+    @Environment(\.colorScheme) private var colorScheme
+    @ObservedObject var state: ToastState
+
+    var body: some View {
+        let m3 = M3Palette.forScheme(colorScheme)
+        Text(state.text)
+            .font(.system(size: 13.5, weight: .semibold, design: .rounded))
+            .foregroundStyle(m3.onPrimaryContainer)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            .background(
+                Capsule(style: .continuous)
+                    .fill(m3.primaryContainer)
+            )
+            .overlay(
+                Capsule(style: .continuous)
+                    .strokeBorder(m3.primary.opacity(0.25), lineWidth: 0.8)
+            )
+            .fixedSize()
+    }
+}
+
 public final class ModeToastController {
     public static let shared = ModeToastController()
 
     private let panel: NonActivatingPanel
-    private let label: NSTextField
+    private let state = ToastState()
+    private let hostingView: NSHostingView<M3ModeToastView>
     private var hideWorkItem: DispatchWorkItem?
 
     private init() {
         panel = NonActivatingPanel(
-            contentRect: NSRect(x: 0, y: 0, width: 38, height: 32),
+            contentRect: NSRect(x: 0, y: 0, width: 48, height: 32),
             styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
             defer: false
@@ -278,28 +379,18 @@ public final class ModeToastController {
         panel.hasShadow = true
         panel.ignoresMouseEvents = true
 
-        let container = NSVisualEffectView(frame: NSRect(x: 0, y: 0, width: 38, height: 32))
-        container.material = .hudWindow
-        container.blendingMode = .behindWindow
-        container.state = .active
-        container.wantsLayer = true
-        container.layer?.cornerRadius = 8
-        container.layer?.masksToBounds = true
-
-        label = NSTextField(labelWithString: "中")
-        label.font = NSFont.systemFont(ofSize: 15, weight: .semibold)
-        label.alignment = .center
-        label.frame = NSRect(x: 0, y: 6, width: 38, height: 20)
-        container.addSubview(label)
-        panel.contentView = container
+        hostingView = NSHostingView(rootView: M3ModeToastView(state: state))
+        panel.contentView = hostingView
     }
 
     public func show(text: String, near caretRect: NSRect) {
         hideWorkItem?.cancel()
-        label.stringValue = text
+        state.text = text
+        hostingView.layoutSubtreeIfNeeded()
+        let size = hostingView.fittingSize
         let x = caretRect.minX
-        let y = max(20, caretRect.minY - 38)
-        panel.setFrameOrigin(NSPoint(x: x, y: y))
+        let y = max(20, caretRect.minY - size.height - 8)
+        panel.setFrame(NSRect(origin: NSPoint(x: x, y: y), size: size), display: true)
         panel.alphaValue = 1.0
         panel.orderFrontRegardless()
 

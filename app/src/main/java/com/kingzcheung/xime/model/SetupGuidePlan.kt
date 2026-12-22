@@ -14,7 +14,7 @@ enum class TypingWay { FULL_PINYIN, DOUBLE_PINYIN, WUBI, KEEP }
  * 打中文用哪种键盘（用户 10-31：引导里要问 26 键、14 键还是九键）。
  * [KEEP] 只在现在用的是别的键盘（17/18 键、手写、笔画、自己合并的布局等）或不是中文时出现，表示不改。
  */
-enum class KeyboardWay(val title: String) { QWERTY("26 键"), K14("14 键"), T9("九键"), KEEP("") }
+enum class KeyboardWay(val title: String) { QWERTY("26 键"), T9("九键"), KEEP("") }
 
 /**
  * 常见的分不清的读音，一项对应模糊音设置里的一组或几组（[SpellingPatches.Fuzzy] 的 id）。
@@ -283,18 +283,16 @@ object SetupGuidePlanner {
     val wubiIds = listOf(WUBI, WUBI98)
     fun wubiName(id: String) = if (id == WUBI98) "五笔98" else "五笔86"
     const val FULL_PINYIN = "rime_ice"
-    const val K14 = "pinyin_14jian"
     const val T9 = "t9_pinyin"
-    /** 与 DoublePinyinScheme 的 14 键、九键版本后缀相同（这里是纯逻辑，不引用设置层）。 */
-    private const val K14_SUFFIX = "_14jian"
+    /** 与 DoublePinyinScheme 的九键版本后缀相同（这里是纯逻辑，不引用设置层）。 */
     private const val T9_SUFFIX = "_t9"
 
-    /** 这种打法能用的键盘：全拼、双拼有 26 键、14 键、九键（只有 26 键的双拼除外）；五笔只问打法，不问键盘。 */
+    /** 这种打法能用的键盘：全拼、双拼有 26 键、九键（只有 26 键的双拼除外）；五笔只问打法，不问键盘。 */
     fun keyboards(facts: SetupFacts, answers: SetupAnswers): List<KeyboardWay> {
         val choices = when (answers.typing) {
-            TypingWay.FULL_PINYIN -> listOf(KeyboardWay.QWERTY, KeyboardWay.K14, KeyboardWay.T9)
+            TypingWay.FULL_PINYIN -> listOf(KeyboardWay.QWERTY, KeyboardWay.T9)
             TypingWay.DOUBLE_PINYIN -> if (facts.doublePinyinChoices.firstOrNull { it.id == answers.doublePinyin }?.lettersOnly == true)
-                listOf(KeyboardWay.QWERTY) else listOf(KeyboardWay.QWERTY, KeyboardWay.K14, KeyboardWay.T9)
+                listOf(KeyboardWay.QWERTY) else listOf(KeyboardWay.QWERTY, KeyboardWay.T9)
             TypingWay.WUBI, TypingWay.KEEP -> emptyList()
         }
         return if (choices.isNotEmpty() && facts.keyboard == KeyboardWay.KEEP) choices + KeyboardWay.KEEP else choices
@@ -304,17 +302,15 @@ object SetupGuidePlanner {
     fun keyboardOf(facts: SetupFacts, answers: SetupAnswers): KeyboardWay =
         keyboards(facts, answers).let { if (answers.keyboard in it) answers.keyboard else it.firstOrNull() ?: KeyboardWay.KEEP }
 
-    /** 打法 × 键盘对应的方案；[KeyboardWay.KEEP] 不切。双拼的 14 键版本是组合配置，双拼和中文14键都开着时自动有。 */
+    /** 打法 × 键盘对应的方案；[KeyboardWay.KEEP] 不切。 */
     internal fun schemaFor(typing: TypingWay, doublePinyin: String, keyboard: KeyboardWay): String? = when (typing) {
         TypingWay.FULL_PINYIN -> when (keyboard) {
             KeyboardWay.QWERTY -> FULL_PINYIN
-            KeyboardWay.K14 -> K14
             KeyboardWay.T9 -> T9
             KeyboardWay.KEEP -> null
         }
         TypingWay.DOUBLE_PINYIN -> when (keyboard) {
             KeyboardWay.QWERTY -> doublePinyin
-            KeyboardWay.K14 -> doublePinyin + K14_SUFFIX
             KeyboardWay.T9 -> doublePinyin + T9_SUFFIX
             KeyboardWay.KEEP -> null
         }
@@ -374,15 +370,14 @@ object SetupGuidePlanner {
         val switchTo = if (!changed) null
             else if (typing == TypingWay.WUBI) wubiId.takeIf { facts.keyboard == KeyboardWay.QWERTY }
             else schemaFor(typing, answers.doublePinyin, keyboard)
-        // 要用的布局不在方案栏里就打开：中文14键（双拼的 14 键版本也靠它）、九键、双拼的九键版本。
+        // 要用的布局不在方案栏里就打开：九键、双拼的九键版本。
         val enable = buildList {
             if (switchTo == null) return@buildList
-            if (keyboard == KeyboardWay.K14) add(K14)
-            if (switchTo != showDoublePinyin && switchTo !in wubiIds && !switchTo.endsWith(K14_SUFFIX) && switchTo !in this) add(switchTo)
+            if (switchTo != showDoublePinyin && switchTo !in wubiIds && switchTo !in this) add(switchTo)
         }
         when {
             switchTo != null && keyboard == KeyboardWay.QWERTY || switchTo in wubiIds -> lines += "中文 26 键改用$name。"
-            switchTo != null -> lines += "中文换成${if (keyboard == KeyboardWay.K14) " " else ""}${keyboard.title}，用${name}打。"
+            switchTo != null -> lines += "中文换成${keyboard.title}，用${name}打。"
             // 全拼（雾凇）一直在方案栏里，不切时没有要改的。
             changed && typing != TypingWay.FULL_PINYIN -> lines += "在方案栏中启用$name，切换至中文 26 键后即可使用，当前键盘保持不变。"
             !changed && typing != TypingWay.KEEP -> lines += "保留当前输入方式：$name。"

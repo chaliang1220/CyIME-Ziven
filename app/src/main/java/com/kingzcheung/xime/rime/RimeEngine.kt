@@ -868,8 +868,7 @@ class RimeEngine {
         // 注音：没转成字的尾巴 Rime 照大千键码原样显示（ㄒㄧㄢˋy、ㄗㄞˋfm4），换回注音符号（yuzlyn 12-01「碼字長一點就出現字母了」）。
         if (profile.scheme == com.kingzcheung.xime.settings.InputScheme.ZHUYIN && !nativeIsAsciiMode())
             return com.kingzcheung.xime.service.ZhuyinKeys.displayPreedit(preedit, input)
-        val groups = if (profile.layout == com.kingzcheung.xime.settings.InputLayout.MERGED14) merged14Groups else
-            com.kingzcheung.xime.settings.CustomKeyboardLayouts.forSchema(schema)?.mergedGroups.orEmpty()
+        val groups = com.kingzcheung.xime.settings.CustomKeyboardLayouts.forSchema(schema)?.mergedGroups.orEmpty()
         if (groups.none { it.length > 1 } || nativeIsAsciiMode()) return preedit
         val snapshot = nativePinyinEditSnapshot()
         val confirmedAt = snapshot.getOrNull(2)?.toIntOrNull()?.coerceIn(0, input.length) ?: 0

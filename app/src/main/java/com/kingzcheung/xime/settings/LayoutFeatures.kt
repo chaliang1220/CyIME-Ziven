@@ -99,7 +99,7 @@ enum class LayoutNeed(val text: String, val met: (LayoutTraits) -> Boolean) {
     LETTER_KEYS("键上不是拼音字母", { it.letterKeys }),
     LETTER_OR_DIGIT_KEYS("键上既不是字母也不是九键数字", { it.letterKeys || it.tap == TapCode.DIGIT }),
     TAP_EXTENDS_CODE("按的键不能原样接到编码后面（键送大写、符号，或不送编码）",
-        { it.tap == TapCode.LOWERCASE_LETTER || it.tap == TapCode.MERGED_CAPITAL || it.tap == TapCode.DIGIT }),
+        { it.tap == TapCode.LOWERCASE_LETTER || it.tap == TapCode.DIGIT }),
     ONE_KEY_PER_LETTER("不是 26 个字母各占一个键", { it.oneKeyPerLetter }),
     TYPED_KEYS("键不送编码（手写板本来就用笔写，数字键盘点数字）", { it.tap != TapCode.NONE }),
     SLIDE_OUT_LETTERS("键上没有几个字母可以滑出来选", { it.slideOutLetters || it.tap == TapCode.DIGIT }),
@@ -111,8 +111,6 @@ enum class LayoutNeed(val text: String, val met: (LayoutTraits) -> Boolean) {
 enum class TapCode {
     /** 一个小写字母：26 键；合并键送组里第一个字母（自建十八键 we 送 w、内置 17/18 键、乱序十七）。 */
     LOWERCASE_LETTER,
-    /** 合并键送大写代表字母（内置 14 键 qw 送 Q，见 MergedLetterInput），单字母键 l、m 送小写。 */
-    MERGED_CAPITAL,
     /** 数字 2–9（九键）。 */
     DIGIT,
     /** 别的符号：注音、假名、笔画；或者导入布局的键送大写、数字、符号。 */
@@ -155,13 +153,9 @@ data class LayoutTraits(
             LayoutKind.ALPHABETIC -> LayoutTraits(layout.id, letterKeys = true, mergedKeys = false, oneKeyPerLetter = true,
                 tap = TapCode.LOWERCASE_LETTER)
             LayoutKind.MERGED -> {
-                val capital = layout == InputLayout.MERGED14
-                LayoutTraits(layout.id, letterKeys = true, mergedKeys = capital || keys.hasMergedKeys(layout.id),
-                    oneKeyPerLetter = false, tap = when {
-                        capital -> TapCode.MERGED_CAPITAL
-                        keys.tapsLowercaseLetters(layout.id) -> TapCode.LOWERCASE_LETTER
-                        else -> TapCode.OTHER
-                    }, slideOutLetters = capital || keys.slidesOutLetters(layout.id))
+                LayoutTraits(layout.id, letterKeys = true, mergedKeys = keys.hasMergedKeys(layout.id),
+                    oneKeyPerLetter = false, tap = if (keys.tapsLowercaseLetters(layout.id)) TapCode.LOWERCASE_LETTER else TapCode.OTHER,
+                    slideOutLetters = keys.slidesOutLetters(layout.id))
             }
             LayoutKind.T9 -> LayoutTraits(layout.id, letterKeys = false, mergedKeys = false, oneKeyPerLetter = false, tap = TapCode.DIGIT)
             LayoutKind.KANA_KEYPAD -> LayoutTraits(layout.id, letterKeys = false, mergedKeys = false, oneKeyPerLetter = false,
@@ -219,10 +213,10 @@ object LayoutFeatures {
         },
         LayoutException(LayoutFeature.PAUSE_CORRECTION, "九键", LayoutExceptionKind.OTHER_ENTRY,
             "九键用自己的纠错（设置里「九键纠错」），按数字键算") { t, _ -> t.tap == TapCode.DIGIT },
-        LayoutException(LayoutFeature.PAUSE_CORRECTION, "有合并键的布局（除 14 键全拼）：17/18 键、自建十八键等、14 键双拼",
+        LayoutException(LayoutFeature.PAUSE_CORRECTION, "有合并键的布局（17/18 键、自建十八键等）",
             LayoutExceptionKind.NOT_YET,
-            "引擎补漏键、打反是按每键一个字母（或 14 键全拼的大写代表字母）写的；合并键送代表字母，补进去的字母要换成代表字母，引擎还没做") { t, s ->
-            t.mergedKeys && !(t.tap == TapCode.MERGED_CAPITAL && s == InputScheme.PINYIN)
+            "引擎补漏键、打反是按每键一个字母写的；合并键送代表字母，补进去的字母要换成代表字母，引擎还没做") { t, _ ->
+            t.mergedKeys
         },
         LayoutException(LayoutFeature.SYLLABLE_RAIL, "九键", LayoutExceptionKind.OTHER_ENTRY,
             "九键左边本来就是拼音栏，读音在那里选") { t, _ -> t.tap == TapCode.DIGIT },

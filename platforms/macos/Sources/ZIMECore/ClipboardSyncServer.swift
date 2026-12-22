@@ -106,6 +106,8 @@ public final class ClipboardSyncServer {
 
     public private(set) var isRunning: Bool = false
     public var onStatusChanged: ((Bool, String) -> Void)?
+    /// Optional handler for `POST /api/userdb/sync` (receives JSON request body, returns HTTP status & JSON response body).
+    public var onUserDbSync: ((Data) -> (Int, Data))?
 
     public init(storage: ClipboardStorage, config: Config) {
         self.storage = storage
@@ -183,7 +185,7 @@ public final class ClipboardSyncServer {
             }
             var acc = buffer
             if let data { acc.append(data) }
-            if acc.count > 300_000 {
+            if acc.count > 16_777_216 {
                 self.sendResponse(conn: conn, status: 413, statusText: "Payload Too Large")
                 return
             }
@@ -195,7 +197,9 @@ public final class ClipboardSyncServer {
                     self.sendResponse(conn: conn, status: 400, statusText: "Bad Request")
                     return
                 }
-                if contentLength > 262144 {
+                let isUserDb = headerStr.hasPrefix("POST /api/userdb/sync ")
+                let maxBody = isUserDb ? 16_000_000 : 262_144
+                if contentLength > maxBody {
                     self.sendResponse(conn: conn, status: 413, statusText: "Payload Too Large")
                     return
                 }
@@ -248,7 +252,7 @@ public final class ClipboardSyncServer {
             }
         }
 
-        guard path == "/api/clipboard" else {
+        guard path == "/api/clipboard" || path == "/api/userdb/sync" else {
             sendResponse(conn: conn, status: 404, statusText: "Not Found")
             return
         }
@@ -262,6 +266,31 @@ public final class ClipboardSyncServer {
         }
         guard isAuthed == 1 else {
             sendResponse(conn: conn, status: 401, statusText: "Unauthorized", extraHeaders: ["WWW-Authenticate": "Basic realm=\"ZIME\""])
+            return
+        }
+
+        if path == "/api/userdb/sync" {
+            guard method == "POST" else {
+                sendResponse(conn: conn, status: 405, statusText: "Method Not Allowed")
+                return
+            }
+            guard let handler = onUserDbSync else {
+                sendResponse(conn: conn, status: 501, statusText: "Not Implemented")
+                return
+            }
+            DispatchQueue.global(qos: .userInitiated).async {
+                let (status, respBody) = handler(body)
+                let statusText = status == 200 ? "OK" : (status == 400 ? "Bad Request" : "Internal Server Error")
+                self.queue.async {
+                    self.sendResponse(
+                        conn: conn,
+                        status: status,
+                        statusText: statusText,
+                        extraHeaders: ["Content-Type": "application/json; charset=utf-8"],
+                        body: respBody
+                    )
+                }
+            }
             return
         }
 

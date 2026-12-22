@@ -130,11 +130,18 @@ internal fun <T> KeyboardPanelGrid(
                     }
                 }
             }
-            Row(Modifier.height(pageIndicatorHeight), horizontalArrangement = Arrangement.spacedBy(6.dp),
+            Row(Modifier.height(pageIndicatorHeight), horizontalArrangement = Arrangement.spacedBy(5.dp),
                 verticalAlignment = Alignment.CenterVertically) {
+                val accent = com.kingzcheung.xime.ui.theme.LocalKeyboardPalette.current?.accent ?: textColor
                 if (pages.size > 1) repeat(pages.size) { index ->
-                    Box(Modifier.size(if (index == pagerState.currentPage) 8.dp else 6.dp)
-                        .clip(CircleShape).background(if (index == pagerState.currentPage) textColor else textColor.copy(alpha = 0.3f)))
+                    val current = index == pagerState.currentPage
+                    Box(
+                        Modifier
+                            .width(if (current) 14.dp else 5.dp)
+                            .height(3.5.dp)
+                            .clip(androidx.compose.foundation.shape.RoundedCornerShape(2.dp))
+                            .background(if (current) accent else textColor.copy(alpha = 0.25f))
+                    )
                 }
             }
         }

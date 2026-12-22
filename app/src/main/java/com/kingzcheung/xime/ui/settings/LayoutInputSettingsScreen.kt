@@ -40,7 +40,7 @@ import com.kingzcheung.xime.ui.keyboard.toggleKeySlide
 
 internal enum class LayoutInputCategory(val route: String, val title: String, val description: String) {
     Qwerty("layout_input_qwerty", "26 键", "中英混输、字母错位、标点键、分词键"),
-    Nine("layout_input_nine", "九键与 14 键", "中英混输、拂动选字母、双字母键、假名提示"),
+    Nine("layout_input_nine", "九键与合并键", "拂动选字母、双字母键、假名提示"),
     /** 英文、中文 26 键和九键滑行原来分在 26 键、九键两页三个开关（用户 11-09「三个入口太乱」），合到这一页；存的值不变。 */
     Glide("layout_input_glide", "滑行输入", "英文、中文、九键滑行"),
     ;
@@ -204,14 +204,6 @@ internal fun LayoutInputSettingsContent(category: LayoutInputCategory, onBack: (
                 })
                 }
                 LayoutInputCategory.Nine -> Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    // 和 26 键页是同一个开关（九键还没有中英混输）。
-                    SettingsSection(title = "14 键混输", content = {
-                        SettingsToggleItem(Icons.TwoTone.Abc, "中英混输",
-                            "14 键支持中英文整句输入，九键不支持。关闭后，九键和 14 键仅保留中文中常用的英文词，如 ok、bug、B站。",
-                            checked = settings.mixedInput, onCheckedChange = {
-                                settings = settings.copy(mixedInput = it); settings.save(context)
-                            }, costItem = com.kingzcheung.xime.settings.PerformanceCosts.Item.MIXED_INPUT)
-                    })
                     SettingsSection(title = "九键按键", content = {
                         // 用户 11-15：很多人要去掉 0 键换大回车。默认关，原来的排法不变；说明照开关和角标设置写实际能做什么。
                         // 12-07：原来九键、笔画各一个同名开关（笔画那个 11-17 照九键加的），两种键盘用的是同一个 0 键位置，
@@ -358,11 +350,10 @@ internal fun NeighborCorrectionSection() {
     var typos by remember { mutableStateOf(SpellingPatches.Typo.entries.associateWith { SpellingPatches.typo(context, it) }) }
     val needsNeighbor = if (settings.neighborCorrection) null else "要先打开「邻键纠错」"
     // 双拼 26 键停一下后也补顺序、多键（只有同一个键多按一下）、漏键三种（11-16）。
-    // 14 键全拼停一下后也补顺序、多键、漏键三种（11-20）。
-    val fullOrDouble = if (support.fullPinyin || support.doublePinyin || support.merged14) null else "只用于 26 键全拼、双拼、14 键"
+    val fullOrDouble = if (support.fullPinyin || support.doublePinyin) null else "只用于 26 键全拼、双拼"
     // 九键全拼停一下后也补邻键、顺序、漏键三种（多键没有）。
-    val anyKeyboard = if (support.fullPinyin || support.doublePinyin || support.nineKey || support.merged14) null
-        else "只用于 26 键全拼、双拼、九键、14 键"
+    val anyKeyboard = if (support.fullPinyin || support.doublePinyin || support.nineKey) null
+        else "只用于 26 键全拼、双拼、九键"
     // 强度（11-16）：邻键纠错和九键各一条滑条，每一档下面写实测效果；最后几行是现在这种开关和强度组合测出来的效果。
     val on = typos.filterValues { it }.keys
     var lead by remember { mutableStateOf(TypoStrength.lead(context)) }
@@ -379,7 +370,7 @@ internal fun NeighborCorrectionSection() {
                 settings.copy(neighborCorrection = it).save(context)
             }, lockMessage = anyKeyboard,
             costItem = com.kingzcheung.xime.settings.PerformanceCosts.Item.NEIGHBOR_CORRECTION)
-        if (settings.neighborCorrection && (support.fullPinyin || support.merged14 || (support.doublePinyin && settings.doublePinyinCorrection))) {
+        if (settings.neighborCorrection && (support.fullPinyin || (support.doublePinyin && settings.doublePinyinCorrection))) {
             TypoLevelSlider("邻键纠错强度", TypoStrength.Lead.entries, lead, { it.title },
                 "越保守，纠正的词越少排到第一",
                 effect = { level -> if (support.fullPinyin) effects?.let { TypoEffects.leadText(it.fullPinyin, level, on) } else null },
@@ -507,11 +498,10 @@ private fun typoCaption(typo: SpellingPatches.Typo): String = when (typo) {
     SpellingPatches.Typo.OMISSION -> "漏打一个字母也能出想打的词，如 chengong 出“成功”"
 }
 
-/** 已启用的中文方案里有没有 26 键全拼、26 键双拼、九键全拼、14 键全拼：纠错只在这几种上起作用（九键只有邻键、顺序、漏键，停一下才出；双拼、14 键的顺序、多键、漏键也是停一下才出），都没有时对应的开关灰掉。 */
-internal data class TypoCorrectionSupport(val fullPinyin: Boolean, val doublePinyin: Boolean, val nineKey: Boolean = false,
-                                          val merged14: Boolean = false) {
+/** 已启用的中文方案里有没有 26 键全拼、26 键双拼、九键全拼：纠错只在这几种上起作用，都没有时对应的开关灰掉。 */
+internal data class TypoCorrectionSupport(val fullPinyin: Boolean, val doublePinyin: Boolean, val nineKey: Boolean = false) {
     companion object {
-        val ALL = TypoCorrectionSupport(fullPinyin = true, doublePinyin = true, nineKey = true, merged14 = true)
+        val ALL = TypoCorrectionSupport(fullPinyin = true, doublePinyin = true, nineKey = true)
 
         fun of(context: android.content.Context): TypoCorrectionSupport =
             of(com.kingzcheung.xime.settings.SchemaManager.getEnabledSchemas(context) + SettingsPreferences.getCurrentSchema(context))
@@ -525,9 +515,6 @@ internal data class TypoCorrectionSupport(val fullPinyin: Boolean, val doublePin
                 doublePinyin = profiles.any { it.scheme == com.kingzcheung.xime.settings.InputScheme.DOUBLE_PINYIN },
                 // 九键双拼不算：它不用九键全拼的数字纠错表。
                 nineKey = chinese.any { it.layout.kind == com.kingzcheung.xime.settings.LayoutKind.T9 &&
-                    it.scheme == com.kingzcheung.xime.settings.InputScheme.PINYIN },
-                // 14 键双拼不算：它没有停顿纠错索引。
-                merged14 = chinese.any { it.layout == com.kingzcheung.xime.settings.InputLayout.MERGED14 &&
                     it.scheme == com.kingzcheung.xime.settings.InputScheme.PINYIN })
         }
     }

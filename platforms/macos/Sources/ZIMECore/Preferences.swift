@@ -58,6 +58,50 @@ public enum PreeditPositionMode: String, CaseIterable, Identifiable {
     }
 }
 
+public enum VoiceHoldKey: String, CaseIterable, Identifiable {
+    case off = "off"
+    case rightOption = "rightOption"
+    case rightCommand = "rightCommand"
+    case fn = "fn"
+    case leftOption = "leftOption"
+
+    public var id: String { rawValue }
+
+    public var displayName: String {
+        switch self {
+        case .off: return "关闭"
+        case .rightOption: return "右 Option (⌥)（推荐）"
+        case .rightCommand: return "右 Command (⌘)"
+        case .fn: return "Fn / 地球键 (🌐)"
+        case .leftOption: return "左 Option (⌥)"
+        }
+    }
+
+    public var macKeyCode: UInt16? {
+        switch self {
+        case .off: return nil
+        case .rightOption: return 61
+        case .rightCommand: return 54
+        case .fn: return 63
+        case .leftOption: return 58
+        }
+    }
+}
+
+public enum SyncDeviceRole: String, CaseIterable, Identifiable {
+    case hub = "hub"
+    case follower = "follower"
+
+    public var id: String { rawValue }
+
+    public var displayName: String {
+        switch self {
+        case .hub: return "根服务器（主节点）"
+        case .follower: return "跟随节点"
+        }
+    }
+}
+
 public final class ZIMEPreferences: ObservableObject {
     public static let shared = ZIMEPreferences()
 
@@ -84,6 +128,28 @@ public final class ZIMEPreferences: ObservableObject {
         static let voiceOnDeviceOnly = "zime.multimodal.voiceOnDeviceOnly"
         static let ocrCopyToClipboard = "zime.multimodal.ocrCopyToClipboard"
         static let ocrAutoInsert = "zime.multimodal.ocrAutoInsert"
+        static let enabledCellDictionaries = "zime.dictionaries.enabledIds"
+        static let onlineAsrEnabled = "zime.ai.onlineAsrEnabled"
+        static let onlineAsrBaseURL = "zime.ai.onlineAsrBaseURL"
+        static let onlineAsrApiKey = "zime.ai.onlineAsrApiKey"
+        static let onlineAsrModel = "zime.ai.onlineAsrModel"
+        static let aiPolishEnabled = "zime.ai.polishEnabled"
+        static let aiApiBaseURL = "zime.ai.apiBaseURL"
+        static let aiApiKey = "zime.ai.apiKey"
+        static let aiModel = "zime.ai.model"
+        static let aiPolishStyle = "zime.ai.polishStyle"
+        static let voiceHoldKey = "zime.multimodal.voiceHoldKey"
+        static let voiceHoldAutoCommit = "zime.multimodal.voiceHoldAutoCommit"
+        static let webdavEnabled = "zime.webdav.enabled"
+        static let webdavURL = "zime.webdav.url"
+        static let webdavUser = "zime.webdav.user"
+        static let webdavPassword = "zime.webdav.password"
+        static let webdavFolder = "zime.webdav.folder"
+        static let syncDeviceId = "zime.sync.deviceId"
+        static let syncDeviceName = "zime.sync.deviceName"
+        static let syncDeviceRole = "zime.sync.deviceRole"
+        static let syncConfigRevision = "zime.sync.configRevision"
+        static let syncLastHubName = "zime.sync.lastHubName"
     }
 
     @Published public var orientation: CandidateOrientation {
@@ -166,6 +232,92 @@ public final class ZIMEPreferences: ObservableObject {
         didSet { defaults.set(ocrAutoInsert, forKey: Keys.ocrAutoInsert) }
     }
 
+    @Published public var enabledCellDictionaries: [String] {
+        didSet { defaults.set(enabledCellDictionaries, forKey: Keys.enabledCellDictionaries) }
+    }
+
+    @Published public var onlineAsrEnabled: Bool {
+        didSet { defaults.set(onlineAsrEnabled, forKey: Keys.onlineAsrEnabled) }
+    }
+
+    @Published public var onlineAsrBaseURL: String {
+        didSet { defaults.set(onlineAsrBaseURL, forKey: Keys.onlineAsrBaseURL) }
+    }
+
+    @Published public var onlineAsrApiKey: String {
+        didSet { defaults.set(onlineAsrApiKey, forKey: Keys.onlineAsrApiKey) }
+    }
+
+    @Published public var onlineAsrModel: String {
+        didSet { defaults.set(onlineAsrModel, forKey: Keys.onlineAsrModel) }
+    }
+
+    @Published public var aiPolishEnabled: Bool {
+        didSet { defaults.set(aiPolishEnabled, forKey: Keys.aiPolishEnabled) }
+    }
+
+    @Published public var aiApiBaseURL: String {
+        didSet { defaults.set(aiApiBaseURL, forKey: Keys.aiApiBaseURL) }
+    }
+
+    @Published public var aiApiKey: String {
+        didSet { defaults.set(aiApiKey, forKey: Keys.aiApiKey) }
+    }
+
+    @Published public var aiModel: String {
+        didSet { defaults.set(aiModel, forKey: Keys.aiModel) }
+    }
+
+    @Published public var aiPolishStyle: String {
+        didSet { defaults.set(aiPolishStyle, forKey: Keys.aiPolishStyle) }
+    }
+
+    @Published public var voiceHoldKey: VoiceHoldKey {
+        didSet { defaults.set(voiceHoldKey.rawValue, forKey: Keys.voiceHoldKey) }
+    }
+
+    @Published public var voiceHoldAutoCommit: Bool {
+        didSet { defaults.set(voiceHoldAutoCommit, forKey: Keys.voiceHoldAutoCommit) }
+    }
+
+    @Published public var webdavEnabled: Bool {
+        didSet { defaults.set(webdavEnabled, forKey: Keys.webdavEnabled) }
+    }
+
+    @Published public var webdavURL: String {
+        didSet { defaults.set(webdavURL, forKey: Keys.webdavURL) }
+    }
+
+    @Published public var webdavUser: String {
+        didSet { defaults.set(webdavUser, forKey: Keys.webdavUser) }
+    }
+
+    @Published public var webdavPassword: String {
+        didSet { defaults.set(webdavPassword, forKey: Keys.webdavPassword) }
+    }
+
+    @Published public var webdavFolder: String {
+        didSet { defaults.set(webdavFolder, forKey: Keys.webdavFolder) }
+    }
+
+    public let syncDeviceId: String
+
+    @Published public var syncDeviceName: String {
+        didSet { defaults.set(syncDeviceName, forKey: Keys.syncDeviceName) }
+    }
+
+    @Published public var syncDeviceRole: SyncDeviceRole {
+        didSet { defaults.set(syncDeviceRole.rawValue, forKey: Keys.syncDeviceRole) }
+    }
+
+    @Published public var syncConfigRevision: Int {
+        didSet { defaults.set(syncConfigRevision, forKey: Keys.syncConfigRevision) }
+    }
+
+    @Published public var syncLastHubName: String {
+        didSet { defaults.set(syncLastHubName, forKey: Keys.syncLastHubName) }
+    }
+
     public init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         self.orientation = CandidateOrientation(rawValue: defaults.string(forKey: Keys.orientation) ?? "") ?? .horizontal
@@ -196,5 +348,34 @@ public final class ZIMEPreferences: ObservableObject {
         self.voiceOnDeviceOnly = defaults.object(forKey: Keys.voiceOnDeviceOnly) == nil ? true : defaults.bool(forKey: Keys.voiceOnDeviceOnly)
         self.ocrCopyToClipboard = defaults.object(forKey: Keys.ocrCopyToClipboard) == nil ? true : defaults.bool(forKey: Keys.ocrCopyToClipboard)
         self.ocrAutoInsert = defaults.object(forKey: Keys.ocrAutoInsert) == nil ? true : defaults.bool(forKey: Keys.ocrAutoInsert)
+        self.enabledCellDictionaries = defaults.stringArray(forKey: Keys.enabledCellDictionaries) ?? []
+        self.onlineAsrEnabled = defaults.bool(forKey: Keys.onlineAsrEnabled)
+        self.onlineAsrBaseURL = defaults.string(forKey: Keys.onlineAsrBaseURL) ?? "https://api.siliconflow.cn/v1"
+        self.onlineAsrApiKey = defaults.string(forKey: Keys.onlineAsrApiKey) ?? ""
+        self.onlineAsrModel = defaults.string(forKey: Keys.onlineAsrModel) ?? "FunAudioLLM/SenseVoiceSmall"
+        self.aiPolishEnabled = defaults.bool(forKey: Keys.aiPolishEnabled)
+        self.aiApiBaseURL = defaults.string(forKey: Keys.aiApiBaseURL) ?? "https://api.deepseek.com/v1"
+        self.aiApiKey = defaults.string(forKey: Keys.aiApiKey) ?? ""
+        self.aiModel = defaults.string(forKey: Keys.aiModel) ?? "deepseek-chat"
+        self.aiPolishStyle = defaults.string(forKey: Keys.aiPolishStyle) ?? "smooth"
+        self.voiceHoldKey = VoiceHoldKey(rawValue: defaults.string(forKey: Keys.voiceHoldKey) ?? "") ?? .rightOption
+        self.voiceHoldAutoCommit = defaults.object(forKey: Keys.voiceHoldAutoCommit) == nil ? true : defaults.bool(forKey: Keys.voiceHoldAutoCommit)
+        self.webdavEnabled = defaults.bool(forKey: Keys.webdavEnabled)
+        self.webdavURL = defaults.string(forKey: Keys.webdavURL) ?? "https://dav.jianguoyun.com/dav/"
+        self.webdavUser = defaults.string(forKey: Keys.webdavUser) ?? ""
+        self.webdavPassword = defaults.string(forKey: Keys.webdavPassword) ?? ""
+        self.webdavFolder = defaults.string(forKey: Keys.webdavFolder) ?? "ZIME"
+        if let existingId = defaults.string(forKey: Keys.syncDeviceId), !existingId.isEmpty {
+            self.syncDeviceId = existingId
+        } else {
+            let generated = "mac-" + UUID().uuidString.prefix(8).lowercased()
+            defaults.set(generated, forKey: Keys.syncDeviceId)
+            self.syncDeviceId = generated
+        }
+        let hostName = Host.current().localizedName ?? "Mac"
+        self.syncDeviceName = defaults.string(forKey: Keys.syncDeviceName) ?? hostName
+        self.syncDeviceRole = SyncDeviceRole(rawValue: defaults.string(forKey: Keys.syncDeviceRole) ?? "") ?? .hub
+        self.syncConfigRevision = defaults.integer(forKey: Keys.syncConfigRevision)
+        self.syncLastHubName = defaults.string(forKey: Keys.syncLastHubName) ?? ""
     }
 }

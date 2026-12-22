@@ -183,7 +183,7 @@ data class SlideLayout(val schemaId: String, val features: List<KeySlide>, val o
 /** 没启用这类布局时拿哪个方案举例。 */
 val SlideKeyboard.defaultSchema: String get() = when (this) {
     SlideKeyboard.CHINESE_LETTERS -> "rime_ice"
-    SlideKeyboard.MERGED -> "pinyin_14jian"
+    SlideKeyboard.MERGED -> "pinyin_17jian"
     SlideKeyboard.T9 -> "t9_pinyin"
     SlideKeyboard.OTHER_LETTERS -> InputModes.ENGLISH
 }

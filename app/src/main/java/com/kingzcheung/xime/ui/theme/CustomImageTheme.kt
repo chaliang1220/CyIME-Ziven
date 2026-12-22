@@ -181,7 +181,14 @@ object CustomImageTheme {
                 }
             }
         }
-        val bitmap = com.kingzcheung.xime.ocr.loadOcrGalleryImage(context, uri)
+        val bitmap = android.graphics.ImageDecoder.decodeBitmap(
+            android.graphics.ImageDecoder.createSource(context.contentResolver, uri)
+        ) { decoder, info, _ ->
+            val maxSide = maxOf(info.size.width, info.size.height)
+            val ratio = minOf(1f, 2048f / maxSide)
+            decoder.setTargetSize((info.size.width * ratio).toInt().coerceAtLeast(1), (info.size.height * ratio).toInt().coerceAtLeast(1))
+            decoder.allocator = android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE
+        }
         // 轮播图片一次选好几张，同一毫秒里也不能重名。
         val name = if (prefix == SLIDE_PREFIX) "$prefix${System.currentTimeMillis()}-${(0..99999).random()}.jpg"
             else "$prefix${System.currentTimeMillis()}.jpg"

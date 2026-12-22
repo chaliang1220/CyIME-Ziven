@@ -42,7 +42,7 @@ internal class ImePreeditEditor(private val service: XimeInputMethodService) {
             val prefix = if (t9) service.t9PartialSegments.joinToString("") { it.text }
                 else snapshot.getOrNull(3).orEmpty()
             val shownReading = snapshot.getOrNull(4).orEmpty().removePrefix(prefix).trim()
-            val display = PinyinEditDisplay(normalized, if (t9) t9EditReading(state.currentSchemaId, input, shownReading) else shownReading, t9, includeAutomaticBoundaries = false, isMerged14 = com.kingzcheung.xime.settings.InputProfiles.describe(state.currentSchemaId).layout == com.kingzcheung.xime.settings.InputLayout.MERGED14, groups = com.kingzcheung.xime.settings.CustomKeyboardLayouts.forSchema(state.currentSchemaId)?.rows?.flatten() ?: if (com.kingzcheung.xime.settings.InputProfiles.describe(state.currentSchemaId).layout == com.kingzcheung.xime.settings.InputLayout.MERGED14) com.kingzcheung.xime.rime.merged14Groups else emptyList())
+            val display = PinyinEditDisplay(normalized, if (t9) t9EditReading(state.currentSchemaId, input, shownReading) else shownReading, t9, includeAutomaticBoundaries = false, isMerged14 = false, groups = com.kingzcheung.xime.settings.CustomKeyboardLayouts.forSchema(state.currentSchemaId)?.rows?.flatten() ?: emptyList())
             val text = display.text
             // 编辑缓冲只放按键和手动分词号；自动分割只在编辑条上画成空格，退格删不到（12-06 用户定的规则）。
             // Merely opening/moving does not rewrite Rime or lock a nine-key translation; a real edit does.
@@ -76,18 +76,9 @@ internal class ImePreeditEditor(private val service: XimeInputMethodService) {
             var text = session.text
             var caret = (selection ?: session.caret).coerceIn(0, text.length)
             if (selection != null && key == null && replacement == null) caret = snapDoublePinyin(session, caret, 0)
-            // 14 键：与编辑缓冲逐字对齐的按键（合并键大写），删改时跟着改，送进引擎的是它而不是显示的读音。
-            val merged14 = !session.isT9 && com.kingzcheung.xime.settings.InputProfiles.describe(session.schemaId).layout ==
-                com.kingzcheung.xime.settings.InputLayout.MERGED14
-            var keys = if (merged14) com.kingzcheung.xime.rime.merged14KeysOf(text,
-                session.expectedInput.drop(session.protectedInput.length)) ?: text else null
-            // 编码中间点了 14 键的合并键（qw）：插在光标处，仍是合并键，不关掉编辑。
-            val mergedTap = merged14 && key != null && com.kingzcheung.xime.rime.MergedLetterInput.isGroup(key, true)
-            val letters = when {
-                com.kingzcheung.xime.settings.InputProfiles.describe(session.schemaId).layout == com.kingzcheung.xime.settings.InputLayout.MERGED14 && key?.length == 1 ->
-                    com.kingzcheung.xime.rime.merged14Groups.firstOrNull { it.first().toString() == key }
-                else -> null
-            }
+            var keys: String? = null
+            val mergedTap = false
+            val letters: String? = null
             // A nine-key digit typed at the code caret is the same ambiguous key as one typed
             // at the end: rebuild the editable code as plain keys, never a fixed letter.
             // Backspace likewise removes the key before the caret, as it does at the end.
@@ -179,7 +170,7 @@ internal class ImePreeditEditor(private val service: XimeInputMethodService) {
                     val engineText = if (changed) session.protectedInput + (com.kingzcheung.xime.settings.CustomKeyboardLayouts.find(session.schemaId)?.encode(text)
                         ?: keys?.takeIf { it.length == text.length } ?: text) else session.expectedInput
                     val engineCaret = if (changed) caret else PinyinEditDisplay(
-                        session.expectedInput.drop(session.protectedInput.length), session.text, isMerged14 = com.kingzcheung.xime.settings.InputProfiles.describe(session.schemaId).layout == com.kingzcheung.xime.settings.InputLayout.MERGED14, groups = com.kingzcheung.xime.settings.CustomKeyboardLayouts.forSchema(session.schemaId)?.rows?.flatten() ?: if (com.kingzcheung.xime.settings.InputProfiles.describe(session.schemaId).layout == com.kingzcheung.xime.settings.InputLayout.MERGED14) com.kingzcheung.xime.rime.merged14Groups else emptyList()).rawOffset(caret)
+                        session.expectedInput.drop(session.protectedInput.length), session.text, isMerged14 = false, groups = com.kingzcheung.xime.settings.CustomKeyboardLayouts.forSchema(session.schemaId)?.rows?.flatten() ?: emptyList()).rawOffset(caret)
                     // 光标在编码最前面时，候选按整段编码给：Rime 的光标放在 0 时前面没有编码，
                     // 候选是空的，空格选不了字（11-09 平板）。显示的光标仍在最前面。
                     val placedCaret = if (engineCaret == 0) engineText.length - session.protectedInput.length else engineCaret
@@ -284,9 +275,7 @@ internal class ImePreeditEditor(private val service: XimeInputMethodService) {
             if (codes.count { it != '\'' } != text.count { it != '\'' }) return emptyList()
             return com.kingzcheung.xime.rime.t9DoublePinyinEditBreaks(codes, reading)
         }
-        val profile = com.kingzcheung.xime.settings.InputProfiles.describe(schemaId)
-        val groups = com.kingzcheung.xime.settings.CustomKeyboardLayouts.forSchema(schemaId)?.rows?.flatten()
-            ?: if (profile.layout == com.kingzcheung.xime.settings.InputLayout.MERGED14) com.kingzcheung.xime.rime.merged14Groups else emptyList()
+        val groups = com.kingzcheung.xime.settings.CustomKeyboardLayouts.forSchema(schemaId)?.rows?.flatten().orEmpty()
         fun plain(c: Char) = if (c == 'ü' || c == 'Ü') 'v' else c.lowercaseChar()
         return com.kingzcheung.xime.rime.automaticEditBreaks(text, reading) { a, b ->
             when {

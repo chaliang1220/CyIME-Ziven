@@ -7,21 +7,9 @@ import org.json.JSONObject
 
 /** 统一中文词库；标准 Rime ID 不变，现有市场版本和个人补丁优先。 */
 object ChineseSchemas {
-    val ids = listOf("t9_pinyin", "rime_ice", "pinyin_14jian", "double_pinyin_flypy", "double_pinyin_flypy_14jian") + BuiltinLetterLayouts.ids
+    val ids = listOf("t9_pinyin", "rime_ice", "double_pinyin_flypy") + BuiltinLetterLayouts.ids
     private const val ADDED = "zime_chinese_defaults_v1"
     private const val DOUBLE_PINYIN_ADDED = "zime_double_pinyin_defaults_v1"
-
-    /** Only known, unedited predecessor bytes may migrate; personal/market ownership wins above. */
-    internal fun isPreviousMergedBuiltin(path: String, bytes: ByteArray): Boolean {
-        val expected = when (path) {
-            "pinyin_14jian.schema.yaml" -> "8c4006fcc6ef623384aa0f79335d548f14a1603a36cc8668cea0ec3e76f6a8da"
-            "double_pinyin_flypy_14jian.schema.yaml" -> "fbae7fee582beda5e9ce16c9da53f5e5505db96ef9a83460043aec3a4025effa"
-            else -> return false
-        }
-        val normalized = bytes.toString(Charsets.UTF_8).replace("\r\n", "\n").toByteArray()
-        return java.security.MessageDigest.getInstance("SHA-256").digest(normalized)
-            .joinToString("") { "%02x".format(it) } == expected
-    }
 
     private const val MAX_MIGRATION_FILE_BYTES = 256 * 1024L
 
@@ -82,11 +70,8 @@ object ChineseSchemas {
                 val current = destination.readBytes()
                 if (current.contentEquals(bytes)) return
                 val oldBuiltin = readSmallAsset(context, "rime/$relative")
-                val old14 = if (relative == "pinyin_14jian.schema.yaml")
-                    bytes.toString(Charsets.UTF_8).replace("dictionary: rime_ice", "dictionary: pinyin_simp").toByteArray() else null
                 // 仅迁移字节完全匹配的旧内置小配置，不以方案名判断用户文件。
-                if (oldBuiltin?.contentEquals(current) != true && old14?.contentEquals(current) != true &&
-                    !isPreviousMergedBuiltin(relative, current)) return
+                if (oldBuiltin?.contentEquals(current) != true) return
                 replacement = bytes
             }
             destination.parentFile?.mkdirs()
@@ -198,7 +183,6 @@ object ChineseSchemas {
         Cyletix10Layout.ID -> "Cyletix10（实验）"
         "pinyin_simp" -> "旧版简体拼音"
         "t9_pinyin", "t9" -> "中文九键"
-        "pinyin_14jian" -> "中文14键"
         else -> original
     }
 }

@@ -39,7 +39,6 @@ internal data class DirectAuxLayout(val shape: String, val pairs: List<String>, 
             return when {
                 profile.layout.kind == LayoutKind.ALPHABETIC -> DirectAuxLayout(shape, emptyList(), false, full)
                 full -> null
-                profile.layout == InputLayout.MERGED14 -> DirectAuxLayout(shape, merged14Groups, true)
                 profile.layout.kind == LayoutKind.MERGED ->
                     CustomKeyboardLayouts.find(profile.layout.id)?.mergedGroups?.takeIf { it.isNotEmpty() }
                         ?.let { DirectAuxLayout(shape, it, false) }
@@ -445,7 +444,6 @@ internal class AuxCodeController(private val service: XimeInputMethodService) {
                 if (session.isOpen && !padOpen) {
                     val profile = service.uiState.value.inputProfile
                     val pairs = when {
-                        profile.layout == InputLayout.MERGED14 -> merged14Groups
                         profile.layout.kind == LayoutKind.MERGED ->
                             CustomKeyboardLayouts.find(profile.layout.id)?.mergedGroups.orEmpty()
                         else -> emptyList()

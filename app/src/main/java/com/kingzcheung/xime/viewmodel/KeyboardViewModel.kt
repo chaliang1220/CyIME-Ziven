@@ -691,23 +691,12 @@ class KeyboardViewModel(application: Application) : AndroidViewModel(application
         if (currentRoute == route ||
             (currentRoute is OverlayRoute.Clipboard && route is OverlayRoute.Clipboard && currentRoute.phrases == route.phrases)) {
             leaveClipboard()
-        }
-        // 从方向盘（编辑）面板打开剪贴板：记住编辑面板，粘贴或收起剪贴板后回到它，而不是回主键盘。
-        else if (currentRoute == OverlayRoute.Edit && route is OverlayRoute.Clipboard && initialBackStack.isEmpty()) pushOverlay(route)
-        else showOverlay(route, initialBackStack)
+        } else showOverlay(route, initialBackStack)
     }
 
-    /**
-     * 离开剪贴板（粘贴、返回或再次点剪贴板图标）：若剪贴板是从编辑面板打开的，回到编辑面板；
-     * 否则照常关闭覆盖页。
-     */
+    /** 离开剪贴板（粘贴、返回或再次点剪贴板图标）：关闭覆盖页。 */
     fun leaveClipboard() {
-        val current = _page.value
-        val editIndex = (current as? KeyboardPage.Overlay)?.backStack?.lastIndexOf(OverlayRoute.Edit) ?: -1
-        if (current is KeyboardPage.Overlay && current.route is OverlayRoute.Clipboard && editIndex >= 0) {
-            _page.value = current.copy(route = OverlayRoute.Edit, backStack = current.backStack.take(editIndex))
-            _syncViewState()
-        } else closeOverlay()
+        closeOverlay()
     }
 
     /** Level 3: 在覆盖页面内推入子页 */

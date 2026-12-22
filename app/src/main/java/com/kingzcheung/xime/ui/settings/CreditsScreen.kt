@@ -33,10 +33,10 @@ data class CreditItem(
 
 /**
  * 设置 › 关于 › 鸣谢：只列主要的引擎、词库、数据、模型和设计参考，开发基础放最后。
- * 完整清单（每个依赖、语料及其许可证）在 README 的「鸣谢」，两边改一处要同步另一处。
+ * 完整清单（每个依赖、语料及其许可证）在 docs/CREDITS.md，两边改一处要同步另一处。
  */
 object Credits {
-    const val README_URL = "https://github.com/Cyletix/CyIME#%E9%B8%A3%E8%B0%A2" // README 的「鸣谢」一节
+    const val README_URL = "https://github.com/chaliang1220/CyIME-Ziven/blob/main/docs/CREDITS.md" // 完整鸣谢清单
 
     val groups: List<Pair<String, List<CreditItem>>> = listOf(
         "输入引擎" to listOf(
@@ -85,7 +85,8 @@ object Credits {
             CreditItem("小鹤双拼", "小鹤音形", "小鹤双拼键位", null, "https://flypy.cc/"),
         ),
         "开发基础" to listOf(
-            CreditItem("Xime", "", "ZIME 基于它开发", "GPL-3.0", "https://github.com/ximeiorg/Xime"),
+            CreditItem("CyIME", "Cyletix", "本 fork 的上游", "GPL-3.0", "https://github.com/Cyletix/CyIME"),
+            CreditItem("Xime", "Kingz Cheung", "上游 CyIME 的基础", "GPL-3.0", "https://github.com/ximeiorg/Xime"),
         ),
     )
 }
@@ -130,7 +131,7 @@ fun CreditsContent(onBack: () -> Unit) {
             }
             Column {
                 SettingsSection(title = "完整清单") {
-                    SettingsListRow("GitHub 上的 README「鸣谢」", "每个依赖、语料、模型的作者、用途和许可证",
+                    SettingsListRow("GitHub 上的完整鸣谢清单", "每个依赖、语料、模型的作者、用途和许可证",
                         Modifier.clickable { uriHandler.openUri(Credits.README_URL) }) {
                         Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null,
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,

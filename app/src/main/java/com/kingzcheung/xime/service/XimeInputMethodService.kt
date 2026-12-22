@@ -6031,7 +6031,6 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         // 切回同一个窗口可能不再走 onWindowShown，卡片尺寸相同也要重算应用避让位置。
         if (::keyboardContainer.isInitialized) keyboardContainer.requestLayout()
         requestHardwareCursorUpdates()
-        openPendingOcrPanel()
         openPendingKeyboardPanel()
         // 释义词典与辅助码注释表随设置后台按需加载/释放；选拼音时不占内存。
         com.kingzcheung.xime.gloss.CandidateGlossary.prepare(this)
@@ -6786,7 +6785,6 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         // 收起动画放完、收起时要清的界面状态重组完，再让界面停下（见 [quietHiddenKeyboard]）。
         mainHandler.removeCallbacks(quietHiddenKeyboard)
         mainHandler.postDelayed(quietHiddenKeyboard, HIDDEN_QUIET_DELAY_MS)
-        com.kingzcheung.xime.ocr.DocumentOcrActivity.finishHiddenHost()
         clearHardwareSurfaceBounds()
         if (::clipboardManager.isInitialized) clipboardManager.images.dismissPresentedPreview()
         if (::clipboardManager.isInitialized) clipboardManager.images.setKeyboardVisible(false)
@@ -6849,7 +6847,6 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         mainHandler.removeCallbacks(hideGlassBlurWindows)
         glassWindowVisible = true
         glassBlurWindows.values.forEach { it.setVisible(true) }
-        openPendingOcrPanel()
         startVoiceAfterPermission()
         // 收起期间模型可能被空闲卸载、设置里换了模型：语音图标重查一次是否「按下就能说」（后台查，不拉起语音进程）。
         com.kingzcheung.xime.speech.VoiceModelResidency.refresh(this, uiState.value.voiceKeyboardLanguages.recognitionLanguage)
@@ -6873,14 +6870,6 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         if (!com.kingzcheung.xime.util.PermissionHelper.takeVoiceAfterGrant(this)) return
         mainHandler.post {
             if (!settingsPreviewEditor && !uiState.value.isVoiceMode) keyboardCallbacks?.onVoiceStickyToggle?.invoke()
-        }
-    }
-
-    private fun openPendingOcrPanel() {
-        if (settingsPreviewEditor) return
-        if (com.kingzcheung.xime.ocr.DocumentOcrActivity.takePending()) {
-            showScreenKeyboardFromHardware(OverlayRoute.Ocr)
-            keyboardViewModel.showOverlay(OverlayRoute.Ocr)
         }
     }
 
@@ -7175,7 +7164,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         if (!inlineComposition.active || keys == null || packageName.isNullOrEmpty() || !candidates.isComposing ||
             state.inputTarget.isInternal || state.isVoiceMode || voiceRecordingStarted || state.isAsciiMode ||
             isSecretEditor() || isTerminalEditor() || schemaController.japaneseReadingOnScreen() ||
-            isT9Schema(state.currentSchemaId) || com.kingzcheung.xime.settings.DoublePinyinSchemes.isK14(state.currentSchemaId) ||
+            isT9Schema(state.currentSchemaId) ||
             TerminalEditor.inputTextLocation(this) != SettingsPreferences.INPUT_TEXT_INPUT_BOX) return
         inlineHandoff = InlineHandoff(packageName, code, keys, state.currentSchemaId, SystemClock.uptimeMillis())
     }
@@ -7314,8 +7303,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
             com.kingzcheung.xime.rime.PinyinEditBuffer.keepsCase(schema),
             com.kingzcheung.xime.rime.PinyinEditBuffer.keepsSemicolon(schema))
         val prefix = snapshot[3]
-        val groups = if (uiState.value.inputProfile.layout == com.kingzcheung.xime.settings.InputLayout.MERGED14)
-            com.kingzcheung.xime.rime.merged14Groups else com.kingzcheung.xime.settings.CustomKeyboardLayouts.forSchema(schema)?.mergedGroups.orEmpty()
+        val groups = com.kingzcheung.xime.settings.CustomKeyboardLayouts.forSchema(schema)?.mergedGroups.orEmpty()
         val display = com.kingzcheung.xime.rime.PinyinEditDisplay(raw, snapshot[4].removePrefix(prefix).trim(), groups = groups)
         val frame = com.kingzcheung.xime.rime.PinyinEditSession(sessionId, schema, input,
             input.take(confirmed), prefix, display.text, display.displayOffset(caret - confirmed), false)

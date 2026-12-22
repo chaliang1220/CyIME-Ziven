@@ -5217,7 +5217,7 @@ TLS 握手失败	TLS handshake failed
 删除历史运行日志与问题反馈录制的日志？当日活跃日志文件会保留。	Delete historical runtime logs and recorded feedback logs? Today's active log file is kept.
 清除图片与临时文件缓存？	Clear image and temporary file cache?
 确定清理该项数据吗？	Clear this data item?
-Cyletix 维护开发的开源输入法。支持全拼、双拼、九键、十四键与自建合并键，以及五笔、仓颉、注音、日语、英文与拆字；提供本地手写、滑行输入、离线语音识别与拍照识字。核心打字与本地模型完全离线运行，在线语音、文本校正、翻译、剪贴板跨设备同步与更新检查仅在主动开启或触发时联网。基于 Rime 引擎，遵循 GNU GPLv3 开源协议。	An open-source keyboard maintained by Cyletix. Supports full and double Pinyin, 9-key, 14-key, and custom merged layouts, plus Wubi, Cangjie, Zhuyin, Japanese, English, and radical decomposition; includes on-device handwriting, glide typing, offline speech recognition, and OCR. Core typing and local models run fully offline, while online speech, text correction, translation, cross-device clipboard sync, and update checks connect only when explicitly enabled or triggered. Powered by Rime under GNU GPLv3.
+ZIME 是 CyIME 的开源分支，沿用上游 Android 输入法能力，并扩展 macOS 原生客户端与跨端共享层。支持全拼、双拼、九键、五笔、仓颉、注音、笔画、英文、日语与韩语；手写、滑行输入、离线语音识别与离线翻译均在本地运行。核心输入不联网，在线语音、AI 改写、翻译、剪贴板同步与更新检查仅在主动开启时联网。基于 Rime 引擎，遵循 GNU GPLv3 开源协议。	ZIME is an open-source fork of CyIME that carries over the upstream Android keyboard and adds a native macOS client and a shared cross-platform core. It supports full and double Pinyin, 9-key, Wubi, Cangjie, Zhuyin, Stroke, English, Japanese and Korean; handwriting, glide typing, on-device speech recognition and offline translation all run locally. Core input works offline; online speech, AI rewriting, translation, clipboard sync and update checks connect only when you turn them on. Powered by the Rime engine under GNU GPLv3.
 项目与开源	Project & open source
 开源仓库	Source repository
 公开缺陷追踪与功能建议	Public bug tracker and feature requests
@@ -5241,7 +5241,7 @@ ZIME 隐私策略	ZIME Privacy Policy
 更新检查与下载源	Update checks & download mirrors
 诊断反馈与自愿贡献	Diagnostics & voluntary contributions
 开源可审计	Open source & auditable
-更新日期：2026年12月10日	Last updated: December 10, 2026
+更新日期：2026年12月21日	Last updated: December 21, 2026
 # 1.16.10 辅助码解耦、中排分号键与滑动距离统一
 辅助码方案	Auxiliary code schemes
 触发方式	Trigger methods
@@ -5587,3 +5587,35 @@ Qwen3-ASR 0.6B · 录音和字幕精修	Qwen3-ASR 0.6B · Refines recordings and
 标点表读不出来	the table can't be read
 标点表里没有 half_shape / full_shape	the table has no half_shape or full_shape
 {0} 的标点表	{0}'s punctuation table
+# 关于 ZIME（fork）：项目、隐私、开源许可与鸣谢
+基于 CyIME 的开源分支	Open-source fork of CyIME
+上游 CyIME	Upstream CyIME
+Cyletix/CyIME · ZIME 的上游项目	Cyletix/CyIME · the upstream of ZIME
+chaliang1220/CyIME-Ziven · 本 fork 源代码	chaliang1220/CyIME-Ziven · source of this fork
+上游作者	Upstream author
+功能说明与常见问题（本 fork 仓库）	Usage guide and FAQ (in this fork)
+应用与上游	App & upstream
+输入与语言	Input & languages
+语音与模型	Speech & models
+字体与资源	Fonts & resources
+界面与运行库	UI & runtime
+ZIME（本 fork）	ZIME (this fork)
+CyIME（上游）	CyIME (upstream)
+Xime（CyIME 的上游）	Xime (upstream of CyIME)
+slimt（离线翻译）	slimt (offline translation)
+SenseVoice 模型	SenseVoice model
+Paraformer 模型	Paraformer model
+Plangothic（ZIME Han Ext 字体）	Plangothic (ZIME Han Ext font)
+开源许可	Open-source licensing
+ZIME 以 GNU GPL-3.0 开源。下列组件按各自许可证分发，点击可打开项目主页；完整清单与版权声明见「鸣谢」与包内 NOTICE。	ZIME is released under GNU GPL-3.0. The components below are distributed under their respective licenses; tap one to open its project page. For the complete list and copyright notices, see Credits and the bundled NOTICE file.
+点击组件可打开项目主页。完整清单与版权声明见「鸣谢」与包内 NOTICE。	Tap a component to open its project page. For the complete list and copyright notices, see Credits and the bundled NOTICE file.
+GitHub 上的完整鸣谢清单	Complete credits list on GitHub
+本 fork 的上游	Upstream of this fork
+上游 CyIME 的基础	Foundation of upstream CyIME
+ZIME 默认在设备本地处理输入，核心打字与本地模型不联网。只有在您主动开启或触发对应功能时，才会访问网络或上传数据。	ZIME handles input on-device by default; core typing and local models do not use the network. Network access or uploads happen only when you turn on or trigger the corresponding feature.
+日常打字、词库、个人调频、手写识别、滑行输入、离线语音识别与离线翻译均在设备本地运行。设置、用户词库、短语与剪贴板历史默认仅保存在本机，备份文件仅导出至您手动选择的路径。您可随时在「存储空间」中查看并按项清理本地数据。	Typing, dictionaries, personal frequency tuning, handwriting, glide typing, offline speech recognition and offline translation all run on the device. Settings, user dictionaries, phrases and clipboard history are stored only on this device by default, and backups are exported only to the location you choose. You can review and clear this local data at any time in Storage.
+网络权限用于下载输入方案与模型、检查与下载应用更新，以及您主动开启的联网功能。使用在线语音识别、AI 文本改写或在线翻译时，相应的音频或待处理文本会发送到您配置的服务接口，其数据处理遵循对应服务商的隐私政策；未开启时不会向外部发送输入音频或文本。	Network access is used to download input schemes and models, check for and download app updates, and for online features you turn on. When you use online speech recognition, AI rewriting or online translation, the related audio or text is sent to the service endpoint you configure, and that provider's privacy policy applies. When these features are off, no input audio or text is sent out.
+剪贴板历史默认仅存于本机，密码与验证码等敏感记录会按设置自动遮罩或定时清理。仅当您主动配置剪贴板同步时，数据才会在已配对设备间通过局域网直连传输，或经端到端加密后写入您自行配置的 WebDAV 网盘，不经过第三方中转服务。	Clipboard history is stored only on this device by default; sensitive records such as passwords and verification codes are masked or cleared on a schedule according to your settings. Only when you enable clipboard sync do items travel directly between paired devices over the local network, or get written to a WebDAV server you configure after end-to-end encryption; no third-party relay is involved.
+仅当您点击「检查更新」或开启「自动检查更新」「自动更新模型」时，应用才会向 GitHub、魔搭社区（ModelScope）或您配置的下载源查询版本号并下载对应安装包与模型文件，查询过程不包含任何个人输入内容。	Only when you tap “Check for updates” or turn on “Check for updates automatically” or “Update models automatically” does the app query GitHub, ModelScope or a download source you configure for versions and download the matching installer or model files. These queries contain no personal input.
+「问题反馈」与日志记录仅在您手动开启时记录运行状态，按键与输入正文在写入前即做脱敏替换；日志默认仅存于本机，只有在您主动分享诊断文件或跳转提交 GitHub Issue 时才会对外发出。手写样本、滑行轨迹、词库与错词反馈等贡献均默认关闭，仅在您明确同意并选择条目后上传所选样本，日常输入原文不会自动上传。	“Feedback” and logging record runtime state only when you turn them on; keystrokes and typed text are redacted before being written. Logs stay on this device by default and leave it only when you share a diagnostic file or open a GitHub Issue. Handwriting samples, glide paths, dictionaries and typo feedback contributions are all off by default; only the selected samples are uploaded after you explicitly agree and choose items. Everyday input is never uploaded automatically.
+ZIME 基于 CyIME 并以 GNU GPL-3.0 协议开源，完整源代码公开于 GitHub，任何人都可以通过源码核验上述本地存储与网络传输行为。	ZIME is based on CyIME and released under GNU GPL-3.0. The complete source code is public on GitHub, so anyone can audit the local storage and network behavior described above.

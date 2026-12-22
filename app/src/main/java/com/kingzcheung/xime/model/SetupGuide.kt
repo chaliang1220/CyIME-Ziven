@@ -87,7 +87,6 @@ object SetupGuide {
         val keyboard = when {
             chineseLayout == null -> KeyboardWay.KEEP
             chineseLayout.kind == LayoutKind.T9 -> KeyboardWay.T9
-            chineseLayout.id == InputLayout.MERGED14.id -> KeyboardWay.K14
             chineseLayout.kind == LayoutKind.ALPHABETIC -> KeyboardWay.QWERTY
             else -> KeyboardWay.KEEP
         }

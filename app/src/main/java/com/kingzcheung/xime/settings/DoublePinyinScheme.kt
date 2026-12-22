@@ -387,31 +387,6 @@ data class DoublePinyinScheme(
     }
 
     /**
-     * 14 键版本：以已部署的 14 键小鹤双拼方案为底，换上本方案的拼写规则。每个字两个键，每一位都可以是
-     * 精确字母（侧滑选的字母）或合并键（点按，大写代表字母），与 14 键小鹤双拼相同；词库和学习记录共用 rime_ice。
-     */
-    fun k14Schema(base: String): String {
-        require(valid())
-        val k14 = k14Id(id)
-        var text = base.replace("\r\n", "\n")
-        val header = Regex("(?ms)^schema:\\n.*?(?=^\\S)").find(text) ?: error("14 键小鹤双拼方案缺少 schema 段")
-        val schemaBlock = header.value
-            .replaceFirst(Regex("(?m)^  schema_id: .*$"), "  schema_id: $k14")
-            .replaceFirst(Regex("(?m)^  name: .*$"), Regex.escapeReplacement("  name: ${org.json.JSONObject.quote(name)}"))
-            .replaceFirst(Regex("(?m)^  description: \\|\\n(?:    .*\\n)*"),
-                "  description: |\n    ZIME 双拼方案（由键位表生成）的 14 键版本，词库和按键排列与 14 键小鹤双拼相同。\n")
-        check(schemaBlock.contains("  schema_id: $k14\n")) { "14 键小鹤双拼方案缺少 schema_id" }
-        text = text.replaceRange(header.range, schemaBlock)
-        // 每个字的两位各自可以换成合并键；词库里的单个大写字母音节与合并键的大写编码同形，14 键用不到，先删掉。
-        val merged = (0..1).flatMap { position -> K14_GROUPS.map { (letters, key) -> "derive/^(.{$position})[$letters](.*)$/\$1$key\$2/" } }
-        text = replaceList(text, "speller", "algebra", listOf("erase/^[A-Z]$/") + algebra() + semicolonOnL() + merged)
-        val prism = Regex("(?m)^  prism: double_pinyin_flypy_14jian\\b.*$")
-        check(prism.containsMatchIn(text)) { "14 键小鹤双拼方案缺少 prism" }
-        text = text.replace(prism, "  prism: $k14")
-        return "$GENERATED_MARK$k14\n$text"
-    }
-
-    /**
      * 自建合并键布局上的版本（如自己排的 20 键）：以本方案的 26 键配置 [base26] 为底，每个字的两位各自可以是
      * 精确字母（长按气泡选的字母）或合并键（点按送的代表字母，即键上第一个字母），和 14 键版本同一个做法。
      * 合并键的代表字母是小写，和精确字母同形，不能再套 26 键的编码显示（会把 we 键的 w 显示成另一个音节），
@@ -576,9 +551,6 @@ data class DoublePinyinScheme(
         private val PAUSE_RULES = listOf("\$1", "\$2", "\$1\$1\$2", "\$1\$2\$2", "\$2\$1").map { "fuzz/^([a-z])([a-z])\$/$it/" }
         const val T9_SUFFIX = "_t9"
         fun t9Id(id: String) = id + T9_SUFFIX
-        /** 14 键版本，与 14 键小鹤双拼 double_pinyin_flypy_14jian 同样的后缀。 */
-        const val K14_SUFFIX = "_14jian"
-        fun k14Id(id: String) = id + K14_SUFFIX
         /** 合并键的派生：双拼两键编码里每一位，组里后面的字母都能用组里第一个字母（点按送的那个）代替。 */
         internal fun mergedDerives(groups: List<String>, positions: IntRange = 0..1): List<String> = positions.flatMap { position ->
             groups.filter { it.length > 1 }.map { group -> "derive/^(.{$position})[${group.drop(1)}](.*)$/\$1${group[0]}\$2/" }
@@ -640,9 +612,6 @@ data class DoublePinyinScheme(
         /** 拆出 (双拼方案 id, 布局 id)；不是布局版本的 id 为 null。 */
         fun splitLayoutVariant(id: String): Pair<String, String>? =
             LAYOUT_VARIANT.matchEntire(id)?.let { it.groupValues[1] to it.groupValues[2] }
-        /** 14 键的合并键（与 xime.yaml qwerty_14 和 14 键小鹤双拼的拼写运算相同）：点按送大写代表字母，l、m 单独一键。 */
-        private val K14_GROUPS = listOf("qw" to 'Q', "er" to 'E', "ty" to 'T', "ui" to 'U', "op" to 'O', "as" to 'A',
-            "df" to 'D', "gh" to 'G', "jk" to 'J', "zx" to 'Z', "cv" to 'C', "bn" to 'B')
         /** 九键的字母分组，与中文九键 t9_pinyin 的拼写运算相同。 */
         private val T9_DIGITS = listOf("abc" to 2, "def" to 3, "ghi" to 4, "jkl" to 5, "mno" to 6, "pqrs" to 7,
             "tuv" to 8, "wxyz" to 9)

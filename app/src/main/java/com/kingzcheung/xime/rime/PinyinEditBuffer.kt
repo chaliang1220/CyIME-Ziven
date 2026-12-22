@@ -50,9 +50,7 @@ private fun PinyinEditSession.sameKeySequence(a: String, b: String): Boolean {
     if (isT9) {
         return la.indices.all { i -> t9KeyOf(la[i].lowercaseChar()) == t9KeyOf(lb[i].lowercaseChar()) }
     }
-    val profile = com.kingzcheung.xime.settings.InputProfiles.describe(schemaId)
-    val groups = if (profile.layout == com.kingzcheung.xime.settings.InputLayout.MERGED14) merged14Groups else
-        com.kingzcheung.xime.settings.CustomKeyboardLayouts.forSchema(schemaId)?.mergedGroups.orEmpty()
+    val groups = com.kingzcheung.xime.settings.CustomKeyboardLayouts.forSchema(schemaId)?.mergedGroups.orEmpty()
     if (groups.any { it.length > 1 }) {
         return la.indices.all { i ->
             groupRepresentative(la[i], groups) == groupRepresentative(lb[i], groups)
@@ -293,8 +291,7 @@ internal fun editablePreeditText(text: String, schema: String, isAscii: Boolean,
     if (profile.layout.kind == com.kingzcheung.xime.settings.LayoutKind.T9) return text
     if (!profile.capabilities.editablePinyin) return text
     if (input.isNullOrEmpty() || PinyinEditBuffer.isStrokeCode(schema)) return pinyinPreviewText(text)
-    val groups = com.kingzcheung.xime.settings.CustomKeyboardLayouts.forSchema(schema)?.rows?.flatten()
-        ?: if (profile.layout == com.kingzcheung.xime.settings.InputLayout.MERGED14) merged14Groups else emptyList()
+    val groups = com.kingzcheung.xime.settings.CustomKeyboardLayouts.forSchema(schema)?.rows?.flatten().orEmpty()
     fun plain(c: Char) = if (c == 'ü' || c == 'Ü') 'v' else c.lowercaseChar()
     return markPreeditSeparators(text.trim(), input) { a, b ->
         if (groups.isNotEmpty()) groupRepresentative(plain(a), groups) == groupRepresentative(plain(b), groups) else plain(a) == plain(b)

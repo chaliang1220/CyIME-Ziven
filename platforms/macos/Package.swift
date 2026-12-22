@@ -33,8 +33,7 @@ let package = Package(
             publicHeadersPath: "include",
             linkerSettings: [
                 .unsafeFlags([
-                    "-L", "../../shared/core/target/release",
-                    "-lzime_core"
+                    "../../shared/core/target/release/libzime_core.a"
                 ])
             ]
         ),

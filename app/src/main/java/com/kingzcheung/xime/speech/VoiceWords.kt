@@ -114,4 +114,31 @@ internal object VoiceWords {
         val model = if (lm.isFile) runCatching { WordNgram.open(lm) }.getOrNull() else null
         select(user.asSequence(), cell, model).also { cached = key to it }
     }.getOrDefault(emptyList())
+
+    /**
+     * 给在线语音大模型与 AI 润色注入的精简个人热词表（默认 Top 80）：
+     * 优先取自定义短语，再取 `voice/user_words.txt` 与细胞词库里高频养成的词条。
+     */
+    fun cloudHotwords(context: android.content.Context, limit: Int = 80): List<String> = runCatching {
+        val result = ArrayList<String>(limit)
+        val seen = HashSet<String>(limit * 2)
+        val phraseFile = com.kingzcheung.xime.settings.PersonalDictManager.getCustomPhraseFile(context)
+        if (phraseFile.exists()) {
+            for (entry in com.kingzcheung.xime.settings.PersonalDictManager.parseStableDbEntries(phraseFile.readText())) {
+                val w = entry.word.trim()
+                if (w.length in 2..12 && seen.add(w)) {
+                    result.add(w)
+                    if (result.size >= limit) return@runCatching result
+                }
+            }
+        }
+        for (w in forFiles(context.filesDir)) {
+            val text = w.text.trim()
+            if (text.length in 2..12 && seen.add(text)) {
+                result.add(text)
+                if (result.size >= limit) break
+            }
+        }
+        result
+    }.getOrDefault(emptyList())
 }

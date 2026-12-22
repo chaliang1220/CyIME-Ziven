@@ -16,10 +16,23 @@ import com.kingzcheung.xime.ui.theme.withSharedBackdropMotion
 import com.kingzcheung.xime.service.PredictionManager
 import android.annotation.SuppressLint
 import android.content.SharedPreferences
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import kotlin.math.PI
+import kotlin.math.sin
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -229,6 +242,8 @@ data class CandidateBarCallbacks(
     val onClipboardImageSelect: ((com.kingzcheung.xime.clipboard.ClipboardImage) -> Unit)? = null,
     val onExpandClipboardImages: (() -> Unit)? = null,
     val onCancelInput: (() -> Unit)? = null,
+    /** 语音录音/识别中直接中断丢弃（不上屏）。 */
+    val onCancelVoice: (() -> Unit)? = null,
     /** 展开着在候选栏上往右划过门槛：收回展开页，打的字留着（11-21；没展开时往左划展开，同合并前）。 */
     val onCollapseCandidates: (() -> Unit)? = null,
     val onReorderToolbar: ((List<String>) -> Unit)? = null,
@@ -769,7 +784,7 @@ fun CandidateBar(
                 when (state) {
                     is CandidateBarState.Idle -> {
                         val panelHasToolbarBack = page is KeyboardPage.Overlay &&
-                            (page.route is OverlayRoute.Menu || page.route is OverlayRoute.SchemaList || page.route is OverlayRoute.Edit ||
+                            (page.route is OverlayRoute.Menu || page.route is OverlayRoute.SchemaList ||
                                 page.route is OverlayRoute.Emoji || page.route is OverlayRoute.Clipboard)
                         if ((page is KeyboardPage.Main && page.type == MainType.HANDWRITING || panelHasToolbarBack) && callbacks.onBack != null) {
                             KeyboardBackButton(callbacks.onBack, iconButtonContainer, protectedVisuals.textColor,
@@ -959,30 +974,53 @@ fun CandidateBar(
                             alpha = if (joining.joined) reveal.value else 1f - joining.travel * joining.travel
                         }
                     }
-                    if (splitGapX != null) {
-                        // 分体：图标按两侧宽度比例分到中缝左右，各自整格可点。
-                        val editor = LocalInlineQuickActionEditor.current
-                        SplitGapRow(splitGapX, Modifier.weight(1f).fillMaxHeight().then(joinFade).onGloballyPositioned {
-                            editor?.toolbarArea = it.boundsInRoot()
-                        }, left = { leftWidth, rightWidth ->
-                            ToolbarHalf(toolbarActions, protectedVisuals, iconButtonTint, voiceAmplitude, voiceRecognitionState,
-                                callbacks.onReorderToolbar, leftWidth, rightWidth, rightSide = false)
-                        }, right = { leftWidth, rightWidth ->
-                            ToolbarHalf(toolbarActions, protectedVisuals, iconButtonTint, voiceAmplitude, voiceRecognitionState,
-                                callbacks.onReorderToolbar, leftWidth, rightWidth, rightSide = true)
-                        })
-                    } else {
-                        val editor = LocalInlineQuickActionEditor.current
-                        ReorderableToolbar(toolbarActions, protectedVisuals.accentColor, callbacks.onReorderToolbar,
-                            modifier = Modifier.weight(1f).then(joinFade).onGloballyPositioned {
+                    val editor = LocalInlineQuickActionEditor.current
+                    val voiceAction = toolbarActions.firstOrNull { it.item.id == "voice" }
+                    val voiceBarActive = (isVoiceSticky || voiceAction?.active == true ||
+                        voiceRecognitionState == RecognitionState.LISTENING ||
+                        voiceRecognitionState == RecognitionState.PROCESSING) &&
+                        editor?.active != true && !LocalArrangingToolbar.current
+                    AnimatedContent(
+                        targetState = voiceBarActive,
+                        transitionSpec = {
+                            (fadeIn(animationSpec = tween(200)) + scaleIn(initialScale = 0.94f, animationSpec = tween(220)))
+                                .togetherWith(fadeOut(animationSpec = tween(150)) + scaleOut(targetScale = 0.96f, animationSpec = tween(150)))
+                        },
+                        modifier = Modifier.weight(1f).then(joinFade),
+                        label = "voiceToolbarSpectrum",
+                    ) { showingVoiceSpectrum ->
+                        if (showingVoiceSpectrum) {
+                            VoiceToolbarSpectrumBar(
+                                amplitude = voiceAmplitude,
+                                spectrum = voiceSpectrum,
+                                voiceState = voiceRecognitionState,
+                                visuals = protectedVisuals,
+                                onStop = { voiceAction?.onClick?.invoke() },
+                                onCancel = { (callbacks.onCancelVoice ?: voiceAction?.onClick)?.invoke() },
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
+                            )
+                        } else if (splitGapX != null) {
+                            // 分体：图标按两侧宽度比例分到中缝左右，各自整格可点。
+                            SplitGapRow(splitGapX, Modifier.fillMaxSize().onGloballyPositioned {
                                 editor?.toolbarArea = it.boundsInRoot()
-                            }) { action ->
-                            ToolbarActionButton(action, protectedVisuals, iconButtonTint, voiceAmplitude, voiceRecognitionState,
-                                modifier = Modifier.fillMaxWidth())
+                            }, left = { leftWidth, rightWidth ->
+                                ToolbarHalf(toolbarActions, protectedVisuals, iconButtonTint, voiceAmplitude, voiceRecognitionState,
+                                    callbacks.onReorderToolbar, leftWidth, rightWidth, rightSide = false)
+                            }, right = { leftWidth, rightWidth ->
+                                ToolbarHalf(toolbarActions, protectedVisuals, iconButtonTint, voiceAmplitude, voiceRecognitionState,
+                                    callbacks.onReorderToolbar, leftWidth, rightWidth, rightSide = true)
+                            })
+                        } else {
+                            ReorderableToolbar(toolbarActions, protectedVisuals.accentColor, callbacks.onReorderToolbar,
+                                modifier = Modifier.fillMaxWidth().onGloballyPositioned {
+                                    editor?.toolbarArea = it.boundsInRoot()
+                                }) { action ->
+                                ToolbarActionButton(action, protectedVisuals, iconButtonTint, voiceAmplitude, voiceRecognitionState,
+                                    modifier = Modifier.fillMaxWidth())
+                            }
                         }
                     }
 
-                    val editor = LocalInlineQuickActionEditor.current
                     if (editor?.active == true && callbacks.onSaveQuickActions != null) {
                         Spacer(modifier = Modifier.width(4.dp))
                         KeyboardToolbarButton(callbacks.onSaveQuickActions, iconButtonContainer,
@@ -1232,13 +1270,13 @@ internal fun ToolbarActionButton(
     Box(
         Modifier.inlineQuickActionMotion(action.item.id).testTag("toolbar-visual:${action.item.id}")
             .size(if (listening) androidx.compose.ui.unit.DpSize(36.dp, 36.dp) else toolbarPillSize(maxWidth))
-            .clip(CircleShape)
+            .clip(RoundedCornerShape(8.dp))
             .background(if (listening) Color.Transparent else glassActiveFill ?: visuals.glassControlBackground?.let { fill ->
                 if (action.active) androidx.compose.ui.graphics.lerp(fill, visuals.accentColor, 0.18f).copy(alpha = fill.alpha)
-                else fill.copy(alpha = fill.alpha * pressAlpha)
+                else fill.copy(alpha = fill.alpha * (0.45f + 0.55f * pressAlpha))
             } ?: if (action.active) visuals.accentColor.copy(alpha = 0.28f)
-                else if (visuals.isDarkTheme) Color.White.copy(alpha = 0.25f * pressAlpha)
-                else Color(0xFFE0E0E0).copy(alpha = pressAlpha))
+                else if (visuals.isDarkTheme) Color.White.copy(alpha = 0.08f + 0.14f * pressAlpha)
+                else Color.Black.copy(alpha = 0.05f + 0.10f * pressAlpha))
             .then(if (liquidEdge) Modifier.liquidGlassEdge(CAPSULE_RADIUS) { if (action.active) 1f else pressAlpha }
                 else Modifier),
         contentAlignment = Alignment.Center,
@@ -1287,6 +1325,219 @@ internal fun microphoneLevel(peak: Float): Float {
 internal fun Modifier.microphoneLevelHalo(level: () -> Float, color: Color): Modifier = drawBehind {
     val value = level()
     drawCircle(color.copy(alpha = 0.30f + 0.30f * value), radius = (30.dp.toPx() + 12.dp.toPx() * value) / 2f)
+}
+
+/**
+ * 语音识别激活时覆盖工具栏图标的动态音谱条：
+ * - 左侧呼吸红点 + 状态提示（聆听中 / 识别中…）
+ * - 中间实时 20 柱声波频谱（融合真实 voiceSpectrum、microphoneLevel 与流畅呼吸波）
+ * - 右侧醒目停止按钮；整条均可点击以结束录音
+ */
+@Composable
+private fun VoiceToolbarSpectrumBar(
+    amplitude: Float,
+    spectrum: FloatArray,
+    voiceState: RecognitionState,
+    visuals: CandidateBarVisuals,
+    onStop: () -> Unit,
+    onCancel: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val isProcessing = voiceState == RecognitionState.PROCESSING
+    val isError = voiceState == RecognitionState.ERROR
+    val accent = if (isError) Color(0xFFEF5350) else visuals.accentColor
+    val smoothLevel by animateFloatAsState(
+        targetValue = if (isProcessing) 0.35f else microphoneLevel(amplitude),
+        animationSpec = tween(90),
+        label = "voiceBarLevel",
+    )
+    val infinite = rememberInfiniteTransition(label = "voiceSpectrumWave")
+    val wavePhase by infinite.animateFloat(
+        initialValue = 0f,
+        targetValue = (2.0 * PI).toFloat(),
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = if (isProcessing) 950 else 1350, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "wavePhase",
+    )
+    val dotPulse by infinite.animateFloat(
+        initialValue = 0.45f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 700, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "dotPulse",
+    )
+    val statusText = when (voiceState) {
+        RecognitionState.PROCESSING -> "识别中…"
+        RecognitionState.ERROR -> "语音异常"
+        else -> "聆听中"
+    }
+    val containerFill = visuals.glassControlBackground?.let { fill ->
+        androidx.compose.ui.graphics.lerp(fill, accent, 0.22f).copy(alpha = (fill.alpha + 0.14f).coerceAtMost(0.95f))
+    } ?: accent.copy(alpha = if (visuals.isDarkTheme) 0.18f else 0.12f)
+    val borderColor = accent.copy(alpha = if (visuals.isDarkTheme) 0.42f else 0.32f)
+    val onAccent = if (accent.luminance() > 0.55f) Color(0xFF141416) else Color.White
+
+    Row(
+        modifier = modifier
+            .height(34.dp)
+            .clip(RoundedCornerShape(7.dp))
+            .background(containerFill)
+            .border(1.dp, borderColor, RoundedCornerShape(7.dp))
+            .testTag("toolbar-voice-spectrum")
+            .semantics {
+                role = Role.Button
+                contentDescription = if (isProcessing) "正在云端识别，点击中断" else "正在语音聆听，点击结束"
+            }
+            .clickable(onClick = if (isProcessing) onCancel else onStop)
+            .padding(end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        // 左侧莱茵金属战术状态竖条
+        Box(
+            modifier = Modifier
+                .width(3.dp)
+                .fillMaxHeight()
+                .background(if (isProcessing) accent else Color(0xFFEF4444))
+        )
+
+        // 左侧脉动录音指示点 + 等宽状态文字
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(7.dp)
+                    .clip(RoundedCornerShape(1.5.dp))
+                    .background((if (isProcessing) accent else Color(0xFFEF4444)).copy(alpha = 0.35f + 0.65f * dotPulse))
+            )
+            Text(
+                text = statusText,
+                color = visuals.textColor,
+                fontSize = 11.5.sp,
+                fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                softWrap = false,
+            )
+        }
+
+        // 中间分段式矩形 LED 电平音谱（带凹槽轨道）
+        Canvas(
+            modifier = Modifier
+                .weight(1f)
+                .height(20.dp)
+        ) {
+            val barCount = 20
+            val totalWidth = size.width
+            val totalHeight = size.height
+            if (totalWidth <= 0f || totalHeight <= 0f) return@Canvas
+            val barWidth = (totalWidth / (barCount * 2f - 1f)).coerceIn(2.dp.toPx(), 3.2.dp.toPx())
+            val gap = if (barCount > 1) (totalWidth - barWidth * barCount) / (barCount - 1) else 0f
+            val minBarH = 3.dp.toPx()
+            val maxBarH = totalHeight
+            val centerY = totalHeight / 2f
+            val specSize = spectrum.size
+            val slotColor = if (visuals.isDarkTheme) Color(0xFF242B33) else Color(0xFFCBD3DD)
+            val corner = CornerRadius(1.dp.toPx(), 1.dp.toPx())
+
+            for (i in 0 until barCount) {
+                val normPos = i.toFloat() / (barCount - 1).coerceAtLeast(1)
+                val envelope = 0.42f + 0.58f * sin(normPos * PI).toFloat()
+                val specEnergy = if (specSize > 0) {
+                    val idx = ((normPos * (specSize - 1)).roundToInt()).coerceIn(0, specSize - 1)
+                    spectrum[idx].coerceIn(0f, 1f)
+                } else 0f
+
+                val wave = if (isProcessing) {
+                    val sweep = (wavePhase / (2.0 * PI).toFloat())
+                    val dist = kotlin.math.abs(normPos - sweep)
+                    (0.18f + 0.82f * (1f - dist * 4.5f).coerceAtLeast(0f))
+                } else {
+                    val idleRipple = 0.14f + 0.14f * ((sin(wavePhase + i * 0.55f) + 1f) * 0.5f)
+                    val voiceBoost = (smoothLevel * 0.72f + specEnergy * 0.55f) *
+                        (0.68f + 0.32f * ((sin(wavePhase * 1.6f + i * 0.8f) + 1f) * 0.5f))
+                    (idleRipple + voiceBoost).coerceIn(0.12f, 1f)
+                }
+
+                val h = (minBarH + (maxBarH - minBarH) * wave * envelope).coerceIn(minBarH, maxBarH)
+                val x = i * (barWidth + gap)
+                // 凹槽轨道
+                drawRoundRect(
+                    color = slotColor,
+                    topLeft = Offset(x, 0f),
+                    size = Size(barWidth, totalHeight),
+                    cornerRadius = corner,
+                )
+                // 点亮电平柱
+                drawRoundRect(
+                    color = accent.copy(alpha = (0.45f + 0.55f * wave * envelope).coerceIn(0.45f, 1f)),
+                    topLeft = Offset(x, centerY - h / 2f),
+                    size = Size(barWidth, h),
+                    cornerRadius = corner,
+                )
+            }
+        }
+
+        // 右侧操作区：大热区取消中断（×）+ 完成停止（■）
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(28.dp)
+                    .clip(RoundedCornerShape(5.dp))
+                    .background(if (isProcessing) Color(0xFFEF4444).copy(alpha = 0.22f) else visuals.textColor.copy(alpha = 0.14f))
+                    .clickable(onClick = onCancel),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Close,
+                    contentDescription = "中断语音识别",
+                    tint = if (isProcessing) Color(0xFFEF4444) else visuals.textColor.copy(alpha = 0.9f),
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+            if (!isProcessing) {
+                Box(
+                    modifier = Modifier
+                        .size(26.dp)
+                        .clip(RoundedCornerShape(5.dp))
+                        .background(accent)
+                        .clickable(onClick = onStop),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(8.dp)
+                            .clip(RoundedCornerShape(1.5.dp))
+                            .background(onAccent)
+                    )
+                }
+            } else {
+                Box(
+                    modifier = Modifier
+                        .size(26.dp)
+                        .clip(RoundedCornerShape(5.dp))
+                        .background(accent)
+                        .clickable(onClick = onCancel),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    androidx.compose.material3.CircularProgressIndicator(
+                        modifier = Modifier.size(13.dp),
+                        color = onAccent,
+                        strokeWidth = 2.dp,
+                    )
+                }
+            }
+        }
+    }
 }
 
 @Composable

@@ -159,15 +159,18 @@ fun MenuItemButton(
         return
     }
     val on = item.selected == true
-    // 开了玻璃，格子和按键是同一种玻璃键帽（同一个透明度，透出后面）；原来一直是不透明的键色，
-    // 玻璃键盘上一整块实心格子（用户 11-09）。
-    // 开启的开关用文字色作底、取反色作字，任何主题下都能一眼看出；玻璃上也留一点透。
     val glass = LocalKeyboardInputPreferences.current.frostedGlass
-    val fill = when {
-        on -> if (glass.enabled) textColor.copy(alpha = MENU_ON_GLASS_ALPHA) else textColor
-        else -> frostedKeyColor(bgColor, textColor, glass)
+    val paletteAccent = com.kingzcheung.xime.ui.theme.LocalKeyboardPalette.current?.accent
+        ?: if (textColor.luminance() > .5f) Color(0xFF3B82F6) else Color(0xFF1E40AF)
+    val baseFill = frostedKeyColor(bgColor, textColor, glass)
+    // 莱茵金属精密卡片风格：开启态用主题色微染底板 + 清晰钢蓝描边 + 右上角状态指示灯，告别突兀的纯黑大砖块。
+    val fill = if (on) {
+        androidx.compose.ui.graphics.lerp(baseFill, paletteAccent, if (glass.enabled) 0.24f else 0.14f)
+    } else {
+        baseFill
     }
-    val content = if (on) (if (textColor.luminance() > .5f) Color.Black else Color.White) else textColor
+    val cardBorder = if (on) paletteAccent.copy(alpha = 0.72f) else textColor.copy(alpha = 0.09f)
+    val content = if (on) paletteAccent else textColor
     Box(modifier.onGloballyPositioned { inlineEditor?.registerMenuSize(it.boundsInRoot()) }
         .then(if (item.toolbarItem != null && !item.hidden) Modifier.inlineQuickActionTarget(item.id) else Modifier)
         .combinedClickable(enabled = inlineEditor?.active != true, onLongClick = item.onLongClick) { item.action() }
@@ -179,50 +182,63 @@ fun MenuItemButton(
             .then(if (item.toolbarItem != null && !item.hidden) Modifier.inlineQuickActionMotion(item.id) else Modifier)
             .testTag("menu-visual:${item.id}")
             .graphicsLayer { alpha = if (inlineEditor?.dragging == item.id) 0f else 1f }) {
-    Column(
+    Box(
         modifier = Modifier.fillMaxSize()
             .graphicsLayer { alpha = if (item.hidden) .58f else 1f }
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(8.dp))
             .background(fill)
-            .visualMaterial(VisualStyles.current, 12.dp, level = com.kingzcheung.xime.ui.theme.MaterialLevel.RAISED)
-            .padding(4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
+            .border(if (on) 1.2.dp else 0.65.dp, cardBorder, RoundedCornerShape(8.dp))
+            .visualMaterial(VisualStyles.current, 8.dp, level = com.kingzcheung.xime.ui.theme.MaterialLevel.RAISED)
     ) {
-        if (item.toolbarItem != null) {
-            val tint = content.copy(alpha = if (on) 1f else 0.7f)
-            // 语音放在菜单里时同工具栏：离线模型已在内存就稍微变绿 / 绿色主题加小圆点（用户 12-07）。
-            val readyMark = if (!on && item.toolbarItem.id == com.kingzcheung.xime.keyboard.ToolbarButton.VOICE.id &&
-                voiceModelReady()) voiceReadyMark(tint, null) else null
-            ToolbarButtonIcon(item = item.toolbarItem, tint = readyMark?.iconTint ?: tint,
-                modifier = Modifier.size(26.dp).voiceReadyDot(readyMark?.dot), active = on)
-        } else if (item.textIcon != null) {
-            Text(
-                text = item.textIcon,
-                color = content.copy(alpha = 0.7f),
-                fontSize = 26.sp,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1
-            )
-        } else if (item.icon != null) {
-            Icon(
-                painter = item.icon,
-                contentDescription = item.label,
-                tint = content.copy(alpha = 0.7f),
-                modifier = Modifier.size(26.dp)
+        if (on) {
+            Box(
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 7.dp, end = 7.dp)
+                    .size(5.5.dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(paletteAccent)
             )
         }
-        Spacer(modifier = Modifier.height(2.dp))
-        Text(
-            text = item.label,
-            color = content,
-            fontSize = 12.sp,
-            lineHeight = if (isLandscape) 13.sp else 14.sp,
-            fontWeight = FontWeight.Medium,
-            textAlign = TextAlign.Center,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis
-        )
+        Column(
+            modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp, vertical = 6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            if (item.toolbarItem != null) {
+                val tint = content.copy(alpha = if (on) 1f else 0.76f)
+                val readyMark = if (!on && item.toolbarItem.id == com.kingzcheung.xime.keyboard.ToolbarButton.VOICE.id &&
+                    voiceModelReady()) voiceReadyMark(tint, null) else null
+                ToolbarButtonIcon(item = item.toolbarItem, tint = readyMark?.iconTint ?: tint,
+                    modifier = Modifier.size(23.dp).voiceReadyDot(readyMark?.dot), active = on)
+            } else if (item.textIcon != null) {
+                Text(
+                    text = item.textIcon,
+                    color = content.copy(alpha = if (on) 1f else 0.76f),
+                    fontSize = 23.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1
+                )
+            } else if (item.icon != null) {
+                Icon(
+                    painter = item.icon,
+                    contentDescription = item.label,
+                    tint = content.copy(alpha = if (on) 1f else 0.76f),
+                    modifier = Modifier.size(23.dp)
+                )
+            }
+            Spacer(modifier = Modifier.height(5.dp))
+            Text(
+                text = item.label,
+                color = if (on) content else textColor.copy(alpha = 0.88f),
+                fontSize = 11.5.sp,
+                lineHeight = if (isLandscape) 13.sp else 14.sp,
+                fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
     if (inlineEditor?.active == true && item.toolbarItem != null && (item.hidden || item.id != QuickActionLayout.PINNED)) {
         val label = if (item.hidden) "添加${item.label}" else "隐藏${item.label}"

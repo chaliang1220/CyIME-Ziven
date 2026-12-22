@@ -257,35 +257,6 @@ keyboard:
   # 新增合并键布局只需加 section + 声明 schemas（可写入 xime.custom.yaml），无需改代码。
   # 一个 section 可被多个方案复用；未声明 schemas 的方案一律使用全键盘（26 键）。
   #
-  # 拼音 14 键：qw/er/ty/ui/op、as/df/gh/jk/l、zx/cv/bn/m（对应方案 pinyin_14jian）
-  qwerty_14:
-    schemas: [pinyin_14jian, double_pinyin_flypy_14jian]
-    button_layout: standard
-    layout:
-      rows:
-        - [[q, w], [e, r], [t, y], [u, i], [o, p]]
-        - [[a, s], [d, f], [g, h], [j, k], [l]]
-        - [[z, x], [c, v], [b, n], [m]]
-    keys:
-      # 上下角标是 14 键自己的一套（FourteenKeySymbols：前两排上 1-0、下半角符号，第三排中文标点），符号设置页「中文14键」可改；
-      # 这里给某个键写 swipe_up / swipe_down 会顶替预设。
-      qw: { tap: { label: "qw", value: "q" }, long_press: { display: "bubble", values: ["q", "w", "Q", "W"] } }
-      er: { tap: { label: "er", value: "e" }, long_press: { display: "bubble", values: ["e", "r", "E", "R"] } }
-      ty: { tap: { label: "ty", value: "t" }, long_press: { display: "bubble", values: ["t", "y", "T", "Y"] } }
-      ui: { tap: { label: "ui", value: "u" }, long_press: { display: "bubble", values: ["u", "i", "U", "I"] } }
-      op: { tap: { label: "op", value: "o" }, long_press: { display: "bubble", values: ["o", "p", "O", "P"] } }
-      as: { tap: { label: "as", value: "a" }, long_press: { display: "bubble", values: ["a", "s", "A", "S"] } }
-      df: { tap: { label: "df", value: "d" }, long_press: { display: "bubble", values: ["d", "f", "D", "F"] } }
-      gh: { tap: { label: "gh", value: "g" }, long_press: { display: "bubble", values: ["g", "h", "G", "H"] } }
-      jk: { tap: { label: "jk", value: "j" }, long_press: { display: "bubble", values: ["j", "k", "J", "K"] } }
-      l:  { tap: { label: "l", value: "l" }, long_press: { display: "bubble", values: ["l", "L"] } }
-      zx: { tap: { label: "zx", value: "z" }, long_press: { display: "bubble", values: ["z", "x", "Z", "X"] } }
-      cv: { tap: { label: "cv", value: "c" }, long_press: { display: "bubble", values: ["c", "v", "C", "V"] } }
-      bn: { tap: { label: "bn", value: "b" }, long_press: { display: "bubble", values: ["b", "n", "B", "N"] } }
-      m:  { tap: { label: "m", value: "m" }, long_press: { display: "bubble", values: ["m", "M"] } }
-      "'": { tap: { label: "，", value: "," }, swipe_up: { label: "。", value: "." } , long_press: { display: "bubble", values: [ ",","."] }}
-      earth: { tap: { label: "@language", action: "toggle_ascii" }, long_press: { display: "bubble", values: [ { label: "选择输入法", action: "command", value: "show_ime_picker" } ] } }
-
   # 拼音 17 键：we/rt/yu/op、sd/fg/jk、xc/bn（对应方案 pinyin_17jian）
   qwerty_17:
     schemas: [pinyin_17jian]

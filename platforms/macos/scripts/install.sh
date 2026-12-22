@@ -32,11 +32,13 @@ cp -R "$APP_BUNDLE" "$DEST_APP"
 # Clear quarantine flag if present
 xattr -dr com.apple.quarantine "$DEST_APP" 2>/dev/null || true
 
-# Refresh LaunchServices, Carbon TIS registration, and TextInputMenuAgent cache so name/icon update immediately
+# Refresh LaunchServices, Carbon TIS registration, auto-enable ZIME, and refresh menu/switcher caches
 /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$DEST_APP" 2>/dev/null || true
-swift -e "import Carbon; import Foundation; _ = TISRegisterInputSource(URL(fileURLWithPath: \"$DEST_APP\") as CFURL)" 2>/dev/null || true
+swift -e "import Carbon; import Foundation; _ = TISRegisterInputSource(URL(fileURLWithPath: \"$DEST_APP\") as CFURL); let list = TISCreateInputSourceList(nil, true).takeRetainedValue() as! [TISInputSource]; for s in list { let id = Unmanaged<CFString>.fromOpaque(TISGetInputSourceProperty(s, kTISPropertyInputSourceID)).takeUnretainedValue() as String; if id == \"com.ziven.inputmethod.ZIME\" || id == \"com.ziven.inputmethod.ZIME.zh\" { _ = TISEnableInputSource(s) } }" 2>/dev/null || true
 killall TextInputMenuAgent 2>/dev/null || true
 killall TextInputSwitcher 2>/dev/null || true
+sleep 1
+open -g "$DEST_APP" 2>/dev/null || true
 
 echo ""
 echo "✅ ZIME 已安装到: $DEST_APP"

@@ -1,7 +1,6 @@
 package com.kingzcheung.xime.ui.keyboard
 
 import com.kingzcheung.xime.keyboard.GestureAction
-import com.kingzcheung.xime.settings.FourteenKeySymbols
 import com.kingzcheung.xime.settings.GestureDef
 import com.kingzcheung.xime.settings.InputModes
 import com.kingzcheung.xime.settings.InputProfiles
@@ -271,7 +270,11 @@ fun keyGestureSample(keyboard: SlideKeyboard, schemaId: String = keyboard.defaul
     val merged = keyboard == SlideKeyboard.MERGED
     val rows = runCatching { KeysConfigHelper.getKeyRows(schemaId, ascii) }.getOrNull().orEmpty()
         .takeIf { r -> r.isNotEmpty() && (!merged || r.any { row -> row.any { it.length > 1 } }) }
-        ?: if (merged) FourteenKeySymbols.rows else QwertySwipeSymbols.rows.map { row -> row.map { it.toString() } }
+        ?: if (merged) listOf(
+            listOf("q", "we", "rt", "yu", "i", "op"),
+            listOf("a", "sd", "fg", "h", "jk", "l"),
+            listOf("z", "xc", "v", "bn", "m"),
+        ) else QwertySwipeSymbols.rows.map { row -> row.map { it.toString() } }
     val cells = rows.flatten().filter { it.isNotEmpty() && it != ";" }
     fun gesture(key: String) = runCatching { KeysConfigHelper.previewKeyGesture(schemaId, key, ascii) }.getOrNull()
         ?.takeIf { it.swipeUp != null || it.swipeDown != null }

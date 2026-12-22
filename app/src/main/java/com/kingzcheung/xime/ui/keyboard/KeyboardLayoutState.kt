@@ -131,9 +131,9 @@ fun isHandwritingSchema(schemaId: String): Boolean =
 internal fun splitsFullWidth(schemaId: String, asciiMode: Boolean, floating: Boolean): Boolean =
     supportsSplitKeyboard(schemaId, asciiMode) || (!floating && !asciiMode && isT9Schema(schemaId))
 
-/** 分体只适用于26键，不能把14键、九键、手写、日语九键或蜂窝布局拆开。 */
+/** 分体只适用于26键，不能把九键、手写、日语九键或蜂窝布局拆开。 */
 internal fun supportsSplitKeyboard(schemaId: String, asciiMode: Boolean): Boolean =
     InputProfiles.current(schemaId, asciiMode).layout.let {
-        (it.kind == LayoutKind.ALPHABETIC || it == com.kingzcheung.xime.settings.InputLayout.MERGED14) &&
+        it.kind == LayoutKind.ALPHABETIC &&
             com.kingzcheung.xime.settings.CustomKeyboardLayouts.find(it.id)?.honeycomb != true
     }

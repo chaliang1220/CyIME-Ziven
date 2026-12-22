@@ -61,10 +61,9 @@ internal fun QwertySymbolEditor(onBack: () -> Unit, initialTarget: String? = nul
     val bottomGesture = if (reverseSwipe) "下滑" else "上滑"
     val scope = rememberCoroutineScope()
     var english by rememberSaveable { mutableStateOf(false) }
-    // 合并键布局按键编辑：内置 14 键（FourteenKeySymbols）或某个自建双字母布局（CustomLayoutSymbols，存布局 id）；
+    // 合并键布局按键编辑：自建双字母布局（CustomLayoutSymbols，存布局 id）；
     // null 是 26 键。不为 null 时 english 一定是 false。
     var merged by rememberSaveable { mutableStateOf<String?>(null) }
-    val fourteen = merged == FOURTEEN
     var customLayouts by remember { mutableStateOf<List<CustomKeyboardLayout>>(emptyList()) }
     val customLayout = customLayouts.firstOrNull { it.id == merged }
     // 26 键现在编辑的是哪一套：跟着本页上面三个开关（数字行、上方角标、下方角标）走，和键盘上实际用的是同一套。
@@ -108,19 +107,16 @@ internal fun QwertySymbolEditor(onBack: () -> Unit, initialTarget: String? = nul
         customLayouts = layouts
         val custom = layouts.firstOrNull { it.id == merged }
         // 正在改的自建布局已经删掉或拆回单字母：回到中文26键。
-        if (merged != null && merged != FOURTEEN && custom == null) { merged = null; return@LaunchedEffect }
+        if (merged != null && custom == null) { merged = null; return@LaunchedEffect }
         // Read the same effective gestures used by the keyboard, including existing YAML overrides.
         values = withContext(Dispatchers.IO) {
-            if (merged == FOURTEEN) KeysConfigHelper.fourteenSymbolEditorValues(context)
-            else if (custom != null) KeysConfigHelper.customLayoutSymbolEditorValues(context, custom)
+            if (custom != null) KeysConfigHelper.customLayoutSymbolEditorValues(context, custom)
             else KeysConfigHelper.qwertySymbolEditorValues(context, english, variant)
         }
-        originalOverrides = if (merged == FOURTEEN) FourteenKeySymbols.load(context)
-            else if (custom != null) CustomLayoutSymbols.load(context, custom)
+        originalOverrides = if (custom != null) CustomLayoutSymbols.load(context, custom)
             else QwertySwipeSymbols.load(context, english, variant)
         followOverrides = if (merged == null) QwertySwipeSymbols.loadFollows(context, english, variant) else emptyMap()
-        val boardKeys = if (merged == FOURTEEN) FourteenKeySymbols.keys
-            else custom?.let(CustomLayoutSymbols::keys) ?: QwertySwipeSymbols.keys.map(Char::toString)
+        val boardKeys = custom?.let(CustomLayoutSymbols::keys) ?: QwertySwipeSymbols.keys.map(Char::toString)
         if (editing !in boardKeys) editing = null
         versions = withContext(Dispatchers.IO) { QwertySwipeSymbols.versions(context, english) }
         originalValues = values
@@ -135,15 +131,13 @@ internal fun QwertySymbolEditor(onBack: () -> Unit, initialTarget: String? = nul
         nextFollows: Map<String, Boolean> = followOverrides) {
         busy = true
         val snapshot = originalOverrides + next.filter { (key, value) -> originalValues[key] != value }
-        val board = fourteen
         val custom = customLayout
         val en = english
         val kind = variant
         values = next; swipes = nextSwipes; followOverrides = nextFollows
         scope.launch {
             runCatching { withContext(Dispatchers.IO) {
-                if (board) FourteenKeySymbols.save(context, snapshot)
-                else if (custom != null) CustomLayoutSymbols.save(context, custom, snapshot)
+                if (custom != null) CustomLayoutSymbols.save(context, custom, snapshot)
                 else QwertySwipeSymbols.save(context, en, snapshot, nextSwipes, kind, nextFollows)
             } }
                 .onSuccess { originalOverrides = snapshot; originalValues = next; message = done }
@@ -154,19 +148,17 @@ internal fun QwertySymbolEditor(onBack: () -> Unit, initialTarget: String? = nul
     // 中英文一致：恢复后立即保存。英文清掉修改即预设；中文写入预设符号（覆盖自定义 YAML）。
     fun resetLetters() {
         busy = true
-        val board = fourteen
         val custom = customLayout
         val en = english
         // 自建布局没有 YAML 那一层，清掉修改就是预设。26 键只恢复现在编辑的这一套，别的情形的几套不动。
         val kind = variant
         val preset = if (en || custom != null) emptyMap() else buildMap {
-            (if (board) FourteenKeySymbols.up else QwertySwipeSymbols.up(false, kind)).forEach { (k, v) -> put("up.$k", v) }
-            (if (board) FourteenKeySymbols.down else QwertySwipeSymbols.down(false, kind)).forEach { (k, v) -> put("down.$k", v) }
+            QwertySwipeSymbols.up(false, kind).forEach { (k, v) -> put("up.$k", v) }
+            QwertySwipeSymbols.down(false, kind).forEach { (k, v) -> put("down.$k", v) }
         }
         scope.launch {
             runCatching { withContext(Dispatchers.IO) {
-                if (board) FourteenKeySymbols.save(context, preset)
-                else if (custom != null) CustomLayoutSymbols.save(context, custom, preset)
+                if (custom != null) CustomLayoutSymbols.save(context, custom, preset)
                 else QwertySwipeSymbols.save(context, en, preset, emptyMap(), kind, emptyMap())
             } }
                 .onSuccess { message = "已恢复默认"; reload++ }
@@ -179,8 +171,8 @@ internal fun QwertySymbolEditor(onBack: () -> Unit, initialTarget: String? = nul
     val side = SideSymbolTarget.entries.firstOrNull { it.key == sideTarget }?.let(::sideSymbolPage)
     // 布局版本存的是 26 键 52 个位置，中文26键、英文26键各存各的（11-09 用户：英文布局没设计完没法存）。
     val versionsAvailable = side == null && merged == null
-    val tabName = side?.let(::sideSymbolPageLabel) ?: customLayout?.name ?: if (fourteen) "中文14键"
-        else "${if (english) "英文26键" else "中文26键"}（${variant.label}）"
+    val tabName = side?.let(::sideSymbolPageLabel) ?: customLayout?.name
+        ?: "${if (english) "英文26键" else "中文26键"}（${variant.label}）"
     KeyboardSettingsScaffold(KEY_EDITOR_TITLE, ::back, preview = true, actions = {
         Box {
             IconButton(onClick = { menu = true }, enabled = !busy, modifier = Modifier.testTag("symbol-menu")) {
@@ -219,15 +211,13 @@ internal fun QwertySymbolEditor(onBack: () -> Unit, initialTarget: String? = nul
     Column(modifier.settingsVerticalScroll().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
     val sideIndex = sideTargets.indexOf(side)
     val customIndex = customLayouts.indexOfFirst { it.id == merged }
-    PrimaryScrollableTabRow(selectedTabIndex = if (sideIndex >= 0) 3 + customLayouts.size + sideIndex
-        else if (customIndex >= 0) 3 + customIndex else if (fourteen) 2 else if (english) 1 else 0,
+    PrimaryScrollableTabRow(selectedTabIndex = if (sideIndex >= 0) 2 + customLayouts.size + sideIndex
+        else if (customIndex >= 0) 2 + customIndex else if (english) 1 else 0,
         edgePadding = 0.dp) {
         Tab(selected = sideTarget == null && !english && merged == null, onClick = { changeTab(false, null) }, enabled = !busy,
             text = { Text("中文26键") })
         Tab(selected = sideTarget == null && english, onClick = { changeTab(true, null) }, enabled = !busy,
             text = { Text("英文26键") })
-        Tab(selected = sideTarget == null && fourteen, onClick = { changeTab(false, null, FOURTEEN) }, enabled = !busy,
-            text = { Text("中文14键") }, modifier = Modifier.testTag("symbol-target:k14"))
         // 自建的双字母布局各有一页，标签用布局自己的名字；没有合并键的自建布局按 26 键位置，在「中文26键」里改。
         customLayouts.forEach { layout ->
             Tab(selected = sideTarget == null && merged == layout.id, onClick = { changeTab(false, null, layout.id) }, enabled = !busy,
@@ -257,8 +247,7 @@ internal fun QwertySymbolEditor(onBack: () -> Unit, initialTarget: String? = nul
                 if (!english) line("带下划线的跟随全角半角。")
             }
         }
-        val boardRows = if (fourteen) FourteenKeySymbols.rows
-            else customLayout?.let(CustomLayoutSymbols::rows)
+        val boardRows = customLayout?.let(CustomLayoutSymbols::rows)
             ?: QwertySwipeSymbols.rows.map { row -> row.map(Char::toString) }
         LetterSymbolBoardPreview(
             boardRows = boardRows,
@@ -418,9 +407,6 @@ internal fun QwertySymbolEditor(onBack: () -> Unit, initialTarget: String? = nul
         },
         confirmButton = { TextButton(onClick = { choosingVersion = false }) { Text("关闭") } })
 }
-
-/** [merged] 里表示内置中文 14 键；其他值是自建布局 id。 */
-private val FOURTEEN = InputLayout.MERGED14.id
 
 /**
  * 预览键宽权重（#873/#876/#921）：全程用 Float，且强制返回有限正数（>= 1e-3f），杜绝 0/NaN 传入 RowScope.weight。

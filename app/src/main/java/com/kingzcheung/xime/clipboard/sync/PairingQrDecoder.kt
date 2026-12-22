@@ -15,6 +15,18 @@ object PairingQrDecoder {
         data object InvalidPairingCode : Result
         /** 网盘同步的同步码（zime://relay），交给「跨网络同步」加入同一个组。 */
         data class RelayCode(val text: String) : Result
+        /** macOS / 局域网剪贴板同步配对码（zime://lan-sync?v=1&url=...&code=...）。 */
+        data class LanSyncCode(val text: String, val serverUrl: String, val pairingCode: String) : Result
+    }
+
+    fun parseLanSync(text: String): Result.LanSyncCode? {
+        if (!text.startsWith("zime://lan-sync?")) return null
+        val uri = runCatching { android.net.Uri.parse(text) }.getOrNull() ?: return null
+        val url = uri.getQueryParameter("url")?.trim()?.trimEnd('/') ?: return null
+        val code = uri.getQueryParameter("code")?.trim() ?: return null
+        if (!(url.startsWith("http://") || url.startsWith("https://"))) return null
+        if (code.length < 16 || code.length > 128 || code.any { it.isWhitespace() || it.isISOControl() }) return null
+        return Result.LanSyncCode(text, url, code)
     }
 
     fun decode(source: LuminanceSource): String? = (scan(source) as? Result.PairingCode)?.text
@@ -30,6 +42,7 @@ object PairingQrDecoder {
             val text = try { reader.decode(BinaryBitmap(binarizer), hints).text }
                 catch (_: com.google.zxing.ReaderException) { continue }
                 finally { reader.reset() }
+            if (text.startsWith("zime://lan-sync?")) return parseLanSync(text) ?: Result.InvalidPairingCode
             if (text.startsWith("zime://relay?")) return if (runCatching { com.kingzcheung.xime.clipboard.sync.RelayCode.parse(text) }.isSuccess)
                 Result.RelayCode(text) else Result.InvalidPairingCode
             if (!text.startsWith("zime://pair")) return Result.OtherCode

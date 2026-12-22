@@ -191,7 +191,7 @@ object SpellingPatches {
      * 模糊音排在最前，仍按拼音派生（fan 先派生出 fang，再合成 14 键的 DAB）。九键另外按自己的数字拼写规则处理。
      * 设置页把模糊音放在「九键与 14 键」页，14 键却一直没写规则，开了也不模糊（11-01 反馈）。
      */
-    internal val builtinFullPinyinSchemas: List<String> = listOf("rime_ice", "pinyin_14jian") + BuiltinLetterLayouts.ids
+    internal val builtinFullPinyinSchemas: List<String> = listOf("rime_ice") + BuiltinLetterLayouts.ids
 
     internal fun fullPinyinSchemas(context: Context): List<String> = (builtinFullPinyinSchemas +
         runCatching { CustomKeyboardLayouts.load(context).map { it.id } }.getOrDefault(emptyList())).distinct()
@@ -227,13 +227,6 @@ object SpellingPatches {
         .filter { id -> DoublePinyinScheme.splitLayoutVariant(id)?.first?.let { base ->
             DoublePinyinSchemes.isCustom(base) || DoublePinyinSchemes.find(base) != null
         } == true }.sorted()
-
-    /**
-     * 双拼的 14 键版本（小鹤随应用内置，其余由键位表生成）：和合并键布局一样只写模糊音和简拼，模糊音排在最前，
-     * 先派生出近音拼音再换成双拼键、合并键。以前只给 26 键双拼写，14 键双拼开了模糊音、简拼也不生效（11-15 实测）。
-     */
-    internal fun doublePinyinK14Schemas(context: Context): List<String> =
-        doublePinyinSchemas(context).filter { DoublePinyinSchemes.find(it)?.ownLayout == null }.map { DoublePinyinScheme.k14Id(it) }
 
     /** 模糊音设置据此提醒双拼用户打开「模糊音也用于双拼」。 */
     fun usingDoublePinyin(context: Context): Boolean {
@@ -311,7 +304,7 @@ object SpellingPatches {
                     auxCodeParts(null, null)
             } || changed
         }
-        for (id in doublePinyinK14Schemas(context) + doublePinyinLayoutVariants(rimeDir)) {
+        for (id in doublePinyinLayoutVariants(rimeDir)) {
             changed = write(rimeDir, id) { schema ->
                 listOf(doublePinyinPart(schema, doublePinyinFuzzy, abbreviation, id) ?: return@write null,
                     Part(LEAD_BIAS, leadLines(schema, lead)))
