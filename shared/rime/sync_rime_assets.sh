@@ -64,7 +64,10 @@ if [ -d "$ZIME_CELL_DICTS" ]; then
   done
 fi
 
-# 3. Install ZIME desktop default.custom.yaml baseline
+# 3. Install ZIME desktop default.custom.yaml baseline & SSOT manifest.json
 cp -f "$SCRIPT_DIR/desktop.default.custom.yaml" "$OUT_DIR/default.custom.yaml"
+if [ -f "$SCRIPT_DIR/manifest.json" ]; then
+  cp -f "$SCRIPT_DIR/manifest.json" "$OUT_DIR/manifest.json"
+fi
 
 echo "[ZIME shared] Synced Rime assets -> $OUT_DIR"

@@ -41,6 +41,13 @@ public final class WebDAVSyncManager: ObservableObject {
 
     private let syncQueue = DispatchQueue(label: "com.ziven.zime.webdav", qos: .utility)
     private var autoTimer: Timer?
+    private var etagCache: [String: String] = [:]
+
+    private enum DownloadResult {
+        case notFound
+        case notModified
+        case ok(Data, etag: String?)
+    }
 
     private init() {
         scheduleAutoSyncIfEnabled()
@@ -143,22 +150,34 @@ public final class WebDAVSyncManager: ObservableObject {
                     mergedPeerCount += 1
                 }
 
-                // 1. Pull all other devices' snapshots from sync/devices/*.json
+                // 1. Pull all other devices' snapshots from sync/devices/*.json (with ETag 304 skip + E2EE/Gzip decode)
                 let deviceFiles = (try? self.listJsonFiles(cfg: cfg, relativeDir: "sync/devices/")) ?? []
+                var skippedUnchanged = 0
                 for fileName in deviceFiles {
                     if fileName == "\(localId).json" { continue }
-                    if let remoteData = try? self.download(cfg: cfg, relativePath: "sync/devices/\(fileName)"),
-                       let remote = try? JSONDecoder().decode(WebDAVSyncSnapshot.self, from: remoteData) {
-                        let fallbackId = String(fileName.dropLast(".json".count))
-                        mergeSnapshot(remote, fallbackPeerId: fallbackId)
+                    let relPath = "sync/devices/\(fileName)"
+                    switch try self.downloadConditional(cfg: cfg, relativePath: relPath) {
+                    case .notModified:
+                        skippedUnchanged += 1
+                    case .notFound:
+                        continue
+                    case .ok(let rawData, let etag):
+                        let decodedJson = try SyncEnvelope.decode(rawData, passphrase: cfg.passphrase)
+                        if let remote = try? JSONDecoder().decode(WebDAVSyncSnapshot.self, from: decodedJson) {
+                            let fallbackId = String(fileName.dropLast(".json".count))
+                            mergeSnapshot(remote, fallbackPeerId: fallbackId)
+                            if let etag, !etag.isEmpty { self.etagCache[relPath] = etag }
+                        }
                     }
                 }
 
                 // Backward-compatible fallback to legacy sync/android_snapshot.json
-                if mergedPeerCount == 0,
-                   let legacyData = try self.download(cfg: cfg, relativePath: "sync/android_snapshot.json"),
-                   let legacy = try? JSONDecoder().decode(WebDAVSyncSnapshot.self, from: legacyData) {
-                    mergeSnapshot(legacy, fallbackPeerId: "legacy-android")
+                if mergedPeerCount == 0 && skippedUnchanged == 0,
+                   case .ok(let legacyRaw, _) = try self.downloadConditional(cfg: cfg, relativePath: "sync/android_snapshot.json") {
+                    let decodedLegacy = try SyncEnvelope.decode(legacyRaw, passphrase: cfg.passphrase)
+                    if let legacy = try? JSONDecoder().decode(WebDAVSyncSnapshot.self, from: decodedLegacy) {
+                        mergeSnapshot(legacy, fallbackPeerId: "legacy-android")
+                    }
                 }
 
                 if phrasesChanged {
@@ -168,47 +187,51 @@ public final class WebDAVSyncManager: ObservableObject {
                 // 2. Hub Config synchronization (sync/hub_config.json)
                 var hubSyncedNote = ""
                 if localRole == .follower {
-                    if let hubData = try? self.download(cfg: cfg, relativePath: "sync/hub_config.json"),
-                       let hubCfg = try? JSONDecoder().decode(WebDAVHubConfig.self, from: hubData) {
-                        var cellsChanged = false
-                        var nextEnabled: [String] = []
-                        DispatchQueue.main.sync {
-                            let p = ZIMEPreferences.shared
-                            p.syncLastHubName = hubCfg.hub_device_name
-                            let inc = hubCfg.ai_config
-                            if !inc.asr_api_key.isEmpty {
-                                p.onlineAsrBaseURL = inc.asr_base_url
-                                p.onlineAsrApiKey = inc.asr_api_key
-                                p.onlineAsrModel = inc.asr_model
-                                p.onlineAsrEnabled = inc.asr_enabled
+                    let hubPath = "sync/hub_config.json"
+                    if case .ok(let hubRaw, let hubEtag) = try self.downloadConditional(cfg: cfg, relativePath: hubPath) {
+                        let hubJson = try SyncEnvelope.decode(hubRaw, passphrase: cfg.passphrase)
+                        if let hubCfg = try? JSONDecoder().decode(WebDAVHubConfig.self, from: hubJson) {
+                            var cellsChanged = false
+                            var nextEnabled: [String] = []
+                            DispatchQueue.main.sync {
+                                let p = ZIMEPreferences.shared
+                                p.syncLastHubName = hubCfg.hub_device_name
+                                let inc = hubCfg.ai_config
+                                if !inc.asr_api_key.isEmpty {
+                                    p.onlineAsrBaseURL = inc.asr_base_url
+                                    p.onlineAsrApiKey = inc.asr_api_key
+                                    p.onlineAsrModel = inc.asr_model
+                                    p.onlineAsrEnabled = inc.asr_enabled
+                                }
+                                if !inc.ai_api_key.isEmpty {
+                                    p.aiApiBaseURL = inc.ai_base_url
+                                    p.aiApiKey = inc.ai_api_key
+                                    p.aiModel = inc.ai_model
+                                    p.aiPolishStyle = inc.ai_style
+                                    p.aiPolishEnabled = inc.ai_enabled
+                                }
+                                let mapped = hubCfg.enabled_builtin_cells.compactMap { CellDictionaryManager.macId(fromAndroidId: $0) }
+                                let customOnly = p.enabledCellDictionaries.filter { !$0.hasPrefix("builtin_") }
+                                nextEnabled = Array(NSOrderedSet(array: mapped + customOnly)) as? [String] ?? p.enabledCellDictionaries
+                                if nextEnabled != p.enabledCellDictionaries {
+                                    p.enabledCellDictionaries = nextEnabled
+                                    cellsChanged = true
+                                }
                             }
-                            if !inc.ai_api_key.isEmpty {
-                                p.aiApiBaseURL = inc.ai_base_url
-                                p.aiApiKey = inc.ai_api_key
-                                p.aiModel = inc.ai_model
-                                p.aiPolishStyle = inc.ai_style
-                                p.aiPolishEnabled = inc.ai_enabled
+                            if cellsChanged {
+                                try? CellDictionaryManager.applyEnabledDictionaries(
+                                    enabledIds: nextEnabled,
+                                    sharedDataDir: AppPaths.sharedDataDir,
+                                    userDataDir: userDir
+                                )
+                                RimeEngine.shared.redeploy()
                             }
-                            let mapped = hubCfg.enabled_builtin_cells.compactMap { CellDictionaryManager.macId(fromAndroidId: $0) }
-                            let customOnly = p.enabledCellDictionaries.filter { !$0.hasPrefix("builtin_") }
-                            nextEnabled = Array(NSOrderedSet(array: mapped + customOnly)) as? [String] ?? p.enabledCellDictionaries
-                            if nextEnabled != p.enabledCellDictionaries {
-                                p.enabledCellDictionaries = nextEnabled
-                                cellsChanged = true
-                            }
+                            if let hubEtag, !hubEtag.isEmpty { self.etagCache[hubPath] = hubEtag }
+                            hubSyncedNote = " · 已跟随主节点「\(hubCfg.hub_device_name)」"
                         }
-                        if cellsChanged {
-                            try? CellDictionaryManager.applyEnabledDictionaries(
-                                enabledIds: nextEnabled,
-                                sharedDataDir: AppPaths.sharedDataDir,
-                                userDataDir: userDir
-                            )
-                            RimeEngine.shared.redeploy()
-                        }
-                        hubSyncedNote = " · 已跟随主节点「\(hubCfg.hub_device_name)」"
                     }
                 } else {
-                    // Local is Primary Hub: publish authoritative hub_config.json
+                    // Local is Primary Hub: publish authoritative hub_config.json (Gzip + optional E2EE)
                     let hubConfig: WebDAVHubConfig = DispatchQueue.main.sync {
                         let p = ZIMEPreferences.shared
                         p.syncConfigRevision += 1
@@ -233,8 +256,9 @@ public final class WebDAVSyncManager: ObservableObject {
                             ai_config: ai
                         )
                     }
-                    let hubBytes = try JSONEncoder().encode(hubConfig)
-                    try self.upload(cfg: cfg, relativePath: "sync/hub_config.json", data: hubBytes, contentType: "application/json; charset=utf-8")
+                    let hubBytes = try SyncEnvelope.encode(try JSONEncoder().encode(hubConfig), passphrase: cfg.passphrase)
+                    let ct = cfg.passphrase.isEmpty ? "application/octet-stream" : "application/octet-stream"
+                    try self.upload(cfg: cfg, relativePath: "sync/hub_config.json", data: hubBytes, contentType: ct)
                     hubSyncedNote = " · 主节点配置已发布"
                 }
 
@@ -275,14 +299,25 @@ public final class WebDAVSyncManager: ObservableObject {
                     typing_stats: macStatsText,
                     updated_at: Int64(Date().timeIntervalSince1970 * 1000)
                 )
-                let payload = try JSONEncoder().encode(selfSnapshot)
-                try self.upload(cfg: cfg, relativePath: "sync/devices/\(localId).json", data: payload, contentType: "application/json; charset=utf-8")
+                let rawPayload = try JSONEncoder().encode(selfSnapshot)
+                let encodedPayload = try SyncEnvelope.encode(rawPayload, passphrase: cfg.passphrase)
+                try self.upload(cfg: cfg, relativePath: "sync/devices/\(localId).json", data: encodedPayload, contentType: "application/octet-stream")
 
                 let df = DateFormatter()
                 df.dateFormat = "HH:mm:ss"
                 let timeStr = df.string(from: Date())
-                let peerNote = mergedPeerCount > 0 ? "已合并 \(mergedPeerCount) 台设备" : "已上传本机快照"
-                let msg = "WebDAV 同步完成（\(timeStr) · \(peerNote) · \(exportedDbs.count) 记忆库\(hubSyncedNote)）"
+                let peerNote: String
+                if mergedPeerCount > 0 && skippedUnchanged > 0 {
+                    peerNote = "合并 \(mergedPeerCount) 台 / 跳过 \(skippedUnchanged) 台未变更"
+                } else if mergedPeerCount > 0 {
+                    peerNote = "已合并 \(mergedPeerCount) 台设备"
+                } else if skippedUnchanged > 0 {
+                    peerNote = "\(skippedUnchanged) 台设备无变更（304）"
+                } else {
+                    peerNote = "已上传本机快照"
+                }
+                let secTag = cfg.passphrase.isEmpty ? "Gzip" : "E2EE+Gzip"
+                let msg = "WebDAV 同步完成（\(timeStr) · \(peerNote) · \(secTag)\(hubSyncedNote)）"
                 self.setSyncing(false, message: msg, ok: true)
             } catch {
                 self.setSyncing(false, message: "WebDAV 同步失败：\(error.localizedDescription)", ok: false)
@@ -324,6 +359,7 @@ public final class WebDAVSyncManager: ObservableObject {
         let user: String
         let password: String
         let folder: String
+        let passphrase: String
 
         var isValid: Bool {
             (url.hasPrefix("http://") || url.hasPrefix("https://")) && !user.isEmpty && !password.isEmpty
@@ -353,7 +389,8 @@ public final class WebDAVSyncManager: ObservableObject {
                 url: p.webdavURL.trimmingCharacters(in: .whitespacesAndNewlines),
                 user: p.webdavUser.trimmingCharacters(in: .whitespacesAndNewlines),
                 password: p.webdavPassword.trimmingCharacters(in: .whitespacesAndNewlines),
-                folder: p.webdavFolder.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "ZIME" : p.webdavFolder.trimmingCharacters(in: .whitespacesAndNewlines)
+                folder: p.webdavFolder.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "ZIME" : p.webdavFolder.trimmingCharacters(in: .whitespacesAndNewlines),
+                passphrase: p.webdavPassphrase.trimmingCharacters(in: .whitespacesAndNewlines)
             )
         }
     }
@@ -412,19 +449,23 @@ public final class WebDAVSyncManager: ObservableObject {
         return results
     }
 
-    private func download(cfg: Config, relativePath: String) throws -> Data? {
+    private func downloadConditional(cfg: Config, relativePath: String) throws -> DownloadResult {
         guard let url = cfg.resolve(relativePath) else {
             throw davError("WebDAV 地址格式无效")
         }
         var req = URLRequest(url: url, timeoutInterval: 20)
         req.httpMethod = "GET"
         req.setValue(cfg.authHeader, forHTTPHeaderField: "Authorization")
-        let (data, status) = try performSync(req)
-        if status == 404 { return nil }
+        if let cachedEtag = etagCache[relativePath], !cachedEtag.isEmpty {
+            req.setValue(cachedEtag, forHTTPHeaderField: "If-None-Match")
+        }
+        let (data, status, etag) = try performSyncWithHeaders(req)
+        if status == 304 { return .notModified }
+        if status == 404 { return .notFound }
         guard (200...299).contains(status) else {
             throw davError(statusMessage(status))
         }
-        return data
+        return .ok(data, etag: etag)
     }
 
     private func upload(cfg: Config, relativePath: String, data: Data, contentType: String) throws {
@@ -443,19 +484,28 @@ public final class WebDAVSyncManager: ObservableObject {
     }
 
     private func performSync(_ request: URLRequest) throws -> (Data, Int) {
+        let (data, status, _) = try performSyncWithHeaders(request)
+        return (data, status)
+    }
+
+    private func performSyncWithHeaders(_ request: URLRequest) throws -> (Data, Int, String?) {
         let sem = DispatchSemaphore(value: 0)
         var outData = Data()
         var outStatus = 0
+        var outEtag: String? = nil
         var outErr: Error?
         URLSession.shared.dataTask(with: request) { data, response, error in
             if let data { outData = data }
-            outStatus = (response as? HTTPURLResponse)?.statusCode ?? 0
+            if let http = response as? HTTPURLResponse {
+                outStatus = http.statusCode
+                outEtag = http.value(forHTTPHeaderField: "ETag")
+            }
             outErr = error
             sem.signal()
         }.resume()
         sem.wait()
         if let outErr { throw outErr }
-        return (outData, outStatus)
+        return (outData, outStatus, outEtag)
     }
 
     private func statusMessage(_ status: Int) -> String {

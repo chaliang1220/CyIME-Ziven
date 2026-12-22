@@ -1,0 +1,91 @@
+name: ZIME Multi-Platform Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Release tag label (e.g. v1.17.0)'
+        required: false
+        default: 'dev-build'
+
+permissions:
+  contents: write
+
+jobs:
+  rust-core-test:
+    name: Rust zime-core Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Run zime-core unit tests
+        run: cargo test --manifest-path shared/core/Cargo.toml
+
+  android-release:
+    name: Build Android Release APK (arm64-v8a)
+    needs: rust-core-test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Install Android NDK
+        run: sdkmanager "ndk;29.0.14206865"
+
+      - name: Build arm64-v8a Release APK (R8 shrunk)
+        run: |
+          chmod +x gradlew
+          ./gradlew -I scripts/phone-release-abi.gradle :app:assembleRelease
+
+      - name: Upload Android APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: zime-android-arm64-apk
+          path: app/build/outputs/apk/release/*.apk
+
+  macos-release:
+    name: Build macOS ZIME.app & DMG
+    needs: rust-core-test
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Prefetch Rust crates for offline build
+        run: cargo fetch --manifest-path shared/core/Cargo.toml
+
+      - name: Prepare macOS vendor dependencies (librime & rime-ice)
+        run: |
+          mkdir -p platforms/macos/vendor/librime platforms/macos/vendor/rime-ice
+          git clone --depth 1 https://github.com/iDvel/rime-ice.git platforms/macos/vendor/rime-ice
+          # Download prebuilt librime macOS release if not cached
+          if [ ! -d platforms/macos/vendor/librime/lib ]; then
+            curl -L -o /tmp/librime.tar.bz2 "https://github.com/rime/librime/releases/latest/download/rime-macos-universal.tar.bz2"
+            tar -xjf /tmp/librime.tar.bz2 -C platforms/macos/vendor/librime
+          fi
+
+      - name: Build ZIME.app (Release)
+        run: |
+          cd platforms/macos
+          ./scripts/build.sh release
+
+      - name: Package ZIME-macOS.dmg
+        run: |
+          hdiutil create -volname "ZIME" -srcfolder platforms/macos/build/ZIME.app -ov -format UDZO ZIME-macOS-arm64.dmg
+
+      - name: Upload macOS DMG artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: zime-macos-dmg
+          path: ZIME-macOS-arm64.dmg

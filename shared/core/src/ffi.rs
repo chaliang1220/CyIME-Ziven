@@ -155,3 +155,30 @@ pub unsafe extern "C" fn zime_clipboard_verify_basic_auth(
         0
     }
 }
+
+#[no_mangle]
+pub unsafe extern "C" fn zime_ai_polish_prompt(
+    style_id: *const c_char,
+    hotwords_json: *const c_char,
+) -> *mut c_char {
+    let style = from_c_str(style_id).unwrap_or("smooth");
+    let words_owned: Vec<String> = from_c_str(hotwords_json)
+        .and_then(|j| serde_json::from_str::<Vec<String>>(j).ok())
+        .unwrap_or_default();
+    let refs: Vec<&str> = words_owned.iter().map(String::as_str).collect();
+    to_c_string(crate::ai_prompt::polish_system_prompt(style, &refs))
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn zime_typing_stats_merge_json(
+    snapshots_json: *const c_char,
+) -> *mut c_char {
+    let Some(json) = from_c_str(snapshots_json) else {
+        return ptr::null_mut();
+    };
+    let Ok(list) = serde_json::from_str::<Vec<String>>(json) else {
+        return ptr::null_mut();
+    };
+    let refs: Vec<&str> = list.iter().map(String::as_str).collect();
+    to_c_string(crate::typing_stats::merge_typing_stats_texts(&refs))
+}

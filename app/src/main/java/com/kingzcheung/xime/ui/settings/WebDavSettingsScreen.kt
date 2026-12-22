@@ -65,6 +65,7 @@ fun WebDavSettingsContent(onBack: () -> Unit) {
     var user by remember { mutableStateOf(saved.user) }
     var password by remember { mutableStateOf(saved.password) }
     var folder by remember { mutableStateOf(saved.folder.ifBlank { WebDav.DEFAULT_FOLDER }) }
+    var passphrase by remember { mutableStateOf(saved.passphrase) }
     var configured by remember { mutableStateOf(saved.configured) }
     var includePersonal by remember { mutableStateOf(BackupChoices.includePersonal(context)) }
     var includeClipboardHistory by remember { mutableStateOf(BackupChoices.includeClipboardHistory(context)) }
@@ -171,9 +172,17 @@ fun WebDavSettingsContent(onBack: () -> Unit) {
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
                     OutlinedTextField(folder, { folder = it }, Modifier.fillMaxWidth().testTag("webdav-folder"),
                         label = { Text("网盘里的文件夹") }, singleLine = true)
+                    OutlinedTextField(passphrase, { passphrase = it }, Modifier.fillMaxWidth().testTag("webdav-passphrase"),
+                        label = { Text("同步加密口令（可选 · AES-256-GCM 端到端加密）") }, singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Button(enabled = busy == null, modifier = Modifier.testTag("webdav-save"), onClick = {
-                            val config = WebDav.Config(url.trim(), user.trim(), password, folder.trim().ifBlank { WebDav.DEFAULT_FOLDER })
+                            val config = WebDav.Config(
+                                url.trim(), user.trim(), password,
+                                folder.trim().ifBlank { WebDav.DEFAULT_FOLDER },
+                                passphrase.trim(),
+                            )
                             WebDav.save(context, config)
                             configured = config.configured
                             com.kingzcheung.xime.clipboard.sync.ClipboardRelayChannel.accountChanged(context)

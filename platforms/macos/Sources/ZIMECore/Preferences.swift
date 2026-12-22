@@ -145,6 +145,7 @@ public final class ZIMEPreferences: ObservableObject {
         static let webdavUser = "zime.webdav.user"
         static let webdavPassword = "zime.webdav.password"
         static let webdavFolder = "zime.webdav.folder"
+        static let webdavPassphrase = "zime.webdav.passphrase"
         static let syncDeviceId = "zime.sync.deviceId"
         static let syncDeviceName = "zime.sync.deviceName"
         static let syncDeviceRole = "zime.sync.deviceRole"
@@ -300,6 +301,10 @@ public final class ZIMEPreferences: ObservableObject {
         didSet { defaults.set(webdavFolder, forKey: Keys.webdavFolder) }
     }
 
+    @Published public var webdavPassphrase: String {
+        didSet { defaults.set(webdavPassphrase, forKey: Keys.webdavPassphrase) }
+    }
+
     public let syncDeviceId: String
 
     @Published public var syncDeviceName: String {
@@ -365,6 +370,7 @@ public final class ZIMEPreferences: ObservableObject {
         self.webdavUser = defaults.string(forKey: Keys.webdavUser) ?? ""
         self.webdavPassword = defaults.string(forKey: Keys.webdavPassword) ?? ""
         self.webdavFolder = defaults.string(forKey: Keys.webdavFolder) ?? "ZIME"
+        self.webdavPassphrase = defaults.string(forKey: Keys.webdavPassphrase) ?? ""
         if let existingId = defaults.string(forKey: Keys.syncDeviceId), !existingId.isEmpty {
             self.syncDeviceId = existingId
         } else {

@@ -51,21 +51,51 @@ public enum CellDictionaryManager {
         ("cell_builtin_cs2", "builtin_cs2", "CS2 / 反恐精英", "游戏与二次元"),
     ]
 
+    private struct ManifestEntry: Decodable {
+        let mac_id: String
+        let android_id: String
+        let name: String
+        let category: String
+    }
+
+    private struct ManifestFile: Decodable {
+        let builtin_cell_dictionaries: [ManifestEntry]
+    }
+
+    private static var loadedCatalog: [(id: String, androidId: String, name: String, category: String)]?
+
+    private static func resolveCatalog(sharedDataDir: String? = nil) -> [(id: String, androidId: String, name: String, category: String)] {
+        if let cached = loadedCatalog { return cached }
+        if let dir = sharedDataDir {
+            let path = (dir as NSString).appendingPathComponent("manifest.json")
+            if let data = try? Data(contentsOf: URL(fileURLWithPath: path)),
+               let manifest = try? JSONDecoder().decode(ManifestFile.self, from: data),
+               !manifest.builtin_cell_dictionaries.isEmpty {
+                let mapped = manifest.builtin_cell_dictionaries.map {
+                    (id: $0.mac_id, androidId: $0.android_id, name: $0.name, category: $0.category)
+                }
+                loadedCatalog = mapped
+                return mapped
+            }
+        }
+        return builtinCatalog
+    }
+
     public static func macId(fromAndroidId androidId: String) -> String? {
         if androidId.hasPrefix("cell_builtin_") { return androidId }
-        return builtinCatalog.first(where: { $0.androidId == androidId })?.id
+        return resolveCatalog().first(where: { $0.androidId == androidId })?.id
     }
 
     public static func androidId(fromMacId macId: String) -> String? {
-        return builtinCatalog.first(where: { $0.id == macId })?.androidId
+        return resolveCatalog().first(where: { $0.id == macId })?.androidId
     }
 
     public static func listAvailable(sharedDataDir: String, userDataDir: String) -> [CellDictionaryInfo] {
         let fm = FileManager.default
         var items: [CellDictionaryInfo] = []
 
-        // 1. Built-in topic cell dictionaries bundled in SharedSupport
-        for entry in builtinCatalog {
+        // 1. Built-in topic cell dictionaries bundled in SharedSupport (loaded from SSOT manifest.json)
+        for entry in resolveCatalog(sharedDataDir: sharedDataDir) {
             let path = (sharedDataDir as NSString).appendingPathComponent("\(entry.id).dict.yaml")
             guard fm.fileExists(atPath: path) else { continue }
             let count = countEntries(atPath: path)

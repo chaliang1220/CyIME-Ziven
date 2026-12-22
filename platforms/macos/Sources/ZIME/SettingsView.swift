@@ -707,6 +707,11 @@ struct SettingsView: View {
                     SecureField("坚果云请填第三方应用密码", text: $prefs.webdavPassword)
                         .textFieldStyle(.roundedBorder)
                 }
+                HStack {
+                    Text("加密口令").font(.system(size: 12)).foregroundStyle(m3.onSurfaceVariant).frame(width: 56, alignment: .leading)
+                    SecureField("可选：填写后启用 AES-256-GCM 端到端加密（各端需一致）", text: $prefs.webdavPassphrase)
+                        .textFieldStyle(.roundedBorder)
+                }
             }
 
             HStack(spacing: 8) {

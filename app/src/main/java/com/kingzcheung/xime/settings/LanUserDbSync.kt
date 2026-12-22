@@ -299,9 +299,16 @@ internal object LanUserDbSync {
         val localId = deviceId(context)
         val localName = deviceName()
         val localIsHub = isHub(context)
+        val prefs = SettingsPreferences.getPrefsPublic(context)
 
-        // 1. 拉取 sync/devices/ 下所有其他设备的独立快照并合并（绝不覆盖他人）
+        fun cachedEtag(relPath: String): String? = prefs.getString("webdav_etag_$relPath", null)
+        fun saveEtag(relPath: String, etag: String?) {
+            if (!etag.isNullOrBlank()) prefs.edit().putString("webdav_etag_$relPath", etag).apply()
+        }
+
+        // 1. 拉取 sync/devices/ 下所有其他设备的独立快照并合并（ETag 304 跳过未变更 + 自动解密/解压）
         var mergedPeerCount = 0
+        var skippedUnchanged = 0
         var addedPhrases = 0
 
         suspend fun mergeRemoteSnapshot(remote: WirePayload, fallbackPeerId: String) {
@@ -331,33 +338,41 @@ internal object LanUserDbSync {
         for (entry in entries) {
             if (!entry.name.endsWith(".json")) continue
             if (entry.name == "$localId.json") continue
-            val resp = client.request("GET", cfg.resolve("sync/devices/${entry.name}"))
+            val relPath = "sync/devices/${entry.name}"
+            val headers = cachedEtag(relPath)?.let { mapOf("If-None-Match" to it) } ?: emptyMap()
+            val resp = client.request("GET", cfg.resolve(relPath), headers = headers)
+            if (resp.status == 304) {
+                skippedUnchanged++
+                continue
+            }
             if (resp.ok && resp.body.isNotEmpty()) {
-                val remote = runCatching { json.decodeFromString<WirePayload>(resp.text) }.getOrNull()
+                val decodedText = SyncEnvelope.decode(resp.body, cfg.passphrase).toString(Charsets.UTF_8)
+                val remote = runCatching { json.decodeFromString<WirePayload>(decodedText) }.getOrNull()
                 if (remote != null) {
                     mergeRemoteSnapshot(remote, entry.name.removeSuffix(".json"))
+                    saveEtag(relPath, resp.etag)
                 }
             }
         }
 
         // 兼容读取旧版 sync/mac_snapshot.json
-        if (mergedPeerCount == 0) {
+        if (mergedPeerCount == 0 && skippedUnchanged == 0) {
             val legacyResp = client.request("GET", cfg.resolve("sync/mac_snapshot.json"))
             if (legacyResp.ok && legacyResp.body.isNotEmpty()) {
-                val legacy = runCatching { json.decodeFromString<WirePayload>(legacyResp.text) }.getOrNull()
+                val decodedText = SyncEnvelope.decode(legacyResp.body, cfg.passphrase).toString(Charsets.UTF_8)
+                val legacy = runCatching { json.decodeFromString<WirePayload>(decodedText) }.getOrNull()
                 if (legacy != null) mergeRemoteSnapshot(legacy, "legacy-mac")
             }
         }
 
-        // 2. 同步根服务器权威配置 sync/hub_config.json
+        // 2. 同步根服务器权威配置 sync/hub_config.json（Gzip + 可选 AES-256-GCM 端到端加密）
         var hubNote = ""
         val cellState = CellDictionaryManager.store(context).read()
         val enabledBuiltins = cellState.selected.filter { it.startsWith("builtin_") }.toList()
         if (localIsHub) {
-            val prefs = SettingsPreferences.getPrefsPublic(context)
             val nextRev = prefs.getInt(PREF_CONFIG_REV, 0) + 1
             prefs.edit().putInt(PREF_CONFIG_REV, nextRev).apply()
-            val hubBytes = json.encodeToString(
+            val hubRaw = json.encodeToString(
                 WireHubConfig(
                     hub_device_id = localId,
                     hub_device_name = localName,
@@ -367,23 +382,28 @@ internal object LanUserDbSync {
                     ai_config = buildLocalAiWire(context),
                 )
             ).toByteArray(Charsets.UTF_8)
-            val hubPut = client.put("sync/hub_config.json", hubBytes, "application/json; charset=utf-8")
+            val hubEncoded = SyncEnvelope.encode(hubRaw, cfg.passphrase)
+            val hubPut = client.put("sync/hub_config.json", hubEncoded, "application/octet-stream")
             if (hubPut.ok) hubNote = " · 主节点配置已发布"
         } else {
-            val hubResp = client.request("GET", cfg.resolve("sync/hub_config.json"))
+            val hubRel = "sync/hub_config.json"
+            val hubHeaders = cachedEtag(hubRel)?.let { mapOf("If-None-Match" to it) } ?: emptyMap()
+            val hubResp = client.request("GET", cfg.resolve(hubRel), headers = hubHeaders)
             if (hubResp.ok && hubResp.body.isNotEmpty()) {
-                val hubCfg = runCatching { json.decodeFromString<WireHubConfig>(hubResp.text) }.getOrNull()
+                val hubText = SyncEnvelope.decode(hubResp.body, cfg.passphrase).toString(Charsets.UTF_8)
+                val hubCfg = runCatching { json.decodeFromString<WireHubConfig>(hubText) }.getOrNull()
                 if (hubCfg != null) {
                     if (hubCfg.hub_device_name.isNotBlank()) {
                         setLastHubName(context, hubCfg.hub_device_name)
                     }
                     hubCfg.ai_config?.let { applyRemoteAiConfig(context, it, overwriteExisting = true) }
+                    saveEtag(hubRel, hubResp.etag)
                     hubNote = if (hubCfg.hub_device_name.isNotBlank()) " · 跟随「${hubCfg.hub_device_name}」" else " · 已同步主节点配置"
                 }
             }
         }
 
-        // 3. 上传本机最新独立快照到 sync/devices/<device_id>.json
+        // 3. 上传本机最新独立快照到 sync/devices/<device_id>.json（Gzip + 可选 E2EE）
         val databases = PortableUserDb.export(context)
         val localPhrases = if (phraseFile.exists()) {
             PersonalDictManager.parseStableDbEntries(phraseFile.readText()).map {
@@ -392,7 +412,7 @@ internal object LanUserDbSync {
         } else emptyList()
         val localTypingStats = com.kingzcheung.xime.stats.TypingStats.localStatsText(context)
 
-        val payloadBytes = json.encodeToString(
+        val rawPayload = json.encodeToString(
             WirePayload(
                 device_id = localId,
                 device_name = localName,
@@ -405,16 +425,23 @@ internal object LanUserDbSync {
                 updated_at = System.currentTimeMillis(),
             )
         ).toByteArray(Charsets.UTF_8)
+        val encodedPayload = SyncEnvelope.encode(rawPayload, cfg.passphrase)
 
-        val putResp = client.put("sync/devices/$localId.json", payloadBytes, "application/json; charset=utf-8")
+        val putResp = client.put("sync/devices/$localId.json", encodedPayload, "application/octet-stream")
         if (!putResp.ok) error("WebDAV 上传失败（HTTP ${putResp.status}）")
 
-        SettingsPreferences.getPrefsPublic(context).edit()
+        prefs.edit()
             .putLong(PREF_LAST_SYNC_MS, System.currentTimeMillis())
             .apply()
         val timeStr = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
-        "WebDAV 跨网络已同步（$timeStr" +
-            (if (mergedPeerCount > 0) " · 已合并 $mergedPeerCount 台设备" else " · 已上传本机快照") +
+        val peerNote = when {
+            mergedPeerCount > 0 && skippedUnchanged > 0 -> "合并 $mergedPeerCount 台 / 跳过 $skippedUnchanged 台未变更"
+            mergedPeerCount > 0 -> "已合并 $mergedPeerCount 台设备"
+            skippedUnchanged > 0 -> "$skippedUnchanged 台设备无变更（304）"
+            else -> "已上传本机快照"
+        }
+        val secTag = if (cfg.passphrase.isBlank()) "Gzip" else "E2EE+Gzip"
+        "WebDAV 跨网络已同步（$timeStr · $peerNote · $secTag" +
             (if (addedPhrases > 0) " · 新增 $addedPhrases 条短语" else "") +
             hubNote + "）"
     }

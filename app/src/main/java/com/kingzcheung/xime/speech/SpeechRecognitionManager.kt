@@ -422,6 +422,10 @@ class SpeechRecognitionManager(
     private val preloadLock = Object()
 
     fun preload(warmUp: Boolean = true): Boolean {
+        // 在线语音优先模式下，后台启动预热阶段跳过离线模型加载（真正录音/弱网兜底时再按需懒加载），显著降低后台常驻内存。
+        if (warmUp && !SettingsPreferences.isSttUseLocal(context) && OnlineSpeechApi.isConfigured(context)) {
+            return true
+        }
         val configuration = selectedBackendConfiguration()
         val previous: AsrBackend?
         synchronized(preloadLock) {

@@ -29,11 +29,18 @@ object WebDav {
     const val KEY_USER = "user"
     const val KEY_PASSWORD = "password"
     const val KEY_FOLDER = "folder"
+    const val KEY_PASSPHRASE = "sync_passphrase"
     const val DEFAULT_FOLDER = "ZIME"
     /** 坚果云：账号是登录邮箱，密码要在网页「安全选项 → 第三方应用管理」里生成应用密码。 */
     const val JIANGUOYUN_URL = "https://dav.jianguoyun.com/dav/"
 
-    data class Config(val url: String, val user: String, val password: String, val folder: String = DEFAULT_FOLDER) {
+    data class Config(
+        val url: String,
+        val user: String,
+        val password: String,
+        val folder: String = DEFAULT_FOLDER,
+        val passphrase: String = "",
+    ) {
         val configured: Boolean get() = url.startsWith("http://") || url.startsWith("https://")
 
         /** {服务器}/{文件夹} 下的一个路径（各段分别编码），以 / 结尾的是目录。 */
@@ -43,13 +50,16 @@ object WebDav {
     fun config(context: Context): Config = prefs(context).let {
         Config(it.getString(KEY_URL, "").orEmpty().trim(), it.getString(KEY_USER, "").orEmpty().trim(),
             it.getString(KEY_PASSWORD, null)?.takeIf { p -> p.isNotEmpty() }?.let(SecureValueCipher::decrypt).orEmpty(),
-            it.getString(KEY_FOLDER, DEFAULT_FOLDER).orEmpty().trim())
+            it.getString(KEY_FOLDER, DEFAULT_FOLDER).orEmpty().trim(),
+            it.getString(KEY_PASSPHRASE, null)?.takeIf { p -> p.isNotEmpty() }?.let(SecureValueCipher::decrypt).orEmpty())
     }
 
     fun save(context: Context, config: Config) {
         prefs(context).edit().putString(KEY_URL, config.url.trim()).putString(KEY_USER, config.user.trim())
             .putString(KEY_PASSWORD, if (config.password.isEmpty()) "" else SecureValueCipher.encrypt(config.password))
-            .putString(KEY_FOLDER, config.folder.trim()).apply()
+            .putString(KEY_FOLDER, config.folder.trim())
+            .putString(KEY_PASSPHRASE, if (config.passphrase.isBlank()) "" else SecureValueCipher.encrypt(config.passphrase.trim()))
+            .apply()
     }
 
     /** 只看地址，不解密码。 */

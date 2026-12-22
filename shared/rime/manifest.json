@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "description": "ZIME Single Source of Truth (SSOT) manifest for built-in cell dictionaries and cross-platform sync mappings.",
+  "builtin_cell_dictionaries": [
+    { "mac_id": "cell_builtin_programming", "android_id": "builtin_programming", "name": "编程开发", "category": "技术与学术" },
+    { "mac_id": "cell_builtin_llm", "android_id": "builtin_llm", "name": "大模型与 AI", "category": "技术与学术" },
+    { "mac_id": "cell_builtin_ml", "android_id": "builtin_ml", "name": "机器学习", "category": "技术与学术" },
+    { "mac_id": "cell_builtin_math", "android_id": "builtin_math", "name": "数学术语", "category": "技术与学术" },
+    { "mac_id": "cell_builtin_wenshi", "android_id": "builtin_wenshi", "name": "文史诗词", "category": "文化与影视" },
+    { "mac_id": "cell_builtin_movie", "android_id": "builtin_movie", "name": "影视综艺", "category": "文化与影视" },
+    { "mac_id": "cell_builtin_anime", "android_id": "builtin_anime", "name": "二次元与动漫", "category": "游戏与二次元" },
+    { "mac_id": "cell_builtin_gacha", "android_id": "builtin_gacha", "name": "二游通用", "category": "游戏与二次元" },
+    { "mac_id": "cell_builtin_genshin", "android_id": "builtin_genshin", "name": "原神", "category": "游戏与二次元" },
+    { "mac_id": "cell_builtin_hsr", "android_id": "builtin_hsr", "name": "崩坏：星穹铁道", "category": "游戏与二次元" },
+    { "mac_id": "cell_builtin_zzz", "android_id": "builtin_zzz", "name": "绝区零", "category": "游戏与二次元" },
+    { "mac_id": "cell_builtin_wuwa", "android_id": "builtin_wuwa", "name": "鸣潮", "category": "游戏与二次元" },
+    { "mac_id": "cell_builtin_arknights", "android_id": "builtin_arknights", "name": "明日方舟", "category": "游戏与二次元" },
+    { "mac_id": "cell_builtin_endfield", "android_id": "builtin_endfield", "name": "明日方舟：终末地", "category": "游戏与二次元" },
+    { "mac_id": "cell_builtin_bluearchive", "android_id": "builtin_bluearchive", "name": "蔚蓝档案", "category": "游戏与二次元" },
+    { "mac_id": "cell_builtin_honkai3", "android_id": "builtin_honkai3", "name": "崩坏3", "category": "游戏与二次元" },
+    { "mac_id": "cell_builtin_onmyoji", "android_id": "builtin_onmyoji", "name": "阴阳师", "category": "游戏与二次元" },
+    { "mac_id": "cell_builtin_dota2", "android_id": "builtin_dota2", "name": "DOTA 2", "category": "游戏与二次元" },
+    { "mac_id": "cell_builtin_cs2", "android_id": "builtin_cs2", "name": "CS2 / 反恐精英", "category": "游戏与二次元" }
+  ]
+}
