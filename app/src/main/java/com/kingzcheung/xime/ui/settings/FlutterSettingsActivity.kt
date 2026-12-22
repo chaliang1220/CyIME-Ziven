@@ -24,7 +24,7 @@ class FlutterSettingsActivity : FlutterActivity() {
 
     override fun onResume() {
         super.onResume()
-        bridge?.notifyOverviewChanged()
+        bridge?.onResume()
     }
 
     override fun onDestroy() {

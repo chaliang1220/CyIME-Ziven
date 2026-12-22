@@ -7,7 +7,19 @@ abstract class SettingsHost {
 
   Future<void> setSttEnabled(bool enabled);
 
+  Future<void> setTypingStatsEnabled(bool enabled);
+
   Future<void> setAppLanguage(String language);
+
+  Future<void> allowMeteredModelDownload();
+
+  Future<void> startAppUpdate();
+
+  Future<void> openUpdatePage();
+
+  Future<void> skipAppUpdate();
+
+  Future<void> dismissReleaseNotesPrompt();
 
   Future<void> openNativeRoute(String route);
 
@@ -52,10 +64,42 @@ class MethodChannelSettingsHost implements SettingsHost {
   }
 
   @override
+  Future<void> setTypingStatsEnabled(bool enabled) {
+    return _channel.invokeMethod<void>('setTypingStatsEnabled', {
+      'enabled': enabled,
+    });
+  }
+
+  @override
   Future<void> setAppLanguage(String language) {
     return _channel.invokeMethod<void>('setAppLanguage', {
       'language': language,
     });
+  }
+
+  @override
+  Future<void> allowMeteredModelDownload() {
+    return _channel.invokeMethod<void>('allowMeteredModelDownload');
+  }
+
+  @override
+  Future<void> startAppUpdate() {
+    return _channel.invokeMethod<void>('startAppUpdate');
+  }
+
+  @override
+  Future<void> openUpdatePage() {
+    return _channel.invokeMethod<void>('openUpdatePage');
+  }
+
+  @override
+  Future<void> skipAppUpdate() {
+    return _channel.invokeMethod<void>('skipAppUpdate');
+  }
+
+  @override
+  Future<void> dismissReleaseNotesPrompt() {
+    return _channel.invokeMethod<void>('dismissReleaseNotesPrompt');
   }
 
   @override

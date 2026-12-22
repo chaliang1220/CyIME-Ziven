@@ -65,6 +65,176 @@ class _AndroidSettingsAppState extends State<AndroidSettingsApp> {
     }
   }
 
+  Future<void> _setTypingStatsEnabled(bool enabled) async {
+    final previous = _overview;
+    if (previous == null) return;
+    setState(() => _overview = previous.copyWith(typingStatsEnabled: enabled));
+    try {
+      await _host.setTypingStatsEnabled(enabled);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _overview = previous);
+      _showMessage('保存失败，请重试');
+    }
+  }
+
+  Future<void> _allowMeteredModelDownload() async {
+    try {
+      await _host.allowMeteredModelDownload();
+    } catch (_) {
+      _showMessage('无法开始下载');
+    }
+  }
+
+  Future<void> _dismissReleaseNotesPrompt() async {
+    final previous = _overview;
+    if (previous == null) return;
+    setState(() => _overview = previous.copyWith(releaseNotesPrompt: false));
+    try {
+      await _host.dismissReleaseNotesPrompt();
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _overview = previous);
+      _showMessage('保存失败，请重试');
+    }
+  }
+
+  Future<void> _skipAppUpdate() async {
+    try {
+      await _host.skipAppUpdate();
+    } catch (_) {
+      _showMessage('操作失败，请重试');
+    }
+  }
+
+  Future<void> _openUpdateNotes(AppUpdateNotice notice) async {
+    final overview = _overview;
+    final dialogContextRoot = _navigatorKey.currentContext;
+    if (dialogContextRoot == null) return;
+    final action = await showDialog<String>(
+      context: dialogContextRoot,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('ZIME ${notice.version} 可以更新'),
+        content: SizedBox(
+          width: 360,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 440),
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    notice.notes.length > 1
+                        ? '当前版本 ${overview?.appVersion ?? ''}，另有 ${notice.notes.length - 1} 个历史版本。按发布时间倒序排列。'
+                        : notice.notes.isNotEmpty
+                        ? '当前版本 ${overview?.appVersion ?? ''}，以下为本次更新内容'
+                        : '当前版本 ${overview?.appVersion ?? ''}，最新版本 ${notice.version}',
+                    style: const TextStyle(fontSize: 14),
+                  ),
+                  if (notice.hasAsset) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      '安装包约 ${_formatModelMegabytes(notice.assetBytes)}',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Theme.of(
+                          dialogContext,
+                        ).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                  if (notice.notes.isEmpty) ...[
+                    const SizedBox(height: 10),
+                    Text(
+                      '无法获取更新说明，点击前往发布页查看',
+                      style: TextStyle(
+                        fontSize: 14,
+                        color: Theme.of(dialogContext).colorScheme.primary,
+                      ),
+                    ),
+                  ],
+                  for (final note in notice.notes) ...[
+                    const SizedBox(height: 14),
+                    Text(
+                      'v${note.version}',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                        color: Theme.of(dialogContext).colorScheme.primary,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    _ReleaseNoteMarkdown(note.markdown),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop('skip'),
+            child: const Text('跳过此版本'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('稍后'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop('update'),
+            child: Text(notice.hasAsset ? '更新' : '查看发布页'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted) return;
+    if (action == 'skip') {
+      await _skipAppUpdate();
+    } else if (action == 'update') {
+      await _startAppUpdate(notice);
+    }
+  }
+
+  Future<void> _startAppUpdate(AppUpdateNotice notice) async {
+    if (!notice.hasAsset) {
+      try {
+        await _host.openUpdatePage();
+      } catch (_) {
+        _showMessage('无法打开发布页');
+      }
+      return;
+    }
+    if (notice.metered) {
+      final dialogContextRoot = _navigatorKey.currentContext;
+      if (dialogContextRoot == null) return;
+      final confirmed = await showDialog<bool>(
+        context: dialogContextRoot,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('用移动数据下载？'),
+          content: Text(
+            '当前使用移动数据。${notice.version} 安装包大小约为 ${_formatModelMegabytes(notice.assetBytes)}。',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('等 Wi-Fi'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: const Text('下载'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !mounted) return;
+    }
+    try {
+      await _host.startAppUpdate();
+    } catch (_) {
+      _showMessage('无法开始下载更新');
+    }
+  }
+
   Future<void> _openNativeRoute(String route) async {
     if (route == 'app_language') {
       await _pickAppLanguage();
@@ -184,8 +354,12 @@ class _AndroidSettingsAppState extends State<AndroidSettingsApp> {
           : _SettingsHome(
               overview: overview,
               onToggleStt: _setSttEnabled,
+              onToggleTypingStats: _setTypingStatsEnabled,
               onOpenRoute: _openNativeRoute,
               onSystemAction: _openSystemAction,
+              onAllowMeteredModelDownload: _allowMeteredModelDownload,
+              onOpenUpdateNotes: _openUpdateNotes,
+              onDismissReleaseNotes: _dismissReleaseNotesPrompt,
             ),
     );
   }
@@ -240,14 +414,22 @@ class _SettingsHome extends StatefulWidget {
   const _SettingsHome({
     required this.overview,
     required this.onToggleStt,
+    required this.onToggleTypingStats,
     required this.onOpenRoute,
     required this.onSystemAction,
+    required this.onAllowMeteredModelDownload,
+    required this.onOpenUpdateNotes,
+    required this.onDismissReleaseNotes,
   });
 
   final SettingsOverview overview;
   final ValueChanged<bool> onToggleStt;
+  final ValueChanged<bool> onToggleTypingStats;
   final ValueChanged<String> onOpenRoute;
   final ValueChanged<String> onSystemAction;
+  final VoidCallback onAllowMeteredModelDownload;
+  final ValueChanged<AppUpdateNotice> onOpenUpdateNotes;
+  final VoidCallback onDismissReleaseNotes;
 
   @override
   State<_SettingsHome> createState() => _SettingsHomeState();
@@ -314,6 +496,7 @@ class _SettingsHomeState extends State<_SettingsHome> {
                             onOpenRoute: widget.onOpenRoute,
                             onSystemAction: widget.onSystemAction,
                             onToggleStt: widget.onToggleStt,
+                            onToggleTypingStats: widget.onToggleTypingStats,
                           )
                         else ...[
                           _HeroCard(
@@ -325,6 +508,14 @@ class _SettingsHomeState extends State<_SettingsHome> {
                                 widget.onOpenRoute('languages'),
                           ),
                           const SizedBox(height: 14),
+                          _ConditionalNotices(
+                            overview: widget.overview,
+                            onOpenRoute: widget.onOpenRoute,
+                            onAllowMeteredModelDownload:
+                                widget.onAllowMeteredModelDownload,
+                            onOpenUpdateNotes: widget.onOpenUpdateNotes,
+                            onDismissReleaseNotes: widget.onDismissReleaseNotes,
+                          ),
                           for (final section in sections) ...[
                             _SectionCard(
                               key: ValueKey('section-${section.title}'),
@@ -333,6 +524,7 @@ class _SettingsHomeState extends State<_SettingsHome> {
                               onOpenRoute: widget.onOpenRoute,
                               onSystemAction: widget.onSystemAction,
                               onToggleStt: widget.onToggleStt,
+                              onToggleTypingStats: widget.onToggleTypingStats,
                             ),
                             const SizedBox(height: 14),
                           ],
@@ -591,6 +783,391 @@ class _QuickPill extends StatelessWidget {
   }
 }
 
+class _ConditionalNotices extends StatelessWidget {
+  const _ConditionalNotices({
+    required this.overview,
+    required this.onOpenRoute,
+    required this.onAllowMeteredModelDownload,
+    required this.onOpenUpdateNotes,
+    required this.onDismissReleaseNotes,
+  });
+
+  final SettingsOverview overview;
+  final ValueChanged<String> onOpenRoute;
+  final VoidCallback onAllowMeteredModelDownload;
+  final ValueChanged<AppUpdateNotice> onOpenUpdateNotes;
+  final VoidCallback onDismissReleaseNotes;
+
+  @override
+  Widget build(BuildContext context) {
+    final cards = <Widget>[];
+    final sentenceNotice = overview.sentenceModelNotice;
+    if (sentenceNotice != null) {
+      cards.add(
+        RheinmetallCard(
+          title: '模型下载',
+          code: 'ALERT // MODEL',
+          children: [
+            _NoticeRow(
+              icon: Icons.cloud_download_outlined,
+              title: '整句模型还没装好',
+              subtitle: sentenceNotice,
+              status: overview.sentenceModelDownloading ? '下载中' : '自动重试',
+              onTap: () => onOpenRoute('model_local'),
+            ),
+          ],
+        ),
+      );
+    }
+    if (overview.waitingModelBytes > 0) {
+      cards.add(
+        RheinmetallCard(
+          title: '模型下载',
+          code: 'ALERT // MODEL',
+          children: [
+            _NoticeRow(
+              icon: Icons.cloud_download_outlined,
+              title: '等连上 Wi-Fi 再下载模型',
+              subtitle:
+                  '首次默认模型共 ${_formatModelMegabytes(overview.waitingModelBytes)}，当前使用移动数据',
+              status: '等 Wi-Fi',
+              onTap: onAllowMeteredModelDownload,
+            ),
+          ],
+        ),
+      );
+    }
+    final update = overview.updateNotice;
+    if (update != null) {
+      cards.add(
+        RheinmetallCard(
+          title: '版本更新',
+          code: 'ALERT // UPDATE',
+          children: [
+            _NoticeRow(
+              icon: Icons.system_update_alt,
+              title: 'ZIME ${update.version} 可以更新',
+              subtitle: update.subtitle,
+              status: '新版本',
+              onTap: update.action == 'notes'
+                  ? () => onOpenUpdateNotes(update)
+                  : () => onOpenRoute('about'),
+            ),
+          ],
+        ),
+      );
+    }
+    if (overview.releaseNotesPrompt) {
+      cards.add(
+        RheinmetallCard(
+          title: '更新内容',
+          code: 'ALERT // RELEASE',
+          children: [
+            _NoticeRow(
+              icon: Icons.new_releases_outlined,
+              title: '已更新到 ZIME ${overview.appVersion}',
+              subtitle: '查看本次更新内容',
+              onTap: () => onOpenRoute('release_notes'),
+              onDismiss: onDismissReleaseNotes,
+            ),
+          ],
+        ),
+      );
+    }
+    if (cards.isEmpty) return const SizedBox.shrink();
+    return Column(
+      children: [
+        for (var i = 0; i < cards.length; i++) ...[
+          if (i > 0) const SizedBox(height: 14),
+          cards[i],
+        ],
+        const SizedBox(height: 14),
+      ],
+    );
+  }
+}
+
+class _NoticeRow extends StatelessWidget {
+  const _NoticeRow({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+    this.status,
+    this.onDismiss,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final String? status;
+  final VoidCallback onTap;
+  final VoidCallback? onDismiss;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final tokens = RheinmetallTokens.of(context);
+    final content = InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(2),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 2),
+        child: Row(
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: tokens.panelWell,
+                borderRadius: BorderRadius.circular(2),
+                border: Border.all(
+                  color: cs.outlineVariant.withValues(alpha: 0.65),
+                  width: 0.8,
+                ),
+              ),
+              child: Icon(icon, size: 19, color: cs.primary),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w600,
+                      color: cs.onSurface,
+                    ),
+                  ),
+                  if (subtitle.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Text(
+                        subtitle,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          height: 1.35,
+                          color: cs.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            if (status != null) ...[
+              const SizedBox(width: 8),
+              _StatusTag(label: status!),
+            ],
+            if (onDismiss == null) ...[
+              const SizedBox(width: 6),
+              Icon(
+                Icons.chevron_right,
+                size: 20,
+                color: cs.onSurfaceVariant.withValues(alpha: 0.8),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+    if (onDismiss == null) return content;
+    return Row(
+      children: [
+        Expanded(child: content),
+        IconButton(
+          onPressed: onDismiss,
+          tooltip: '不再提示这一版',
+          icon: Icon(
+            Icons.close,
+            size: 18,
+            color: cs.onSurfaceVariant,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ReleaseNoteMarkdown extends StatelessWidget {
+  const _ReleaseNoteMarkdown(this.markdown);
+
+  final String markdown;
+
+  static final _heading = RegExp(r'^(#{1,6})\s+(.*)$');
+  static final _bullet = RegExp(r'^(\s*)[-*+]\s+(.*)$');
+  static final _wholeBold = RegExp(r'^\*\*([^*]+)\*\*$');
+  static final _inline = RegExp(
+    r'\*\*(.+?)\*\*|`([^`]+)`|\[([^\]]+)]\(([^)\s]+)\)',
+  );
+
+  List<InlineSpan> _inlineSpans(String text, TextStyle base, Color linkColor) {
+    final spans = <InlineSpan>[];
+    var last = 0;
+    for (final match in _inline.allMatches(text)) {
+      if (match.start > last) {
+        spans.add(TextSpan(text: text.substring(last, match.start), style: base));
+      }
+      final bold = match.group(1);
+      final code = match.group(2);
+      final linkText = match.group(3);
+      spans.add(
+        switch ((bold, code, linkText)) {
+          (final b?, _, _) => TextSpan(
+            text: b,
+            style: base.copyWith(fontWeight: FontWeight.w700),
+          ),
+          (_, final c?, _) => TextSpan(
+            text: c,
+            style: base.copyWith(fontFamily: 'monospace'),
+          ),
+          (_, _, final l?) => TextSpan(
+            text: l,
+            style: base.copyWith(
+              color: linkColor,
+              decoration: TextDecoration.underline,
+            ),
+          ),
+          _ => const TextSpan(text: ''),
+        },
+      );
+      last = match.end;
+    }
+    if (last < text.length) {
+      spans.add(TextSpan(text: text.substring(last), style: base));
+    }
+    return spans;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final base = TextStyle(fontSize: 13.5, height: 1.45, color: cs.onSurface);
+    final widgets = <Widget>[];
+    final paragraph = StringBuffer();
+
+    void flushParagraph() {
+      if (paragraph.isEmpty) return;
+      final text = paragraph.toString();
+      paragraph.clear();
+      widgets.add(
+        Padding(
+          padding: const EdgeInsets.only(bottom: 6),
+          child: RichText(
+            text: TextSpan(
+              children: _inlineSpans(text, base, cs.primary),
+            ),
+          ),
+        ),
+      );
+    }
+
+    for (final raw in markdown.replaceAll('\r\n', '\n').split('\n')) {
+      final line = raw.trimRight();
+      if (line.trim().isEmpty) {
+        flushParagraph();
+        continue;
+      }
+      final heading = _heading.firstMatch(line);
+      if (heading != null) {
+        flushParagraph();
+        final level = heading.group(1)!.length.clamp(1, 3);
+        final size = switch (level) {
+          1 => 15.0,
+          2 => 14.0,
+          _ => 13.5,
+        };
+        widgets.add(
+          Padding(
+            padding: const EdgeInsets.only(top: 4, bottom: 5),
+            child: RichText(
+              text: TextSpan(
+                children: _inlineSpans(
+                  heading.group(2)!.trim(),
+                  base.copyWith(fontSize: size, fontWeight: FontWeight.w800),
+                  cs.primary,
+                ),
+              ),
+            ),
+          ),
+        );
+        continue;
+      }
+      final bullet = _bullet.firstMatch(line);
+      if (bullet != null) {
+        flushParagraph();
+        final indent =
+            bullet.group(1)!.replaceAll('\t', '  ').length ~/ 2 * 12;
+        widgets.add(
+          Padding(
+            padding: EdgeInsets.only(left: indent.toDouble(), bottom: 4),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('•  ', style: base),
+                Expanded(
+                  child: RichText(
+                    text: TextSpan(
+                      children: _inlineSpans(
+                        bullet.group(2)!.trim(),
+                        base,
+                        cs.primary,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+        continue;
+      }
+      final wholeBold = _wholeBold.firstMatch(line.trim());
+      if (wholeBold != null) {
+        flushParagraph();
+        widgets.add(
+          Padding(
+            padding: const EdgeInsets.only(top: 4, bottom: 5),
+            child: RichText(
+              text: TextSpan(
+                children: _inlineSpans(
+                  wholeBold.group(1)!.trim(),
+                  base.copyWith(fontWeight: FontWeight.w800),
+                  cs.primary,
+                ),
+              ),
+            ),
+          ),
+        );
+        continue;
+      }
+      final next = line.trim();
+      if (paragraph.isNotEmpty) {
+        final lastChar = paragraph.toString().substring(
+          paragraph.length - 1,
+        );
+        final latin = RegExp(r'^[A-Za-z0-9]$');
+        if (latin.hasMatch(lastChar) || latin.hasMatch(next[0])) {
+          paragraph.write(' ');
+        }
+      }
+      paragraph.write(next);
+    }
+    flushParagraph();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: widgets,
+    );
+  }
+}
+
+String _formatModelMegabytes(int bytes) => '${(bytes + 524288) ~/ 1048576} MB';
+
 class _SectionCard extends StatelessWidget {
   const _SectionCard({
     super.key,
@@ -599,6 +1176,7 @@ class _SectionCard extends StatelessWidget {
     required this.onOpenRoute,
     required this.onSystemAction,
     required this.onToggleStt,
+    required this.onToggleTypingStats,
   });
 
   final _SettingsSection section;
@@ -606,6 +1184,7 @@ class _SectionCard extends StatelessWidget {
   final ValueChanged<String> onOpenRoute;
   final ValueChanged<String> onSystemAction;
   final ValueChanged<bool> onToggleStt;
+  final ValueChanged<bool> onToggleTypingStats;
 
   @override
   Widget build(BuildContext context) {
@@ -630,6 +1209,7 @@ class _SectionCard extends StatelessWidget {
             onOpenRoute: onOpenRoute,
             onSystemAction: onSystemAction,
             onToggleStt: onToggleStt,
+            onToggleTypingStats: onToggleTypingStats,
           ),
         ],
       ],
@@ -644,6 +1224,7 @@ class _SearchResults extends StatelessWidget {
     required this.onOpenRoute,
     required this.onSystemAction,
     required this.onToggleStt,
+    required this.onToggleTypingStats,
   });
 
   final List<_SettingEntry> results;
@@ -651,6 +1232,7 @@ class _SearchResults extends StatelessWidget {
   final ValueChanged<String> onOpenRoute;
   final ValueChanged<String> onSystemAction;
   final ValueChanged<bool> onToggleStt;
+  final ValueChanged<bool> onToggleTypingStats;
 
   @override
   Widget build(BuildContext context) {
@@ -687,6 +1269,7 @@ class _SearchResults extends StatelessWidget {
             onOpenRoute: onOpenRoute,
             onSystemAction: onSystemAction,
             onToggleStt: onToggleStt,
+            onToggleTypingStats: onToggleTypingStats,
             showSection: true,
           ),
         ],
@@ -702,6 +1285,7 @@ class _EntryRow extends StatelessWidget {
     required this.onOpenRoute,
     required this.onSystemAction,
     required this.onToggleStt,
+    required this.onToggleTypingStats,
     this.showSection = false,
   });
 
@@ -710,6 +1294,7 @@ class _EntryRow extends StatelessWidget {
   final ValueChanged<String> onOpenRoute;
   final ValueChanged<String> onSystemAction;
   final ValueChanged<bool> onToggleStt;
+  final ValueChanged<bool> onToggleTypingStats;
   final bool showSection;
 
   void _handleTap() {
@@ -731,6 +1316,7 @@ class _EntryRow extends StatelessWidget {
     final status = entry.statusOf?.call(overview);
     final subtitle = entry.subtitleOf?.call(overview) ?? entry.subtitle;
     final sttToggle = entry.toggle == _EntryToggle.stt;
+    final typingStatsToggle = entry.toggle == _EntryToggle.typingStats;
 
     return InkWell(
       onTap: _handleTap,
@@ -814,6 +1400,12 @@ class _EntryRow extends StatelessWidget {
                 onChanged: onToggleStt,
                 semanticLabel: '语音转文本',
               )
+            else if (typingStatsToggle)
+              RheinmetallSwitch(
+                value: overview.typingStatsEnabled,
+                onChanged: onToggleTypingStats,
+                semanticLabel: '打字统计',
+              )
             else
               Icon(
                 Icons.chevron_right,
@@ -837,7 +1429,10 @@ class _StatusTag extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final tokens = RheinmetallTokens.of(context);
     Color color;
-    if (label.contains('未') || label.contains('失败')) {
+    if (label.contains('未') ||
+        label.contains('失败') ||
+        label.contains('重试') ||
+        label.contains('等 Wi-Fi')) {
       color = tokens.amber;
     } else if (label.contains('已') ||
         label.contains('在线') ||
@@ -869,7 +1464,7 @@ class _StatusTag extends StatelessWidget {
   }
 }
 
-enum _EntryToggle { stt }
+enum _EntryToggle { stt, typingStats }
 
 class _SettingEntry {
   const _SettingEntry({
@@ -1039,11 +1634,11 @@ List<_SettingsSection> _buildSections(SettingsOverview overview) {
         ),
       ],
     ),
-    const _SettingsSection(
+    _SettingsSection(
       title: '工具与互联',
       code: 'MODULE // TOOLS',
       entries: [
-        _SettingEntry(
+        const _SettingEntry(
           icon: Icons.menu_book,
           title: '词库',
           subtitle: '我的短语、导入的词库、删掉的候选、查词',
@@ -1052,6 +1647,17 @@ List<_SettingsSection> _buildSections(SettingsOverview overview) {
           route: 'dictionary',
         ),
         _SettingEntry(
+          icon: Icons.query_stats_rounded,
+          title: '打字统计',
+          subtitleOf: (o) => o.typingStatsEnabled
+              ? '只在本机记字数、速度和码长，不记内容'
+              : '已暂停统计，只在本机记录，不记内容',
+          searchKey: '打字统计 输入统计 字数 速度 纠错',
+          sectionTitle: '工具与互联',
+          route: 'typing_stats',
+          toggle: _EntryToggle.typingStats,
+        ),
+        const _SettingEntry(
           icon: Icons.graphic_eq,
           title: '语音转文本',
           subtitle: '语音模型、在线语音、标点、纠错',
@@ -1060,7 +1666,7 @@ List<_SettingsSection> _buildSections(SettingsOverview overview) {
           route: 'speech_to_text',
           toggle: _EntryToggle.stt,
         ),
-        _SettingEntry(
+        const _SettingEntry(
           icon: Icons.content_paste,
           title: '剪贴板',
           subtitle: '剪贴板历史、常用语与验证码识别',
@@ -1068,7 +1674,7 @@ List<_SettingsSection> _buildSections(SettingsOverview overview) {
           sectionTitle: '工具与互联',
           route: 'clipboard_panel',
         ),
-        _SettingEntry(
+        const _SettingEntry(
           icon: Icons.storefront,
           title: '扩展',
           subtitle: '输入方案、模型和插件：下载、已安装、导入',
@@ -1076,7 +1682,7 @@ List<_SettingsSection> _buildSections(SettingsOverview overview) {
           sectionTitle: '工具与互联',
           route: 'market',
         ),
-        _SettingEntry(
+        const _SettingEntry(
           icon: Icons.backup,
           title: '备份与恢复',
           subtitle: '把设置导出为本地文件，或从备份文件恢复',
