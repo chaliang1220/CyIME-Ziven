@@ -12,8 +12,8 @@ import java.security.MessageDigest
 // .codex-artifacts/offline-translate/libs. Otherwise it is downloaded from Release `models` / ModelScope.
 // Empty map = no library yet: the APK builds without it (offline translation unsupported everywhere).
 val offlineTranslateLibraryHashes = mapOf<String, String>(
-    "arm64-v8a" to "fbc9172835c1d860f146685d1e77b79e11cc2e4f2aa6c027a9e8023c88a23f55",
-    "x86_64" to "78f1b569ce0d59628a4482059dc4b8cb1714ae86bbb50ecf9833110ec3286ae4",
+    "arm64-v8a" to "180a4d15daff47659f93d66dc569a5dc165e638c46ac20b4ad6562ada5dae3ee",
+    "x86_64" to "974690aabf07764602ce87e2a3b27e42cb13431444a4d0b2a57aa4fc8ffeeeb0",
 )
 val offlineTranslateLibraryRoot = layout.buildDirectory.dir("generated/translate-jniLibs")
 fun offlineTranslateSha256(file: File): String {
@@ -71,7 +71,8 @@ val prepareOfflineTranslateLibraries by tasks.registering {
             }
             val pending = File(target.parentFile, "$name.download")
             try {
-                val urls = listOf("https://github.com/Cyletix/CyIME/releases/download/models/$name",
+                val urls = listOf("https://github.com/chaliang1220/CyIME-Ziven/releases/download/models/$name",
+                    "https://github.com/Cyletix/CyIME/releases/download/models/$name",
                     "https://www.modelscope.cn/models/Cyletix/cyime-model/resolve/master/$name")
                 val fetched = urls.any { url ->
                     runCatching { offlineTranslateDownload(url, pending, "offline translation library $abi") }.isSuccess &&

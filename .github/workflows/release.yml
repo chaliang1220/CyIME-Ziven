@@ -85,13 +85,13 @@ jobs:
 
       - name: Build Release APKs (Signed)
         run: |
-          ./gradlew assembleRelease --no-daemon
+          ./gradlew -I scripts/phone-release-abi.gradle assembleRelease --no-daemon
           mkdir -p app/build/outputs/apk/distribution
           cp app/build/outputs/apk/release/ZIME-*.apk app/build/outputs/apk/distribution/
 
       - name: Build offline Release APKs
         run: |
-          ./gradlew assembleRelease -PbundleModels=true -PpythonExecutable=python3 --no-daemon
+          ./gradlew -I scripts/phone-release-abi.gradle assembleRelease -PbundleModels=true -PpythonExecutable=python3 --no-daemon
           cp app/build/outputs/apk/release/ZIME-*-full-*.apk app/build/outputs/apk/distribution/
 
       - name: Build Plugin XIPKs (Unsigned)
