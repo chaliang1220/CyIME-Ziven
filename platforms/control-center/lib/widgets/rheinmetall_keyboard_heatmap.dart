@@ -1,9 +1,9 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../core/typing_stats_model.dart';
-import '../theme/rheinmetall_theme.dart';
+import 'package:zime_hub_ui/zime_hub_ui.dart';
 import 'rheinmetall_dropdown.dart';
 
 @immutable

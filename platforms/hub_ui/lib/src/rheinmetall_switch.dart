@@ -1,6 +1,6 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
-import '../theme/rheinmetall_theme.dart';
+import 'rheinmetall_theme.dart';
 
 class RheinmetallSwitch extends StatelessWidget {
   final bool value;

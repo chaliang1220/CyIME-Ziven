@@ -2,8 +2,9 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:zime_hub_ui/zime_hub_ui.dart';
 
 import 'core/app_auto_switch.dart';
 import 'core/console_settings.dart';
@@ -21,11 +22,9 @@ import 'core/webdav_sync.dart';
 import 'core/zime_control_client.dart';
 import 'core/zime_paths.dart';
 import 'core/zime_rust_ffi.dart';
-import 'theme/rheinmetall_theme.dart';
 import 'widgets/app_switch_picker_dialog.dart';
 import 'widgets/rheinmetall_dropdown.dart';
 import 'widgets/rheinmetall_keyboard_heatmap.dart';
-import 'widgets/rheinmetall_switch.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -546,9 +545,10 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
         } catch (_) {}
       }
     });
+    if (!widget.autoStartLocalSend) return;
     if (_localSend.isRemoteMode) {
       unawaited(_localSend.refreshRemote());
-    } else if (widget.autoStartLocalSend) {
+    } else {
       unawaited(_localSend.start());
     }
   }

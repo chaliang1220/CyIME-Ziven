@@ -27,15 +27,20 @@
 | 部分 | 目录 | 技术栈 |
 | :--- | :--- | :--- |
 | Android 输入法 | `app/`、`plugins/` | Kotlin / Jetpack Compose / JNI / librime |
+| Android Flutter 设置首页 | `platforms/android-settings-flutter/`、`platforms/hub_ui/` | Flutter / Dart add-to-app |
 | macOS 输入法 | `platforms/macos/` | Swift 5.9 / InputMethodKit / librime |
 | 跨端控制中心 ZIME Hub | `platforms/control-center/` | Flutter / Dart（桌面与 Android 工程） |
 | 共享核心与资产 | `shared/core/`、`shared/rime/` | Rust / C FFI / 共享 Lua |
 
 ### Android
 
-需要 JDK 17+（CI 使用 JDK 17）、Android SDK、NDK `29.0.14206865` 与 CMake 3.22.1。首次构建会下载 ONNX Runtime、Boost 等原生依赖，网络受限时可配置 Gradle 代理。
+需要 JDK 17+（CI 使用 JDK 17）、Android SDK、NDK `29.0.14206865`、CMake 3.22.1，以及 Flutter 3.50+ / Dart 3.14+（设置首页由 Flutter add-to-app 模块承载）。首次构建前先同步 Flutter 模块生成 `.android/` 工程文件，再执行 Gradle；首次构建还会下载 ONNX Runtime、Boost 等原生依赖，网络受限时可配置 Gradle 代理。
 
 ```bash
+# 首次克隆或更新 Flutter 依赖后
+(cd platforms/android-settings-flutter && flutter pub get)
+(cd platforms/android-settings-flutter && flutter test && flutter analyze)
+
 # 真机常用 arm64-v8a Debug 包
 ./gradlew -I scripts/phone-release-abi.gradle :app:assembleDebug
 

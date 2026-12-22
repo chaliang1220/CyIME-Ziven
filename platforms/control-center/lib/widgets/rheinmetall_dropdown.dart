@@ -1,6 +1,6 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
-import '../theme/rheinmetall_theme.dart';
+import 'package:zime_hub_ui/zime_hub_ui.dart';
 
 @immutable
 class RheinmetallDropdownItem<T> {

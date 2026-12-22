@@ -126,6 +126,11 @@ fun SettingsScreen(
                     onNavigateToClipboard = { navController.navigate(SettingsRoutes.ClipboardPanel) },
                     onNavigateToBackup = { navController.navigate(SettingsRoutes.Backup) },
                     onNavigateToRoute = { navController.navigate(it) },
+                    onOpenFlutterSettings = {
+                        context.startActivity(
+                            android.content.Intent(context, FlutterSettingsActivity::class.java)
+                        )
+                    },
                 )
             }
         }

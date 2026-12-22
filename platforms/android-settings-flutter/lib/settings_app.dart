@@ -1,0 +1,998 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:zime_hub_ui/zime_hub_ui.dart';
+
+import 'bridge/settings_host.dart';
+import 'models/settings_overview.dart';
+
+class AndroidSettingsApp extends StatefulWidget {
+  const AndroidSettingsApp({super.key, this.host});
+
+  final SettingsHost? host;
+
+  @override
+  State<AndroidSettingsApp> createState() => _AndroidSettingsAppState();
+}
+
+class _AndroidSettingsAppState extends State<AndroidSettingsApp> {
+  late final SettingsHost _host;
+  SettingsOverview? _overview;
+  Object? _loadError;
+
+  @override
+  void initState() {
+    super.initState();
+    _host = widget.host ?? MethodChannelSettingsHost();
+    _host.setOverviewListener(_handleOverviewChanged);
+    _loadOverview();
+  }
+
+  @override
+  void dispose() {
+    _host.setOverviewListener(null);
+    super.dispose();
+  }
+
+  void _handleOverviewChanged(SettingsOverview overview) {
+    if (!mounted) return;
+    setState(() => _overview = overview);
+  }
+
+  Future<void> _loadOverview() async {
+    try {
+      final overview = await _host.getSettingsOverview();
+      if (!mounted) return;
+      setState(() {
+        _overview = overview;
+        _loadError = null;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _loadError = error);
+    }
+  }
+
+  Future<void> _setSttEnabled(bool enabled) async {
+    final previous = _overview;
+    if (previous == null) return;
+    setState(() => _overview = previous.copyWith(sttEnabled: enabled));
+    try {
+      await _host.setSttEnabled(enabled);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _overview = previous);
+      _showMessage('保存失败，请重试');
+    }
+  }
+
+  Future<void> _openNativeRoute(String route) async {
+    try {
+      await _host.openNativeRoute(route);
+    } catch (_) {
+      _showMessage('打开设置页失败');
+    }
+  }
+
+  Future<void> _openSystemAction(String action) async {
+    try {
+      await _host.openSystemAction(action);
+    } catch (_) {
+      _showMessage('无法打开系统设置');
+    }
+  }
+
+  void _showMessage(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final overview = _overview;
+    return MaterialApp(
+      title: 'ZIME 设置',
+      debugShowCheckedModeBanner: false,
+      theme: buildRheinmetallTheme(Brightness.light),
+      darkTheme: buildRheinmetallTheme(Brightness.dark),
+      themeMode: overview?.themeMode ?? ThemeMode.system,
+      home: overview == null
+          ? _LoadingScreen(
+              error: _loadError,
+              onRetry: () {
+                setState(() => _loadError = null);
+                _loadOverview();
+              },
+            )
+          : _SettingsHome(
+              overview: overview,
+              onToggleStt: _setSttEnabled,
+              onOpenRoute: _openNativeRoute,
+              onSystemAction: _openSystemAction,
+            ),
+    );
+  }
+}
+
+class _LoadingScreen extends StatelessWidget {
+  const _LoadingScreen({required this.error, required this.onRetry});
+
+  final Object? error;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      body: RheinmetallBackdrop(
+        child: Center(
+          child: error == null
+              ? Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const SizedBox(
+                      width: 28,
+                      height: 28,
+                      child: CircularProgressIndicator(strokeWidth: 2.5),
+                    ),
+                    const SizedBox(height: 14),
+                    Text(
+                      '正在读取设置…',
+                      style: TextStyle(color: cs.onSurfaceVariant),
+                    ),
+                  ],
+                )
+              : Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.error_outline, color: cs.error, size: 30),
+                    const SizedBox(height: 10),
+                    Text('读取设置失败', style: TextStyle(color: cs.onSurface)),
+                    const SizedBox(height: 12),
+                    OutlinedButton(onPressed: onRetry, child: const Text('重试')),
+                  ],
+                ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SettingsHome extends StatefulWidget {
+  const _SettingsHome({
+    required this.overview,
+    required this.onToggleStt,
+    required this.onOpenRoute,
+    required this.onSystemAction,
+  });
+
+  final SettingsOverview overview;
+  final ValueChanged<bool> onToggleStt;
+  final ValueChanged<String> onOpenRoute;
+  final ValueChanged<String> onSystemAction;
+
+  @override
+  State<_SettingsHome> createState() => _SettingsHomeState();
+}
+
+class _SettingsHomeState extends State<_SettingsHome> {
+  final _searchController = TextEditingController();
+  String _query = '';
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  void _clearSearch() {
+    _searchController.clear();
+    setState(() => _query = '');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final sections = _buildSections(widget.overview);
+    final query = _query.trim().toLowerCase();
+    final results = query.isEmpty
+        ? const <_SettingEntry>[]
+        : [
+            for (final section in sections)
+              for (final entry in section.entries)
+                if ('${entry.title} ${entry.subtitle} ${entry.searchKey} ${section.title}'
+                    .toLowerCase()
+                    .contains(query))
+                  entry,
+          ];
+
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      body: RheinmetallBackdrop(
+        child: SafeArea(
+          child: Column(
+            children: [
+              _TopBar(
+                overview: widget.overview,
+                onOpenStats: () => widget.onOpenRoute('typing_stats'),
+              ),
+              Expanded(
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 720),
+                    child: ListView(
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+                      children: [
+                        _SearchField(
+                          controller: _searchController,
+                          onChanged: (value) => setState(() => _query = value),
+                          onClear: _clearSearch,
+                        ),
+                        const SizedBox(height: 14),
+                        if (query.isNotEmpty)
+                          _SearchResults(
+                            results: results,
+                            overview: widget.overview,
+                            onOpenRoute: widget.onOpenRoute,
+                            onSystemAction: widget.onSystemAction,
+                            onToggleStt: widget.onToggleStt,
+                          )
+                        else ...[
+                          _HeroCard(
+                            overview: widget.overview,
+                            onOpenTheme: () => widget.onOpenRoute('theme'),
+                            onOpenSync: () =>
+                                widget.onOpenRoute('clipboard_sync'),
+                            onOpenLanguages: () =>
+                                widget.onOpenRoute('languages'),
+                          ),
+                          const SizedBox(height: 14),
+                          for (final section in sections) ...[
+                            _SectionCard(
+                              key: ValueKey('section-${section.title}'),
+                              section: section,
+                              overview: widget.overview,
+                              onOpenRoute: widget.onOpenRoute,
+                              onSystemAction: widget.onSystemAction,
+                              onToggleStt: widget.onToggleStt,
+                            ),
+                            const SizedBox(height: 14),
+                          ],
+                          Text(
+                            'ZIME ANDROID SETTINGS // FLUTTER',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontFamily: 'monospace',
+                              fontSize: 9,
+                              letterSpacing: 1.2,
+                              color: cs.onSurfaceVariant.withValues(alpha: 0.7),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _TopBar extends StatelessWidget {
+  const _TopBar({required this.overview, required this.onOpenStats});
+
+  final SettingsOverview overview;
+  final VoidCallback onOpenStats;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(18, 10, 12, 10),
+      child: Row(
+        children: [
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '设置',
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w800,
+                  color: cs.onSurface,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                'ZIME // ANDROID SETTINGS',
+                style: TextStyle(
+                  fontFamily: 'monospace',
+                  fontSize: 9.5,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 1.3,
+                  color: cs.primary,
+                ),
+              ),
+            ],
+          ),
+          const Spacer(),
+          TextButton.icon(
+            onPressed: onOpenStats,
+            icon: Icon(
+              Icons.query_stats_rounded,
+              size: 18,
+              color: overview.typingStatsEnabled ? cs.primary : cs.onSurfaceVariant,
+            ),
+            label: Text(
+              '输入统计',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: cs.onSurface,
+              ),
+            ),
+            style: TextButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              minimumSize: Size.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SearchField extends StatelessWidget {
+  const _SearchField({
+    required this.controller,
+    required this.onChanged,
+    required this.onClear,
+  });
+
+  final TextEditingController controller;
+  final ValueChanged<String> onChanged;
+  final VoidCallback onClear;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final tokens = RheinmetallTokens.of(context);
+    return TextField(
+      controller: controller,
+      onChanged: onChanged,
+      style: TextStyle(fontSize: 14, color: cs.onSurface),
+      textInputAction: TextInputAction.search,
+      decoration: InputDecoration(
+        isDense: true,
+        hintText: '搜索设置项',
+        hintStyle: TextStyle(color: cs.onSurfaceVariant, fontSize: 14),
+        prefixIcon: Icon(Icons.search, size: 20, color: cs.onSurfaceVariant),
+        suffixIcon: controller.text.isEmpty
+            ? null
+            : IconButton(
+                onPressed: onClear,
+                icon: Icon(Icons.close, size: 18, color: cs.onSurfaceVariant),
+                tooltip: '清除搜索',
+              ),
+        filled: true,
+        fillColor: tokens.panelWell,
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 12,
+          vertical: 12,
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(2),
+          borderSide: BorderSide(
+            color: cs.outlineVariant.withValues(alpha: 0.8),
+          ),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(2),
+          borderSide: BorderSide(color: cs.primary, width: 1.4),
+        ),
+      ),
+    );
+  }
+}
+
+class _HeroCard extends StatelessWidget {
+  const _HeroCard({
+    required this.overview,
+    required this.onOpenTheme,
+    required this.onOpenSync,
+    required this.onOpenLanguages,
+  });
+
+  final SettingsOverview overview;
+  final VoidCallback onOpenTheme;
+  final VoidCallback onOpenSync;
+  final VoidCallback onOpenLanguages;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final tokens = RheinmetallTokens.of(context);
+    final active = overview.imeActive;
+    return RheinmetallCard(
+      title: 'ZIME',
+      code: 'RHEINMETALL // ANDROID',
+      trailing: const RheinmetallLogoMark(size: 42),
+      children: [
+        Row(
+          children: [
+            Container(
+              width: 8,
+              height: 8,
+              decoration: BoxDecoration(
+                color: active ? tokens.success : cs.error,
+                shape: BoxShape.circle,
+                boxShadow: [
+                  BoxShadow(
+                    color: (active ? tokens.success : cs.error).withValues(
+                      alpha: 0.45,
+                    ),
+                    blurRadius: 6,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                active
+                    ? '已启用 · 当前主题：${overview.themeName}'
+                    : '尚未设为默认输入法',
+                style: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        Row(
+          children: [
+            Expanded(
+              child: _QuickPill(label: '外观主题', onTap: onOpenTheme),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _QuickPill(label: '跨端同步', onTap: onOpenSync),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _QuickPill(label: '语言方案', onTap: onOpenLanguages),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _QuickPill extends StatelessWidget {
+  const _QuickPill({required this.label, required this.onTap});
+
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final tokens = RheinmetallTokens.of(context);
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: tokens.panelWell,
+          borderRadius: BorderRadius.circular(2),
+          border: Border.all(
+            color: cs.outlineVariant.withValues(alpha: 0.7),
+            width: 0.8,
+          ),
+        ),
+        child: Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontFamily: 'monospace',
+            fontSize: 11.5,
+            fontWeight: FontWeight.w700,
+            color: cs.onSurface,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SectionCard extends StatelessWidget {
+  const _SectionCard({
+    super.key,
+    required this.section,
+    required this.overview,
+    required this.onOpenRoute,
+    required this.onSystemAction,
+    required this.onToggleStt,
+  });
+
+  final _SettingsSection section;
+  final SettingsOverview overview;
+  final ValueChanged<String> onOpenRoute;
+  final ValueChanged<String> onSystemAction;
+  final ValueChanged<bool> onToggleStt;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return RheinmetallCard(
+      title: section.title,
+      code: section.code,
+      children: [
+        for (var i = 0; i < section.entries.length; i++) ...[
+          if (i > 0)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 3),
+              child: Divider(
+                height: 1,
+                thickness: 0.6,
+                color: cs.outlineVariant.withValues(alpha: 0.45),
+              ),
+            ),
+          _EntryRow(
+            entry: section.entries[i],
+            overview: overview,
+            onOpenRoute: onOpenRoute,
+            onSystemAction: onSystemAction,
+            onToggleStt: onToggleStt,
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _SearchResults extends StatelessWidget {
+  const _SearchResults({
+    required this.results,
+    required this.overview,
+    required this.onOpenRoute,
+    required this.onSystemAction,
+    required this.onToggleStt,
+  });
+
+  final List<_SettingEntry> results;
+  final SettingsOverview overview;
+  final ValueChanged<String> onOpenRoute;
+  final ValueChanged<String> onSystemAction;
+  final ValueChanged<bool> onToggleStt;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    if (results.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 36),
+        child: Column(
+          children: [
+            Icon(Icons.search_off, size: 32, color: cs.onSurfaceVariant),
+            const SizedBox(height: 10),
+            Text(
+              '没有找到匹配的设置项',
+              style: TextStyle(color: cs.onSurfaceVariant),
+            ),
+          ],
+        ),
+      );
+    }
+    return RheinmetallCard(
+      title: '搜索结果',
+      code: '${results.length} RESULTS',
+      children: [
+        for (var i = 0; i < results.length; i++) ...[
+          if (i > 0)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 3),
+              child: Divider(
+                height: 1,
+                thickness: 0.6,
+                color: cs.outlineVariant.withValues(alpha: 0.45),
+              ),
+            ),
+          _EntryRow(
+            entry: results[i],
+            overview: overview,
+            onOpenRoute: onOpenRoute,
+            onSystemAction: onSystemAction,
+            onToggleStt: onToggleStt,
+            showSection: true,
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _EntryRow extends StatelessWidget {
+  const _EntryRow({
+    required this.entry,
+    required this.overview,
+    required this.onOpenRoute,
+    required this.onSystemAction,
+    required this.onToggleStt,
+    this.showSection = false,
+  });
+
+  final _SettingEntry entry;
+  final SettingsOverview overview;
+  final ValueChanged<String> onOpenRoute;
+  final ValueChanged<String> onSystemAction;
+  final ValueChanged<bool> onToggleStt;
+  final bool showSection;
+
+  void _handleTap() {
+    final route = entry.route;
+    if (route != null) {
+      onOpenRoute(route);
+      return;
+    }
+    final action = entry.systemAction;
+    if (action != null) {
+      onSystemAction(action);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final tokens = RheinmetallTokens.of(context);
+    final status = entry.statusOf?.call(overview);
+    final subtitle = entry.subtitleOf?.call(overview) ?? entry.subtitle;
+    final sttToggle = entry.toggle == _EntryToggle.stt;
+
+    return InkWell(
+      onTap: _handleTap,
+      borderRadius: BorderRadius.circular(2),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 2),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: tokens.panelWell,
+                borderRadius: BorderRadius.circular(2),
+                border: Border.all(
+                  color: cs.outlineVariant.withValues(alpha: 0.65),
+                  width: 0.8,
+                ),
+              ),
+              child: Icon(entry.icon, size: 19, color: cs.primary),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          entry.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w600,
+                            color: cs.onSurface,
+                          ),
+                        ),
+                      ),
+                      if (showSection) ...[
+                        const SizedBox(width: 6),
+                        Text(
+                          entry.sectionTitle,
+                          style: TextStyle(
+                            fontFamily: 'monospace',
+                            fontSize: 9,
+                            letterSpacing: 0.5,
+                            color: cs.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                  if (subtitle.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Text(
+                        subtitle,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          height: 1.35,
+                          color: cs.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            if (status != null) ...[
+              const SizedBox(width: 8),
+              _StatusTag(label: status),
+            ],
+            const SizedBox(width: 6),
+            if (sttToggle)
+              RheinmetallSwitch(
+                value: overview.sttEnabled,
+                onChanged: onToggleStt,
+                semanticLabel: '语音转文本',
+              )
+            else
+              Icon(
+                Icons.chevron_right,
+                size: 20,
+                color: cs.onSurfaceVariant.withValues(alpha: 0.8),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _StatusTag extends StatelessWidget {
+  const _StatusTag({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final tokens = RheinmetallTokens.of(context);
+    Color color;
+    if (label.contains('未') || label.contains('失败')) {
+      color = tokens.amber;
+    } else if (label.contains('已') || label.contains('在线') || label.contains('下载')) {
+      color = tokens.success;
+    } else {
+      color = cs.primary;
+    }
+    return Container(
+      constraints: const BoxConstraints(maxWidth: 110),
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(2),
+        border: Border.all(color: color.withValues(alpha: 0.45), width: 0.7),
+      ),
+      child: Text(
+        label,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(
+          fontFamily: 'monospace',
+          fontSize: 10,
+          fontWeight: FontWeight.w700,
+          color: color,
+        ),
+      ),
+    );
+  }
+}
+
+enum _EntryToggle { stt }
+
+class _SettingEntry {
+  const _SettingEntry({
+    required this.icon,
+    required this.title,
+    required this.searchKey,
+    required this.sectionTitle,
+    this.subtitle = '',
+    this.subtitleOf,
+    this.route,
+    this.systemAction,
+    this.statusOf,
+    this.toggle,
+  });
+
+  final IconData icon;
+  final String title;
+  final String searchKey;
+  final String sectionTitle;
+  final String subtitle;
+  final String Function(SettingsOverview overview)? subtitleOf;
+  final String? route;
+  final String? systemAction;
+  final String Function(SettingsOverview overview)? statusOf;
+  final _EntryToggle? toggle;
+}
+
+class _SettingsSection {
+  const _SettingsSection({
+    required this.title,
+    required this.code,
+    required this.entries,
+  });
+
+  final String title;
+  final String code;
+  final List<_SettingEntry> entries;
+}
+
+List<_SettingsSection> _buildSections(SettingsOverview overview) {
+  return [
+    _SettingsSection(
+      title: '跨端互联',
+      code: 'MODULE // LINK',
+      entries: [
+        _SettingEntry(
+          icon: Icons.sync,
+          title: '跨端同步（Mac / 电脑）',
+          subtitle: '扫码连接电脑，自动同步剪贴板、词库记忆与输入统计',
+          subtitleOf: (o) => o.syncHost == null
+              ? '扫码连接电脑，自动同步剪贴板、词库记忆与输入统计'
+              : '局域网同步 · ${o.syncHost}（剪贴板 / 词库 / 统计）',
+          searchKey: '剪贴板同步 跨端同步 词库同步',
+          sectionTitle: '跨端互联',
+          route: 'clipboard_sync',
+          statusOf: (o) => o.syncBadge,
+        ),
+      ],
+    ),
+    if (!overview.imeEnabled || !overview.imeSelected)
+      _SettingsSection(
+        title: '配置选择',
+        code: 'SETUP // REQUIRED',
+        entries: [
+          _SettingEntry(
+            icon: Icons.app_settings_alt,
+            title: '启用输入法',
+            subtitle: '在系统设置中启用 ZIME',
+            searchKey: '启用输入法 配置选择',
+            sectionTitle: '配置选择',
+            systemAction: 'input_method_settings',
+            statusOf: (o) => o.imeEnabled ? '已设置' : '未设置',
+          ),
+          _SettingEntry(
+            icon: Icons.toggle_on,
+            title: '选择输入法',
+            subtitle: '将 ZIME 设为当前输入法',
+            searchKey: '选择输入法 配置选择',
+            sectionTitle: '配置选择',
+            systemAction: 'input_method_picker',
+            statusOf: (o) => o.imeSelected ? '已设置' : '未设置',
+          ),
+        ],
+      ),
+    const _SettingsSection(
+      title: '输入',
+      code: 'MODULE // INPUT',
+      entries: [
+        _SettingEntry(
+          icon: Icons.language,
+          title: '语言与方案',
+          subtitle: '语言、全拼、双拼、九键、五笔、模糊音',
+          searchKey: '语言与方案 方案 模糊音 双拼 五笔',
+          sectionTitle: '输入',
+          route: 'languages',
+        ),
+        _SettingEntry(
+          icon: Icons.keyboard,
+          title: '键盘布局',
+          subtitle: '26 键、九键、自定义布局、按键符号、分体',
+          searchKey: '键盘布局 26 键 九键 自定义布局',
+          sectionTitle: '输入',
+          route: 'layout_display',
+        ),
+        _SettingEntry(
+          icon: Icons.swipe,
+          title: '按键与手势',
+          subtitle: '角标、删除键、长按空格、移动光标',
+          searchKey: '按键与手势 手势 长按空格 移动光标',
+          sectionTitle: '输入',
+          route: 'layout_display?page=gestures',
+        ),
+      ],
+    ),
+    _SettingsSection(
+      title: '外观',
+      code: 'MODULE // APPEARANCE',
+      entries: [
+        _SettingEntry(
+          icon: Icons.palette,
+          title: '主题与外观',
+          subtitle: '配色、玻璃、视觉样式、按键字号与角标提示',
+          searchKey: '主题与外观 主题 配色 玻璃',
+          sectionTitle: '外观',
+          route: 'theme',
+          statusOf: _themeStatus,
+        ),
+        _SettingEntry(
+          icon: Icons.table_chart,
+          title: '候选词',
+          subtitle: '字号、候选注释、每页候选数',
+          searchKey: '候选词 候选 字号 候选注释',
+          sectionTitle: '外观',
+          route: 'layout_display?page=candidates',
+        ),
+        _SettingEntry(
+          icon: Icons.vibration,
+          title: '按键效果',
+          subtitle: '按键音效和振动反馈',
+          searchKey: '按键效果 音效 振动',
+          sectionTitle: '外观',
+          route: 'key_effect',
+        ),
+      ],
+    ),
+    const _SettingsSection(
+      title: '工具与互联',
+      code: 'MODULE // TOOLS',
+      entries: [
+        _SettingEntry(
+          icon: Icons.menu_book,
+          title: '词库',
+          subtitle: '我的短语、导入的词库、删掉的候选、查词',
+          searchKey: '词库 短语 细胞词库 查词',
+          sectionTitle: '工具与互联',
+          route: 'dictionary',
+        ),
+        _SettingEntry(
+          icon: Icons.graphic_eq,
+          title: '语音转文本',
+          subtitle: '语音模型、在线语音、标点、纠错',
+          searchKey: '语音转文本 语音 识别 标点',
+          sectionTitle: '工具与互联',
+          route: 'speech_to_text',
+          toggle: _EntryToggle.stt,
+        ),
+        _SettingEntry(
+          icon: Icons.content_paste,
+          title: '剪贴板',
+          subtitle: '剪贴板历史、常用语与验证码识别',
+          searchKey: '剪贴板 常用语 验证码',
+          sectionTitle: '工具与互联',
+          route: 'clipboard_panel',
+        ),
+      ],
+    ),
+    const _SettingsSection(
+      title: '系统',
+      code: 'MODULE // SYSTEM',
+      entries: [
+        _SettingEntry(
+          icon: Icons.tune,
+          title: '高级设置',
+          subtitle: '智能联想、手写、物理键盘、扩展、备份与性能',
+          searchKey: '高级设置 其他设置 智能联想 手写 备份 性能',
+          sectionTitle: '系统',
+          route: 'other_settings',
+        ),
+        _SettingEntry(
+          icon: Icons.info_outline,
+          title: '关于 ZIME',
+          subtitle: '版本信息、开发者、联系方式',
+          searchKey: '关于 ZIME 版本 开发者 联系方式',
+          sectionTitle: '系统',
+          route: 'about',
+        ),
+      ],
+    ),
+  ];
+}
+
+String _themeStatus(SettingsOverview overview) => overview.themeName;

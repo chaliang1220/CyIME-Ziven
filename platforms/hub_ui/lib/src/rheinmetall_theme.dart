@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Rheinmetall (莱茵金属) 双模工业视觉体系：
 /// 阳极枪灰机身、拉丝钛银面板、1px 金属倒角与信号琥珀遥测点缀。

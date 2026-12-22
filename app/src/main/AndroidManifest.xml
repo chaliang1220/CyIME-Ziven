@@ -86,6 +86,14 @@
         <activity android:name="com.kingzcheung.xime.clipboard.ImageAccessActivity"
             android:exported="false" android:excludeFromRecents="true" android:taskAffinity=""
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <!-- Flutter 设置首页：与输入法服务同进程，不承载输入/候选连接。 -->
+        <activity
+            android:name="com.kingzcheung.xime.ui.settings.FlutterSettingsActivity"
+            android:enableOnBackInvokedCallback="true"
+            android:windowSoftInputMode="adjustResize"
+            android:exported="false"
+            android:theme="@style/Theme.Zime.Flutter" />
+
         <!-- 主Activity -->
         <activity
             android:name="com.kingzcheung.xime.MainActivity"

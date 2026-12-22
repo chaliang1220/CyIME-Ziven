@@ -1,0 +1,26 @@
+name: zime_android_settings
+description: Flutter settings home embedded in the ZIME Android app.
+publish_to: none
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.14.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  material_ui: ^1.1.0
+  zime_hub_ui:
+    path: ../hub_ui
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  module:
+    androidX: true
+    androidPackage: com.ziven.zime.zime_android_settings
+    iosBundleIdentifier: com.ziven.zime.zimeAndroidSettings

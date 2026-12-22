@@ -1,7 +1,7 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zime_control_center/core/typing_stats_model.dart';
-import 'package:zime_control_center/theme/rheinmetall_theme.dart';
+import 'package:zime_hub_ui/zime_hub_ui.dart';
 import 'package:zime_control_center/widgets/rheinmetall_keyboard_heatmap.dart';
 
 const _heatStatsText =

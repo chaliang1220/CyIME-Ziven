@@ -88,3 +88,9 @@
     *** readFlags(...);
     *** withStoredKeySlides(...);
 }
+
+# Flutter add-to-app：embedding jar 不带 consumer 规则，JNI 按名回调 FlutterJNI 方法，R8 裁剪会误删。
+-keep class io.flutter.** { *; }
+
+# Flutter embedding 里的 Play Core deferred components 是可选依赖，本应用不使用。
+-dontwarn com.google.android.play.core.**

@@ -57,6 +57,17 @@ jobs:
           restore-keys: |
             native-${{ runner.os }}-
 
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.1'
+          channel: stable
+          cache: true
+
+      - name: Resolve Flutter module dependencies
+        working-directory: platforms/android-settings-flutter
+        run: flutter pub get
+
       - name: Download native deps (ONNX Runtime)
         run: ./gradlew downloadOnnx --no-daemon
 

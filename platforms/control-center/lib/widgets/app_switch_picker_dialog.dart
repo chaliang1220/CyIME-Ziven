@@ -1,7 +1,7 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../core/app_auto_switch.dart';
-import '../theme/rheinmetall_theme.dart';
+import 'package:zime_hub_ui/zime_hub_ui.dart';
 
 typedef AppSwitchAppsLoader =
     Future<List<AppSwitchApp>> Function(bool forceRefresh);

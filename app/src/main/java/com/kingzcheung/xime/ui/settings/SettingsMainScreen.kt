@@ -65,6 +65,8 @@ import androidx.compose.material.icons.twotone.Vibration
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MediumTopAppBar
 import androidx.compose.material3.Scaffold
 import com.kingzcheung.xime.ui.i18n.Text
@@ -110,6 +112,7 @@ fun SettingsMainContent(
     onNavigateToHardwareKeyboard: () -> Unit = {},
     onNavigateToLanguages: () -> Unit = {},
     onNavigateToRoute: (String) -> Unit = {},
+    onOpenFlutterSettings: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     var searchQuery by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
@@ -146,7 +149,18 @@ fun SettingsMainContent(
         topBar = {
             MediumTopAppBar(
                 title = { Text(stringResource(R.string.settings_title)) },
-                actions = { TypingStatsTitleEntry { onNavigateToRoute(SettingsRoutes.TypingStats) } },
+                actions = {
+                    if (onOpenFlutterSettings != null) {
+                        IconButton(onClick = onOpenFlutterSettings) {
+                            Icon(
+                                imageVector = Icons.TwoTone.AutoAwesome,
+                                contentDescription = "新版设置（Flutter）",
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                    }
+                    TypingStatsTitleEntry { onNavigateToRoute(SettingsRoutes.TypingStats) }
+                },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.surface,
                     scrolledContainerColor = MaterialTheme.colorScheme.surface,

@@ -1,13 +1,10 @@
-import 'dart:ui' show Size;
-
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zime_control_center/core/app_auto_switch.dart';
 import 'package:zime_control_center/main.dart';
-import 'package:zime_control_center/theme/rheinmetall_theme.dart';
+import 'package:zime_hub_ui/zime_hub_ui.dart';
 import 'package:zime_control_center/widgets/app_switch_picker_dialog.dart';
 import 'package:zime_control_center/widgets/rheinmetall_dropdown.dart';
-import 'package:zime_control_center/widgets/rheinmetall_switch.dart';
 
 void main() {
   testWidgets('ZIME Control Center renders Rheinmetall navigation shell', (
