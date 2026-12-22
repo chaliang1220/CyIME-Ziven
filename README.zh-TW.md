@@ -1,57 +1,93 @@
 <h1 align="center">ZIME</h1>
 
 <p align="center">
+  <strong>多端協同 · 萊茵金屬工業風 · 離線優先 + AI 增強輸入法</strong>
+</p>
+
+<p align="center">
   <a href="README.md">简体中文</a> · <a href="README.en.md">English</a> · 繁體中文
 </p>
 
-ZIME 是基於 [CyIME](https://github.com/Cyletix/CyIME) 的個人維護 fork。在上游 Android Rime 輸入法的基礎上，新增 **macOS 原生用戶端** 與 **跨端共享層**。
+ZIME 是基於 [CyIME](https://github.com/Cyletix/CyIME) 深度二次開發維護的多端協同輸入法專案，涵蓋 **macOS 原生用戶端**、**Android 定製端** 與 **Flutter 跨端控制中心（ZIME Hub）**，並透過 **Rust 共享核心 (`zime-core`)** 與 **N 端獨立快照同步協定 v2** 打通詞頻記憶、片語、詞庫、輸入統計、剪貼簿、檔案快傳與 AI 模型設定。
 
-> **關於本倉庫**：本倉庫不是 ZIME 的官方發佈管道。Android 安裝檔的下載、簽章校驗與問題回報請認準上游 [Cyletix/CyIME](https://github.com/Cyletix/CyIME)。macOS 端目前僅以原始碼形式提供，請自行建置安裝。
+> **開源聲明**：本倉庫基於 [Cyletix/CyIME](https://github.com/Cyletix/CyIME)（GNU GPL-3.0）獨立演進維護，保留完整上游開源授權與鳴謝。
+>
+> **下載**：Android APK、外掛包與 macOS 安裝包發佈於 [Releases](https://github.com/chaliang1220/CyIME-Ziven/releases)。
 
-## 本 fork 新增了什麼
+---
 
-| 模組 | 路徑 | 說明 |
-| --- | --- | --- |
-| macOS 原生輸入法 | [`platforms/macos/`](platforms/macos/README.md) | Swift + InputMethodKit + librime（含 lua / octagram / predict 外掛） |
-| 跨端共享核心 | [`shared/core/`](shared/core/) | Rust crate `zime-core`：跨端備份 v1、自訂片語、剪貼簿同步協定、常數時間驗證 FFI |
-| 桌面 Rime 資產基線 | [`shared/rime/`](shared/rime/) | 桌面端共享設定與資產聚合腳本，以 Android 端 Rime 資產為單一資料來源 |
+## 截圖
 
-### macOS 端功能
+以下截圖來自 Flutter 跨端控制中心 **ZIME Hub**（暗色陽極槍灰主題，使用去識別化演示資料）：
 
-- 原生輸入法服務（`IMKServer` / `IMKInputController`），設定目錄獨立於 `~/Library/ZIME`，不干擾鼠鬚管（`~/Library/Rime`）
-- 霧凇拼音 + 7 種雙拼方案（小鶴、自然碼、微軟、智慧 ABC、拼音加加、搜狗、紫光）
-- 游標跟隨懸浮候選窗：橫排 / 直排、毛玻璃 / 淺色 / 深色 / 跟隨系統主題、滑鼠點選與翻頁
-- 單按 Shift 切換中 / 英文（帶狀態提示）、繁體輸出（OpenCC）、中文標點、行內預編輯
-- **跨端備份 v1**：與 Android ZIME 相容的 JSON 備份（格式見 [`docs/portable-backup.schema.json`](docs/portable-backup.schema.json)）
-- **自訂片語**：偏好設定內增刪，寫入 `~/Library/ZIME/custom_phrase.txt`
-- **區域網路剪貼簿同步**（`protocol/clipboard-v1`）：預設埠 `18740`，Basic 驗證 + SHA-256 校驗 + ETag，對接 Android 端內建同步外掛
-- **離線語音輸入 / 螢幕截圖識字（OCR）**：基於 Apple Speech 與 Vision 框架，全部本機執行
+<table align="center">
+  <tr>
+    <td><img alt="輸入統計與 108 鍵鍵盤熱力圖" src="docs/Screenshot/hub-stats.jpg" width="420"><br><p align="center">輸入統計 · 108 鍵鍵盤熱力圖與 24 小時分佈</p></td>
+    <td><img alt="片語與詞庫管理" src="docs/Screenshot/hub-phrases.jpg" width="420"><br><p align="center">片語與詞庫 · 自訂片語、跨端備份與細胞詞庫</p></td>
+  </tr>
+  <tr>
+    <td><img alt="跨端同步與 WebDAV 設定" src="docs/Screenshot/hub-sync.jpg" width="420"><br><p align="center">跨端同步 · WebDAV E2EE 與同步節點目錄</p></td>
+    <td><img alt="控制台設定與輸入增強" src="docs/Screenshot/hub-settings.jpg" width="420"><br><p align="center">控制台設定 · macOS 原生偏好、模糊音與輸入增強</p></td>
+  </tr>
+</table>
 
-### 跨端互通
+---
 
-| 協定 | 方向 | 說明 |
-| --- | --- | --- |
-| Portable Backup v1 | macOS ↔ Android | 備份 JSON 單向匯出 / 合併匯入；檔案未加密 |
-| `protocol/clipboard-v1` | macOS ⇄ Android | 區域網路 HTTP 明文，僅限可信網路；配對碼存於本機偏好設定 |
+## 核心亮點
 
-## 平台狀態
+### 1. 多端協同與 N 端同步協定 v2（根伺服器 / 跟隨節點）
+- **節點角色體系**：每台裝置持有持久化唯一節點 ID（`mac-<8hex>` / `android-<8hex>`），可自由指定 **「根伺服器（主節點）」** 與 **「跟隨節點」**（預設 macOS 為主節點、Android 為跟隨節點）。
+- **權威設定單向發佈**：僅根伺服器發佈全域權威設定（`sync/hub_config.json`），包含線上語音模型（ASR）、AI 潤色設定與細胞詞庫開關，跟隨節點自動採用，避免多端互相覆蓋。
+- **N 端獨立快照無衝突合併**：
+  - **區域網路同步（優先）**：macOS 啟動輕量 HTTP 服務（預設埠 `18740`，Basic 驗證 + SHA-256 + ETag），Android 掃碼即可一鍵配對，支援雙向剪貼簿（含圖片）同步、`librime userdb` 詞頻記憶合併、細胞詞庫與片語同步。
+  - **WebDAV 跨網路雲端同步（備援）**：相容堅果雲 / Nextcloud / 群暉 / Alist。各端僅寫入自己的獨立快照 `sync/devices/<device_id>.json`，拉取時自動列舉並合併所有其他裝置的資料；快照與設定使用 Gzip 壓縮，支援可選 AES-256-GCM 端到端加密與 ETag 條件請求（304 跳過）。
+  - **N 端輸入統計（G-Counter）**：依裝置 ID 分檔持久化（`typing_stats_peers/<device_id>.txt`），總覽自動累加所有關聯端字數、按鍵熱力與 24 小時輸入分佈，絕不重複計算。
 
-| 平台 | 狀態 | 說明 |
-| --- | --- | --- |
-| Android | 繼承自上游 | 功能與上游一致，見下方「Android 端」與上游說明 |
-| macOS | 本 fork 新增 | 輸入核心與跨端能力已可用；持續迭代中 |
+### 2. ZIME Hub 跨端控制中心與鍵盤熱力圖
+- **Flutter 跨端控制中心**：`platforms/control-center` 支援 macOS / Windows / Linux / Android，提供 **輸入統計、片語與詞庫、LocalSend 快傳、跨端同步、控制台設定、核心與關於** 六個模組；macOS 端由內嵌的 ZIME Hub 取代原生偏好設定，並透過本機控制端點與 ZIME.app 常駐能力協同。
+- **鍵盤按鍵熱力圖**：支援 108 鍵全尺寸、97 鍵等鍵盤配置，提供每日 / 每週 / 每月 / 每年檢視，依按鍵頻率著色（頻率越高顏色越深），並展示高頻按鍵、鍵盤覆蓋率與 24 小時輸入分佈。
+- **已學個人詞管理（macOS）**：可在「片語與詞庫」搜尋已學個人詞，支援置頂為自訂片語或刪除誤學詞，刪除同步寫入 userdb tombstone。
+- **LocalSend v2.1 相容快傳**：Android 與 macOS 內建 LocalSend v2.1 協定發現與收發，可與官方 LocalSend 互傳文字、圖片和檔案；macOS 收到文字寫入剪貼簿，檔案儲存到 `~/Downloads/ZIME-LocalSend/`。
+- **區域網路剪貼簿支援圖片**：macOS 提供剪貼簿圖片服務與 SSE 推送，Android 支援「傳圖到電腦」「拉取電腦截圖」，自動壓縮並寫入相簿與剪貼簿。
 
-## Android 端（繼承自上游）
+### 3. 輸入體驗增強（雙端共享 Lua 與原生設定）
+- **中英自動加空格**：候選中的中文與英文、數字相接時自動留空格，如 `B站` → `B 站`、`用 AI 寫`；Android 與 macOS 均可開關。
+- **行內計算機**：輸入 `cC` 後接算式直接給出結果，如 `cC1+2*3` → `7`，支援常用數學函式與表達式。
+- **時間日期候選**：`rq`、`sj`、`xq`、`dt`、`ts` 等快捷碼統一由共享 Lua 提供日期、時間、農曆、UUID 等候選，可單獨關閉。
+- **共享 Lua 資產生成**：輸入增強腳本收斂至 `shared/rime/lua`，Android 與 macOS 從同一份原始碼注入方案與濾鏡。
+- **模糊音與括號配對**：macOS 支援 11 組模糊音開關（寫入方案補丁並自動重新部署，可選擇是否作用於雙拼），以及中英文括號自動配對和空括號整對刪除；Android 與 Flutter 控制中心同步補齊相關設定入口。
+- **依應用程式自動切換中英文**：macOS 支援依前景應用程式自動切換中英文，可在 Hub 搜尋應用程式或填寫 Bundle ID，支援即時生效與手動 Shift 保持。
 
-能力與上游 ZIME 一致，簡要概覽：
+### 4. 混合線上語音大模型 + AI 即時潤色
+- **線上優先 → 弱網瞬切本機 → 先即時出字 → 再集中潤色**：
+  - 優先呼叫線上語音大模型（相容 OpenAI / 阿里雲百煉 `qwen3.5-omni-flash` / 矽基流動 / Groq），弱網或斷網時自動無縫回退本機離線語音引擎（macOS Apple Speech / Android sherpa-onnx）；線上語音優先時背景預熱跳過離線模型載入，降低常駐記憶體。
+  - 錄音期間先即時展示轉寫草稿，鬆手後自動透過 LLM 去除口頭禪、加上標點並依風格潤色（口語潤色 / 職場正式 / 精簡要點 / 輕鬆聊天 / 中英互譯）。
+- **跨端 AI 提示詞**：雙端潤色與 `translate` 風格提示詞由 Rust 共享核心統一生成。
+- **個人詞庫熱詞注入**：自動從本機 Rime `userdb` 提取高頻養成詞注入雲端轉寫提示，顯著提升專有名詞與個人高頻詞辨識準確率。
+- **任意階段即時中斷**：macOS 支援 `Esc` / 懸浮條關閉按鈕隨時終止，Android 語音音譜條點擊 `✕` 立即中斷錄音並取消在途網路請求。
+- **macOS 長按快捷鍵（Push-to-Talk）與 AI 改寫**：支援在任意輸入框長按指定修飾鍵（如右 `⌥ Option`）即刻說話，鬆開自動辨識潤色並上屏；新增 TextRewriteHUD，可從輸入法選單讀取剪貼簿文字進行改寫或翻譯。
 
-- **全離線**：詞庫、手寫、語音辨識、拍照識字皆在手機本機執行
-- **多方案**：全拼 26 鍵 / 九鍵 / 14 鍵，六種雙拼及自建雙拼，五筆、筆畫、倉頡、注音，英文、日語、韓語
-- **多模態**：中文 / 英文 / 日文手寫（含 LaTeX 公式）、離線語音、拍照識字
-- **外觀與輸入**：固定 / 懸浮 / 分體鍵盤，多種鍵盤排列與主題，實體鍵盤支援
-- **擴充**：分類詞庫、外掛市集（AI 翻譯 / 幫寫 / 智慧回覆等）、Lua 外掛
+### 5. 萊茵金屬（Rheinmetall）雙模工業 UI
+- **統一精密視覺語言**：亮色拉絲鈦銀（Brushed Titanium）與暗色陽極槍灰（Anodized Gunmetal）雙模自適應，搭配精密鋼藍（`#1E40AF` / `#3B82F6`）高亮、硬朗倒角與極細金屬輪廓線。
+- **macOS 端**：高對比單行候選條（帶自造詞/學習詞微標點）、切角金屬模式提示與語音懸浮條、Industrial 網格背景的 AI 改寫面板，以及統一的 ZIME Hub 設定中心。
+- **Android 端**：獨立「萊茵金屬」雙色鍵盤主題（不污染原版 iOS 漸層、黑白、柔和藍等主題）、全系設定頁萊茵金屬化、20 柱 LED 語音工具列音譜條、重製的快捷選單 LED 指示卡片與工具列排序面板。
 
-安裝檔與完整功能說明見上游倉庫 [Cyletix/CyIME](https://github.com/Cyletix/CyIME)。
+---
+
+## 平台能力一覽
+
+| 模組 / 能力 | macOS 端 | Android 端 |
+| :--- | :--- | :--- |
+| **輸入核心與方案** | 原生 `IMKServer` + `librime`（霧凇拼音 + 7 種雙拼），獨立資料目錄 `~/Library/ZIME` | Kotlin / Jetpack Compose + JNI `librime`（全拼 26 鍵 / 九鍵、雙拼、五筆、倉頡等，已精簡移除 14 鍵與拍照識字） |
+| **輸入增強** | 中英自動空格、行內計算機、日期候選、模糊音、括號配對、依應用程式自動切中英文 | 中英自動空格、行內計算機、日期候選、模糊音與括號配對設定入口（共享 Lua 與 Rust 核心） |
+| **控制中心** | 內嵌 ZIME Hub（取代原生偏好設定），支援統計熱力圖、片語詞庫、跨端同步與參數設定 | 獨立 Flutter 控制中心工程（`platforms/control-center`），輸入法本體保持原生 |
+| **輸入統計** | N 端合併統計 + 108/97 鍵鍵盤熱力圖 + 24h 分佈（支援合併 / 單節點檢視） | 即時打字統計 + 按鍵逐鍵記錄 + N 端合併展示 |
+| **細胞詞庫管理** | 內建分類細胞詞庫 + 自訂 `.dict.yaml` / `.txt` 匯入 + 已學個人詞管理 | 內建分類細胞詞庫 + 自訂詞庫匯入 + 區域網路同步下發 |
+| **跨端同步** | 區域網路同步伺服器（帶 QR Code）+ WebDAV Gzip/E2EE 自動合併 + 跨端 JSON 備份 v1 | 頂部快捷入口 + 掃碼配對 + 區域網路 / WebDAV Gzip/E2EE 自動回落合併 + 節點角色切換 |
+| **區域網路快傳** | LocalSend v2.1 發現與收發 + 剪貼簿圖片服務 | LocalSend v2.1 發現與收發 + 傳圖到電腦 / 拉取電腦截圖 |
+| **多模態與 AI** | 長按快捷鍵語音、線上 ASR + AI 潤色、Apple Speech 本機備援、Vision 離線截圖 OCR、TextRewriteHUD | 線上 ASR + AI 潤色、sherpa-onnx 本機離線語音、20 柱 LED 音譜條與即時中斷 |
+
+---
 
 ## 倉庫結構
 
@@ -60,58 +96,88 @@ app/                  Android 主工程（Kotlin / Jetpack Compose + JNI）
   src/main/jni/       原生模組：librime 全家桶、boost、onnxruntime、手寫、T9 等
   src/main/assets/    Rime 方案與詞庫（跨端唯一資料來源）
 platforms/macos/      macOS 原生用戶端（Swift Package）
-  Sources/ZIME/      輸入法服務、候選窗、偏好設定、多模態 HUD
-  Sources/ZIMECore/  Rime 引擎封裝、跨端備份、剪貼簿同步服務、OCR
+  Sources/ZIME/       輸入法服務、候選窗、萊茵金屬輔助窗、多模態 HUD、WebDAV/LAN 同步
+  Sources/ZIMECore/   Rime 引擎封裝、跨端備份、剪貼簿同步服務、OCR
   Sources/CLibrime/   librime C API shim
-  Sources/CZimeCore/ Rust 核心 FFI shim
+  Sources/CZimeCore/  Rust 核心 FFI shim
   Sources/ZIMESmokeTest/  端到端冒煙測試
   scripts/            建置與安裝腳本
+platforms/control-center/  Flutter 跨端控制中心 ZIME Hub
 shared/
-  core/               Rust 共享核心（zime-core，含單元測試）
-  rime/               桌面 Rime 設定基線與資產聚合腳本
-plugins/              外掛（含 Android 剪貼簿同步外掛 zime-windows-sync）
-scripts/ tools/ docs/ 發版門禁、詞庫/模型工具、設計文件
+  core/               Rust 共享核心（zime-core，含單元測試與 C FFI）
+  rime/               桌面 Rime 設定基線、共享 Lua 與資產聚合腳本
+plugins/              內建外掛（含跨端剪貼簿同步外掛）
+scripts/ tools/ docs/ 發版腳本、詞庫/模型工具、協定與設計文件、介面截圖
 ```
+
+---
 
 ## 建置與安裝
 
 ### macOS
 
 前置相依：
-
 - macOS 13+、Xcode 命令列工具（Swift 5.9+）
 - Rust 工具鏈（`cargo`；首次建置前在 `shared/core/` 執行一次 `cargo fetch`，建置腳本以 `--offline` 方式編譯）
+- Flutter（用於建置內嵌的 ZIME Hub）
 - `vendor/` 目錄不入庫，首次建置前手動準備：
   - `platforms/macos/vendor/librime/lib/`：`librime.1.dylib` 及 `rime-plugins/`（`librime-lua`、`librime-octagram`、`librime-predict`）
   - `platforms/macos/vendor/rime-ice/`：霧凇拼音方案與詞庫
 
 ```bash
 cd platforms/macos
-./scripts/build.sh release     # 編譯並打包 build/ZIME.app
+./scripts/build.sh release     # 編譯 Rust 核心、Swift 與 ZIME Hub，打包 build/ZIME.app
 ./scripts/install.sh           # 安裝到 ~/Library/Input Methods/ZIME.app
 ```
 
-安裝後在「系統設定 → 鍵盤 → 文字輸入 → 輸入方式」新增 ZIME。
+安裝後在「系統設定 → 鍵盤 → 文字輸入 → 輸入方式」新增 **ZIME**。
 
 ### Android
 
 ```bash
+# 複製本專案（含子模組）
 git clone --recursive https://github.com/chaliang1220/CyIME-Ziven.git
-git submodule update --init --recursive
 
+# 僅編譯真機常用 arm64-v8a Debug 包並安裝
+./gradlew -I scripts/phone-release-abi.gradle :app:assembleDebug
+adb install -r app/build/outputs/apk/debug/ZIME-*-debug-arm64-v8a.apk
+
+# 完整除錯包 / 發佈包（需設定發佈簽章）/ 離線完整包
 ./gradlew assembleDebug
-./gradlew assembleRelease
-./gradlew assembleOffline
+./gradlew -I scripts/phone-release-abi.gradle assembleRelease
+./gradlew -I scripts/phone-release-abi.gradle assembleRelease -PbundleModels=true -PpythonExecutable=python3
 ```
 
-需要 JDK 17 和 NDK `29.0.14206865`。日常出包用 `packager.cmd`，版本規則見 [打包與版本規則](docs/packaging.md)。技術堆疊：Kotlin · Jetpack Compose · Material 3 · librime（JNI / C++）· ONNX Runtime · sherpa-onnx · OpenCV。
+需要 JDK 17+（CI 使用 JDK 17）、Android SDK 與 NDK `29.0.14206865`。正式發佈須沿用專案發佈簽章，並確認 `apksigner` 校驗 v1 + v2 簽章皆通過；詳見 [貢獻指南](CONTRIBUTING.md) 與 [打包與版本規則](docs/packaging.md)。
+
+### Flutter 控制中心（ZIME Hub）
+
+```bash
+cd platforms/control-center
+flutter pub get
+flutter test                 # 單元測試與元件測試
+flutter run -d macos         # 本機執行桌面控制中心；或 flutter build macos --release
+```
+
+控制中心預設讀取 `~/Library/ZIME`；可透過 `ZIME_USER_DIR`、`ZIME_DOWNLOAD_DIR`、`ZIME_CORE_LIB`、`ZIME_SHARED_SUPPORT` 覆寫資料目錄與核心庫路徑。
+
+### Rust 共享核心
+
+```bash
+cd shared/core
+cargo test --offline
+# 或統一建置 macOS 宿主庫、Android arm64 靜態庫並同步 C 標頭檔：
+../../scripts/build-rust-core.sh
+```
+
+---
 
 ## 與上游同步
 
 | 遠端 | 位址 | 用途 |
-| --- | --- | --- |
-| `origin` | [Cyletix/CyIME](https://github.com/Cyletix/CyIME) | 上游，唯讀參考 |
-| `ziven` | [chaliang1220/CyIME-Ziven](https://github.com/chaliang1220/CyIME-Ziven) | 本 fork，推送目標 |
+| :--- | :--- | :--- |
+| `origin` | [Cyletix/CyIME](https://github.com/Cyletix/CyIME) | 上游參考 |
+| `ziven` | [chaliang1220/CyIME-Ziven](https://github.com/chaliang1220/CyIME-Ziven) | 本分支推送目標 |
 
 ```bash
 git fetch origin
@@ -122,11 +188,14 @@ git push ziven main
 ## 文件
 
 - [macOS 端說明](platforms/macos/README.md)
-- [使用說明](docs/usage.md)（Android 端，源自上游）
-- [跨端備份格式](docs/portable-backup.schema.json)
+- [貢獻指南](CONTRIBUTING.md)
+- [安全策略](SECURITY.md)
+- [介面截圖說明](docs/Screenshot/README.md)
+- [跨端備份格式 (Portable Backup v1)](docs/portable-backup.schema.json)
 - [打包與版本規則](docs/packaging.md)
 - [鳴謝與第三方授權](docs/CREDITS.md)
+- [1.18.0 更新說明](docs/1.18.0.md)
 
 ## 授權條款
 
-[GPLv3](LICENSE)。本 fork 基於 [Cyletix/CyIME](https://github.com/Cyletix/CyIME)（GPL-3.0，自 2026-09-21 起基於 [Xime](https://github.com/ximeiorg/Xime) 獨立開發），原始碼中原有的著作權聲明照常保留。第三方元件、資料與模型依各自授權分發，見 [鳴謝](docs/CREDITS.md) 與 `app/src/main/assets/NOTICE.txt`。注意公式手寫模型的訓練資料 MathWriting 為 CC BY-NC-SA 4.0，不得用於商業用途。
+本專案遵循 [GNU GPLv3](LICENSE) 授權條款開源。基於 [Cyletix/CyIME](https://github.com/Cyletix/CyIME)（GPL-3.0，自 2026-09-21 起獨立於 [Xime](https://github.com/ximeiorg/Xime) 開發）修改並維護，原檔案的著作權聲明均依條款保留；修改後的作品同樣以 GPLv3 發佈，不附加額外限制，完整條款以 [`LICENSE`](LICENSE) 原文為準。第三方引擎與詞庫（Rime / librime、霧凇拼音 rime-ice、OpenCC、sherpa-onnx 等）依各自授權分發，詳見 [鳴謝](docs/CREDITS.md) 與 `app/src/main/assets/NOTICE.txt`。注意公式手寫模型訓練資料 MathWriting 採用 CC BY-NC-SA 4.0，不得用於商業用途。
