@@ -1,0 +1,672 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:zime_control_center/core/console_settings.dart';
+import 'package:zime_control_center/core/dictionary_repository.dart';
+import 'package:zime_control_center/core/learned_words.dart';
+import 'package:zime_control_center/core/localsend_client.dart';
+import 'package:zime_control_center/core/native_preferences.dart';
+import 'package:zime_control_center/core/schema_repository.dart';
+import 'package:zime_control_center/core/typing_stats_model.dart';
+import 'package:zime_control_center/core/webdav_sync.dart';
+import 'package:zime_control_center/core/zime_rust_ffi.dart';
+
+const _macStats =
+    'v=1\n'
+    'total=2157,0,6689,764,743,699,0,0,0,0,1815,88608,1815,0\n'
+    'hours=0,0,0,0,0,0,0,0,0,15,1031,384,176,367,166,0,0,0,0,0,0,0,0,18\n'
+    'sources=0,1793,0,22,342,0,0\n'
+    'fixes=0,0,0,0\n'
+    'pairs=\n'
+    'best=0,2139,20809\n'
+    'best2=119\n'
+    'id=mac-test\n'
+    'c/kb/zh/pinyin/qwerty=203,0,0,787,184,203,80,66,2,20809,313007,200;中文 · 拼音 · 26键\n'
+    'd20808=18,0,62,20,4,4,0,0,0,0,18,400,18,0\n'
+    'd20809=2139,0,6627,744,739,695,0,0,0,0,1797,88208,1797,0\n';
+
+const _peerStats =
+    'v=1\n'
+    'total=354,163,2353,818,147,123,19,15,0,0,354,514282,342,0\n'
+    'hours=31,0,0,0,0,0,0,0,0,41,2,46,39,25,0,0,0,0,30,0,8,28,29,75\n'
+    'sources=142,203,0,9,0,0,0\n'
+    'fixes=17,0,0,1\n'
+    'pairs=47:1,163:4\n'
+    'best=0,184,20809\n'
+    'best2=0\n'
+    'id=android-test\n'
+    'c/kb/zh/pinyin/qwerty=203,0,0,787,184,203,80,66,2,20809,313007,200;中文 · 拼音 · 26键\n'
+    'c/kb/zh/pinyin/t9=142,0,0,473,59,142,63,53,2,20809,201275,142;中文 · 拼音 · 九键\n'
+    'd20809=184,159,1114,400,70,64,14,5,0,0,184,226146,178,0\n';
+
+void main() {
+  test('typing stats decode/merge matches v=1 wire schema', () {
+    final mac = TypingStatsRecord.decode(_macStats);
+    expect(mac.chars, 2157);
+    expect(mac.total.length, kDayFieldCount);
+    expect(mac.sources.length, kSourceCount);
+    expect(mac.fixes.length, kFixCount);
+    expect(mac.combos['kb/zh/pinyin/qwerty']!.label, '中文 · 拼音 · 26键');
+    expect(mac.combos['kb/zh/pinyin/qwerty']!.counts.length, kComboFieldCount);
+
+    final peer = TypingStatsRecord.decode(_peerStats);
+    final merged = mac.plus(peer);
+    expect(merged.chars, 2511);
+    expect(merged.keys, 9042);
+    expect(merged.total[11], 602890);
+    expect(merged.sources[1], 1996);
+    expect(merged.fixes[0], 17);
+    expect(merged.wrongPairs[163], 4);
+    expect(merged.wrongPairs[47], 1);
+    expect(merged.bestSpeed, 119);
+    expect(merged.bestDayChars, 2323);
+    expect(merged.bestDay, 20809);
+    expect(merged.days[20809]![0], 2323);
+    expect(merged.combos['kb/zh/pinyin/qwerty']!.chars, 406);
+    expect(merged.combos.containsKey('kb/zh/pinyin/t9'), true);
+    expect(merged.topWrongPairs().first.intended, 'h');
+    expect(merged.topWrongPairs().first.typed, 'g');
+
+    final roundtrip = TypingStatsRecord.decode(merged.encode());
+    expect(roundtrip.chars, merged.chars);
+    expect(roundtrip.combos['kb/zh/pinyin/t9']!.chars, 142);
+    expect(roundtrip.wrongPairs[163], 4);
+  });
+
+  test('day index converts back to local calendar date', () {
+    expect(dayIndexToDateString(20809), '2026-12-22');
+    expect(dayIndexToDateString(20808), '2026-12-21');
+    expect(currentDayIndex(DateTime(2026, 12, 22, 23, 59)), 20809);
+  });
+
+  test(
+    'loadStatsBundle discovers local + peer snapshots with Dart fallback',
+    () {
+      final dir = Directory.systemTemp.createTempSync('zime_stats_test');
+      try {
+        File('${dir.path}/typing_stats_mac.txt').writeAsStringSync(_macStats);
+        Directory('${dir.path}/typing_stats_peers').createSync();
+        File('${dir.path}/typing_stats_peers/android-01cc836b.txt')
+            .writeAsStringSync(_peerStats);
+        final bundle = loadStatsBundle(dir.path, preferRust: false);
+        expect(bundle.snapshots.length, 2);
+        expect(bundle.usedRust, false);
+        expect(bundle.merged.chars, 2511);
+        expect(bundle.merged.combos.length, 2);
+      } finally {
+        dir.deleteSync(recursive: true);
+      }
+    },
+  );
+
+  test(
+    'dictionary catalog reads manifest, rime_ice enabled ids and custom dicts',
+    () {
+      final root = Directory.systemTemp.createTempSync('zime_dict_test');
+      try {
+        final shared = Directory('${root.path}/shared')..createSync();
+        File('${shared.path}/manifest.json').writeAsStringSync(
+          jsonEncode({
+            'builtin_cell_dictionaries': [
+              {
+                'mac_id': 'cell_builtin_programming',
+                'name': '编程开发',
+                'category': '技术与学术',
+              },
+              {
+                'mac_id': 'cell_builtin_missing',
+                'name': '缺失',
+                'category': '技术与学术',
+              },
+            ],
+          }),
+        );
+        File('${shared.path}/cell_builtin_programming.dict.yaml')
+            .writeAsStringSync(
+              '# ZIME\n---\nname: cell_builtin_programming\n...\n变量\tbian liang\t100\n函数\than shu\t100\n',
+            );
+        final userDir = '${root.path}/user';
+        Directory(userDir).createSync();
+        File('$userDir/rime_ice.dict.yaml').writeAsStringSync(
+          'import_tables:\n  - cn_dicts/8105\n  - cell_builtin_programming\n  - cell_custom_demo\nother: 1\n',
+        );
+        File('$userDir/cell_custom_demo.dict.yaml').writeAsStringSync(
+          '# ZIME_DISPLAY_NAME: 演示词库\n---\n...\n词条\\(ci tiao\t100\n',
+        );
+        final catalog = loadDictionaryCatalog(
+          userDir,
+          sharedDataDir: shared.path,
+        );
+        expect(catalog.builtins.length, 1);
+        expect(catalog.builtins.first.name, '编程开发');
+        expect(catalog.builtins.first.entryCount, 2);
+        expect(catalog.builtins.first.enabled, true);
+        expect(catalog.customs.length, 1);
+        expect(catalog.customs.first.name, '演示词库');
+        expect(catalog.customs.first.enabled, true);
+        expect(catalog.customs.first.entryCount, 1);
+      } finally {
+        root.deleteSync(recursive: true);
+      }
+    },
+  );
+
+  test('console settings persist as JSON', () {
+    final dir = Directory.systemTemp.createTempSync('zime_settings_test');
+    try {
+      final initial = ConsoleSettings.load(dir.path);
+      expect(initial.localSendAlias, 'ZIME Hub');
+      initial
+        ..localSendAlias = '办公室 Mac'
+        ..autoAcceptText = false
+        ..autoCopyReceivedText = false
+        ..useRustStatsMerge = false
+        ..themeMode = 'dark'
+        ..webdavUrl = 'https://dav.example.com/dav/'
+        ..webdavUser = 'alice'
+        ..webdavPassword = 'secret-app-pass'
+        ..webdavFolder = 'ZIME-DEV'
+        ..webdavPassphrase = 'e2ee-pass'
+        ..webdavEnabled = true
+        ..syncDeviceId = 'mac-12345678'
+        ..syncDeviceName = '办公室 Mac'
+        ..syncDeviceRole = 'follower'
+        ..syncPairingCode = 'ABCDEFGHIJKLMNOPQRSTUVWX'
+        ..save(dir.path);
+      final loaded = ConsoleSettings.load(dir.path);
+      expect(loaded.localSendAlias, '办公室 Mac');
+      expect(loaded.autoAcceptText, false);
+      expect(loaded.autoCopyReceivedText, false);
+      expect(loaded.useRustStatsMerge, false);
+      expect(loaded.themeMode, 'dark');
+      expect(loaded.webdavUrl, 'https://dav.example.com/dav/');
+      expect(loaded.webdavUser, 'alice');
+      expect(loaded.webdavPassword, 'secret-app-pass');
+      expect(loaded.webdavFolder, 'ZIME-DEV');
+      expect(loaded.webdavPassphrase, 'e2ee-pass');
+      expect(loaded.webdavEnabled, true);
+      expect(loaded.syncDeviceId, 'mac-12345678');
+      expect(loaded.syncDeviceName, '办公室 Mac');
+      expect(loaded.syncDeviceRole, 'follower');
+      expect(loaded.syncPairingCode, 'ABCDEFGHIJKLMNOPQRSTUVWX');
+      final overlay = ConsoleSettings()
+        ..applyNativePreferences({
+          'zime.webdav.enabled': true,
+          'zime.webdav.url': 'https://native.example/dav/',
+          'zime.webdav.user': 'bob',
+          'zime.webdav.folder': 'NATIVE',
+          'zime.sync.deviceId': 'mac-native',
+          'zime.sync.deviceRole': 'hub',
+          'zime.sync.pairingCode': 'short',
+        });
+      expect(overlay.webdavEnabled, true);
+      expect(overlay.webdavUrl, 'https://native.example/dav/');
+      expect(overlay.webdavUser, 'bob');
+      expect(overlay.webdavFolder, 'NATIVE');
+      expect(overlay.syncDeviceId, 'mac-native');
+      expect(overlay.syncDeviceRole, 'hub');
+      expect(overlay.syncPairingCode, isEmpty); // 过短的配对码被忽略
+    } finally {
+      dir.deleteSync(recursive: true);
+    }
+  });
+
+  test(
+    'LocalSend client sends text and file over real v2.1 HTTP flow',
+    () async {
+      final tmp = Directory.systemTemp.createTempSync('zime_localsend_test');
+      final receiver = LocalSendHubClient(
+        alias: 'Receiver',
+        downloadDir: '${tmp.path}/recv',
+        autoAcceptText: true,
+        acceptIncoming: true,
+        enableMulticast: false,
+        portCandidates: [0],
+        fingerprint: 'receiver-fp',
+      );
+      final sender = LocalSendHubClient(
+        alias: 'Sender',
+        downloadDir: '${tmp.path}/send',
+        enableMulticast: false,
+        portCandidates: [0],
+        fingerprint: 'sender-fp',
+      );
+      try {
+        await receiver.start();
+        await sender.start();
+        expect(receiver.isRunning, true);
+        expect(receiver.boundPort, greaterThan(0));
+
+        final peer = DiscoveredLocalSendPeer(
+          fingerprint: 'receiver-fp',
+          alias: 'Receiver',
+          ip: '127.0.0.1',
+          port: receiver.boundPort,
+          protocol: 'http',
+          deviceModel: 'test',
+          deviceType: 'desktop',
+        );
+
+        final msg = await sender.sendText(peer, '你好 LocalSend');
+        expect(msg, contains('已发送'));
+        expect(receiver.lastReceivedText, '你好 LocalSend');
+
+        final src = File('${tmp.path}/note.dat')
+          ..writeAsStringSync('file body');
+        await sender.sendFile(peer, src.path);
+        final saved = File('${tmp.path}/recv${Platform.pathSeparator}note.dat');
+        expect(saved.existsSync(), true);
+        expect(saved.readAsStringSync(), 'file body');
+      } finally {
+        await sender.dispose();
+        await receiver.dispose();
+        tmp.deleteSync(recursive: true);
+      }
+    },
+  );
+
+  test('dictionary toggle and custom import mirror native manager', () {
+    final root = Directory.systemTemp.createTempSync('zime_dict_toggle_test');
+    try {
+      final shared = Directory('${root.path}/shared')..createSync();
+      final user = Directory('${root.path}/user')..createSync();
+      File('${shared.path}/manifest.json').writeAsStringSync(
+        jsonEncode({
+          'builtin_cell_dictionaries': [
+            {'mac_id': 'cell_builtin_a', 'name': '词库A', 'category': '分类'},
+            {'mac_id': 'cell_builtin_b', 'name': '词库B', 'category': '分类'},
+          ],
+        }),
+      );
+      for (final id in ['cell_builtin_a', 'cell_builtin_b']) {
+        File('${shared.path}/$id.dict.yaml')
+            .writeAsStringSync('# ZIME\n---\nname: $id\n...\n词条\tci tiao\t1\n');
+      }
+      expect(
+        saveEnabledDictionaryIds(user.path, [
+          'cell_builtin_a',
+        ], sharedDataDir: shared.path),
+        true,
+      );
+      var rime = File('${user.path}/rime_ice.dict.yaml').readAsStringSync();
+      expect(rime.contains('cn_dicts/8105'), true);
+      expect(rime.contains('cell_builtin_a'), true);
+      expect(rime.contains('cell_builtin_b'), false);
+      expect(readEnabledDictionaryIds(user.path), ['cell_builtin_a']);
+
+      expect(
+        saveEnabledDictionaryIds(user.path, [], sharedDataDir: shared.path),
+        true,
+      );
+      expect(File('${user.path}/rime_ice.dict.yaml').existsSync(), false);
+
+      final src = File('${root.path}/导入 测试.txt')
+        ..writeAsStringSync('你好\tni hao\t100\n世界\\tshi jie\t50\n');
+      final imported = importCustomDictionary(user.path, src.path);
+      expect(imported.isBuiltin, false);
+      expect(imported.name, '导入 测试');
+      expect(imported.id.startsWith('cell_custom_'), true);
+      expect(imported.entryCount, 2);
+      expect(imported.enabled, false);
+      final content = File('${user.path}/${imported.id}.dict.yaml')
+          .readAsStringSync();
+      expect(content.contains('# ZIME_DISPLAY_NAME: 导入 测试'), true);
+      expect(content.contains('你好\tni hao\t100'), true);
+      expect(content.contains('世界\\tshi jie\t50'), true);
+
+      expect(
+        saveEnabledDictionaryIds(user.path, [
+          imported.id,
+        ], sharedDataDir: shared.path),
+        true,
+      );
+      final catalog = loadDictionaryCatalog(
+        user.path,
+        sharedDataDir: shared.path,
+      );
+      expect(catalog.enabledCount, 1);
+      expect(catalog.customs.single.enabled, true);
+      expect(
+        () => importCustomDictionary(
+          user.path,
+          (File('${root.path}/bad.txt')..writeAsStringSync('没有制表符\n')).path,
+        ),
+        throwsFormatException,
+      );
+    } finally {
+      root.deleteSync(recursive: true);
+    }
+  });
+
+  test('NativePreferences writes and reads through defaults/plutil', () {
+    if (!Platform.isMacOS) return;
+    final domain = 'com.ziven.inputmethod.ZIME.test.$pid';
+    final prefs = NativePreferences(domain: domain);
+    try {
+      expect(prefs.isSupported, true);
+      expect(prefs.writeString('zime.candidate.theme', 'dark'), true);
+      expect(prefs.writeBool('zime.candidate.showPreedit', false), true);
+      expect(prefs.writeDouble('zime.candidate.fontSize', 17.0), true);
+      expect(prefs.writeInt('zime.sync.configRevision', 3), true);
+      expect(
+        prefs.writeStringArray('zime.dictionaries.enabledIds', [
+          'cell_builtin_a',
+          'cell_custom_demo',
+        ]),
+        true,
+      );
+      final all = prefs.readAllSync([
+        'zime.candidate.theme',
+        'zime.candidate.showPreedit',
+        'zime.candidate.fontSize',
+        'zime.sync.configRevision',
+        'zime.dictionaries.enabledIds',
+      ]);
+      expect(all['zime.candidate.theme'], 'dark');
+      expect(all['zime.candidate.showPreedit'], false);
+      expect(all['zime.candidate.fontSize'], 17);
+      expect(all['zime.sync.configRevision'], 3);
+      expect(all['zime.dictionaries.enabledIds'], [
+        'cell_builtin_a',
+        'cell_custom_demo',
+      ]);
+    } finally {
+      Process.runSync('defaults', ['delete', domain]);
+    }
+  });
+
+  test('Rust FFI sync envelope roundtrip and wrong passphrase', () {
+    final rust = ZimeRustCore.instance;
+    expect(rust.isLoaded, true, reason: rust.loadError ?? '');
+    expect(rust.supportsSyncEnvelope, true);
+    final plain = jsonEncode({'a': 1, 'msg': '你好 ZIME ' * 60});
+    final encoded = rust.encodeSyncEnvelope(plain, 'pass-123');
+    expect(encoded, isNotNull);
+    expect(encoded!, isNotEmpty);
+    final decoded = rust.decodeSyncEnvelope(encoded, 'pass-123');
+    expect(decoded.ok, true, reason: decoded.error ?? '');
+    expect(decoded.data, plain);
+
+    final wrong = rust.decodeSyncEnvelope(encoded, 'wrong-pass');
+    expect(wrong.ok, false);
+    expect(wrong.error ?? '', contains('口令'));
+
+    final plainNoPass = rust.encodeSyncEnvelope('{"x":1}', '');
+    expect(plainNoPass, isNotNull);
+    final decodedNoPass = rust.decodeSyncEnvelope(plainNoPass!, '');
+    expect(decodedNoPass.ok, true);
+    expect(decodedNoPass.data, '{"x":1}');
+  });
+
+  test('WebDAV sync end-to-end against local fake DAV server', () async {
+    final fake = _FakeWebDav();
+    await fake.start();
+    final root = Directory.systemTemp.createTempSync('zime_webdav_test');
+    final hubDir = Directory('${root.path}/hub')..createSync();
+    final phoneDir = Directory('${root.path}/phone')..createSync();
+    final sharedDir = Directory('${root.path}/shared')..createSync();
+    final rust = ZimeRustCore.instance;
+    try {
+      expect(
+        rust.savePhrases(hubDir.path, const [
+          ZimePhrase(code: 'dz', text: '大家好', weight: 9),
+        ]),
+        true,
+      );
+      File('${hubDir.path}/typing_stats_mac.txt').writeAsStringSync(_macStats);
+      final hubCfg = WebDavConfig(
+        url: 'http://127.0.0.1:${fake.port}/dav/',
+        user: 'alice',
+        password: 'app-pass',
+        folder: 'ZIME',
+        passphrase: 'e2ee-secret',
+        deviceId: 'mac-hub-0001',
+        deviceName: '书房 Mac',
+        deviceRole: 'hub',
+        configRevision: 0,
+      );
+      final hubService = WebDavSyncService(
+        userDir: hubDir.path,
+        sharedDataDir: sharedDir.path,
+        rust: rust,
+      );
+      final testRes = await hubService.testConnection(hubCfg);
+      expect(testRes.ok, true, reason: testRes.message);
+
+      final hubRes = await hubService.syncNow(hubCfg);
+      expect(hubRes.ok, true, reason: hubRes.message);
+      expect(hubRes.configRevision, 1);
+      expect(fake.files.containsKey('/dav/ZIME/sync/hub_config.json'), true);
+      expect(
+        fake.files.containsKey('/dav/ZIME/sync/devices/mac-hub-0001.json'),
+        true,
+      );
+      expect(hubRes.message, contains('E2EE+Gzip'));
+
+      final phoneService = WebDavSyncService(
+        userDir: phoneDir.path,
+        sharedDataDir: sharedDir.path,
+        rust: rust,
+      );
+      final phoneCfg = WebDavConfig(
+        url: 'http://127.0.0.1:${fake.port}/dav/',
+        user: 'alice',
+        password: 'app-pass',
+        folder: 'ZIME',
+        passphrase: 'e2ee-secret',
+        deviceId: 'android-phone-01',
+        deviceName: '手机',
+        deviceRole: 'follower',
+      );
+      final phoneRes = await phoneService.syncNow(phoneCfg);
+      expect(phoneRes.ok, true, reason: phoneRes.message);
+      expect(phoneRes.mergedPeers, 1);
+      expect(phoneRes.hubName, '书房 Mac');
+      expect(phoneRes.message, contains('书房 Mac'));
+      final mergedPhrases = rust.loadPhrases(phoneDir.path);
+      expect(mergedPhrases.any((p) => p.code == 'dz' && p.text == '大家好'), true);
+      expect(
+        File('${phoneDir.path}/typing_stats_peers/webdav_mac-hub-0001.txt')
+            .existsSync(),
+        true,
+      );
+      expect(
+        fake.files.containsKey('/dav/ZIME/sync/devices/android-phone-01.json'),
+        true,
+      );
+
+      // Second phone sync hits ETag 304 for unchanged hub snapshot.
+      final phoneRes2 = await phoneService.syncNow(phoneCfg);
+      expect(phoneRes2.ok, true, reason: phoneRes2.message);
+      expect(phoneRes2.skippedUnchanged, 1);
+
+      // Wrong passphrase reports decryption error.
+      final badService = WebDavSyncService(
+        userDir: phoneDir.path,
+        sharedDataDir: sharedDir.path,
+        rust: rust,
+      );
+      final badRes = await badService.syncNow(
+        WebDavConfig(
+          url: 'http://127.0.0.1:${fake.port}/dav/',
+          user: 'alice',
+          password: 'app-pass',
+          folder: 'ZIME',
+          passphrase: 'wrong-pass',
+          deviceId: 'android-phone-02',
+          deviceName: '另一台',
+          deviceRole: 'follower',
+        ),
+      );
+      expect(badRes.ok, false);
+      expect(badRes.message, contains('口令'));
+    } finally {
+      await fake.close();
+      root.deleteSync(recursive: true);
+    }
+  });
+
+  test('schema repository parses rime schema metadata and orders rime_ice first', () {
+    final dir = Directory.systemTemp.createTempSync('zime_schema_test_');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    File('${dir.path}/double.schema.yaml').writeAsStringSync(
+      'schema:\n'
+      '  schema_id: double_pinyin\n'
+      '  name: "小鹤双拼"\n',
+    );
+    File('${dir.path}/ice.schema.yaml').writeAsStringSync(
+      'schema:\n'
+      '  schema_id: rime_ice\n'
+      '  name: 雾凇拼音\n'
+      '  version: 2026-03-08\n',
+    );
+    File('${dir.path}/broken.schema.yaml').writeAsStringSync('schema:\n  name: x\n');
+    final schemas = loadRimeSchemas(sharedDataDir: dir.path);
+    expect(schemas.length, 2);
+    expect(schemas.first.id, 'rime_ice');
+    expect(schemas.first.name, '雾凇拼音');
+    expect(schemas.last.id, 'double_pinyin');
+    expect(schemas.last.name, '小鹤双拼');
+  });
+
+  test('learned words parse userdb snapshots and delete writes cleanup tombstone', () {
+    final dir = Directory.systemTemp.createTempSync('zime_learned_test_');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final peerDir = Directory('${dir.path}/sync/peer_demo')
+      ..createSync(recursive: true);
+    File('${peerDir.path}/rime_ice.userdb.txt').writeAsStringSync(
+      '# header\n'
+      'zhongguo\t中国\tc=3 d=1 t=100\n'
+      'beijing\t北京\tc=1 d=1 t=200\n',
+    );
+    final words = loadLearnedWords(dir.path);
+    expect(words.length, 2);
+    expect(words.first.word, '中国');
+    expect(words.first.commits, 3);
+    expect(deleteLearnedWord(dir.path, 'beijing', '北京'), true);
+    final tombstone = File('${dir.path}/sync/zime_cleanup/rime_ice.userdb.txt');
+    expect(tombstone.existsSync(), true);
+    expect(tombstone.readAsStringSync(), contains('beijing \t北京\tc=-1'));
+  });
+
+  test('Rust FFI portable backup exports and imports phrases', () {
+    final rust = ZimeRustCore.instance;
+    if (!rust.supportsPortableBackup) return;
+    final src = Directory.systemTemp.createTempSync('zime_backup_src_');
+    final dst = Directory.systemTemp.createTempSync('zime_backup_dst_');
+    addTearDown(() {
+      src.deleteSync(recursive: true);
+      dst.deleteSync(recursive: true);
+    });
+    expect(
+      rust.savePhrases(src.path, const [
+        ZimePhrase(code: 'dz', text: '北京市朝阳区', weight: 100),
+      ]),
+      true,
+    );
+    final exported = rust.exportPortableBackup(
+      '{"source":"macos","shared":{"Theme":"dark","FontSize":16}}',
+      src.path,
+    );
+    expect(exported, isNotNull);
+    final result = rust.importPortableBackup(exported!, dst.path);
+    expect(result, isNotNull);
+    expect(result!['ok'], true);
+    final summary = result['summary'] as Map<String, dynamic>;
+    expect(summary['imported_phrases'], 1);
+    final imported = rust.loadPhrases(dst.path);
+    expect(imported.length, 1);
+    expect(imported.first.text, '北京市朝阳区');
+    expect(imported.first.weight, 100);
+  });
+}
+
+class _FakeWebDav {
+  final Map<String, List<int>> files = {};
+  final Map<String, String> etags = {};
+  late HttpServer _server;
+  int _etagSeq = 0;
+
+  int get port => _server.port;
+
+  Future<void> start() async {
+    _server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    _server.listen(_handle);
+  }
+
+  Future<void> close() => _server.close(force: true);
+
+  Future<void> _handle(HttpRequest req) async {
+    final path = req.uri.path;
+    final method = req.method.toUpperCase();
+    final res = req.response;
+    if (method == 'MKCOL') {
+      res.statusCode = 201;
+      await res.close();
+      return;
+    }
+    if (method == 'PROPFIND') {
+      final dir = path.endsWith('/') ? path : '$path/';
+      final xml = StringBuffer(
+        '<?xml version="1.0" encoding="utf-8"?>'
+        '<d:multistatus xmlns:d="DAV:">',
+      );
+      final names =
+          files.keys
+              .where(
+                (p) =>
+                    p.startsWith(dir) && !p.substring(dir.length).contains('/'),
+              )
+              .toList()
+            ..sort();
+      for (final p in names) {
+        xml.write('<d:response><d:href>$p</d:href></d:response>');
+      }
+      xml.write('</d:multistatus>');
+      res.statusCode = 207;
+      res.headers.contentType = ContentType(
+        'application',
+        'xml',
+        charset: 'utf-8',
+      );
+      res.write(xml.toString());
+      await res.close();
+      return;
+    }
+    if (method == 'GET') {
+      final data = files[path];
+      if (data == null) {
+        res.statusCode = 404;
+        await res.close();
+        return;
+      }
+      final etag = etags[path] ?? '';
+      if (req.headers.value('if-none-match') == etag) {
+        res.statusCode = 304;
+        await res.close();
+        return;
+      }
+      res.statusCode = 200;
+      res.headers.set('etag', etag);
+      res.add(data);
+      await res.close();
+      return;
+    }
+    if (method == 'PUT') {
+      final bytes = <int>[];
+      await for (final chunk in req) {
+        bytes.addAll(chunk);
+      }
+      files[path] = bytes;
+      final etag = '"v${++_etagSeq}"';
+      etags[path] = etag;
+      res.statusCode = 201;
+      res.headers.set('etag', etag);
+      await res.close();
+      return;
+    }
+    res.statusCode = 405;
+    await res.close();
+  }
+}

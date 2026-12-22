@@ -18,6 +18,7 @@ mkdir -p "$DEST_DIR"
 echo "[ZIME macOS] Stopping any running ZIME process..."
 pkill -x ZIME 2>/dev/null || true
 pkill -x CyIME 2>/dev/null || true
+pkill -f "$DEST_APP/Contents/Helpers/ZIMEHub.app/Contents/MacOS/zime_control_center" 2>/dev/null || true
 
 if [ -d "$LEGACY_APP" ]; then
   echo "[ZIME macOS] Removing legacy CyIME.app..."

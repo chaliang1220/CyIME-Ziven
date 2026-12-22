@@ -12,12 +12,12 @@ SHARED_SYNC="$REPO_ROOT/shared/rime/sync_rime_assets.sh"
 RIME_ICE_DIR="$MACOS_DIR/vendor/rime-ice"
 LIBRIME_LIB_DIR="$MACOS_DIR/vendor/librime/lib"
 
-echo "[ZIME macOS] 0/4 Building Rust shared core (zime-core)..."
+echo "[ZIME macOS] 0/5 Building Rust shared core (zime-core)..."
 (cd "$REPO_ROOT/shared/core" && cargo build --release --offline)
 mkdir -p "$MACOS_DIR/Sources/CZimeCore/include"
 cp -f "$REPO_ROOT/shared/core/include/zime_core.h" "$MACOS_DIR/Sources/CZimeCore/include/zime_core.h"
 
-echo "[ZIME macOS] 1/4 Compiling Swift targets ($CONFIG)..."
+echo "[ZIME macOS] 1/5 Compiling Swift targets ($CONFIG)..."
 cd "$MACOS_DIR"
 swift build --disable-sandbox -c "$CONFIG"
 
@@ -27,11 +27,31 @@ if [ ! -x "$BIN_DIR/ZIME" ]; then
   exit 1
 fi
 
-echo "[ZIME macOS] 2/4 Assembling ZIME.app bundle..."
+echo "[ZIME macOS] 2/5 Building Flutter Hub (ZIME Hub)..."
+FLUTTER_BIN="${FLUTTER_BIN:-}"
+if [ -z "$FLUTTER_BIN" ]; then
+  FLUTTER_BIN="$(command -v flutter || true)"
+fi
+if [ -z "$FLUTTER_BIN" ] && [ -x /opt/homebrew/bin/flutter ]; then
+  FLUTTER_BIN=/opt/homebrew/bin/flutter
+fi
+if [ -z "$FLUTTER_BIN" ] || [ ! -x "$FLUTTER_BIN" ]; then
+  echo "Error: flutter not found. ZIME.app requires the bundled ZIME Hub helper." >&2
+  exit 1
+fi
+(cd "$REPO_ROOT/platforms/control-center" && "$FLUTTER_BIN" build macos --release)
+HUB_SOURCE_APP="$REPO_ROOT/platforms/control-center/build/macos/Build/Products/Release/zime_control_center.app"
+if [ ! -d "$HUB_SOURCE_APP" ]; then
+  echo "Error: Flutter Hub bundle not found at $HUB_SOURCE_APP" >&2
+  exit 1
+fi
+
+echo "[ZIME macOS] 3/5 Assembling ZIME.app bundle..."
 rm -rf "$APP_BUNDLE"
 mkdir -p "$APP_BUNDLE/Contents/MacOS" \
          "$APP_BUNDLE/Contents/Frameworks" \
-         "$APP_BUNDLE/Contents/Resources"
+         "$APP_BUNDLE/Contents/Resources" \
+         "$APP_BUNDLE/Contents/Helpers"
 
 cp "$BIN_DIR/ZIME" "$APP_BUNDLE/Contents/MacOS/ZIME"
 cp "$MACOS_DIR/Resources/Info.plist" "$APP_BUNDLE/Contents/Info.plist"
@@ -55,10 +75,21 @@ if [ -f "$MACOS_DIR/Resources/AppIcon.icns" ]; then
   cp "$MACOS_DIR/Resources/AppIcon.icns" "$APP_BUNDLE/Contents/Resources/AppIcon.icns"
 fi
 
-echo "[ZIME macOS] 3/4 Syncing shared Rime schemas & dictionaries..."
+echo "[ZIME macOS] 4/5 Syncing shared Rime schemas & dictionaries..."
 "$SHARED_SYNC" "$RIME_ICE_DIR" "$APP_BUNDLE/Contents/Resources/SharedSupport"
 
-echo "[ZIME macOS] 4/4 Ad-hoc signing ZIME.app..."
+echo "[ZIME macOS] 5/5 Embedding & signing ZIME Hub helper..."
+HUB_DEST="$APP_BUNDLE/Contents/Helpers/ZIMEHub.app"
+rm -rf "$HUB_DEST"
+cp -R "$HUB_SOURCE_APP" "$HUB_DEST"
+HUB_PLIST="$HUB_DEST/Contents/Info.plist"
+for key in CFBundleName CFBundleDisplayName; do
+  plutil -replace "$key" -string "ZIME Hub" "$HUB_PLIST" 2>/dev/null \
+    || plutil -insert "$key" -string "ZIME Hub" "$HUB_PLIST"
+done
+codesign --force --deep --sign - "$HUB_DEST"
+
+echo "[ZIME macOS] 5/5 Ad-hoc signing ZIME.app..."
 codesign --force --deep --sign - "$APP_BUNDLE"
 
 echo "[ZIME macOS] Done -> $APP_BUNDLE"

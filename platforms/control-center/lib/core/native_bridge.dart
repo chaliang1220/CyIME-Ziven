@@ -1,0 +1,84 @@
+import 'dart:io';
+
+/// Bridge for actions handled by the native macOS ZIME input method process.
+class ZimeNativeBridge {
+  ZimeNativeBridge._();
+
+  static const preferencesChangedEvent = 'com.ziven.zime.preferencesChanged';
+  static const redeployEvent = 'com.ziven.zime.redeploy';
+  static const syncUserDataEvent = 'com.ziven.zime.syncUserData';
+  static const voiceInputEvent = 'com.ziven.zime.voiceInput';
+  static const textRewriteEvent = 'com.ziven.zime.textRewrite';
+  static const screenOcrEvent = 'com.ziven.zime.screenOCR';
+
+  static bool get isSupported => Platform.isMacOS;
+
+  static Future<bool> postDistributedNotification(String name) async {
+    if (!isSupported) return false;
+    try {
+      final result = await Process.run('/usr/bin/osascript', [
+        '-e',
+        'use framework "Foundation"',
+        '-e',
+        'current application\'s NSDistributedNotificationCenter\'s defaultCenter()\'s postNotificationName:("$name") object:(missing value)',
+      ]);
+      return result.exitCode == 0;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<bool> notifyPreferencesChanged() =>
+      postDistributedNotification(preferencesChangedEvent);
+
+  static Future<bool> redeployRime() =>
+      postDistributedNotification(redeployEvent);
+
+  static Future<bool> syncNativeUserData() =>
+      postDistributedNotification(syncUserDataEvent);
+
+  static Future<bool> openVoiceInput() =>
+      postDistributedNotification(voiceInputEvent);
+
+  static Future<bool> openTextRewriteHud() =>
+      postDistributedNotification(textRewriteEvent);
+
+  static Future<bool> startScreenOcr() =>
+      postDistributedNotification(screenOcrEvent);
+
+  static Future<bool> openPath(String path) async {
+    try {
+      if (Platform.isMacOS) {
+        final result = await Process.run('/usr/bin/open', [path]);
+        return result.exitCode == 0;
+      }
+      if (Platform.isWindows) {
+        final result = await Process.run('explorer', [path]);
+        return result.exitCode == 0;
+      }
+      final result = await Process.run('xdg-open', [path]);
+      return result.exitCode == 0;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<String> localLanIPv4() async {
+    try {
+      final interfaces = await NetworkInterface.list(
+        type: InternetAddressType.IPv4,
+        includeLoopback: false,
+        includeLinkLocal: false,
+      );
+      if (interfaces.isEmpty) return '127.0.0.1';
+      final preferred = interfaces.where(
+        (i) => i.name == 'en0' || i.name == 'en1',
+      );
+      final target = preferred.isNotEmpty ? preferred.first : interfaces.first;
+      if (target.addresses.isEmpty) return '127.0.0.1';
+      return target.addresses.first.address;
+    } catch (_) {
+      return '127.0.0.1';
+    }
+  }
+}

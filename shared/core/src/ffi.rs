@@ -170,6 +170,18 @@ pub unsafe extern "C" fn zime_ai_polish_prompt(
 }
 
 #[no_mangle]
+pub unsafe extern "C" fn zime_phrase_code_valid(code: *const c_char) -> i32 {
+    let Some(code) = from_c_str(code) else {
+        return 0;
+    };
+    if crate::backup::is_valid_phrase_code(code) {
+        1
+    } else {
+        0
+    }
+}
+
+#[no_mangle]
 pub unsafe extern "C" fn zime_typing_stats_merge_json(
     snapshots_json: *const c_char,
 ) -> *mut c_char {
@@ -181,4 +193,37 @@ pub unsafe extern "C" fn zime_typing_stats_merge_json(
     };
     let refs: Vec<&str> = list.iter().map(String::as_str).collect();
     to_c_string(crate::typing_stats::merge_typing_stats_texts(&refs))
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn zime_sync_envelope_encode_b64(
+    plain: *const c_char,
+    passphrase: *const c_char,
+) -> *mut c_char {
+    let Some(plain) = from_c_str(plain) else {
+        return ptr::null_mut();
+    };
+    let pass = from_c_str(passphrase).unwrap_or("");
+    match crate::sync_envelope::encode_base64(plain.as_bytes(), pass) {
+        Ok(encoded) => to_c_string(encoded),
+        Err(_) => ptr::null_mut(),
+    }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn zime_sync_envelope_decode_b64(
+    encoded: *const c_char,
+    passphrase: *const c_char,
+) -> *mut c_char {
+    let result = match (from_c_str(encoded), from_c_str(passphrase)) {
+        (Some(encoded), pass) => match crate::sync_envelope::decode_base64(encoded, pass.unwrap_or("")) {
+            Ok(bytes) => match String::from_utf8(bytes) {
+                Ok(text) => serde_json::json!({"ok": true, "data": text}),
+                Err(_) => serde_json::json!({"ok": false, "error": "同步信封内容不是有效 UTF-8"}),
+            },
+            Err(error) => serde_json::json!({"ok": false, "error": error}),
+        },
+        (None, _) => serde_json::json!({"ok": false, "error": "缺少同步信封参数"}),
+    };
+    to_c_string(result.to_string())
 }

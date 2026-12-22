@@ -80,6 +80,12 @@ install(FILES "${FLUTTER_ICU_DATA_FILE}" DESTINATION "${INSTALL_BUNDLE_DATA_DIR}
 
 install(FILES "${FLUTTER_LIBRARY}" DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
   COMPONENT Runtime)
+# Shared Rust core (build with: cargo build --release --manifest-path shared/core/Cargo.toml).
+set(ZIME_CORE_DLL "${CMAKE_CURRENT_SOURCE_DIR}/../../shared/core/target/release/zime_core.dll")
+if(EXISTS "${ZIME_CORE_DLL}")
+  install(FILES "${ZIME_CORE_DLL}" DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
+    COMPONENT Runtime)
+endif()
 
 if(PLUGIN_BUNDLED_LIBRARIES)
   install(FILES "${PLUGIN_BUNDLED_LIBRARIES}"

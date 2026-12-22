@@ -333,6 +333,59 @@ public final class ZIMEPreferences: ObservableObject {
         didSet { defaults.set(localSendAutoAccept, forKey: Keys.localSendAutoAccept) }
     }
 
+    /// Re-reads values written by another process (for example, the Flutter Hub).
+    public func reloadFromDefaults() {
+        defaults.synchronize()
+        let savedFontSize = defaults.double(forKey: Keys.fontSize)
+        orientation = CandidateOrientation(rawValue: defaults.string(forKey: Keys.orientation) ?? "") ?? .horizontal
+        theme = CandidateTheme(rawValue: defaults.string(forKey: Keys.theme) ?? "") ?? .glass
+        fontSize = savedFontSize > 0 ? savedFontSize : 15.0
+        shiftToggleAscii = defaults.object(forKey: Keys.shiftToggleAscii) == nil ? true : defaults.bool(forKey: Keys.shiftToggleAscii)
+        showPreeditInCandidate = defaults.object(forKey: Keys.showPreeditInCandidate) == nil ? true : defaults.bool(forKey: Keys.showPreeditInCandidate)
+        activeSchemaId = defaults.string(forKey: Keys.activeSchemaId) ?? "rime_ice"
+        candidateComments = CandidateCommentMode(rawValue: defaults.string(forKey: Keys.candidateComments) ?? "") ?? .auto
+        preeditPosition = PreeditPositionMode(rawValue: defaults.string(forKey: Keys.preeditPosition) ?? "") ?? .inline
+        traditionalOutput = defaults.bool(forKey: Keys.traditionalOutput)
+        chinesePunctuation = defaults.object(forKey: Keys.chinesePunctuation) == nil ? true : defaults.bool(forKey: Keys.chinesePunctuation)
+        neighborCorrection = defaults.bool(forKey: Keys.neighborCorrection)
+        clipboardSyncEnabled = defaults.bool(forKey: Keys.clipboardSyncEnabled)
+        let savedPort = defaults.integer(forKey: Keys.clipboardSyncPort)
+        clipboardSyncPort = (savedPort >= 1024 && savedPort <= 65535) ? savedPort : 18740
+        if let savedCode = defaults.string(forKey: Keys.clipboardPairingCode), savedCode.count >= 16 {
+            clipboardPairingCode = savedCode
+        }
+        clipboardAllowSend = defaults.object(forKey: Keys.clipboardAllowSend) == nil ? true : defaults.bool(forKey: Keys.clipboardAllowSend)
+        clipboardAllowReceive = defaults.object(forKey: Keys.clipboardAllowReceive) == nil ? true : defaults.bool(forKey: Keys.clipboardAllowReceive)
+        voiceLocale = defaults.string(forKey: Keys.voiceLocale) ?? "zh-CN"
+        voiceOnDeviceOnly = defaults.object(forKey: Keys.voiceOnDeviceOnly) == nil ? true : defaults.bool(forKey: Keys.voiceOnDeviceOnly)
+        ocrCopyToClipboard = defaults.object(forKey: Keys.ocrCopyToClipboard) == nil ? true : defaults.bool(forKey: Keys.ocrCopyToClipboard)
+        ocrAutoInsert = defaults.object(forKey: Keys.ocrAutoInsert) == nil ? true : defaults.bool(forKey: Keys.ocrAutoInsert)
+        enabledCellDictionaries = defaults.stringArray(forKey: Keys.enabledCellDictionaries) ?? []
+        onlineAsrEnabled = defaults.bool(forKey: Keys.onlineAsrEnabled)
+        onlineAsrBaseURL = defaults.string(forKey: Keys.onlineAsrBaseURL) ?? "https://api.siliconflow.cn/v1"
+        onlineAsrApiKey = defaults.string(forKey: Keys.onlineAsrApiKey) ?? ""
+        onlineAsrModel = defaults.string(forKey: Keys.onlineAsrModel) ?? "FunAudioLLM/SenseVoiceSmall"
+        aiPolishEnabled = defaults.bool(forKey: Keys.aiPolishEnabled)
+        aiApiBaseURL = defaults.string(forKey: Keys.aiApiBaseURL) ?? "https://api.deepseek.com/v1"
+        aiApiKey = defaults.string(forKey: Keys.aiApiKey) ?? ""
+        aiModel = defaults.string(forKey: Keys.aiModel) ?? "deepseek-chat"
+        aiPolishStyle = defaults.string(forKey: Keys.aiPolishStyle) ?? "smooth"
+        voiceHoldKey = VoiceHoldKey(rawValue: defaults.string(forKey: Keys.voiceHoldKey) ?? "") ?? .rightOption
+        voiceHoldAutoCommit = defaults.object(forKey: Keys.voiceHoldAutoCommit) == nil ? true : defaults.bool(forKey: Keys.voiceHoldAutoCommit)
+        webdavEnabled = defaults.bool(forKey: Keys.webdavEnabled)
+        webdavURL = defaults.string(forKey: Keys.webdavURL) ?? "https://dav.jianguoyun.com/dav/"
+        webdavUser = defaults.string(forKey: Keys.webdavUser) ?? ""
+        webdavPassword = defaults.string(forKey: Keys.webdavPassword) ?? ""
+        webdavFolder = defaults.string(forKey: Keys.webdavFolder) ?? "ZIME"
+        webdavPassphrase = defaults.string(forKey: Keys.webdavPassphrase) ?? ""
+        syncDeviceName = defaults.string(forKey: Keys.syncDeviceName) ?? syncDeviceName
+        syncDeviceRole = SyncDeviceRole(rawValue: defaults.string(forKey: Keys.syncDeviceRole) ?? "") ?? .hub
+        syncConfigRevision = defaults.integer(forKey: Keys.syncConfigRevision)
+        syncLastHubName = defaults.string(forKey: Keys.syncLastHubName) ?? ""
+        localSendEnabled = defaults.object(forKey: Keys.localSendEnabled) == nil ? true : defaults.bool(forKey: Keys.localSendEnabled)
+        localSendAutoAccept = defaults.object(forKey: Keys.localSendAutoAccept) == nil ? true : defaults.bool(forKey: Keys.localSendAutoAccept)
+    }
+
     public init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         self.orientation = CandidateOrientation(rawValue: defaults.string(forKey: Keys.orientation) ?? "") ?? .horizontal

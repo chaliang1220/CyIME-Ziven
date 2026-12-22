@@ -1,7 +1,9 @@
 import 'dart:convert';
 import 'dart:ffi' as ffi;
-import 'dart:io';
+
 import 'package:ffi/ffi.dart';
+
+import 'zime_paths.dart';
 
 typedef _FreeStrNative = ffi.Void Function(ffi.Pointer<Utf8>);
 typedef _FreeStrDart = void Function(ffi.Pointer<Utf8>);
@@ -12,11 +14,36 @@ typedef _NoArgStrDart = ffi.Pointer<Utf8> Function();
 typedef _OneArgStrNative = ffi.Pointer<Utf8> Function(ffi.Pointer<Utf8>);
 typedef _OneArgStrDart = ffi.Pointer<Utf8> Function(ffi.Pointer<Utf8>);
 
-typedef _TwoArgStrNative = ffi.Pointer<Utf8> Function(ffi.Pointer<Utf8>, ffi.Pointer<Utf8>);
-typedef _TwoArgStrDart = ffi.Pointer<Utf8> Function(ffi.Pointer<Utf8>, ffi.Pointer<Utf8>);
+typedef _TwoArgStrNative = ffi.Pointer<Utf8> Function(
+  ffi.Pointer<Utf8>,
+  ffi.Pointer<Utf8>,
+);
+typedef _TwoArgStrDart = ffi.Pointer<Utf8> Function(
+  ffi.Pointer<Utf8>,
+  ffi.Pointer<Utf8>,
+);
 
-typedef _SavePhrasesNative = ffi.Int32 Function(ffi.Pointer<Utf8>, ffi.Pointer<Utf8>);
+typedef _SavePhrasesNative = ffi.Int32 Function(
+  ffi.Pointer<Utf8>,
+  ffi.Pointer<Utf8>,
+);
 typedef _SavePhrasesDart = int Function(ffi.Pointer<Utf8>, ffi.Pointer<Utf8>);
+
+typedef _BackupImportNative = ffi.Pointer<Utf8> Function(
+  ffi.Pointer<Utf8>,
+  ffi.Pointer<Utf8>,
+  ffi.Int32,
+  ffi.Int32,
+);
+typedef _BackupImportDart = ffi.Pointer<Utf8> Function(
+  ffi.Pointer<Utf8>,
+  ffi.Pointer<Utf8>,
+  int,
+  int,
+);
+
+typedef _IntFromStrNative = ffi.Int32 Function(ffi.Pointer<Utf8>);
+typedef _IntFromStrDart = int Function(ffi.Pointer<Utf8>);
 
 typedef _GenPairingNative = ffi.Pointer<Utf8> Function(ffi.Uint32);
 typedef _GenPairingDart = ffi.Pointer<Utf8> Function(int);
@@ -29,34 +56,16 @@ class ZimePhrase {
   const ZimePhrase({required this.code, required this.text, this.weight});
 
   factory ZimePhrase.fromJson(Map<String, dynamic> j) => ZimePhrase(
-        code: (j['Code'] ?? '').toString(),
-        text: (j['Text'] ?? '').toString(),
-        weight: j['Weight'] is num ? (j['Weight'] as num).toInt() : null,
-      );
+    code: (j['Code'] ?? '').toString(),
+    text: (j['Text'] ?? '').toString(),
+    weight: j['Weight'] is num ? (j['Weight'] as num).toInt() : null,
+  );
 
   Map<String, dynamic> toJson() => {
-        'Code': code,
-        'Text': text,
-        if (weight != null) 'Weight': weight,
-      };
-}
-
-class MergedStatsSummary {
-  final int totalChars;
-  final int totalKeys;
-  final int totalDeletes;
-  final int bestSpeed;
-  final List<int> hours;
-  final int peerFileCount;
-
-  const MergedStatsSummary({
-    required this.totalChars,
-    required this.totalKeys,
-    required this.totalDeletes,
-    required this.bestSpeed,
-    required this.hours,
-    required this.peerFileCount,
-  });
+    'Code': code,
+    'Text': text,
+    if (weight != null) 'Weight': weight,
+  };
 }
 
 /// Dart FFI bridge into ZIME's shared Rust core (`shared/core` / `zime-core`).
@@ -65,6 +74,7 @@ class ZimeRustCore {
 
   ffi.DynamicLibrary? _lib;
   String? _loadedPath;
+  String? _loadError;
   _FreeStrDart? _freeStr;
   _NoArgStrDart? _coreVersion;
   _OneArgStrDart? _phrasesLoad;
@@ -72,45 +82,117 @@ class ZimeRustCore {
   _TwoArgStrDart? _aiPolishPrompt;
   _OneArgStrDart? _mergeStats;
   _GenPairingDart? _genPairing;
+  _IntFromStrDart? _phraseCodeValid;
+  _TwoArgStrDart? _envelopeEncode;
+  _TwoArgStrDart? _envelopeDecode;
+  _TwoArgStrDart? _backupExport;
+  _BackupImportDart? _backupImport;
 
   bool get isLoaded => _lib != null;
   String get loadedLibraryPath => _loadedPath ?? '未加载（使用 Dart 兜底）';
+  String? get loadError => _loadError;
+  List<String> get searchedPaths => ZimePaths.coreLibraryCandidates();
 
   ZimeRustCore._() {
     _tryLoad();
   }
 
   void _tryLoad() {
-    final candidates = <String>[];
-    if (Platform.isMacOS) {
-      final exeDir = File(Platform.resolvedExecutable).parent.path;
-      candidates.addAll([
-        '$exeDir/../Frameworks/libzime_core.dylib',
-        '${Directory.current.path}/../../shared/core/target/release/libzime_core.dylib',
-        '${Platform.environment['HOME'] ?? ''}/Public/Code/shurufa/CyIME/shared/core/target/release/libzime_core.dylib',
-        'libzime_core.dylib',
-      ]);
-    } else if (Platform.isAndroid || Platform.isLinux) {
-      candidates.addAll(['libzime_core.so', 'libzime_core_jni.so']);
-    } else if (Platform.isWindows) {
-      candidates.add('zime_core.dll');
-    }
-
-    for (final path in candidates) {
+    final errors = <String>[];
+    for (final path in ZimePaths.coreLibraryCandidates()) {
       try {
         final lib = ffi.DynamicLibrary.open(path);
+        final freeStr = lib.lookupFunction<_FreeStrNative, _FreeStrDart>(
+          'zime_string_free',
+        );
+        final version = lib.lookupFunction<_NoArgStrNative, _NoArgStrDart>(
+          'zime_core_version',
+        );
+        final loadPhrases = lib
+            .lookupFunction<_OneArgStrNative, _OneArgStrDart>(
+              'zime_phrases_load_json',
+            );
+        final savePhrases = lib
+            .lookupFunction<_SavePhrasesNative, _SavePhrasesDart>(
+              'zime_phrases_save_json',
+            );
+        final aiPrompt = lib.lookupFunction<_TwoArgStrNative, _TwoArgStrDart>(
+          'zime_ai_polish_prompt',
+        );
+        final mergeStats = lib.lookupFunction<_OneArgStrNative, _OneArgStrDart>(
+          'zime_typing_stats_merge_json',
+        );
+        final genPairing = lib
+            .lookupFunction<_GenPairingNative, _GenPairingDart>(
+              'zime_clipboard_generate_pairing_code',
+            );
+        _IntFromStrDart? codeValid;
+        try {
+          codeValid = lib.lookupFunction<_IntFromStrNative, _IntFromStrDart>(
+            'zime_phrase_code_valid',
+          );
+        } catch (_) {}
+        _TwoArgStrDart? envelopeEncode;
+        _TwoArgStrDart? envelopeDecode;
+        try {
+          envelopeEncode = lib.lookupFunction<_TwoArgStrNative, _TwoArgStrDart>(
+            'zime_sync_envelope_encode_b64',
+          );
+          envelopeDecode = lib.lookupFunction<_TwoArgStrNative, _TwoArgStrDart>(
+            'zime_sync_envelope_decode_b64',
+          );
+        } catch (_) {}
+        _TwoArgStrDart? backupExport;
+        _BackupImportDart? backupImport;
+        try {
+          backupExport = lib.lookupFunction<_TwoArgStrNative, _TwoArgStrDart>(
+            'zime_backup_export_json',
+          );
+          backupImport = lib.lookupFunction<_BackupImportNative, _BackupImportDart>(
+            'zime_backup_import_json',
+          );
+        } catch (_) {}
         _lib = lib;
         _loadedPath = path;
-        _freeStr = lib.lookupFunction<_FreeStrNative, _FreeStrDart>('zime_string_free');
-        _coreVersion = lib.lookupFunction<_NoArgStrNative, _NoArgStrDart>('zime_core_version');
-        _phrasesLoad = lib.lookupFunction<_OneArgStrNative, _OneArgStrDart>('zime_phrases_load_json');
-        _phrasesSave = lib.lookupFunction<_SavePhrasesNative, _SavePhrasesDart>('zime_phrases_save_json');
-        _aiPolishPrompt = lib.lookupFunction<_TwoArgStrNative, _TwoArgStrDart>('zime_ai_polish_prompt');
-        _mergeStats = lib.lookupFunction<_OneArgStrNative, _OneArgStrDart>('zime_typing_stats_merge_json');
-        _genPairing = lib.lookupFunction<_GenPairingNative, _GenPairingDart>('zime_clipboard_generate_pairing_code');
+        _freeStr = freeStr;
+        _coreVersion = version;
+        _phrasesLoad = loadPhrases;
+        _phrasesSave = savePhrases;
+        _aiPolishPrompt = aiPrompt;
+        _mergeStats = mergeStats;
+        _genPairing = genPairing;
+        _phraseCodeValid = codeValid;
+        _envelopeEncode = envelopeEncode;
+        _envelopeDecode = envelopeDecode;
+        _backupExport = backupExport;
+        _backupImport = backupImport;
         return;
-      } catch (_) {}
+      } catch (e) {
+        errors.add('$path: $e');
+      }
     }
+    if (errors.isNotEmpty) {
+      _loadError = errors.join('\n');
+    }
+  }
+
+  void reload() {
+    _lib = null;
+    _loadedPath = null;
+    _loadError = null;
+    _freeStr = null;
+    _coreVersion = null;
+    _phrasesLoad = null;
+    _phrasesSave = null;
+    _aiPolishPrompt = null;
+    _mergeStats = null;
+    _genPairing = null;
+    _phraseCodeValid = null;
+    _envelopeEncode = null;
+    _envelopeDecode = null;
+    _backupExport = null;
+    _backupImport = null;
+    _tryLoad();
   }
 
   String _takeRustString(ffi.Pointer<Utf8> ptr) {
@@ -135,6 +217,18 @@ class ZimeRustCore {
     return 'ZIME-${DateTime.now().millisecondsSinceEpoch}';
   }
 
+  bool phraseCodeValid(String code) {
+    if (_phraseCodeValid != null) {
+      final ptr = code.toNativeUtf8();
+      try {
+        return _phraseCodeValid!(ptr) != 0;
+      } finally {
+        calloc.free(ptr);
+      }
+    }
+    return RegExp(r'^[a-z]{1,32}$').hasMatch(code);
+  }
+
   String aiPolishPrompt(String styleId, List<String> hotwords) {
     if (_aiPolishPrompt == null) return 'Rust 核心未加载，使用默认提示词（$styleId）';
     final sPtr = styleId.toNativeUtf8();
@@ -147,11 +241,66 @@ class ZimeRustCore {
     }
   }
 
-  static String defaultUserDataDir() {
-    final home = Platform.environment['HOME'] ?? Platform.environment['USERPROFILE'] ?? '';
-    if (Platform.isMacOS) return '$home/Library/ZIME';
-    if (Platform.isWindows) return '${Platform.environment['APPDATA'] ?? home}\\ZIME';
-    return '$home/.local/share/zime';
+  String? mergeTypingStatsSnapshots(List<String> snapshots) {
+    if (_mergeStats == null) return null;
+    final ptr = jsonEncode(snapshots).toNativeUtf8();
+    try {
+      final out = _takeRustString(_mergeStats!(ptr));
+      return out.isEmpty ? null : out;
+    } catch (_) {
+      return null;
+    } finally {
+      calloc.free(ptr);
+    }
+  }
+
+  bool get supportsSyncEnvelope =>
+      _envelopeEncode != null && _envelopeDecode != null;
+
+  /// Encodes UTF-8 JSON text into the cross-platform `ZIMEENC1` / Gzip wire envelope (base64).
+  String? encodeSyncEnvelope(String plainJson, String passphrase) {
+    if (_envelopeEncode == null) return null;
+    final plainPtr = plainJson.toNativeUtf8();
+    final passPtr = passphrase.toNativeUtf8();
+    try {
+      final out = _takeRustString(_envelopeEncode!(plainPtr, passPtr));
+      return out.isEmpty ? null : out;
+    } finally {
+      calloc.free(plainPtr);
+      calloc.free(passPtr);
+    }
+  }
+
+  /// Decodes a base64 `ZIMEENC1` / Gzip envelope back into plain UTF-8 JSON text.
+  ({bool ok, String? data, String? error}) decodeSyncEnvelope(
+    String encodedBase64,
+    String passphrase,
+  ) {
+    if (_envelopeDecode == null) {
+      return (ok: false, data: null, error: 'Rust 核心未加载同步信封解码函数');
+    }
+    final encPtr = encodedBase64.toNativeUtf8();
+    final passPtr = passphrase.toNativeUtf8();
+    try {
+      final raw = _takeRustString(_envelopeDecode!(encPtr, passPtr));
+      if (raw.isEmpty) {
+        return (ok: false, data: null, error: '同步信封解码返回为空');
+      }
+      final map = jsonDecode(raw) as Map<String, dynamic>;
+      if (map['ok'] == true && map['data'] is String) {
+        return (ok: true, data: map['data'] as String, error: null);
+      }
+      return (
+        ok: false,
+        data: null,
+        error: (map['error'] ?? '同步信封解码失败').toString(),
+      );
+    } catch (e) {
+      return (ok: false, data: null, error: '$e');
+    } finally {
+      calloc.free(encPtr);
+      calloc.free(passPtr);
+    }
   }
 
   List<ZimePhrase> loadPhrases(String userDir) {
@@ -161,7 +310,9 @@ class ZimeRustCore {
       final raw = _takeRustString(_phrasesLoad!(dirPtr));
       if (raw.isEmpty) return [];
       final decoded = jsonDecode(raw) as List<dynamic>;
-      return decoded.map((e) => ZimePhrase.fromJson(e as Map<String, dynamic>)).toList();
+      return decoded
+          .map((e) => ZimePhrase.fromJson(e as Map<String, dynamic>))
+          .toList();
     } catch (_) {
       return [];
     } finally {
@@ -169,74 +320,61 @@ class ZimeRustCore {
     }
   }
 
+  bool get supportsPortableBackup =>
+      _backupExport != null && _backupImport != null;
+
+  String? exportPortableBackup(String prefsJson, String userDir) {
+    if (_backupExport == null) return null;
+    final prefsPtr = prefsJson.toNativeUtf8();
+    final dirPtr = userDir.toNativeUtf8();
+    try {
+      final out = _takeRustString(_backupExport!(prefsPtr, dirPtr));
+      return out.isEmpty ? null : out;
+    } finally {
+      calloc.free(prefsPtr);
+      calloc.free(dirPtr);
+    }
+  }
+
+  Map<String, dynamic>? importPortableBackup(
+    String backupJson,
+    String userDir, {
+    bool mergePhrases = true,
+    bool mergeDictionaries = true,
+  }) {
+    if (_backupImport == null) return null;
+    final jsonPtr = backupJson.toNativeUtf8();
+    final dirPtr = userDir.toNativeUtf8();
+    try {
+      final out = _takeRustString(
+        _backupImport!(
+          jsonPtr,
+          dirPtr,
+          mergePhrases ? 1 : 0,
+          mergeDictionaries ? 1 : 0,
+        ),
+      );
+      if (out.isEmpty) return null;
+      final decoded = jsonDecode(out);
+      return decoded is Map<String, dynamic> ? decoded : null;
+    } catch (_) {
+      return null;
+    } finally {
+      calloc.free(jsonPtr);
+      calloc.free(dirPtr);
+    }
+  }
+
   bool savePhrases(String userDir, List<ZimePhrase> phrases) {
     if (_phrasesSave == null) return false;
     final dirPtr = userDir.toNativeUtf8();
-    final jsonPtr = jsonEncode(phrases.map((e) => e.toJson()).toList()).toNativeUtf8();
+    final jsonPtr = jsonEncode(phrases.map((e) => e.toJson()).toList())
+        .toNativeUtf8();
     try {
       return _phrasesSave!(dirPtr, jsonPtr) == 0;
     } finally {
       calloc.free(dirPtr);
       calloc.free(jsonPtr);
     }
-  }
-
-  MergedStatsSummary loadMergedTypingStats(String userDir) {
-    final snapshots = <String>[];
-    final macFile = File('$userDir/typing_stats_mac.txt');
-    if (macFile.existsSync()) {
-      snapshots.add(macFile.readAsStringSync());
-    }
-    int peerCount = 0;
-    final peersDir = Directory('$userDir/typing_stats_peers');
-    if (peersDir.existsSync()) {
-      for (final entity in peersDir.listSync()) {
-        if (entity is File && entity.path.endsWith('.txt')) {
-          snapshots.add(entity.readAsStringSync());
-          peerCount++;
-        }
-      }
-    }
-    String mergedText = '';
-    if (_mergeStats != null && snapshots.isNotEmpty) {
-      final ptr = jsonEncode(snapshots).toNativeUtf8();
-      try {
-        mergedText = _takeRustString(_mergeStats!(ptr));
-      } finally {
-        calloc.free(ptr);
-      }
-    } else if (snapshots.isNotEmpty) {
-      mergedText = snapshots.first;
-    }
-
-    int chars = 0, keys = 0, deletes = 0, bestSpeed = 0;
-    final hours = List<int>.filled(24, 0);
-    for (final line in const LineSplitter().convert(mergedText)) {
-      final eq = line.indexOf('=');
-      if (eq <= 0) continue;
-      final k = line.substring(0, eq);
-      final v = line.substring(eq + 1);
-      if (k == 'total') {
-        final parts = v.split(',').map((s) => int.tryParse(s.trim()) ?? 0).toList();
-        if (parts.isNotEmpty) chars = parts[0];
-        if (parts.length > 1) keys = parts[1];
-        if (parts.length > 2) deletes = parts[2];
-      } else if (k == 'best2') {
-        bestSpeed = int.tryParse(v.trim()) ?? 0;
-      } else if (k == 'hours') {
-        final parts = v.split(',').map((s) => int.tryParse(s.trim()) ?? 0).toList();
-        for (int i = 0; i < 24 && i < parts.length; i++) {
-          hours[i] = parts[i];
-        }
-      }
-    }
-    return MergedStatsSummary(
-      totalChars: chars,
-      totalKeys: keys,
-      totalDeletes: deletes,
-      bestSpeed: bestSpeed,
-      hours: hours,
-      peerFileCount: peerCount,
-    );
   }
 }

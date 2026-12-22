@@ -1,23 +1,85 @@
+import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+
+import 'core/console_settings.dart';
+import 'core/dictionary_repository.dart';
+import 'core/file_picker.dart';
+import 'core/learned_words.dart';
 import 'core/localsend_client.dart';
+import 'core/native_bridge.dart';
+import 'core/native_preferences.dart';
+import 'core/schema_repository.dart';
+import 'core/sync_inspector.dart';
+import 'core/typing_stats_model.dart';
+import 'core/webdav_sync.dart';
+import 'core/zime_paths.dart';
 import 'core/zime_rust_ffi.dart';
 import 'theme/rheinmetall_theme.dart';
 
 void main() {
-  runApp(const ZimeControlCenterApp());
+  WidgetsFlutterBinding.ensureInitialized();
+  final userDir = ZimePaths.userDataDir;
+  final settings = ConsoleSettings.load(userDir);
+  final native = NativePreferences();
+  if (native.isSupported) {
+    settings.applyNativePreferences(
+      native.readAllSync(ConsoleSettings.nativeSyncKeys),
+    );
+  }
+  runApp(ZimeControlCenterApp(initialSettings: settings));
 }
 
 class ZimeControlCenterApp extends StatefulWidget {
-  const ZimeControlCenterApp({super.key});
+  final ConsoleSettings? initialSettings;
+  final bool autoStartLocalSend;
+
+  const ZimeControlCenterApp({
+    super.key,
+    this.initialSettings,
+    this.autoStartLocalSend = true,
+  });
 
   @override
   State<ZimeControlCenterApp> createState() => _ZimeControlCenterAppState();
 }
 
 class _ZimeControlCenterAppState extends State<ZimeControlCenterApp> {
-  ThemeMode _themeMode = ThemeMode.system;
+  late ConsoleSettings _settings;
+  late ThemeMode _themeMode;
+
+  @override
+  void initState() {
+    super.initState();
+    _settings =
+        widget.initialSettings ?? ConsoleSettings.load(ZimePaths.userDataDir);
+    _themeMode = _parseThemeMode(_settings.themeMode);
+  }
+
+  static ThemeMode _parseThemeMode(String mode) => switch (mode) {
+    'dark' => ThemeMode.dark,
+    'light' => ThemeMode.light,
+    _ => ThemeMode.system,
+  };
+
+  void _cycleTheme() {
+    setState(() {
+      _themeMode = switch (_themeMode) {
+        ThemeMode.system => ThemeMode.dark,
+        ThemeMode.dark => ThemeMode.light,
+        ThemeMode.light => ThemeMode.system,
+      };
+      _settings.themeMode = switch (_themeMode) {
+        ThemeMode.system => 'system',
+        ThemeMode.dark => 'dark',
+        ThemeMode.light => 'light',
+      };
+      _settings.save(ZimePaths.userDataDir);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -28,29 +90,27 @@ class _ZimeControlCenterAppState extends State<ZimeControlCenterApp> {
       theme: buildRheinmetallTheme(Brightness.light),
       darkTheme: buildRheinmetallTheme(Brightness.dark),
       home: ControlCenterShell(
+        settings: _settings,
         themeMode: _themeMode,
-        onCycleTheme: () {
-          setState(() {
-            _themeMode = switch (_themeMode) {
-              ThemeMode.system => ThemeMode.dark,
-              ThemeMode.dark => ThemeMode.light,
-              ThemeMode.light => ThemeMode.system,
-            };
-          });
-        },
+        onCycleTheme: _cycleTheme,
+        autoStartLocalSend: widget.autoStartLocalSend,
       ),
     );
   }
 }
 
 class ControlCenterShell extends StatefulWidget {
+  final ConsoleSettings settings;
   final ThemeMode themeMode;
   final VoidCallback onCycleTheme;
+  final bool autoStartLocalSend;
 
   const ControlCenterShell({
     super.key,
+    required this.settings,
     required this.themeMode,
     required this.onCycleTheme,
+    this.autoStartLocalSend = true,
   });
 
   @override
@@ -60,35 +120,426 @@ class ControlCenterShell extends StatefulWidget {
 class _ControlCenterShellState extends State<ControlCenterShell> {
   int _selectedIndex = 0;
   final _rust = ZimeRustCore.instance;
-  final _localSend = LocalSendHubClient();
-  late final String _userDir = ZimeRustCore.defaultUserDataDir();
+  late final String _userDir = ZimePaths.userDataDir;
+  late LocalSendHubClient _localSend;
 
-  late MergedStatsSummary _stats;
+  late StatsBundle _statsBundle;
   List<ZimePhrase> _phrases = [];
+  late DictionaryCatalog _dicts;
+  late SyncOverview _sync;
+  late String _generatedPairingCode;
+
   List<DiscoveredLocalSendPeer> _peers = [];
   String _localSendFeedback = '';
-  String _generatedPairingCode = '';
+  String _receivedText = '';
   String _aiPreviewStyle = 'smooth';
+
+  bool _autoCopyReceivedText = true;
+  String? _statsFilterPath;
+
+  String _phraseQuery = '';
+  String _phraseMessage = '';
+  bool _phraseMessageIsError = false;
+
+  String _dictMessage = '';
+  bool _dictMessageIsError = false;
+  final _dictImportPathCtrl = TextEditingController();
+
+  bool _autoAcceptText = true;
+  bool _useRustMerge = true;
+  String _settingsFeedback = '';
 
   final _codeCtrl = TextEditingController();
   final _textCtrl = TextEditingController();
+  final _sendTextCtrl = TextEditingController();
+  final _sendFileCtrl = TextEditingController();
+  final _phraseSearchCtrl = TextEditingController();
+  final _aliasCtrl = TextEditingController();
+  final _downloadDirCtrl = TextEditingController();
+  final _clipboardPortCtrl = TextEditingController();
+  final _learnedSearchCtrl = TextEditingController();
+  final _asrUrlCtrl = TextEditingController();
+  final _asrKeyCtrl = TextEditingController();
+  final _asrModelCtrl = TextEditingController();
+  final _aiUrlCtrl = TextEditingController();
+  final _aiKeyCtrl = TextEditingController();
+  final _aiModelCtrl = TextEditingController();
+
+  final _native = NativePreferences();
+  Map<String, dynamic> _nativePrefs = const {};
+
+  List<RimeSchemaOption> _schemas = [];
+  String _activeSchemaId = 'rime_ice';
+  List<LearnedWordEntry> _learnedWords = [];
+  String _learnedQuery = '';
+  String _backupMessage = '';
+  bool _backupMessageIsError = false;
+  bool _backupBusy = false;
+  String _deployMessage = '';
+
+  bool _clipboardSyncEnabled = false;
+  int _clipboardSyncPort = 18740;
+  bool _clipboardAllowSend = true;
+  bool _clipboardAllowReceive = true;
+  String _clipboardLanIP = '127.0.0.1';
+  bool _localSendNativeEnabled = true;
+  bool _localSendNativeAutoAccept = true;
+
+  String _voiceHoldKey = 'rightOption';
+  bool _voiceHoldAutoCommit = true;
+  bool _onlineAsrEnabled = false;
+  bool _aiPolishEnabled = false;
+  String _aiPolishStyle = 'smooth';
+  String _voiceLocale = 'zh-CN';
+  bool _voiceOnDeviceOnly = true;
+  bool _ocrCopyToClipboard = true;
+  bool _ocrAutoInsert = true;
+
+  final _webdavUrlCtrl = TextEditingController();
+  final _webdavUserCtrl = TextEditingController();
+  final _webdavPasswordCtrl = TextEditingController();
+  final _webdavFolderCtrl = TextEditingController();
+  final _webdavPassCtrl = TextEditingController();
+  final _syncDeviceNameCtrl = TextEditingController();
+  String _syncRole = 'hub';
+  bool _webdavEnabled = false;
+  bool _syncBusy = false;
+  String _syncFeedback = '';
+  bool _syncFeedbackOk = true;
+  int _syncConfigRevision = 0;
+
+  String _nativeOrientation = 'horizontal';
+  String _nativeTheme = 'glass';
+  double _nativeFontSize = 15.0;
+  bool _nativeShowPreedit = true;
+  bool _nativeChinesePunctuation = true;
+  bool _nativeTraditional = false;
+  bool _nativeNeighbor = false;
+  bool _nativeShiftAscii = true;
+  String _nativeCommentMode = 'auto';
+  String _nativePreeditPosition = 'inline';
+  String _nativeFeedback = '';
+
+  static const _asrPresets = <({String name, String url, String model})>[
+    (
+      name: '硅基流动',
+      url: 'https://api.siliconflow.cn/v1',
+      model: 'FunAudioLLM/SenseVoiceSmall',
+    ),
+    (
+      name: '千问 Omni',
+      url: 'https://cn-beijing.maas.qianwenaiapi.com/compatible-mode/v1',
+      model: 'qwen3.5-omni-flash',
+    ),
+    (
+      name: 'Groq',
+      url: 'https://api.groq.com/openai/v1',
+      model: 'whisper-large-v3-turbo',
+    ),
+    (name: 'OpenAI', url: 'https://api.openai.com/v1', model: 'whisper-1'),
+    (
+      name: '小米 MiMo',
+      url: 'https://api.xiaomimimo.com/v1',
+      model: 'mimo-v2.5-asr',
+    ),
+    (name: 'DeepSeek', url: 'https://api.deepseek.com/v1/tools/asr', model: ''),
+  ];
+
+  static const _llmPresets = <({String name, String url, String model})>[
+    (
+      name: 'DeepSeek',
+      url: 'https://api.deepseek.com/v1',
+      model: 'deepseek-chat',
+    ),
+    (
+      name: '阿里百炼',
+      url: 'https://dashscope.aliyuncs.com/compatible-mode/v1',
+      model: 'qwen-turbo',
+    ),
+    (
+      name: '硅基流动',
+      url: 'https://api.siliconflow.cn/v1',
+      model: 'Qwen/Qwen2.5-7B-Instruct',
+    ),
+    (
+      name: '豆包（火山方舟）',
+      url: 'https://ark.cn-beijing.volces.com/api/v3',
+      model: 'doubao-1-5-lite-32k-250115',
+    ),
+    (name: 'OpenAI', url: 'https://api.openai.com/v1', model: 'gpt-4o-mini'),
+  ];
+
+  static const _nativePrefKeys = [
+    ...ConsoleSettings.nativeSyncKeys,
+    'zime.rime.activeSchemaId',
+    'zime.candidate.orientation',
+    'zime.candidate.theme',
+    'zime.candidate.fontSize',
+    'zime.candidate.showPreedit',
+    'zime.typing.chinesePunctuation',
+    'zime.typing.traditionalOutput',
+    'zime.typing.neighborCorrection',
+    'zime.behavior.shiftToggleAscii',
+    'zime.candidate.comments',
+    'zime.candidate.preeditPosition',
+    'zime.sync.enabled',
+    'zime.sync.port',
+    'zime.sync.allowSend',
+    'zime.sync.allowReceive',
+    'zime.sync.configRevision',
+    'zime.localsend.enabled',
+    'zime.localsend.autoAccept',
+    'zime.multimodal.voiceHoldKey',
+    'zime.multimodal.voiceHoldAutoCommit',
+    'zime.multimodal.voiceLocale',
+    'zime.multimodal.voiceOnDeviceOnly',
+    'zime.multimodal.ocrCopyToClipboard',
+    'zime.multimodal.ocrAutoInsert',
+    'zime.ai.onlineAsrEnabled',
+    'zime.ai.onlineAsrBaseURL',
+    'zime.ai.onlineAsrApiKey',
+    'zime.ai.onlineAsrModel',
+    'zime.ai.polishEnabled',
+    'zime.ai.apiBaseURL',
+    'zime.ai.apiKey',
+    'zime.ai.model',
+    'zime.ai.polishStyle',
+  ];
+
+  StreamSubscription<List<DiscoveredLocalSendPeer>>? _peerSub;
+  StreamSubscription<void>? _changeSub;
+  StreamSubscription<String>? _receiveSub;
 
   @override
   void initState() {
     super.initState();
-    _reloadData();
-    _localSend.peersStream.listen((list) {
+    if (_native.isSupported) {
+      _nativePrefs = _native.readAllSync(_nativePrefKeys);
+      if (_nativePrefs.isNotEmpty) {
+        widget.settings.applyNativePreferences(_nativePrefs);
+      }
+    }
+    _initNativeUiValues();
+    _autoAcceptText = widget.settings.autoAcceptText;
+    _autoCopyReceivedText = widget.settings.autoCopyReceivedText;
+    _useRustMerge = widget.settings.useRustStatsMerge;
+    _aliasCtrl.text = widget.settings.localSendAlias;
+    _downloadDirCtrl.text = widget.settings.downloadDir;
+    _webdavUrlCtrl.text = widget.settings.webdavUrl;
+    _webdavUserCtrl.text = widget.settings.webdavUser;
+    _webdavPasswordCtrl.text = widget.settings.webdavPassword;
+    _webdavFolderCtrl.text = widget.settings.webdavFolder;
+    _webdavPassCtrl.text = widget.settings.webdavPassphrase;
+    _webdavEnabled = widget.settings.webdavEnabled;
+    _syncRole = widget.settings.syncDeviceRole;
+    _syncConfigRevision = _readNativeInt('zime.sync.configRevision', 0);
+    _generatedPairingCode = widget.settings.syncPairingCode.trim().isNotEmpty
+        ? widget.settings.syncPairingCode.trim()
+        : _rust.generatePairingCode(length: 24);
+    _ensureSyncIdentity();
+    _syncDeviceNameCtrl.text = widget.settings.syncDeviceName;
+    _loadData();
+    _initLocalSend();
+    _refreshLanIP();
+  }
+
+  Future<void> _refreshLanIP() async {
+    final ip = await ZimeNativeBridge.localLanIPv4();
+    if (mounted && ip != _clipboardLanIP) {
+      setState(() => _clipboardLanIP = ip);
+    }
+  }
+
+  String _readNativeString(String key, String fallback) {
+    final v = _nativePrefs[key];
+    return v is String ? v : fallback;
+  }
+
+  bool _readNativeBool(String key, bool fallback) {
+    final v = _nativePrefs[key];
+    if (v is bool) return v;
+    if (v is num) return v != 0;
+    return fallback;
+  }
+
+  double _readNativeDouble(String key, double fallback) {
+    final v = _nativePrefs[key];
+    if (v is num) return v.toDouble();
+    return fallback;
+  }
+
+  int _readNativeInt(String key, int fallback) {
+    final v = _nativePrefs[key];
+    if (v is num) return v.toInt();
+    return fallback;
+  }
+
+  void _initNativeUiValues() {
+    _activeSchemaId = _readNativeString('zime.rime.activeSchemaId', 'rime_ice');
+    _nativeOrientation = _readNativeString(
+      'zime.candidate.orientation',
+      'horizontal',
+    );
+    _nativeTheme = _readNativeString('zime.candidate.theme', 'glass');
+    _nativeFontSize = _readNativeDouble(
+      'zime.candidate.fontSize',
+      15.0,
+    ).clamp(12.0, 24.0).toDouble();
+    _nativeShowPreedit = _readNativeBool('zime.candidate.showPreedit', true);
+    _nativeChinesePunctuation = _readNativeBool(
+      'zime.typing.chinesePunctuation',
+      true,
+    );
+    _nativeTraditional = _readNativeBool(
+      'zime.typing.traditionalOutput',
+      false,
+    );
+    _nativeNeighbor = _readNativeBool('zime.typing.neighborCorrection', false);
+    _nativeShiftAscii = _readNativeBool('zime.behavior.shiftToggleAscii', true);
+    _nativeCommentMode = _readNativeString('zime.candidate.comments', 'auto');
+    _nativePreeditPosition = _readNativeString(
+      'zime.candidate.preeditPosition',
+      'inline',
+    );
+    _clipboardSyncEnabled = _readNativeBool('zime.sync.enabled', false);
+    final port = _readNativeInt('zime.sync.port', 18740);
+    _clipboardSyncPort = (port >= 1024 && port <= 65535) ? port : 18740;
+    _clipboardPortCtrl.text = _clipboardSyncPort.toString();
+    _clipboardAllowSend = _readNativeBool('zime.sync.allowSend', true);
+    _clipboardAllowReceive = _readNativeBool('zime.sync.allowReceive', true);
+    _localSendNativeEnabled = _readNativeBool('zime.localsend.enabled', true);
+    _localSendNativeAutoAccept = _readNativeBool(
+      'zime.localsend.autoAccept',
+      true,
+    );
+    _voiceHoldKey = _readNativeString(
+      'zime.multimodal.voiceHoldKey',
+      'rightOption',
+    );
+    _voiceHoldAutoCommit = _readNativeBool(
+      'zime.multimodal.voiceHoldAutoCommit',
+      true,
+    );
+    _voiceLocale = _readNativeString('zime.multimodal.voiceLocale', 'zh-CN');
+    _voiceOnDeviceOnly = _readNativeBool(
+      'zime.multimodal.voiceOnDeviceOnly',
+      true,
+    );
+    _ocrCopyToClipboard = _readNativeBool(
+      'zime.multimodal.ocrCopyToClipboard',
+      true,
+    );
+    _ocrAutoInsert = _readNativeBool('zime.multimodal.ocrAutoInsert', true);
+    _onlineAsrEnabled = _readNativeBool('zime.ai.onlineAsrEnabled', false);
+    _asrUrlCtrl.text = _readNativeString(
+      'zime.ai.onlineAsrBaseURL',
+      'https://api.siliconflow.cn/v1',
+    );
+    _asrKeyCtrl.text = _readNativeString('zime.ai.onlineAsrApiKey', '');
+    _asrModelCtrl.text = _readNativeString(
+      'zime.ai.onlineAsrModel',
+      'FunAudioLLM/SenseVoiceSmall',
+    );
+    _aiPolishEnabled = _readNativeBool('zime.ai.polishEnabled', false);
+    _aiUrlCtrl.text = _readNativeString(
+      'zime.ai.apiBaseURL',
+      'https://api.deepseek.com/v1',
+    );
+    _aiKeyCtrl.text = _readNativeString('zime.ai.apiKey', '');
+    _aiModelCtrl.text = _readNativeString('zime.ai.model', 'deepseek-chat');
+    _aiPolishStyle = _readNativeString('zime.ai.polishStyle', 'smooth');
+    _schemas = loadRimeSchemas(
+      sharedDataDir: ZimePaths.resolveSharedDataDir(),
+      userDataDir: _userDir,
+    );
+    _learnedWords = loadLearnedWords(_userDir);
+  }
+
+  void _ensureSyncIdentity() {
+    var changed = false;
+    if (widget.settings.syncDeviceId.trim().isEmpty) {
+      final prefix = Platform.isMacOS
+          ? 'mac'
+          : Platform.isWindows
+          ? 'win'
+          : Platform.isAndroid
+          ? 'android'
+          : 'linux';
+      final raw = _rust.generatePairingCode(length: 8).toLowerCase();
+      final clean = raw.replaceAll(RegExp(r'[^a-z0-9]'), '');
+      widget.settings.syncDeviceId =
+          '$prefix-${clean.padRight(8, '0').substring(0, 8)}';
+      changed = true;
+    }
+    if (widget.settings.syncDeviceName.trim().isEmpty) {
+      widget.settings.syncDeviceName = Platform.localHostname;
+      changed = true;
+    }
+    if (widget.settings.syncPairingCode.trim().isEmpty) {
+      widget.settings.syncPairingCode = _generatedPairingCode;
+      changed = true;
+    }
+    if (changed) widget.settings.save(_userDir);
+  }
+
+  void _initLocalSend() {
+    _localSend = LocalSendHubClient(
+      alias: widget.settings.localSendAlias,
+      downloadDir: widget.settings.downloadDir,
+      autoAcceptText: _autoAcceptText,
+      acceptIncoming: true,
+    );
+    _peerSub = _localSend.peersStream.listen((list) {
       if (mounted) setState(() => _peers = list);
     });
-    _localSend.startAndScan();
+    _changeSub = _localSend.changesStream.listen((_) {
+      if (mounted) setState(() {});
+    });
+    _receiveSub = _localSend.receivedStream.listen((text) async {
+      if (mounted) setState(() => _receivedText = text);
+      if (_autoCopyReceivedText) {
+        try {
+          await Clipboard.setData(ClipboardData(text: text));
+          if (mounted) {
+            setState(() => _localSendFeedback = '已收到文本并自动写入系统剪贴板');
+          }
+        } catch (_) {}
+      }
+    });
+    if (widget.autoStartLocalSend) {
+      unawaited(_localSend.start());
+    }
+  }
+
+  Future<void> _recreateLocalSend() async {
+    await _peerSub?.cancel();
+    await _changeSub?.cancel();
+    await _receiveSub?.cancel();
+    await _localSend.dispose();
+    if (!mounted) return;
+    _peers = [];
+    _receivedText = '';
+    _initLocalSend();
+    await _localSend.start();
+  }
+
+  void _loadData() {
+    final preferRust = _useRustMerge && _rust.isLoaded;
+    _statsBundle = loadStatsBundle(
+      _userDir,
+      preferRust: preferRust,
+      rustMerge: preferRust ? _rust.mergeTypingStatsSnapshots : null,
+    );
+    _phrases = _rust.loadPhrases(_userDir);
+    final sharedDir = ZimePaths.resolveSharedDataDir();
+    _dicts = loadDictionaryCatalog(_userDir, sharedDataDir: sharedDir);
+    _schemas = loadRimeSchemas(sharedDataDir: sharedDir, userDataDir: _userDir);
+    _learnedWords = loadLearnedWords(_userDir);
+    _sync = inspectSyncWorkspace(_userDir);
   }
 
   void _reloadData() {
-    setState(() {
-      _stats = _rust.loadMergedTypingStats(_userDir);
-      _phrases = _rust.loadPhrases(_userDir);
-      _generatedPairingCode = _rust.generatePairingCode(length: 24);
-    });
+    setState(_loadData);
   }
 
   @override
@@ -96,21 +547,79 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
     _localSend.dispose();
     _codeCtrl.dispose();
     _textCtrl.dispose();
+    _sendTextCtrl.dispose();
+    _sendFileCtrl.dispose();
+    _phraseSearchCtrl.dispose();
+    _aliasCtrl.dispose();
+    _downloadDirCtrl.dispose();
+    _clipboardPortCtrl.dispose();
+    _learnedSearchCtrl.dispose();
+    _asrUrlCtrl.dispose();
+    _asrKeyCtrl.dispose();
+    _asrModelCtrl.dispose();
+    _aiUrlCtrl.dispose();
+    _aiKeyCtrl.dispose();
+    _aiModelCtrl.dispose();
+    _dictImportPathCtrl.dispose();
+    _webdavUrlCtrl.dispose();
+    _webdavUserCtrl.dispose();
+    _webdavPasswordCtrl.dispose();
+    _webdavFolderCtrl.dispose();
+    _webdavPassCtrl.dispose();
+    _syncDeviceNameCtrl.dispose();
     super.dispose();
   }
 
   static const _destinations = [
-    (label: '输入统计', icon: Icons.bar_chart_rounded),
-    (label: '短语与词库', icon: Icons.menu_book_rounded),
-    (label: 'LocalSend 快传', icon: Icons.send_rounded),
-    (label: '跨端同步', icon: Icons.sync_rounded),
-    (label: 'Rust 核心与关于', icon: Icons.memory_rounded),
+    (
+      label: '输入统计',
+      icon: Icons.bar_chart_rounded,
+      code: '01',
+      tag: 'TELEMETRY',
+      subtitle: '跨端输入统计与键盘遥测',
+    ),
+    (
+      label: '短语与词库',
+      icon: Icons.menu_book_rounded,
+      code: '02',
+      tag: 'LEXICON',
+      subtitle: '自定义短语、细胞词库与个人记忆',
+    ),
+    (
+      label: 'LocalSend 快传',
+      icon: Icons.send_rounded,
+      code: '03',
+      tag: 'TRANSFER',
+      subtitle: '局域网文本与文件快传',
+    ),
+    (
+      label: '跨端同步',
+      icon: Icons.sync_rounded,
+      code: '04',
+      tag: 'SYNC',
+      subtitle: 'WebDAV 配置与设备同步',
+    ),
+    (
+      label: '控制台设置',
+      icon: Icons.tune_rounded,
+      code: '05',
+      tag: 'CONFIG',
+      subtitle: '输入法、外观与多模态参数',
+    ),
+    (
+      label: '核心与关于',
+      icon: Icons.memory_rounded,
+      code: '06',
+      tag: 'DIAGNOSTICS',
+      subtitle: 'Rust 核心、架构与运行诊断',
+    ),
   ];
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final wide = MediaQuery.of(context).size.width >= 680;
+    final tokens = RheinmetallTokens.of(context);
+    final wide = MediaQuery.of(context).size.width >= 760;
 
     final body = IndexedStack(
       index: _selectedIndex,
@@ -119,212 +628,274 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
         _buildPhrasesTab(cs),
         _buildLocalSendTab(cs),
         _buildSyncTab(cs),
+        _buildSettingsTab(cs),
         _buildAboutTab(cs),
       ],
     );
 
     if (wide) {
       return Scaffold(
-        body: Row(
-          children: [
-            Container(
-              width: 196,
-              color: cs.surfaceContainerLowest,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 20, 14, 16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'ZIME HUB',
-                          style: TextStyle(
-                            fontFamily: 'monospace',
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                            letterSpacing: 1.2,
-                            color: cs.onSurface,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          'RHEINMETALL // FLUTTER',
-                          style: TextStyle(
-                            fontFamily: 'monospace',
-                            fontSize: 9.5,
-                            fontWeight: FontWeight.w600,
-                            color: cs.primary,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  for (int i = 0; i < _destinations.length; i++)
-                    _buildRailItem(cs, i, _destinations[i].label, _destinations[i].icon),
-                  const Spacer(),
-                  Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: OutlinedButton.icon(
-                      onPressed: widget.onCycleTheme,
-                      icon: Icon(
-                        widget.themeMode == ThemeMode.dark ? Icons.dark_mode : Icons.brightness_auto,
-                        size: 15,
-                      ),
-                      label: Text(
-                        switch (widget.themeMode) {
-                          ThemeMode.system => '外观：跟随系统',
-                          ThemeMode.dark => '外观：暗色枪灰',
-                          ThemeMode.light => '外观：亮色钛银',
-                        },
-                        style: const TextStyle(fontSize: 11.5),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            VerticalDivider(width: 1, thickness: 1, color: cs.outlineVariant.withValues(alpha: 0.6)),
-            Expanded(child: body),
-          ],
-        ),
-      );
-    }
-
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(_destinations[_selectedIndex].label, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-        backgroundColor: cs.surface,
-        actions: [
-          IconButton(onPressed: widget.onCycleTheme, icon: const Icon(Icons.contrast_rounded, size: 20)),
-        ],
-      ),
-      body: body,
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _selectedIndex,
-        onDestinationSelected: (i) => setState(() => _selectedIndex = i),
-        destinations: [
-          for (final d in _destinations) NavigationDestination(icon: Icon(d.icon), label: d.label),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildRailItem(ColorScheme cs, int index, String label, IconData icon) {
-    final active = _selectedIndex == index;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(6),
-        onTap: () => setState(() => _selectedIndex = index),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
-          decoration: BoxDecoration(
-            color: active ? cs.surfaceContainerHigh : Colors.transparent,
-            borderRadius: BorderRadius.circular(6),
-            border: Border.all(color: active ? cs.outlineVariant : Colors.transparent, width: 0.75),
-          ),
+        body: RheinmetallBackdrop(
           child: Row(
             children: [
-              Container(
-                width: 3,
-                height: 14,
-                decoration: BoxDecoration(
-                  color: active ? cs.primary : Colors.transparent,
-                  borderRadius: BorderRadius.circular(1.5),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Icon(icon, size: 16, color: active ? cs.primary : cs.onSurfaceVariant),
-              const SizedBox(width: 8),
+              _buildDesktopSidebar(cs, tokens),
               Expanded(
-                child: Text(
-                  label,
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: active ? FontWeight.w600 : FontWeight.w400,
-                    color: active ? cs.onSurface : cs.onSurfaceVariant,
-                  ),
+                child: Column(
+                  children: [
+                    _buildDesktopTopbar(cs, tokens),
+                    Expanded(
+                      child: Align(
+                        alignment: Alignment.topCenter,
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 1480),
+                          child: body,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
           ),
         ),
+      );
+    }
+
+    final current = _destinations[_selectedIndex];
+    return Scaffold(
+      appBar: AppBar(
+        title: Row(
+          children: [
+            const RheinmetallLogoMark(size: 23),
+            const SizedBox(width: 10),
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  current.label,
+                  style: TextStyle(
+                    fontFamily: 'monospace',
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.8,
+                    color: tokens.chassisInk,
+                  ),
+                ),
+                Text(
+                  'MODULE ${current.code} // ${current.tag}',
+                  style: TextStyle(
+                    fontFamily: 'monospace',
+                    fontSize: 8,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 1.1,
+                    color: tokens.chassisActive,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+        actions: [
+          IconButton(
+            onPressed: widget.onCycleTheme,
+            icon: Icon(
+              widget.themeMode == ThemeMode.dark
+                  ? Icons.dark_mode_rounded
+                  : Icons.contrast_rounded,
+              size: 18,
+              color: tokens.chassisInk,
+            ),
+          ),
+          const SizedBox(width: 6),
+        ],
+      ),
+      body: RheinmetallBackdrop(child: body),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _selectedIndex,
+        onDestinationSelected: (i) => setState(() => _selectedIndex = i),
+        destinations: [
+          for (final d in _destinations)
+            NavigationDestination(icon: Icon(d.icon), label: d.label),
+        ],
       ),
     );
   }
 
-  Widget _buildStatsTab(ColorScheme cs) {
-    final maxHour = _stats.hours.fold<int>(1, (a, b) => a > b ? a : b);
-    return ListView(
-      padding: const EdgeInsets.all(20),
-      children: [
-        RheinmetallCard(
-          title: 'N 端合并输入统计（由 Rust zime-core 实时聚合）',
-          trailing: OutlinedButton(onPressed: _reloadData, child: const Text('刷新', style: TextStyle(fontSize: 12))),
-          children: [
-            Wrap(
-              spacing: 10,
-              runSpacing: 10,
-              children: [
-                _metricTile(cs, '累计字数', '${_stats.totalChars}'),
-                _metricTile(cs, '累计按键', '${_stats.totalKeys}'),
-                _metricTile(cs, '最快速度', '${_stats.bestSpeed} 字/分'),
-                _metricTile(cs, '关联节点', '${_stats.peerFileCount} 台'),
-              ],
-            ),
-            const SizedBox(height: 16),
-            Text('24 小时输入分布', style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
-            const SizedBox(height: 8),
-            SizedBox(
-              height: 84,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  for (int h = 0; h < 24; h++)
-                    Expanded(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 1.5),
-                        child: Container(
-                          height: (_stats.hours[h] / maxHour * 76).clamp(3.0, 76.0),
-                          decoration: BoxDecoration(
-                            color: _stats.hours[h] > 0 ? cs.primary : cs.surfaceContainerHigh,
-                            borderRadius: BorderRadius.circular(2),
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-
-  Widget _metricTile(ColorScheme cs, String label, String value) {
+  Widget _buildDesktopSidebar(ColorScheme cs, RheinmetallTokens tokens) {
     return Container(
-      width: 148,
-      padding: const EdgeInsets.all(10),
+      width: 244,
       decoration: BoxDecoration(
-        color: cs.surfaceContainer,
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6), width: 0.7),
+        color: tokens.chassis,
+        border: Border(
+          right: BorderSide(color: tokens.chassisBorder, width: 1),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant)),
-          const SizedBox(height: 4),
-          Text(
-            value,
-            style: TextStyle(
-              fontFamily: 'monospace',
-              fontSize: 17,
-              fontWeight: FontWeight.bold,
-              color: cs.onSurface,
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 18, 16, 15),
+            child: Row(
+              children: [
+                const RheinmetallLogoMark(size: 38),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'ZIME HUB',
+                        style: TextStyle(
+                          fontFamily: 'monospace',
+                          fontSize: 16.5,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 1.8,
+                          height: 1,
+                          color: tokens.chassisInk,
+                        ),
+                      ),
+                      const SizedBox(height: 5),
+                      Row(
+                        children: [
+                          Container(
+                            width: 12,
+                            height: 1.5,
+                            color: tokens.amber,
+                          ),
+                          const SizedBox(width: 5),
+                          Expanded(
+                            child: Text(
+                              'RHEINMETALL // DESKTOP',
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontFamily: 'monospace',
+                                fontSize: 8,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 1.0,
+                                color: tokens.chassisActive,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const RheinmetallHazardStripe(height: 2),
+          Expanded(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final showTelemetry = constraints.maxHeight >= 430;
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: ListView(
+                        padding: const EdgeInsets.only(top: 14, bottom: 4),
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(18, 0, 16, 8),
+                            child: Row(
+                              children: [
+                                Text(
+                                  'MODULES',
+                                  style: TextStyle(
+                                    fontFamily: 'monospace',
+                                    fontSize: 8.5,
+                                    fontWeight: FontWeight.w700,
+                                    letterSpacing: 1.5,
+                                    color: tokens.chassisMuted,
+                                  ),
+                                ),
+                                const Spacer(),
+                                Text(
+                                  '${_destinations.length.toString().padLeft(2, '0')} UNITS',
+                                  style: TextStyle(
+                                    fontFamily: 'monospace',
+                                    fontSize: 8,
+                                    letterSpacing: 0.9,
+                                    color: tokens.chassisMuted.withValues(
+                                      alpha: 0.65,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          for (int i = 0; i < _destinations.length; i++)
+                            _buildRailItem(
+                              cs,
+                              tokens,
+                              i,
+                              _destinations[i].label,
+                              _destinations[i].icon,
+                            ),
+                        ],
+                      ),
+                    ),
+                    if (showTelemetry) _buildSidebarTelemetry(tokens),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+                      child: OutlinedButton.icon(
+                        onPressed: widget.onCycleTheme,
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size(double.infinity, 36),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 8,
+                          ),
+                          foregroundColor: tokens.chassisInk,
+                          backgroundColor: tokens.chassisPanel,
+                          side: BorderSide(
+                            color: tokens.chassisBorder,
+                            width: 0.85,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(2),
+                          ),
+                          textStyle: const TextStyle(
+                            fontFamily: 'monospace',
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w600,
+                            letterSpacing: 0.3,
+                          ),
+                        ),
+                        icon: Icon(
+                          switch (widget.themeMode) {
+                            ThemeMode.dark => Icons.dark_mode_rounded,
+                            ThemeMode.light => Icons.light_mode_rounded,
+                            ThemeMode.system => Icons.brightness_auto_rounded,
+                          },
+                          size: 14,
+                          color: tokens.chassisActive,
+                        ),
+                        label: Text(switch (widget.themeMode) {
+                          ThemeMode.system => '外观 // 跟随系统',
+                          ThemeMode.dark => '外观 // 暗色枪灰',
+                          ThemeMode.light => '外观 // 亮色钛银',
+                        }, overflow: TextOverflow.ellipsis),
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                      child: Text(
+                        'ZIME CONTROL SYSTEM // FLUTTER',
+                        style: TextStyle(
+                          fontFamily: 'monospace',
+                          fontSize: 7.5,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: 1.0,
+                          color: tokens.chassisMuted.withValues(alpha: 0.55),
+                        ),
+                      ),
+                    ),
+                  ],
+                );
+              },
             ),
           ),
         ],
@@ -332,105 +903,2081 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
     );
   }
 
-  Widget _buildPhrasesTab(ColorScheme cs) {
+  Widget _buildSidebarTelemetry(RheinmetallTokens tokens) {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(12, 4, 12, 6),
+      padding: const EdgeInsets.fromLTRB(11, 10, 11, 8),
+      decoration: BoxDecoration(
+        color: tokens.chassisPanel,
+        border: Border.all(color: tokens.chassisBorder, width: 0.85),
+        borderRadius: BorderRadius.circular(2),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(width: 3, height: 10, color: tokens.amber),
+              const SizedBox(width: 6),
+              Text(
+                'SYSTEM LINK',
+                style: TextStyle(
+                  fontFamily: 'monospace',
+                  fontSize: 8,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 1.4,
+                  color: tokens.chassisMuted,
+                ),
+              ),
+              const Spacer(),
+              Container(
+                width: 6,
+                height: 6,
+                decoration: BoxDecoration(
+                  color: tokens.success,
+                  shape: BoxShape.circle,
+                  boxShadow: [
+                    BoxShadow(
+                      color: tokens.success.withValues(alpha: 0.45),
+                      blurRadius: 5,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 7),
+          _sidebarStat(
+            tokens,
+            'RUST CORE',
+            _rust.isLoaded ? 'ONLINE' : 'FALLBACK',
+            _rust.isLoaded ? tokens.success : tokens.amber,
+          ),
+          _sidebarStat(
+            tokens,
+            'PLATFORM',
+            Platform.operatingSystem.toUpperCase(),
+            tokens.chassisActive,
+          ),
+          _sidebarStat(tokens, 'DATA BUS', 'LOCAL', tokens.success),
+        ],
+      ),
+    );
+  }
+
+  Widget _sidebarStat(
+    RheinmetallTokens tokens,
+    String label,
+    String value,
+    Color dotColor,
+  ) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(
+        children: [
+          Container(width: 4, height: 4, color: dotColor),
+          const SizedBox(width: 7),
+          Text(
+            label,
+            style: TextStyle(
+              fontFamily: 'monospace',
+              fontSize: 8.5,
+              fontWeight: FontWeight.w600,
+              letterSpacing: 0.8,
+              color: tokens.chassisMuted,
+            ),
+          ),
+          const Spacer(),
+          Text(
+            value,
+            style: TextStyle(
+              fontFamily: 'monospace',
+              fontSize: 9,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.4,
+              color: tokens.chassisInk,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDesktopTopbar(ColorScheme cs, RheinmetallTokens tokens) {
+    final current = _destinations[_selectedIndex];
+    return Container(
+      height: 78,
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.centerLeft,
+          end: Alignment.centerRight,
+          colors: [
+            cs.primary.withValues(alpha: 0.055),
+            cs.surface.withValues(alpha: 0.55),
+          ],
+        ),
+        border: Border(
+          bottom: BorderSide(
+            color: cs.outlineVariant.withValues(alpha: 0.65),
+            width: 1,
+          ),
+        ),
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 26),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final showPills = constraints.maxWidth >= 680;
+          final showSubtitle = constraints.maxWidth >= 500;
+          return Row(
+            children: [
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(width: 14, height: 1.5, color: tokens.amber),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            'MODULE ${current.code} // ${current.tag}',
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontFamily: 'monospace',
+                              fontSize: 9,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 1.6,
+                              color: cs.primary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 5),
+                    Row(
+                      children: [
+                        Text(
+                          current.label,
+                          style: TextStyle(
+                            fontSize: 21,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.3,
+                            height: 1.05,
+                            color: cs.onSurface,
+                          ),
+                        ),
+                        if (showSubtitle) ...[
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Padding(
+                              padding: const EdgeInsets.only(top: 3),
+                              child: Text(
+                                current.subtitle,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: cs.onSurfaceVariant,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              if (showPills) ...[
+                const SizedBox(width: 12),
+                RheinmetallStatusPill(
+                  label: 'RUST FFI',
+                  value: _rust.isLoaded ? 'ONLINE' : 'FALLBACK',
+                  online: _rust.isLoaded,
+                  amber: !_rust.isLoaded,
+                ),
+                const SizedBox(width: 8),
+                const RheinmetallStatusPill(label: 'STORE', value: 'LOCAL'),
+              ],
+              const SizedBox(width: 8),
+              Tooltip(
+                message: '刷新当前数据',
+                child: IconButton(
+                  onPressed: _reloadData,
+                  icon: const Icon(Icons.refresh_rounded, size: 18),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildRailItem(
+    ColorScheme cs,
+    RheinmetallTokens tokens,
+    int index,
+    String label,
+    IconData icon,
+  ) {
+    final active = _selectedIndex == index;
+    final code = _destinations[index].code;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(2),
+          hoverColor: Colors.white.withValues(alpha: 0.045),
+          splashColor: cs.primary.withValues(alpha: 0.12),
+          onTap: () => setState(() => _selectedIndex = index),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 140),
+            height: 42,
+            decoration: BoxDecoration(
+              gradient: active
+                  ? LinearGradient(
+                      begin: Alignment.centerLeft,
+                      end: Alignment.centerRight,
+                      colors: [
+                        cs.primary.withValues(alpha: 0.22),
+                        cs.primary.withValues(alpha: 0.04),
+                      ],
+                    )
+                  : null,
+              borderRadius: BorderRadius.circular(2),
+              border: Border.all(
+                color: active
+                    ? cs.primary.withValues(alpha: 0.55)
+                    : Colors.transparent,
+                width: 0.85,
+              ),
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(2),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Container(
+                    width: 3,
+                    color: active ? tokens.chassisActive : Colors.transparent,
+                  ),
+                  const SizedBox(width: 10),
+                  Center(
+                    child: Text(
+                      code,
+                      style: TextStyle(
+                        fontFamily: 'monospace',
+                        fontSize: 9,
+                        fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                        letterSpacing: 0.8,
+                        color: active
+                            ? tokens.chassisActive
+                            : tokens.chassisMuted.withValues(alpha: 0.75),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Center(
+                    child: Icon(
+                      icon,
+                      size: 16,
+                      color: active
+                          ? tokens.chassisActive
+                          : tokens.chassisMuted,
+                    ),
+                  ),
+                  const SizedBox(width: 9),
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: active
+                              ? FontWeight.w600
+                              : FontWeight.w400,
+                          color: active
+                              ? tokens.chassisInk
+                              : tokens.chassisMuted,
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (active)
+                    Center(
+                      child: Container(
+                        width: 5,
+                        height: 5,
+                        color: tokens.amber,
+                      ),
+                    ),
+                  const SizedBox(width: 12),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // 输入统计
+  // ---------------------------------------------------------------------------
+
+  Widget _buildStatsTab(ColorScheme cs) {
+    final tokens = RheinmetallTokens.of(context);
+    StatsSnapshot? selectedNode;
+    if (_statsFilterPath != null) {
+      for (final snapshot in _statsBundle.snapshots) {
+        if (snapshot.path == _statsFilterPath) selectedNode = snapshot;
+      }
+    }
+    final viewingNode = selectedNode != null;
+    final stats = selectedNode?.record ?? _statsBundle.merged;
+    final maxHour = stats.hours.fold<int>(1, (a, b) => a > b ? a : b);
+    final days = stats.sortedDays;
+    final recentDays = days.length > 14 ? days.sublist(days.length - 14) : days;
+    final maxDay = recentDays.fold<int>(
+      1,
+      (a, e) => e.value[kDayChars] > a ? e.value[kDayChars] : a,
+    );
+    final combos = stats.comboList;
+    final localCount = _statsBundle.snapshots.where((s) => s.isLocal).length;
+
     return ListView(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.fromLTRB(26, 22, 26, 28),
+      children: [
+        RheinmetallCard(
+          title: viewingNode
+              ? '单节点统计 · ${selectedNode.label}'
+              : 'N 端合并输入统计（${_statsBundle.usedRust ? 'Rust zime-core 实时聚合' : 'Dart 兜底合并'}）',
+          trailing: OutlinedButton(
+            onPressed: _reloadData,
+            child: const Text('刷新', style: TextStyle(fontSize: 12)),
+          ),
+          children: [
+            if (_statsBundle.snapshots.isEmpty)
+              Text(
+                '未在 $_userDir 找到 typing_stats 文件。开始使用 ZIME 输入后这里会出现真实统计数据。',
+                style: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant),
+              )
+            else ...[
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  ChoiceChip(
+                    label: Text(
+                      '全部节点合并（${_statsBundle.snapshots.length}）',
+                      style: const TextStyle(fontSize: 11.5),
+                    ),
+                    selected: !viewingNode,
+                    onSelected: (_) => setState(() => _statsFilterPath = null),
+                  ),
+                  for (final snapshot in _statsBundle.snapshots)
+                    ChoiceChip(
+                      label: Text(
+                        snapshot.label,
+                        style: const TextStyle(fontSize: 11.5),
+                      ),
+                      selected: _statsFilterPath == snapshot.path,
+                      onSelected: (_) => setState(
+                        () =>
+                            _statsFilterPath = _statsFilterPath == snapshot.path
+                            ? null
+                            : snapshot.path,
+                      ),
+                    ),
+                ],
+              ),
+              if (viewingNode)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                    '当前仅展示该节点的独立统计；选择“全部节点合并”查看跨端 G-Counter 合并结果。',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: cs.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                children: [
+                  _metricTile(cs, '累计字数', _fmtInt(stats.chars)),
+                  _metricTile(cs, '今日字数', _fmtInt(stats.todayChars)),
+                  _metricTile(cs, '累计按键', _fmtInt(stats.keys)),
+                  _metricTile(cs, '最快速度', '${stats.bestSpeed} 字/分'),
+                  _metricTile(
+                    cs,
+                    '平均速度',
+                    stats.typingSpeed == null
+                        ? '—'
+                        : '${stats.typingSpeed!.toStringAsFixed(1)} 字/分',
+                  ),
+                  _metricTile(cs, '首选率', _percent(stats.firstPickRate)),
+                  _metricTile(cs, '退格率', _percent(stats.deleteRate)),
+                  _metricTile(
+                    cs,
+                    '平均码长',
+                    stats.keysPerChar == null
+                        ? '—'
+                        : stats.keysPerChar!.toStringAsFixed(2),
+                  ),
+                  _metricTile(cs, '输入时长', formatDuration(stats.durationMs)),
+                  _metricTile(cs, '纠错次数', _fmtInt(stats.corrections)),
+                  _metricTile(
+                    cs,
+                    '关联节点',
+                    '${_statsBundle.snapshots.length - localCount} 台',
+                  ),
+                ],
+              ),
+              if (_statsBundle.warning != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: Text(
+                    _statsBundle.warning!,
+                    style: TextStyle(fontSize: 11.5, color: cs.error),
+                  ),
+                ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Container(width: 2, height: 11, color: cs.primary),
+                  const SizedBox(width: 7),
+                  Text(
+                    '24 小时输入分布（按键数）',
+                    style: TextStyle(
+                      fontFamily: 'monospace',
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: cs.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+                decoration: BoxDecoration(
+                  color: tokens.panelWell.withValues(alpha: 0.72),
+                  borderRadius: BorderRadius.circular(2),
+                  border: Border.all(
+                    color: cs.outlineVariant.withValues(alpha: 0.55),
+                    width: 0.75,
+                  ),
+                ),
+                child: Column(
+                  children: [
+                    SizedBox(
+                      height: 92,
+                      child: Stack(
+                        children: [
+                          Positioned.fill(
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                for (int i = 0; i < 4; i++)
+                                  Container(
+                                    height: 1,
+                                    color: cs.outlineVariant.withValues(
+                                      alpha: 0.35,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                          Positioned.fill(
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                for (int h = 0; h < 24; h++)
+                                  Expanded(
+                                    child: Tooltip(
+                                      message:
+                                          '$h 时 · ${_fmtInt(stats.hours[h])}',
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 1.2,
+                                        ),
+                                        child: Align(
+                                          alignment: Alignment.bottomCenter,
+                                          child: Container(
+                                            height: stats.hours[h] > 0
+                                                ? (stats.hours[h] /
+                                                          maxHour *
+                                                          84)
+                                                      .clamp(4.0, 84.0)
+                                                : 2.0,
+                                            decoration: BoxDecoration(
+                                              gradient: stats.hours[h] > 0
+                                                  ? LinearGradient(
+                                                      begin:
+                                                          Alignment.topCenter,
+                                                      end: Alignment
+                                                          .bottomCenter,
+                                                      colors: [
+                                                        h == maxHour
+                                                            ? tokens.amber
+                                                            : Color.lerp(
+                                                                cs.primary,
+                                                                Colors.white,
+                                                                0.12,
+                                                              )!,
+                                                        h == maxHour
+                                                            ? tokens.amber
+                                                                  .withValues(
+                                                                    alpha: 0.55,
+                                                                  )
+                                                            : cs.primary
+                                                                  .withValues(
+                                                                    alpha: 0.55,
+                                                                  ),
+                                                      ],
+                                                    )
+                                                  : null,
+                                              color: stats.hours[h] > 0
+                                                  ? null
+                                                  : cs.outlineVariant
+                                                        .withValues(alpha: 0.4),
+                                              borderRadius:
+                                                  const BorderRadius.vertical(
+                                                    top: Radius.circular(1),
+                                                  ),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 5),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        for (final h in const [0, 6, 12, 18, 23])
+                          Text(
+                            '${h.toString().padLeft(2, '0')}H',
+                            style: TextStyle(
+                              fontFamily: 'monospace',
+                              fontSize: 9,
+                              fontWeight: FontWeight.w500,
+                              color: cs.onSurfaceVariant,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Container(width: 2, height: 11, color: cs.primary),
+                  const SizedBox(width: 7),
+                  Text(
+                    '输入方式分布',
+                    style: TextStyle(
+                      fontFamily: 'monospace',
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: cs.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              _sourceDistribution(cs, stats),
+            ],
+          ],
+        ),
+        if (recentDays.isNotEmpty) ...[
+          const SizedBox(height: 14),
+          RheinmetallCard(
+            title: '近期每日输入趋势（最近 ${recentDays.length} 天）',
+            children: [
+              Container(
+                padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+                decoration: BoxDecoration(
+                  color: tokens.panelWell.withValues(alpha: 0.72),
+                  borderRadius: BorderRadius.circular(2),
+                  border: Border.all(
+                    color: cs.outlineVariant.withValues(alpha: 0.55),
+                    width: 0.75,
+                  ),
+                ),
+                child: SizedBox(
+                  height: 124,
+                  child: Stack(
+                    children: [
+                      Positioned.fill(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            for (int i = 0; i < 4; i++)
+                              Container(
+                                height: 1,
+                                color: cs.outlineVariant.withValues(
+                                  alpha: 0.35,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                      Positioned.fill(
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            for (final e in recentDays)
+                              Expanded(
+                                child: Tooltip(
+                                  message:
+                                      '${dayIndexToDateString(e.key)} · ${_fmtInt(e.value[kDayChars])} 字 · ${_fmtInt(e.value[kDayKeys])} 键',
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 3,
+                                    ),
+                                    child: Column(
+                                      mainAxisAlignment: MainAxisAlignment.end,
+                                      children: [
+                                        Expanded(
+                                          child: Align(
+                                            alignment: Alignment.bottomCenter,
+                                            child: Container(
+                                              width: 14,
+                                              height: e.value[kDayChars] > 0
+                                                  ? (e.value[kDayChars] /
+                                                            maxDay *
+                                                            84)
+                                                        .clamp(4.0, 84.0)
+                                                  : 2.0,
+                                              decoration: BoxDecoration(
+                                                gradient: e.value[kDayChars] > 0
+                                                    ? LinearGradient(
+                                                        begin:
+                                                            Alignment.topCenter,
+                                                        end: Alignment
+                                                            .bottomCenter,
+                                                        colors: [
+                                                          Color.lerp(
+                                                            cs.primary,
+                                                            Colors.white,
+                                                            0.12,
+                                                          )!,
+                                                          cs.primary.withValues(
+                                                            alpha: 0.55,
+                                                          ),
+                                                        ],
+                                                      )
+                                                    : null,
+                                                color: e.value[kDayChars] > 0
+                                                    ? null
+                                                    : cs.outlineVariant
+                                                          .withValues(
+                                                            alpha: 0.4,
+                                                          ),
+                                                borderRadius:
+                                                    const BorderRadius.vertical(
+                                                      top: Radius.circular(1),
+                                                    ),
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          dayIndexToShortDate(e.key)
+                                              .substring(3),
+                                          style: TextStyle(
+                                            fontFamily: 'monospace',
+                                            fontSize: 9,
+                                            fontWeight: FontWeight.w500,
+                                            color: cs.onSurfaceVariant,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'MAX // ${dayIndexToDateString(stats.bestDay)} · ${_fmtInt(stats.bestDayChars)} 字',
+                style: TextStyle(
+                  fontFamily: 'monospace',
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w600,
+                  color: cs.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+        ],
+        if (combos.isNotEmpty) ...[
+          const SizedBox(height: 14),
+          RheinmetallCard(
+            title: '输入方式 / 键盘方案对比',
+            children: [
+              _comboTableHeader(cs),
+              for (final c in combos) _comboRow(cs, c),
+            ],
+          ),
+        ],
+        if (stats.topWrongPairs().isNotEmpty ||
+            stats.fixes.any((v) => v > 0)) ...[
+          const SizedBox(height: 14),
+          RheinmetallCard(
+            title: '纠错与错键分析',
+            children: [
+              Wrap(
+                spacing: 10,
+                runSpacing: 8,
+                children: [
+                  for (int i = 0; i < kFixLabels.length; i++)
+                    _metricTile(
+                      cs,
+                      '${kFixLabels[i]}纠错',
+                      _fmtInt(stats.fixes[i]),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              for (final wp in stats.topWrongPairs())
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 2),
+                  child: Row(
+                    children: [
+                      Text(
+                        '想按 ${wp.intended} 按成 ${wp.typed}',
+                        style: const TextStyle(
+                          fontFamily: 'monospace',
+                          fontSize: 12,
+                        ),
+                      ),
+                      const Spacer(),
+                      Text(
+                        '${wp.count} 次',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: cs.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ],
+        if (_statsBundle.snapshots.isNotEmpty) ...[
+          const SizedBox(height: 14),
+          RheinmetallCard(
+            title: '统计快照来源（点击某行可单独筛选该节点）',
+            children: [
+              for (final s in _statsBundle.snapshots)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(2),
+                    onTap: () => setState(
+                      () => _statsFilterPath = _statsFilterPath == s.path
+                          ? null
+                          : s.path,
+                    ),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 7,
+                      ),
+                      decoration: BoxDecoration(
+                        color: cs.surfaceContainer,
+                        borderRadius: BorderRadius.circular(2),
+                        border: Border.all(
+                          color: _statsFilterPath == s.path
+                              ? cs.primary
+                              : Colors.transparent,
+                          width: 1,
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            s.isLocal
+                                ? Icons.laptop_mac_rounded
+                                : Icons.phone_android_rounded,
+                            size: 15,
+                            color: s.isLocal ? cs.primary : cs.onSurfaceVariant,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  s.label,
+                                  style: const TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                Text(
+                                  s.path,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontFamily: 'monospace',
+                                    fontSize: 10.5,
+                                    color: cs.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Text(
+                            '${_fmtInt(s.record.chars)} 字 · ${_fmtInt(s.record.keys)} 键',
+                            style: TextStyle(
+                              fontFamily: 'monospace',
+                              fontSize: 11,
+                              color: cs.onSurfaceVariant,
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          Icon(
+                            _statsFilterPath == s.path
+                                ? Icons.filter_alt_rounded
+                                : Icons.chevron_right_rounded,
+                            size: 15,
+                            color: _statsFilterPath == s.path
+                                ? cs.primary
+                                : cs.onSurfaceVariant,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _sourceDistribution(ColorScheme cs, TypingStatsRecord stats) {
+    final maxVal = stats.sources.fold<int>(1, (a, b) => a > b ? a : b);
+    return Column(
+      children: [
+        for (int i = 0; i < kSourceLabels.length; i++)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 2.5),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 44,
+                  child: Text(
+                    kSourceLabels[i],
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: cs.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(2),
+                    child: LinearProgressIndicator(
+                      value: stats.sources[i] / maxVal,
+                      minHeight: 7,
+                      backgroundColor: cs.surfaceContainerHigh,
+                      color: stats.sources[i] > 0
+                          ? cs.primary
+                          : Colors.transparent,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                SizedBox(
+                  width: 60,
+                  child: Text(
+                    _fmtInt(stats.sources[i]),
+                    textAlign: TextAlign.right,
+                    style: TextStyle(
+                      fontFamily: 'monospace',
+                      fontSize: 11,
+                      color: cs.onSurface,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _comboTableHeader(ColorScheme cs) {
+    final style = TextStyle(
+      fontFamily: 'monospace',
+      fontSize: 10.5,
+      fontWeight: FontWeight.w600,
+      letterSpacing: 0.6,
+      color: cs.onSurfaceVariant,
+    );
+    return Container(
+      padding: const EdgeInsets.only(bottom: 7),
+      decoration: BoxDecoration(
+        border: Border(
+          bottom: BorderSide(
+            color: cs.outlineVariant.withValues(alpha: 0.55),
+            width: 0.8,
+          ),
+        ),
+      ),
+      child: Row(
+        children: [
+          Expanded(flex: 3, child: Text('方案', style: style)),
+          Expanded(
+            flex: 2,
+            child: Text('字数', textAlign: TextAlign.right, style: style),
+          ),
+          Expanded(
+            flex: 2,
+            child: Text('速度', textAlign: TextAlign.right, style: style),
+          ),
+          Expanded(
+            flex: 2,
+            child: Text('首选率', textAlign: TextAlign.right, style: style),
+          ),
+          Expanded(
+            flex: 2,
+            child: Text('天数', textAlign: TextAlign.right, style: style),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _comboRow(ColorScheme cs, ComboStat c) {
+    const mono = TextStyle(
+      fontFamily: 'monospace',
+      fontSize: 11.5,
+      fontWeight: FontWeight.w500,
+    );
+    return Container(
+      margin: const EdgeInsets.only(top: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: cs.surfaceContainer.withValues(alpha: 0.72),
+        borderRadius: BorderRadius.circular(2),
+        border: Border.all(
+          color: cs.outlineVariant.withValues(alpha: 0.35),
+          width: 0.7,
+        ),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            flex: 3,
+            child: Text(
+              c.label.isEmpty ? c.id : c.label,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
+            ),
+          ),
+          Expanded(
+            flex: 2,
+            child: Text(
+              _fmtInt(c.chars),
+              textAlign: TextAlign.right,
+              style: mono,
+            ),
+          ),
+          Expanded(
+            flex: 2,
+            child: Text(
+              c.speed == null ? '—' : c.speed!.toStringAsFixed(1),
+              textAlign: TextAlign.right,
+              style: mono,
+            ),
+          ),
+          Expanded(
+            flex: 2,
+            child: Text(
+              _percent(c.firstPickRate),
+              textAlign: TextAlign.right,
+              style: mono,
+            ),
+          ),
+          Expanded(
+            flex: 2,
+            child: Text('${c.days}', textAlign: TextAlign.right, style: mono),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // 短语与词库
+  // ---------------------------------------------------------------------------
+
+  Widget _buildPhrasesTab(ColorScheme cs) {
+    final query = _phraseQuery.trim().toLowerCase();
+    final filtered = query.isEmpty
+        ? _phrases
+        : _phrases
+              .where(
+                (p) =>
+                    p.code.toLowerCase().contains(query) ||
+                    p.text.toLowerCase().contains(query),
+              )
+              .toList();
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(26, 22, 26, 28),
       children: [
         RheinmetallCard(
           title: '自定义短语（Rust zime-core 直连读写 · 共 ${_phrases.length} 条）',
+          trailing: OutlinedButton(
+            onPressed: _reloadData,
+            child: const Text('刷新', style: TextStyle(fontSize: 12)),
+          ),
           children: [
             Row(
               children: [
                 SizedBox(
                   width: 110,
-                  child: TextField(controller: _codeCtrl, decoration: const InputDecoration(hintText: '编码如 dz')),
+                  child: TextField(
+                    controller: _codeCtrl,
+                    decoration: const InputDecoration(hintText: '编码如 dz'),
+                  ),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: TextField(controller: _textCtrl, decoration: const InputDecoration(hintText: '短语内容')),
+                  child: TextField(
+                    controller: _textCtrl,
+                    decoration: const InputDecoration(hintText: '短语内容'),
+                    onSubmitted: (_) => _addPhrase(),
+                  ),
                 ),
                 const SizedBox(width: 8),
-                FilledButton(
-                  onPressed: () {
-                    final c = _codeCtrl.text.trim().toLowerCase();
-                    final t = _textCtrl.text.trim();
-                    if (c.isEmpty || t.isEmpty) return;
-                    final next = [..._phrases, ZimePhrase(code: c, text: t, weight: 1)];
-                    if (_rust.savePhrases(_userDir, next)) {
-                      _codeCtrl.clear();
-                      _textCtrl.clear();
-                      setState(() => _phrases = next);
-                    }
-                  },
-                  child: const Text('添加'),
-                ),
+                FilledButton(onPressed: _addPhrase, child: const Text('添加')),
               ],
             ),
-            const SizedBox(height: 12),
+            if (_phraseMessage.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  _phraseMessage,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: _phraseMessageIsError ? cs.error : cs.primary,
+                  ),
+                ),
+              ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _phraseSearchCtrl,
+              decoration: InputDecoration(
+                hintText: '搜索编码或短语内容…',
+                prefixIcon: const Icon(Icons.search_rounded, size: 16),
+                suffixIcon: _phraseQuery.isEmpty
+                    ? null
+                    : IconButton(
+                        icon: const Icon(Icons.clear_rounded, size: 15),
+                        onPressed: () {
+                          _phraseSearchCtrl.clear();
+                          setState(() => _phraseQuery = '');
+                        },
+                      ),
+              ),
+              onChanged: (v) => setState(() => _phraseQuery = v),
+            ),
+            const SizedBox(height: 10),
             if (_phrases.isEmpty)
-              Text('暂无短语（数据目录：$_userDir）', style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant))
+              Text(
+                '暂无自定义短语（数据目录：$_userDir）',
+                style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
+              )
+            else if (filtered.isEmpty)
+              Text(
+                '没有匹配「$_phraseQuery」的短语',
+                style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
+              )
             else
-              for (int i = 0; i < _phrases.length && i < 30; i++)
+              for (final p in filtered.take(200))
                 Padding(
                   padding: const EdgeInsets.only(bottom: 4),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
                     decoration: BoxDecoration(
                       color: cs.surfaceContainer,
-                      borderRadius: BorderRadius.circular(6),
+                      borderRadius: BorderRadius.circular(2),
                     ),
                     child: Row(
                       children: [
                         SizedBox(
                           width: 76,
                           child: Text(
-                            _phrases[i].code,
-                            style: TextStyle(fontFamily: 'monospace', fontSize: 12, fontWeight: FontWeight.w600, color: cs.primary),
+                            p.code,
+                            style: TextStyle(
+                              fontFamily: 'monospace',
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: cs.primary,
+                            ),
                           ),
                         ),
-                        Expanded(child: Text(_phrases[i].text, style: const TextStyle(fontSize: 13))),
+                        Expanded(
+                          child: Text(
+                            p.text,
+                            style: const TextStyle(fontSize: 13),
+                          ),
+                        ),
+                        if (p.weight != null)
+                          Padding(
+                            padding: const EdgeInsets.only(right: 4),
+                            child: Text(
+                              'w${p.weight}',
+                              style: TextStyle(
+                                fontFamily: 'monospace',
+                                fontSize: 10.5,
+                                color: cs.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
                         IconButton(
-                          icon: Icon(Icons.delete_outline, size: 16, color: cs.error),
-                          onPressed: () {
-                            final next = [..._phrases]..removeAt(i);
-                            if (_rust.savePhrases(_userDir, next)) {
-                              setState(() => _phrases = next);
-                            }
-                          },
+                          tooltip: '编辑短语 / 调整权重',
+                          icon: Icon(
+                            Icons.edit_outlined,
+                            size: 16,
+                            color: cs.onSurfaceVariant,
+                          ),
+                          onPressed: () => _editPhrase(p),
+                        ),
+                        IconButton(
+                          tooltip: '删除短语',
+                          icon: Icon(
+                            Icons.delete_outline,
+                            size: 16,
+                            color: cs.error,
+                          ),
+                          onPressed: () => _deletePhrase(p),
                         ),
                       ],
                     ),
                   ),
                 ),
+            if (filtered.length > 200)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(
+                  '仅显示前 200 条，请用搜索缩小范围',
+                  style: TextStyle(fontSize: 11.5, color: cs.onSurfaceVariant),
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        RheinmetallCard(
+          title: '跨端便携备份（JSON v1 · 兼容 Android ZIME）',
+          children: [
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                FilledButton.icon(
+                  onPressed: _backupBusy ? null : _importPortableBackup,
+                  icon: const Icon(Icons.file_upload_outlined, size: 15),
+                  label: const Text(
+                    '导入跨端 JSON…',
+                    style: TextStyle(fontSize: 12),
+                  ),
+                ),
+                OutlinedButton.icon(
+                  onPressed: _backupBusy ? null : _exportPortableBackup,
+                  icon: const Icon(Icons.file_download_outlined, size: 15),
+                  label: const Text(
+                    '导出跨端 JSON…',
+                    style: TextStyle(fontSize: 12),
+                  ),
+                ),
+              ],
+            ),
+            if (_backupMessage.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  _backupMessage,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: _backupMessageIsError ? cs.error : cs.primary,
+                  ),
+                ),
+              ),
+            const SizedBox(height: 6),
+            Text(
+              '导出会包含当前偏好、打字设置与自定义短语；导入会合并短语与分类词库，并由 Rust 核心写入数据目录。',
+              style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        RheinmetallCard(
+          title:
+              '细胞词库（内置 ${_dicts.builtins.length} 个 · 自定义 ${_dicts.customs.length} 个 · 已启用 ${_dicts.enabledCount} 个 · 共 ${_fmtInt(_dicts.totalEntries)} 条目）',
+          trailing: FilledButton.icon(
+            onPressed: () {
+              setState(() {
+                _dicts = loadDictionaryCatalog(
+                  _userDir,
+                  sharedDataDir: _dicts.sharedDataDir,
+                );
+              });
+            },
+            icon: const Icon(Icons.refresh_rounded, size: 15),
+            label: const Text('重新扫描', style: TextStyle(fontSize: 12)),
+          ),
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _dictImportPathCtrl,
+                    decoration: const InputDecoration(
+                      hintText: '导入本地词库文件路径（.dict.yaml / 制表符 .txt）',
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                OutlinedButton.icon(
+                  onPressed: _pickDictImportPath,
+                  icon: const Icon(Icons.folder_open_rounded, size: 15),
+                  label: const Text('选择文件', style: TextStyle(fontSize: 12)),
+                ),
+                const SizedBox(width: 6),
+                FilledButton.icon(
+                  onPressed: _importDictionary,
+                  icon: const Icon(Icons.file_download_rounded, size: 15),
+                  label: const Text('导入词库', style: TextStyle(fontSize: 12)),
+                ),
+              ],
+            ),
+            if (_dictMessage.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  _dictMessage,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: _dictMessageIsError ? cs.error : cs.primary,
+                  ),
+                ),
+              ),
+            if (_dicts.items.isEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  '未发现词库。请确认 SharedSupport 目录或 ~/Library/ZIME/cell_custom_*.dict.yaml。\nSharedSupport: ${_dicts.sharedDataDir}',
+                  style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
+                ),
+              )
+            else ...[
+              for (final category in _dicts.categories) ...[
+                Padding(
+                  padding: const EdgeInsets.only(top: 8, bottom: 5),
+                  child: Text(
+                    '$category · ${_dicts.items.where((d) => d.category == category).length} 个',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: cs.primary,
+                    ),
+                  ),
+                ),
+                for (final d in _dicts.items.where(
+                  (d) => d.category == category,
+                ))
+                  Container(
+                    margin: const EdgeInsets.only(bottom: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: cs.surfaceContainer,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          d.isBuiltin
+                              ? Icons.public_rounded
+                              : Icons.extension_rounded,
+                          size: 15,
+                          color: d.isBuiltin ? cs.onSurfaceVariant : cs.primary,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                d.name,
+                                style: const TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              Text(
+                                d.id,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontFamily: 'monospace',
+                                  fontSize: 10.5,
+                                  color: cs.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Text(
+                          '${_fmtInt(d.entryCount)} 条',
+                          style: TextStyle(
+                            fontFamily: 'monospace',
+                            fontSize: 11,
+                            color: cs.onSurfaceVariant,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          d.enabled ? '已启用' : '未启用',
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w600,
+                            color: d.enabled ? cs.primary : cs.onSurfaceVariant,
+                          ),
+                        ),
+                        Material(
+                          type: MaterialType.transparency,
+                          child: Switch(
+                            value: d.enabled,
+                            onChanged: (v) => _toggleDictionary(d, v),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+              const SizedBox(height: 6),
+              Text(
+                'Manifest: ${_dicts.manifestPath ?? '未找到（使用空清单）'}\nSharedSupport: ${_dicts.sharedDataDir}',
+                style: TextStyle(
+                  fontFamily: 'monospace',
+                  fontSize: 10.5,
+                  color: cs.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ],
+        ),
+        const SizedBox(height: 14),
+        RheinmetallCard(
+          title: '我的输入记忆（已学习个人词 · ${_learnedWords.length} 条）',
+          trailing: OutlinedButton(
+            onPressed: () {
+              setState(() {
+                _learnedWords = loadLearnedWords(_userDir);
+              });
+            },
+            child: const Text('刷新', style: TextStyle(fontSize: 12)),
+          ),
+          children: [
+            TextField(
+              controller: _learnedSearchCtrl,
+              decoration: const InputDecoration(
+                hintText: '搜索已学词条或拼音编码…',
+                prefixIcon: Icon(Icons.search_rounded, size: 16),
+              ),
+              onChanged: (v) => setState(() => _learnedQuery = v),
+            ),
+            const SizedBox(height: 8),
+            ..._buildLearnedWordRows(cs),
           ],
         ),
       ],
     );
   }
 
+  List<Widget> _buildLearnedWordRows(ColorScheme cs) {
+    final query = _learnedQuery.trim().toLowerCase();
+    final filtered = query.isEmpty
+        ? _learnedWords
+        : _learnedWords
+              .where(
+                (e) =>
+                    e.word.toLowerCase().contains(query) ||
+                    e.code.toLowerCase().contains(query),
+              )
+              .toList();
+    if (filtered.isEmpty) {
+      return [
+        Text(
+          _learnedWords.isEmpty
+              ? '暂无个人养成词，打字选词后点击「刷新」即可查看。'
+              : '没有匹配「$_learnedQuery」的个人词',
+          style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
+        ),
+      ];
+    }
+    return [
+      for (final entry in filtered.take(40))
+        Container(
+          margin: const EdgeInsets.only(bottom: 4),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          decoration: BoxDecoration(
+            color: cs.surfaceContainer,
+            borderRadius: BorderRadius.circular(2),
+          ),
+          child: Row(
+            children: [
+              Text(
+                entry.word,
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  entry.code,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: 'monospace',
+                    fontSize: 11.5,
+                    color: cs.onSurfaceVariant,
+                  ),
+                ),
+              ),
+              Text(
+                '×${entry.commits}',
+                style: TextStyle(
+                  fontFamily: 'monospace',
+                  fontSize: 11,
+                  color: cs.primary,
+                ),
+              ),
+              const SizedBox(width: 4),
+              TextButton(
+                onPressed: () => _pinLearnedWord(entry),
+                child: const Text('置顶', style: TextStyle(fontSize: 11.5)),
+              ),
+              IconButton(
+                tooltip: '删除误学词',
+                icon: Icon(Icons.delete_outline, size: 15, color: cs.error),
+                onPressed: () => _deleteLearnedWord(entry),
+              ),
+            ],
+          ),
+        ),
+    ];
+  }
+
+  void _pinLearnedWord(LearnedWordEntry entry) {
+    final code = entry.code.replaceAll(' ', '').toLowerCase();
+    if (!_rust.phraseCodeValid(code)) {
+      setState(() {
+        _dictMessageIsError = true;
+        _dictMessage = '编码「$code」不合法，需为 1-32 位小写字母';
+      });
+      return;
+    }
+    final phrases = _rust.loadPhrases(_userDir);
+    if (phrases.any((p) => p.code == code && p.text == entry.word)) {
+      setState(() {
+        _dictMessageIsError = false;
+        _dictMessage = '「${entry.word}」已在自定义短语中';
+      });
+      return;
+    }
+    phrases.add(ZimePhrase(code: code, text: entry.word, weight: 100));
+    final ok = _rust.savePhrases(_userDir, phrases);
+    setState(() {
+      _phrases = _rust.loadPhrases(_userDir);
+      _dictMessageIsError = !ok;
+      _dictMessage = ok
+          ? '已将「${entry.word}」置顶到自定义短语（权重 100，重新部署后生效）'
+          : '置顶失败：无法写入 custom_phrase.txt';
+    });
+  }
+
+  Future<void> _deleteLearnedWord(LearnedWordEntry entry) async {
+    final ok = deleteLearnedWord(_userDir, entry.code, entry.word);
+    if (ok) {
+      await ZimeNativeBridge.syncNativeUserData();
+    }
+    setState(() {
+      _learnedWords = loadLearnedWords(_userDir);
+      _dictMessageIsError = !ok;
+      _dictMessage = ok
+          ? '已删除误学词「${entry.word}」，原生 ZIME 将同步 userdb 并清理'
+          : '删除误学词失败：无法写入清理标记';
+    });
+  }
+
+  Future<void> _exportPortableBackup() async {
+    if (!_rust.supportsPortableBackup) {
+      setState(() {
+        _backupMessageIsError = true;
+        _backupMessage = 'Rust 核心未加载跨端备份函数（zime_backup_*）';
+      });
+      return;
+    }
+    final now = DateTime.now();
+    final stamp =
+        '${now.year}${now.month.toString().padLeft(2, '0')}${now.day.toString().padLeft(2, '0')}-'
+        '${now.hour.toString().padLeft(2, '0')}${now.minute.toString().padLeft(2, '0')}${now.second.toString().padLeft(2, '0')}';
+    final target = await pickSavePath(
+      title: '导出 ZIME 跨端备份',
+      defaultName: 'ZIME-backup-$stamp.json',
+      defaultDir: _userDir,
+    );
+    if (target == null) return;
+    setState(() => _backupBusy = true);
+    try {
+      final prefsJson = jsonEncode({
+        'source': Platform.isMacOS ? 'macos' : Platform.operatingSystem,
+        'preferences': {
+          'activeSchemaId': _activeSchemaId,
+          'orientation': _nativeOrientation,
+          'theme': _nativeTheme,
+        },
+        'shared': {
+          'Theme': _nativeTheme == 'glass' ? 'system' : _nativeTheme,
+          'FontSize': _nativeFontSize.round(),
+          'CandidateComments': _nativeCommentMode,
+          'PreeditPosition': _nativePreeditPosition,
+          'TraditionalOutput': _nativeTraditional,
+          'ChinesePunctuation': _nativeChinesePunctuation,
+          'NeighborCorrection': _nativeNeighbor,
+          'Prediction': true,
+          'MixedInput': true,
+        },
+        'typing': {
+          'Prediction': true,
+          'Continuous': true,
+          'MixedInput': true,
+          'NeighborCorrection': _nativeNeighbor,
+        },
+      });
+      final exported = _rust.exportPortableBackup(prefsJson, _userDir);
+      if (exported == null) {
+        setState(() {
+          _backupMessageIsError = true;
+          _backupMessage = '导出失败：Rust 核心返回空数据';
+        });
+        return;
+      }
+      await File(target).writeAsString(exported);
+      setState(() {
+        _backupMessageIsError = false;
+        _backupMessage = '已导出跨端备份（${_phrases.length} 条短语）：$target';
+      });
+    } catch (e) {
+      setState(() {
+        _backupMessageIsError = true;
+        _backupMessage = '导出失败：$e';
+      });
+    } finally {
+      if (mounted) setState(() => _backupBusy = false);
+    }
+  }
+
+  Future<void> _importPortableBackup() async {
+    if (!_rust.supportsPortableBackup) {
+      setState(() {
+        _backupMessageIsError = true;
+        _backupMessage = 'Rust 核心未加载跨端备份函数（zime_backup_*）';
+      });
+      return;
+    }
+    final path = await pickLocalFile(title: '选择 ZIME 跨端备份 JSON');
+    if (path == null) return;
+    setState(() => _backupBusy = true);
+    try {
+      final content = await File(path).readAsString();
+      final result = _rust.importPortableBackup(content, _userDir);
+      if (result == null) {
+        setState(() {
+          _backupMessageIsError = true;
+          _backupMessage = '导入失败：Rust 核心返回空结果';
+        });
+        return;
+      }
+      if (result['ok'] != true) {
+        setState(() {
+          _backupMessageIsError = true;
+          _backupMessage = '导入失败：${result['error'] ?? '未知错误'}';
+        });
+        return;
+      }
+      final summary = result['summary'];
+      final importedPhrases = summary is Map ? summary['imported_phrases'] : 0;
+      final importedDicts = summary is Map
+          ? summary['imported_dictionaries']
+          : 0;
+      final shared = result['shared'];
+      if (shared is Map) {
+        _applyImportedSharedPrefs(shared);
+      } else if (result['typing'] is Map) {
+        final typing = result['typing'] as Map;
+        if (typing['NeighborCorrection'] is bool) {
+          _nativeNeighbor = typing['NeighborCorrection'] as bool;
+        }
+      }
+      if (_native.isSupported) {
+        _writeNativePreferences();
+        await ZimeNativeBridge.notifyPreferencesChanged();
+      }
+      _loadData();
+      setState(() {
+        _backupMessageIsError = false;
+        _backupMessage = '导入成功：新增 $importedPhrases 条短语，$importedDicts 个词库';
+      });
+    } catch (e) {
+      setState(() {
+        _backupMessageIsError = true;
+        _backupMessage = '导入失败：$e';
+      });
+    } finally {
+      if (mounted) setState(() => _backupBusy = false);
+    }
+  }
+
+  void _applyImportedSharedPrefs(Map<dynamic, dynamic> shared) {
+    final theme = shared['Theme'];
+    if (theme is String) {
+      _nativeTheme = theme == 'glass' ? 'glass' : theme;
+    }
+    final fontSize = shared['FontSize'];
+    if (fontSize is num && fontSize >= 12 && fontSize <= 44) {
+      _nativeFontSize = fontSize.clamp(12, 24).toDouble();
+    }
+    final comments = shared['CandidateComments'];
+    if (comments == 'auto' || comments == 'show' || comments == 'hide') {
+      _nativeCommentMode = comments as String;
+    }
+    final preedit = shared['PreeditPosition'];
+    if (preedit == 'inline' || preedit == 'candidate') {
+      _nativePreeditPosition = preedit as String;
+    }
+    final traditional = shared['TraditionalOutput'];
+    if (traditional is bool) _nativeTraditional = traditional;
+    final punct = shared['ChinesePunctuation'];
+    if (punct is bool) _nativeChinesePunctuation = punct;
+    final corr = shared['NeighborCorrection'];
+    if (corr is bool) _nativeNeighbor = corr;
+  }
+
+  Future<void> _editPhrase(ZimePhrase phrase) async {
+    final codeCtrl = TextEditingController(text: phrase.code);
+    final textCtrl = TextEditingController(text: phrase.text);
+    final weightCtrl = TextEditingController(text: '${phrase.weight ?? 1}');
+    var dialogError = '';
+    final updated = await showDialog<({String code, String text, int weight})>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) {
+          void submit() {
+            final c = codeCtrl.text.trim().toLowerCase();
+            final t = textCtrl.text.trim();
+            final w = int.tryParse(weightCtrl.text.trim());
+            if (!_rust.phraseCodeValid(c)) {
+              setDialogState(() => dialogError = '编码需为 1-32 位小写字母（a-z）');
+              return;
+            }
+            if (t.isEmpty) {
+              setDialogState(() => dialogError = '短语内容不能为空');
+              return;
+            }
+            if (w == null || w < 0 || w > 999999) {
+              setDialogState(() => dialogError = '权重需为 0-999999 的整数');
+              return;
+            }
+            final duplicate = _phrases.any(
+              (p) =>
+                  p.code == c &&
+                  !(p.code == phrase.code && p.text == phrase.text),
+            );
+            if (duplicate) {
+              setDialogState(() => dialogError = '编码「$c」已被其他短语占用');
+              return;
+            }
+            Navigator.pop(ctx, (code: c, text: t, weight: w));
+          }
+
+          return AlertDialog(
+            title: const Text('编辑短语', style: TextStyle(fontSize: 16)),
+            content: SizedBox(
+              width: 360,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                    controller: codeCtrl,
+                    decoration: const InputDecoration(
+                      labelText: '编码（1-32 位小写字母）',
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: textCtrl,
+                    decoration: const InputDecoration(labelText: '短语内容'),
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: weightCtrl,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(labelText: '权重（越大越靠前）'),
+                    onSubmitted: (_) => submit(),
+                  ),
+                  if (dialogError.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text(
+                        dialogError,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: Theme.of(ctx).colorScheme.error,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('取消'),
+              ),
+              FilledButton(onPressed: submit, child: const Text('保存')),
+            ],
+          );
+        },
+      ),
+    );
+    codeCtrl.dispose();
+    textCtrl.dispose();
+    weightCtrl.dispose();
+    if (updated == null) return;
+    final next = _phrases
+        .map(
+          (p) => p.code == phrase.code && p.text == phrase.text
+              ? ZimePhrase(
+                  code: updated.code,
+                  text: updated.text,
+                  weight: updated.weight,
+                )
+              : p,
+        )
+        .toList();
+    if (_rust.savePhrases(_userDir, next)) {
+      setState(() {
+        _phrases = next;
+        _phraseMessage = '已更新短语 ${updated.code}（权重 ${updated.weight}）';
+        _phraseMessageIsError = false;
+      });
+    } else {
+      setState(() {
+        _phraseMessage = '保存失败：Rust 核心未加载或写入 custom_phrase.txt 出错';
+        _phraseMessageIsError = true;
+      });
+    }
+  }
+
+  void _toggleDictionary(CellDictionaryInfo dict, bool enable) {
+    final current = readEnabledDictionaryIds(_userDir);
+    final next = [...current];
+    if (enable) {
+      if (!next.contains(dict.id)) next.add(dict.id);
+    } else {
+      next.remove(dict.id);
+    }
+    final ok = saveEnabledDictionaryIds(
+      _userDir,
+      next,
+      sharedDataDir: _dicts.sharedDataDir,
+    );
+    var nativeOk = true;
+    if (ok && _native.isSupported) {
+      nativeOk = _native.writeStringArray('zime.dictionaries.enabledIds', next);
+      if (nativeOk) unawaited(ZimeNativeBridge.notifyPreferencesChanged());
+    }
+    setState(() {
+      _dicts = loadDictionaryCatalog(
+        _userDir,
+        sharedDataDir: _dicts.sharedDataDir,
+      );
+      _dictMessage = ok
+          ? '已${enable ? '启用' : '停用'}「${dict.name}」，当前启用 ${_dicts.enabledCount} 个词库${_native.isSupported ? (nativeOk ? '，已同步原生偏好' : '，但原生偏好写入失败') : ''}（重启 ZIME 或重新部署后生效）'
+          : '词库状态保存失败：无法写入 rime_ice.dict.yaml';
+      _dictMessageIsError = !ok;
+    });
+  }
+
+  Future<void> _pickDictImportPath() async {
+    final path = await pickLocalFile(title: '选择要导入的词库文件');
+    if (path == null || !mounted) return;
+    setState(() => _dictImportPathCtrl.text = path);
+  }
+
+  void _importDictionary() {
+    final path = _dictImportPathCtrl.text.trim();
+    if (path.isEmpty) {
+      setState(() {
+        _dictMessage = '请先选择或填写词库文件路径';
+        _dictMessageIsError = true;
+      });
+      return;
+    }
+    try {
+      final info = importCustomDictionary(_userDir, path);
+      setState(() {
+        _dictImportPathCtrl.clear();
+        _dicts = loadDictionaryCatalog(
+          _userDir,
+          sharedDataDir: _dicts.sharedDataDir,
+        );
+        _dictMessage =
+            '已导入「${info.name}」→ ${info.id}.dict.yaml（${_fmtInt(info.entryCount)} 条），可在下方开关中启用';
+        _dictMessageIsError = false;
+      });
+    } catch (e) {
+      setState(() {
+        _dictMessage = '导入失败：$e';
+        _dictMessageIsError = true;
+      });
+    }
+  }
+
+  void _addPhrase() {
+    final c = _codeCtrl.text.trim().toLowerCase();
+    final t = _textCtrl.text.trim();
+    if (!_rust.phraseCodeValid(c)) {
+      setState(() {
+        _phraseMessage = '编码需为 1-32 位小写字母（a-z）';
+        _phraseMessageIsError = true;
+      });
+      return;
+    }
+    if (t.isEmpty) {
+      setState(() {
+        _phraseMessage = '短语内容不能为空';
+        _phraseMessageIsError = true;
+      });
+      return;
+    }
+    if (_phrases.any((p) => p.code == c)) {
+      setState(() {
+        _phraseMessage = '编码「$c」已存在，请先删除旧短语';
+        _phraseMessageIsError = true;
+      });
+      return;
+    }
+    final next = [..._phrases, ZimePhrase(code: c, text: t, weight: 1)];
+    if (_rust.savePhrases(_userDir, next)) {
+      _codeCtrl.clear();
+      _textCtrl.clear();
+      setState(() {
+        _phrases = next;
+        _phraseMessage = '已添加短语 $c';
+        _phraseMessageIsError = false;
+      });
+    } else {
+      setState(() {
+        _phraseMessage = '保存失败：Rust 核心未加载或写入 custom_phrase.txt 出错';
+        _phraseMessageIsError = true;
+      });
+    }
+  }
+
+  void _deletePhrase(ZimePhrase phrase) {
+    final next = [..._phrases]
+      ..removeWhere((p) => p.code == phrase.code && p.text == phrase.text);
+    if (_rust.savePhrases(_userDir, next)) {
+      setState(() {
+        _phrases = next;
+        _phraseMessage = '已删除短语 ${phrase.code}';
+        _phraseMessageIsError = false;
+      });
+    } else {
+      setState(() {
+        _phraseMessage = '删除失败：Rust 核心未加载或写入出错';
+        _phraseMessageIsError = true;
+      });
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // LocalSend 快传
+  // ---------------------------------------------------------------------------
+
   Widget _buildLocalSendTab(ColorScheme cs) {
+    final logs = _localSend.logs;
     return ListView(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.fromLTRB(26, 22, 26, 28),
       children: [
         RheinmetallCard(
-          title: 'LocalSend v2.1 局域网快传（四端统一扫描发送）',
-          trailing: FilledButton.icon(
-            onPressed: () {
-              setState(() => _localSendFeedback = '已广播 224.0.0.167:53317 发现包…');
-              _localSend.startAndScan();
-            },
-            icon: const Icon(Icons.radar_rounded, size: 15),
-            label: const Text('扫描附近设备', style: TextStyle(fontSize: 12)),
+          title: 'LocalSend v2.1 局域网快传服务',
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              OutlinedButton.icon(
+                onPressed: () {
+                  unawaited(_localSend.scanNearby());
+                },
+                icon: const Icon(Icons.radar_rounded, size: 15),
+                label: const Text('扫描', style: TextStyle(fontSize: 12)),
+              ),
+              const SizedBox(width: 6),
+              FilledButton.icon(
+                onPressed: () async {
+                  await _localSend.start();
+                  if (mounted) setState(() {});
+                },
+                icon: Icon(
+                  _localSend.isRunning
+                      ? Icons.wifi_tethering_rounded
+                      : Icons.play_arrow_rounded,
+                  size: 15,
+                ),
+                label: Text(
+                  _localSend.isRunning ? '广播在线' : '启动服务',
+                  style: const TextStyle(fontSize: 12),
+                ),
+              ),
+            ],
           ),
           children: [
+            _kvRow(cs, '服务状态', _localSend.statusText),
+            _kvRow(cs, '本机别名', widget.settings.localSendAlias),
+            _kvRow(
+              cs,
+              '监听端口',
+              _localSend.boundPort > 0 ? '${_localSend.boundPort}' : '—',
+            ),
+            _kvRow(cs, '组播发现', '$multicastAddress · UDP 53317'),
+            _kvRow(cs, '接收目录', widget.settings.downloadDir),
+            _kvRow(cs, '自动接收文本', _autoAcceptText ? '开启（显示在下方）' : '关闭'),
+            _kvRow(
+              cs,
+              '自动写入剪贴板',
+              _autoCopyReceivedText ? '开启（收到文本即写入系统剪贴板）' : '关闭',
+            ),
             if (_localSendFeedback.isNotEmpty)
               Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: Text(_localSendFeedback, style: TextStyle(fontSize: 12, color: cs.primary)),
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  _localSendFeedback,
+                  style: TextStyle(fontSize: 12, color: cs.primary),
+                ),
               ),
+          ],
+        ),
+        if (_receivedText.isNotEmpty) ...[
+          const SizedBox(height: 14),
+          RheinmetallCard(
+            title: '最近收到的文本',
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                OutlinedButton(
+                  onPressed: () {
+                    Clipboard.setData(ClipboardData(text: _receivedText));
+                    setState(() => _localSendFeedback = '已写入系统剪贴板');
+                  },
+                  child: const Text('写入剪贴板', style: TextStyle(fontSize: 12)),
+                ),
+                const SizedBox(width: 6),
+                OutlinedButton(
+                  onPressed: () => setState(() => _receivedText = ''),
+                  child: const Text('清空', style: TextStyle(fontSize: 12)),
+                ),
+              ],
+            ),
+            children: [
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: cs.surfaceContainer,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+                child: SelectableText(
+                  _receivedText,
+                  style: const TextStyle(fontSize: 12.5),
+                ),
+              ),
+            ],
+          ),
+        ],
+        const SizedBox(height: 14),
+        RheinmetallCard(
+          title: '发送文本 / 文件（已发现 ${_peers.length} 台设备）',
+          children: [
+            TextField(
+              controller: _sendTextCtrl,
+              maxLines: 2,
+              decoration: const InputDecoration(
+                hintText: '输入要发送的文本，然后点击右侧设备的「发文本」；「发剪贴板」直接发送系统剪贴板。',
+              ),
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _sendFileCtrl,
+                    decoration: const InputDecoration(
+                      hintText: '文件路径（用于「发文件」）',
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                OutlinedButton.icon(
+                  onPressed: _pickSendFilePath,
+                  icon: const Icon(Icons.folder_open_rounded, size: 15),
+                  label: const Text('选择文件', style: TextStyle(fontSize: 12)),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
             if (_peers.isEmpty)
               Text(
-                '暂未发现附近设备，请确认局域网内其他设备已打开 ZIME 或官方 LocalSend。',
+                '暂未发现附近设备。请确认局域网内其他设备已打开 ZIME 或官方 LocalSend（同一 Wi-Fi，放行 UDP 53317）。',
                 style: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant),
               )
             else
@@ -440,41 +2987,585 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
                     color: cs.surfaceContainer,
-                    borderRadius: BorderRadius.circular(6),
-                    border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.7)),
+                    borderRadius: BorderRadius.circular(2),
+                    border: Border.all(
+                      color: cs.outlineVariant.withValues(alpha: 0.7),
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(
+                            p.deviceType == 'desktop'
+                                ? Icons.computer
+                                : Icons.smartphone,
+                            size: 18,
+                            color: cs.primary,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  p.alias,
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                Text(
+                                  '${p.ip}:${p.port} · ${p.protocol.toUpperCase()} · ${p.deviceModel}',
+                                  style: TextStyle(
+                                    fontFamily: 'monospace',
+                                    fontSize: 11,
+                                    color: cs.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          OutlinedButton(
+                            onPressed: () => _sendClipboardTo(p),
+                            child: const Text(
+                              '发剪贴板',
+                              style: TextStyle(fontSize: 12),
+                            ),
+                          ),
+                          OutlinedButton(
+                            onPressed: () => _sendFileTo(p),
+                            child: const Text(
+                              '发文件',
+                              style: TextStyle(fontSize: 12),
+                            ),
+                          ),
+                          FilledButton(
+                            onPressed: () => _sendTypedTo(p),
+                            child: const Text(
+                              '发文本',
+                              style: TextStyle(fontSize: 12),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+          ],
+        ),
+        if (logs.isNotEmpty) ...[
+          const SizedBox(height: 14),
+          RheinmetallCard(
+            title: '传输日志（最近 ${logs.length} 条）',
+            children: [
+              for (final entry in logs.take(12))
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 2),
+                  child: Text(
+                    entry.message,
+                    style: TextStyle(
+                      fontFamily: 'monospace',
+                      fontSize: 11,
+                      color: cs.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+
+  Future<void> _sendClipboardTo(DiscoveredLocalSendPeer peer) async {
+    final clip = await Clipboard.getData(Clipboard.kTextPlain);
+    final text = clip?.text?.trim() ?? '';
+    if (text.isEmpty) {
+      setState(() => _localSendFeedback = '当前剪贴板没有文本内容');
+      return;
+    }
+    try {
+      final msg = await _localSend.sendText(peer, text);
+      if (mounted) setState(() => _localSendFeedback = '✅ $msg');
+    } catch (e) {
+      if (mounted) setState(() => _localSendFeedback = '❌ $e');
+    }
+  }
+
+  Future<void> _pickSendFilePath() async {
+    final path = await pickLocalFile(title: '选择要发送的文件');
+    if (path == null || !mounted) return;
+    setState(() => _sendFileCtrl.text = path);
+  }
+
+  Future<void> _sendFileTo(DiscoveredLocalSendPeer peer) async {
+    final path = _sendFileCtrl.text.trim();
+    if (path.isEmpty) {
+      setState(() => _localSendFeedback = '请先选择或填写要发送的文件路径');
+      return;
+    }
+    try {
+      final msg = await _localSend.sendFile(peer, path);
+      if (mounted) setState(() => _localSendFeedback = '✅ $msg');
+    } catch (e) {
+      if (mounted) setState(() => _localSendFeedback = '❌ $e');
+    }
+  }
+
+  Future<void> _sendTypedTo(DiscoveredLocalSendPeer peer) async {
+    final text = _sendTextCtrl.text.trim();
+    if (text.isEmpty) {
+      setState(() => _localSendFeedback = '请先在输入框中填写要发送的文本');
+      return;
+    }
+    try {
+      final msg = await _localSend.sendText(peer, text);
+      if (mounted) {
+        setState(() {
+          _localSendFeedback = '✅ $msg';
+          _sendTextCtrl.clear();
+        });
+      }
+    } catch (e) {
+      if (mounted) setState(() => _localSendFeedback = '❌ $e');
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // 跨端同步
+  // ---------------------------------------------------------------------------
+
+  Widget _buildSyncTab(ColorScheme cs) {
+    final overview = _sync;
+    final roleDropdown = DropdownButtonFormField<String>(
+      initialValue: _syncRole,
+      isExpanded: true,
+      decoration: const InputDecoration(labelText: '节点角色'),
+      items: const [
+        DropdownMenuItem(value: 'hub', child: Text('主节点（hub：发布词库/AI 配置）')),
+        DropdownMenuItem(
+          value: 'follower',
+          child: Text('跟随节点（follower：遵循主节点）'),
+        ),
+      ],
+      onChanged: (v) {
+        if (v != null) setState(() => _syncRole = v);
+      },
+    );
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(26, 22, 26, 28),
+      children: [
+        RheinmetallCard(
+          title: '多端同步协议 v2（根服务器 / 跟随节点 + WebDAV E2EE）',
+          trailing: OutlinedButton(
+            onPressed: () => setState(() {
+              _sync = inspectSyncWorkspace(_userDir);
+              _syncConfigRevision = _readNativeInt(
+                'zime.sync.configRevision',
+                _syncConfigRevision,
+              );
+            }),
+            child: const Text('重新扫描', style: TextStyle(fontSize: 12)),
+          ),
+          children: [
+            _kvRow(cs, '协议结构', 'sync/hub_config.json + sync/devices/<id>.json'),
+            _kvRow(
+              cs,
+              '传输安全',
+              'AES-256-GCM (ZIMEENC1) + RFC 1952 Gzip + ETag 304',
+            ),
+            _kvRow(cs, '本机设备 ID', widget.settings.syncDeviceId),
+            _kvRow(cs, '本机数据目录', _userDir),
+            _kvRow(
+              cs,
+              '同步工作区',
+              overview.exists ? overview.syncDir : '${overview.syncDir}（尚未创建）',
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: cs.surfaceContainer,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                    child: Text(
+                      '安全配对码（Rust 生成）：$_generatedPairingCode',
+                      style: const TextStyle(
+                        fontFamily: 'monospace',
+                        fontSize: 11.5,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                OutlinedButton(
+                  onPressed: _regeneratePairingCode,
+                  child: const Text('重新生成'),
+                ),
+              ],
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        RheinmetallCard(
+          title: '局域网剪贴板同步（兼容 Android ZIME）',
+          trailing: Material(
+            type: MaterialType.transparency,
+            child: Switch(
+              value: _clipboardSyncEnabled,
+              onChanged: (v) => setState(() => _clipboardSyncEnabled = v),
+            ),
+          ),
+          children: [
+            Text(
+              '服务状态：${_clipboardSyncEnabled ? '已启用（保存后由原生 ZIME 启动/刷新）' : '未启用'}',
+              style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: cs.surfaceContainer,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                  child: Text(
+                    '电脑地址：http://$_clipboardLanIP:$_clipboardSyncPort',
+                    style: const TextStyle(
+                      fontFamily: 'monospace',
+                      fontSize: 11.5,
+                    ),
+                  ),
+                ),
+                OutlinedButton(
+                  onPressed: () async {
+                    await Clipboard.setData(
+                      ClipboardData(
+                        text: 'http://$_clipboardLanIP:$_clipboardSyncPort',
+                      ),
+                    );
+                    if (mounted) {
+                      setState(() {
+                        _syncFeedbackOk = true;
+                        _syncFeedback = '已复制电脑地址到剪贴板';
+                      });
+                    }
+                  },
+                  child: const Text('复制地址', style: TextStyle(fontSize: 12)),
+                ),
+                OutlinedButton(
+                  onPressed: _refreshLanIP,
+                  child: const Text('刷新本机 IP', style: TextStyle(fontSize: 12)),
+                ),
+                SizedBox(
+                  width: 130,
+                  child: TextField(
+                    controller: _clipboardPortCtrl,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                      labelText: '端口',
+                      hintText: '18740',
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Material(
+              type: MaterialType.transparency,
+              child: SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                title: const Text(
+                  '允许手机拉取电脑剪贴板（电脑 → 手机）',
+                  style: TextStyle(fontSize: 12.5),
+                ),
+                value: _clipboardAllowSend,
+                onChanged: (v) => setState(() => _clipboardAllowSend = v),
+              ),
+            ),
+            Material(
+              type: MaterialType.transparency,
+              child: SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                title: const Text(
+                  '允许手机推送到电脑剪贴板（手机 → 电脑）',
+                  style: TextStyle(fontSize: 12.5),
+                ),
+                value: _clipboardAllowReceive,
+                onChanged: (v) => setState(() => _clipboardAllowReceive = v),
+              ),
+            ),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                FilledButton(
+                  onPressed: _saveClipboardSyncSettings,
+                  child: const Text(
+                    '保存并应用到原生 ZIME',
+                    style: TextStyle(fontSize: 12),
+                  ),
+                ),
+                Text(
+                  'HTTP 明文协议仅用于可信局域网；手机端自动使用用户名 zime 与上方配对码。',
+                  style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
+                ),
+              ],
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        RheinmetallCard(
+          title: 'WebDAV 云端同步配置',
+          trailing: Material(
+            type: MaterialType.transparency,
+            child: Switch(
+              value: _webdavEnabled,
+              onChanged: (v) => setState(() => _webdavEnabled = v),
+            ),
+          ),
+          children: [
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                OutlinedButton(
+                  onPressed: _syncBusy ? null : _saveWebDavSettings,
+                  child: const Text('保存配置', style: TextStyle(fontSize: 12)),
+                ),
+                OutlinedButton(
+                  onPressed: _syncBusy ? null : _testWebDav,
+                  child: const Text('测试连接', style: TextStyle(fontSize: 12)),
+                ),
+                FilledButton.icon(
+                  onPressed: _syncBusy ? null : _runWebDavSync,
+                  icon: _syncBusy
+                      ? const SizedBox(
+                          width: 13,
+                          height: 13,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.sync_rounded, size: 15),
+                  label: Text(
+                    _syncBusy ? '同步中…' : '立即同步',
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  flex: 2,
+                  child: TextField(
+                    controller: _webdavUrlCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'WebDAV 服务器地址',
+                      hintText: 'https://dav.jianguoyun.com/dav/',
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: TextField(
+                    controller: _webdavFolderCtrl,
+                    decoration: const InputDecoration(
+                      labelText: '远程目录',
+                      hintText: 'ZIME',
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _webdavUserCtrl,
+                    decoration: const InputDecoration(labelText: '账号 / 邮箱'),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: TextField(
+                    controller: _webdavPasswordCtrl,
+                    obscureText: true,
+                    decoration: const InputDecoration(
+                      labelText: '应用密码',
+                      hintText: '坚果云使用第三方应用密码',
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _webdavPassCtrl,
+                    obscureText: true,
+                    decoration: const InputDecoration(
+                      labelText: '同步加密口令（可选，端到端 AES-256-GCM）',
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: TextField(
+                    controller: _syncDeviceNameCtrl,
+                    decoration: const InputDecoration(labelText: '本机设备名称'),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(child: roleDropdown),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 10,
+                    ),
+                    decoration: BoxDecoration(
+                      color: cs.surfaceContainer,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                    child: Text(
+                      '配置版本 rev $_syncConfigRevision · 启用状态：${_webdavEnabled ? '已启用' : '未启用'}\n设备 ID：${widget.settings.syncDeviceId}',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: cs.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              '同步前会先保存配置到控制台 JSON 与 macOS 原生偏好（com.ziven.inputmethod.ZIME）。动作：主节点上传 hub_config + 本机快照并合并其他设备词库/短语/统计；跟随节点拉取 hub_config 应用词库与 AI/语音配置。原生偏好需重启 ZIME 生效。',
+              style: TextStyle(fontSize: 11.5, color: cs.onSurfaceVariant),
+            ),
+            if (_syncFeedback.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  _syncFeedback,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: _syncFeedbackOk ? cs.primary : cs.error,
+                  ),
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        RheinmetallCard(
+          title: '同步节点目录（${overview.nodes.length} 个节点）',
+          children: [
+            if (overview.error != null)
+              Text(
+                '扫描失败：${overview.error}',
+                style: TextStyle(fontSize: 12, color: cs.error),
+              ),
+            if (!overview.exists)
+              Text(
+                '同步工作区尚未创建。完成一次 WebDAV 同步后会生成节点快照目录。',
+                style: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant),
+              )
+            else if (overview.nodes.isEmpty)
+              Text(
+                '同步工作区为空',
+                style: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant),
+              )
+            else
+              for (final node in overview.nodes)
+                Container(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: cs.surfaceContainer,
+                    borderRadius: BorderRadius.circular(2),
+                    border: Border.all(
+                      color: cs.outlineVariant.withValues(alpha: 0.7),
+                    ),
                   ),
                   child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Icon(p.deviceType == 'desktop' ? Icons.computer : Icons.smartphone, size: 18, color: cs.primary),
+                      Icon(
+                        node.isPeer
+                            ? Icons.phone_android_rounded
+                            : Icons.folder_shared_rounded,
+                        size: 17,
+                        color: node.isPeer ? cs.onSurfaceVariant : cs.primary,
+                      ),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(p.alias, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
                             Text(
-                              '${p.ip}:${p.port} · ${p.protocol.toUpperCase()}',
-                              style: TextStyle(fontFamily: 'monospace', fontSize: 11, color: cs.onSurfaceVariant),
+                              node.name,
+                              style: const TextStyle(
+                                fontFamily: 'monospace',
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
+                            const SizedBox(height: 2),
+                            Text(
+                              '${node.fileCount} 个文件 · ${formatBytes(node.totalBytes)} · 更新于 ${_formatDateTime(node.latestModified)}',
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: cs.onSurfaceVariant,
+                              ),
+                            ),
+                            if (node.files.isNotEmpty) ...[
+                              const SizedBox(height: 3),
+                              Text(
+                                node.files.join('、'),
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 10.5,
+                                  color: cs.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
                           ],
                         ),
-                      ),
-                      FilledButton(
-                        onPressed: () async {
-                          final clip = await Clipboard.getData(Clipboard.kTextPlain);
-                          final text = clip?.text?.trim() ?? '';
-                          if (text.isEmpty) {
-                            setState(() => _localSendFeedback = '当前剪贴板没有文本内容');
-                            return;
-                          }
-                          try {
-                            final msg = await _localSend.sendText(p, text);
-                            setState(() => _localSendFeedback = '✅ $msg');
-                          } catch (e) {
-                            setState(() => _localSendFeedback = '❌ $e');
-                          }
-                        },
-                        child: const Text('发剪贴板', style: TextStyle(fontSize: 12)),
                       ),
                     ],
                   ),
@@ -485,35 +3576,1064 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
     );
   }
 
-  Widget _buildSyncTab(ColorScheme cs) {
+  WebDavConfig _currentWebDavConfig() => WebDavConfig(
+    url: _webdavUrlCtrl.text.trim(),
+    user: _webdavUserCtrl.text.trim(),
+    password: _webdavPasswordCtrl.text.trim(),
+    folder: _webdavFolderCtrl.text.trim(),
+    passphrase: _webdavPassCtrl.text.trim(),
+    deviceId: widget.settings.syncDeviceId,
+    deviceName: _syncDeviceNameCtrl.text.trim().isEmpty
+        ? widget.settings.syncDeviceName
+        : _syncDeviceNameCtrl.text.trim(),
+    deviceRole: _syncRole,
+    configRevision: _syncConfigRevision,
+  );
+
+  void _persistWebDavSettings({bool showFeedback = true}) {
+    final name = _syncDeviceNameCtrl.text.trim();
+    widget.settings
+      ..webdavUrl = _webdavUrlCtrl.text.trim()
+      ..webdavUser = _webdavUserCtrl.text.trim()
+      ..webdavPassword = _webdavPasswordCtrl.text.trim()
+      ..webdavFolder = _webdavFolderCtrl.text.trim().isEmpty
+          ? 'ZIME'
+          : _webdavFolderCtrl.text.trim()
+      ..webdavPassphrase = _webdavPassCtrl.text.trim()
+      ..webdavEnabled = _webdavEnabled
+      ..syncDeviceName = name.isEmpty ? widget.settings.syncDeviceName : name
+      ..syncDeviceRole = _syncRole;
+    final jsonOk = widget.settings.save(_userDir);
+    var nativeOk = true;
+    if (_native.isSupported) {
+      nativeOk =
+          _native.writeBool('zime.webdav.enabled', _webdavEnabled) &&
+          _native.writeString('zime.webdav.url', widget.settings.webdavUrl) &&
+          _native.writeString('zime.webdav.user', widget.settings.webdavUser) &&
+          _native.writeString(
+            'zime.webdav.password',
+            widget.settings.webdavPassword,
+          ) &&
+          _native.writeString(
+            'zime.webdav.folder',
+            widget.settings.webdavFolder,
+          ) &&
+          _native.writeString(
+            'zime.webdav.passphrase',
+            widget.settings.webdavPassphrase,
+          ) &&
+          _native.writeString(
+            'zime.sync.deviceId',
+            widget.settings.syncDeviceId,
+          ) &&
+          _native.writeString(
+            'zime.sync.deviceName',
+            widget.settings.syncDeviceName,
+          ) &&
+          _native.writeString('zime.sync.deviceRole', _syncRole) &&
+          _native.writeString(
+            'zime.sync.pairingCode',
+            widget.settings.syncPairingCode,
+          );
+    }
+    if (showFeedback) {
+      setState(() {
+        _syncFeedbackOk = jsonOk && nativeOk;
+        _syncFeedback = jsonOk
+            ? (_native.isSupported
+                  ? (nativeOk
+                        ? '配置已保存到控制台 JSON 并写回 macOS 原生偏好（zime.webdav.* / zime.sync.*）'
+                        : '配置已保存到控制台 JSON，但部分原生偏好写入失败')
+                  : '配置已保存到控制台 JSON（当前平台不支持写回原生偏好）')
+            : '配置保存失败：无法写入控制台设置文件';
+      });
+    }
+  }
+
+  void _saveWebDavSettings() {
+    _persistWebDavSettings();
+  }
+
+  void _saveClipboardSyncSettings() {
+    final port = int.tryParse(_clipboardPortCtrl.text.trim());
+    if (port == null || port < 1024 || port > 65535) {
+      setState(() {
+        _syncFeedbackOk = false;
+        _syncFeedback = '端口需为 1024–65535 之间的整数';
+      });
+      return;
+    }
+    _clipboardSyncPort = port;
+    _clipboardPortCtrl.text = port.toString();
+    if (!_native.isSupported) {
+      setState(() {
+        _syncFeedbackOk = false;
+        _syncFeedback = '当前平台不支持写回 macOS 原生剪贴板同步配置';
+      });
+      return;
+    }
+    final results = <bool>[
+      _native.writeBool('zime.sync.enabled', _clipboardSyncEnabled),
+      _native.writeInt('zime.sync.port', _clipboardSyncPort),
+      _native.writeBool('zime.sync.allowSend', _clipboardAllowSend),
+      _native.writeBool('zime.sync.allowReceive', _clipboardAllowReceive),
+      _native.writeString(
+        'zime.sync.pairingCode',
+        widget.settings.syncPairingCode,
+      ),
+    ];
+    final ok = results.every((e) => e);
+    if (ok) {
+      unawaited(ZimeNativeBridge.notifyPreferencesChanged());
+      _nativePrefs = _native.readAllSync(_nativePrefKeys);
+    }
+    setState(() {
+      _syncFeedbackOk = ok;
+      _syncFeedback = ok
+          ? '局域网剪贴板同步配置已写回原生偏好，并通知 ZIME 即时应用'
+          : '部分剪贴板同步配置写入失败（成功 ${results.where((e) => e).length}/${results.length}）';
+    });
+  }
+
+  void _regeneratePairingCode() {
+    final code = _rust.generatePairingCode(length: 24);
+    widget.settings.syncPairingCode = code;
+    final jsonOk = widget.settings.save(_userDir);
+    final nativeOk =
+        !_native.isSupported ||
+        _native.writeString('zime.sync.pairingCode', code);
+    if (nativeOk && _native.isSupported) {
+      unawaited(ZimeNativeBridge.notifyPreferencesChanged());
+    }
+    setState(() {
+      _generatedPairingCode = code;
+      _syncFeedbackOk = jsonOk && nativeOk;
+      _syncFeedback =
+          '已重新生成配对码${_native.isSupported ? (nativeOk ? '并写回原生偏好' : '（原生偏好写入失败）') : ''}';
+    });
+  }
+
+  Future<void> _testWebDav() async {
+    _persistWebDavSettings(showFeedback: false);
+    final cfg = _currentWebDavConfig();
+    setState(() {
+      _syncBusy = true;
+      _syncFeedback = '';
+    });
+    final service = WebDavSyncService(
+      userDir: _userDir,
+      sharedDataDir: _dicts.sharedDataDir,
+      rust: _rust,
+      nativePrefs: _native,
+    );
+    final res = await service.testConnection(cfg);
+    if (!mounted) return;
+    setState(() {
+      _syncBusy = false;
+      _syncFeedbackOk = res.ok;
+      _syncFeedback = res.message;
+    });
+  }
+
+  Future<void> _runWebDavSync() async {
+    _persistWebDavSettings(showFeedback: false);
+    final cfg = _currentWebDavConfig();
+    setState(() {
+      _syncBusy = true;
+      _syncFeedback = '';
+    });
+    final service = WebDavSyncService(
+      userDir: _userDir,
+      sharedDataDir: _dicts.sharedDataDir,
+      rust: _rust,
+      nativePrefs: _native,
+    );
+    final res = await service.syncNow(cfg);
+    if (!mounted) return;
+    setState(() {
+      _syncBusy = false;
+      _syncFeedbackOk = res.ok;
+      _syncFeedback = res.message;
+      if (res.configRevision != null) {
+        _syncConfigRevision = res.configRevision!;
+      }
+      _loadData();
+      if (_native.isSupported) {
+        _nativePrefs = _native.readAllSync(_nativePrefKeys);
+      }
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // 控制台设置
+  // ---------------------------------------------------------------------------
+
+  Widget _buildSettingsTab(ColorScheme cs) {
+    final schemaOptions = [..._schemas];
+    if (!schemaOptions.any((s) => s.id == _activeSchemaId)) {
+      schemaOptions.insert(
+        0,
+        RimeSchemaOption(id: _activeSchemaId, name: '$_activeSchemaId（未扫描到定义）'),
+      );
+    }
     return ListView(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.fromLTRB(26, 22, 26, 28),
       children: [
         RheinmetallCard(
-          title: '多端同步协议 v2（根服务器 / 跟随节点 + WebDAV E2EE）',
+          title: '控制台设置（持久化至 control_center_settings.json）',
+          trailing: FilledButton(
+            onPressed: _saveSettings,
+            child: const Text('保存设置', style: TextStyle(fontSize: 12)),
+          ),
           children: [
-            _kvRow(cs, '协议结构', 'sync/hub_config.json + sync/devices/<id>.json'),
-            _kvRow(cs, '传输安全', 'AES-256-GCM (ZIMEENC1) + RFC 1952 Gzip + ETag 304'),
-            _kvRow(cs, '本机数据目录', _userDir),
+            Text(
+              'LocalSend 本机别名',
+              style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
+            ),
+            const SizedBox(height: 5),
+            TextField(
+              controller: _aliasCtrl,
+              decoration: const InputDecoration(
+                hintText: '如 ZIME Hub / 办公室 Mac',
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              '文件接收目录',
+              style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
+            ),
+            const SizedBox(height: 5),
+            TextField(
+              controller: _downloadDirCtrl,
+              decoration: const InputDecoration(
+                hintText: '~/Downloads/ZIME-LocalSend',
+              ),
+            ),
+            const SizedBox(height: 8),
+            Material(
+              type: MaterialType.transparency,
+              child: SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text(
+                  '自动接收 LocalSend 文本',
+                  style: TextStyle(fontSize: 13),
+                ),
+                subtitle: Text(
+                  '关闭后仍需握手，但收到的文本不会更新到“最近收到的文本”',
+                  style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
+                ),
+                value: _autoAcceptText,
+                onChanged: (v) => setState(() => _autoAcceptText = v),
+              ),
+            ),
+            Material(
+              type: MaterialType.transparency,
+              child: SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text(
+                  '收到 LocalSend 文本时自动写入系统剪贴板',
+                  style: TextStyle(fontSize: 13),
+                ),
+                subtitle: Text(
+                  '开启后收到文本立即自动复制，可直接粘贴到任意应用',
+                  style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
+                ),
+                value: _autoCopyReceivedText,
+                onChanged: (v) => setState(() => _autoCopyReceivedText = v),
+              ),
+            ),
+            Material(
+              type: MaterialType.transparency,
+              child: SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text(
+                  '使用 Rust 核心合并打字统计',
+                  style: TextStyle(fontSize: 13),
+                ),
+                subtitle: Text(
+                  '关闭或动态库未加载时使用 Dart 兜底 G-Counter 合并',
+                  style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
+                ),
+                value: _useRustMerge,
+                onChanged: (v) => setState(() => _useRustMerge = v),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                OutlinedButton.icon(
+                  onPressed: widget.onCycleTheme,
+                  icon: const Icon(Icons.contrast_rounded, size: 15),
+                  label: Text(switch (widget.themeMode) {
+                    ThemeMode.system => '外观：跟随系统',
+                    ThemeMode.dark => '外观：暗色枪灰',
+                    ThemeMode.light => '外观：亮色钛银',
+                  }, style: const TextStyle(fontSize: 12)),
+                ),
+              ],
+            ),
+            if (_settingsFeedback.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: Text(
+                  _settingsFeedback,
+                  style: TextStyle(fontSize: 12, color: cs.primary),
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        RheinmetallCard(
+          title: 'macOS 原生 ZIME 偏好（写回 com.ziven.inputmethod.ZIME）',
+          children: [
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                OutlinedButton(
+                  onPressed: _reloadNativePrefs,
+                  child: const Text('从原生重载', style: TextStyle(fontSize: 12)),
+                ),
+                FilledButton(
+                  onPressed: _saveNativePreferences,
+                  child: const Text('写回原生偏好', style: TextStyle(fontSize: 12)),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              _native.isSupported
+                  ? '通过 defaults / plutil 读写原生 UserDefaults；写入后需重启 ZIME 或重新部署输入法生效。'
+                  : '当前平台（${Platform.operatingSystem}）不支持写回 macOS 原生偏好，仅展示控制台设置。',
+              style: TextStyle(fontSize: 11.5, color: cs.onSurfaceVariant),
+            ),
             const SizedBox(height: 10),
+            Text(
+              '输入方案与 Rime 维护',
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+                color: cs.primary,
+              ),
+            ),
+            const SizedBox(height: 6),
             Row(
               children: [
                 Expanded(
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                    decoration: BoxDecoration(color: cs.surfaceContainer, borderRadius: BorderRadius.circular(6)),
-                    child: Text(
-                      '安全配对码（Rust 生成）：$_generatedPairingCode',
-                      style: const TextStyle(fontFamily: 'monospace', fontSize: 11.5),
+                  child: DropdownButtonFormField<String>(
+                    key: ValueKey('schema-$_activeSchemaId'),
+                    initialValue: _activeSchemaId,
+                    isExpanded: true,
+                    decoration: const InputDecoration(labelText: '当前输入方案'),
+                    items: [
+                      for (final s in schemaOptions)
+                        DropdownMenuItem(
+                          value: s.id,
+                          child: Text('${s.name} (${s.id})'),
+                        ),
+                    ],
+                    onChanged: (v) {
+                      if (v != null) setState(() => _activeSchemaId = v);
+                    },
+                  ),
+                ),
+                const SizedBox(width: 8),
+                OutlinedButton.icon(
+                  onPressed: () {
+                    setState(() {
+                      _schemas = loadRimeSchemas(
+                        sharedDataDir: ZimePaths.resolveSharedDataDir(),
+                        userDataDir: _userDir,
+                      );
+                      _nativeFeedback = '已重新扫描 ${_schemas.length} 个 Rime 方案';
+                    });
+                  },
+                  icon: const Icon(Icons.refresh_rounded, size: 15),
+                  label: const Text('扫描方案', style: TextStyle(fontSize: 12)),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                FilledButton.icon(
+                  onPressed: _redeployRime,
+                  icon: const Icon(Icons.auto_fix_high_rounded, size: 15),
+                  label: const Text(
+                    '重新部署 Rime',
+                    style: TextStyle(fontSize: 12),
+                  ),
+                ),
+                OutlinedButton.icon(
+                  onPressed: _openUserDirectory,
+                  icon: const Icon(Icons.folder_open_rounded, size: 15),
+                  label: const Text('打开配置目录', style: TextStyle(fontSize: 12)),
+                ),
+                if (_deployMessage.isNotEmpty)
+                  Text(
+                    _deployMessage,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: cs.onSurfaceVariant,
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Text(
+              '候选窗与输入行为',
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+                color: cs.primary,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                Expanded(
+                  child: DropdownButtonFormField<String>(
+                    key: ValueKey('orientation-$_nativeOrientation'),
+                    initialValue: _nativeOrientation,
+                    isExpanded: true,
+                    decoration: const InputDecoration(labelText: '候选方向'),
+                    items: const [
+                      DropdownMenuItem(value: 'horizontal', child: Text('横排')),
+                      DropdownMenuItem(value: 'vertical', child: Text('竖排')),
+                    ],
+                    onChanged: (v) {
+                      if (v != null) setState(() => _nativeOrientation = v);
+                    },
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: DropdownButtonFormField<String>(
+                    initialValue: _nativeTheme,
+                    isExpanded: true,
+                    decoration: const InputDecoration(labelText: '候选主题'),
+                    items: const [
+                      DropdownMenuItem(value: 'system', child: Text('跟随系统')),
+                      DropdownMenuItem(value: 'light', child: Text('浅色')),
+                      DropdownMenuItem(value: 'dark', child: Text('深色')),
+                      DropdownMenuItem(value: 'glass', child: Text('毛玻璃')),
+                    ],
+                    onChanged: (v) {
+                      if (v != null) setState(() => _nativeTheme = v);
+                    },
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: DropdownButtonFormField<String>(
+                    initialValue: _nativeCommentMode,
+                    isExpanded: true,
+                    decoration: const InputDecoration(labelText: '候选注释'),
+                    items: const [
+                      DropdownMenuItem(value: 'auto', child: Text('自动')),
+                      DropdownMenuItem(value: 'show', child: Text('始终显示')),
+                      DropdownMenuItem(value: 'hide', child: Text('隐藏')),
+                    ],
+                    onChanged: (v) {
+                      if (v != null) setState(() => _nativeCommentMode = v);
+                    },
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: DropdownButtonFormField<String>(
+                    initialValue: _nativePreeditPosition,
+                    isExpanded: true,
+                    decoration: const InputDecoration(labelText: '预编辑位置'),
+                    items: const [
+                      DropdownMenuItem(value: 'inline', child: Text('跟随光标内联')),
+                      DropdownMenuItem(value: 'candidate', child: Text('仅候选窗')),
+                    ],
+                    onChanged: (v) {
+                      if (v != null) setState(() => _nativePreeditPosition = v);
+                    },
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Text(
+                  '候选字号 ${_nativeFontSize.round()} pt',
+                  style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
+                ),
+                Expanded(
+                  child: Slider(
+                    value: _nativeFontSize.clamp(12.0, 24.0),
+                    min: 12,
+                    max: 24,
+                    divisions: 12,
+                    label: '${_nativeFontSize.round()} pt',
+                    onChanged: (v) => setState(() => _nativeFontSize = v),
+                  ),
+                ),
+              ],
+            ),
+            Wrap(
+              spacing: 10,
+              runSpacing: 6,
+              children: [
+                SizedBox(
+                  width: 250,
+                  child: Material(
+                    type: MaterialType.transparency,
+                    child: SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      title: const Text(
+                        '候选窗显示预编辑串',
+                        style: TextStyle(fontSize: 12.5),
+                      ),
+                      value: _nativeShowPreedit,
+                      onChanged: (v) => setState(() => _nativeShowPreedit = v),
+                    ),
+                  ),
+                ),
+                SizedBox(
+                  width: 250,
+                  child: Material(
+                    type: MaterialType.transparency,
+                    child: SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      title: const Text(
+                        '中文标点',
+                        style: TextStyle(fontSize: 12.5),
+                      ),
+                      value: _nativeChinesePunctuation,
+                      onChanged: (v) =>
+                          setState(() => _nativeChinesePunctuation = v),
+                    ),
+                  ),
+                ),
+                SizedBox(
+                  width: 250,
+                  child: Material(
+                    type: MaterialType.transparency,
+                    child: SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      title: const Text(
+                        '繁体输出',
+                        style: TextStyle(fontSize: 12.5),
+                      ),
+                      value: _nativeTraditional,
+                      onChanged: (v) => setState(() => _nativeTraditional = v),
+                    ),
+                  ),
+                ),
+                SizedBox(
+                  width: 250,
+                  child: Material(
+                    type: MaterialType.transparency,
+                    child: SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      title: const Text(
+                        '邻近键纠错',
+                        style: TextStyle(fontSize: 12.5),
+                      ),
+                      value: _nativeNeighbor,
+                      onChanged: (v) => setState(() => _nativeNeighbor = v),
+                    ),
+                  ),
+                ),
+                SizedBox(
+                  width: 250,
+                  child: Material(
+                    type: MaterialType.transparency,
+                    child: SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      title: const Text(
+                        'Shift 切换中英文',
+                        style: TextStyle(fontSize: 12.5),
+                      ),
+                      value: _nativeShiftAscii,
+                      onChanged: (v) => setState(() => _nativeShiftAscii = v),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            Text(
+              '偏好域：${_native.domain} · 当前已读取 ${_nativePrefs.length} 项原生键',
+              style: TextStyle(
+                fontFamily: 'monospace',
+                fontSize: 10.5,
+                color: cs.onSurfaceVariant,
+              ),
+            ),
+            if (_nativeFeedback.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  _nativeFeedback,
+                  style: TextStyle(fontSize: 12, color: cs.primary),
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        RheinmetallCard(
+          title: '局域网快传原生服务（zime.localsend.*）',
+          children: [
+            Wrap(
+              spacing: 10,
+              runSpacing: 6,
+              children: [
+                SizedBox(
+                  width: 280,
+                  child: Material(
+                    type: MaterialType.transparency,
+                    child: SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      title: const Text(
+                        '启用原生 ZIME 局域网快传服务',
+                        style: TextStyle(fontSize: 12.5),
+                      ),
+                      value: _localSendNativeEnabled,
+                      onChanged: (v) =>
+                          setState(() => _localSendNativeEnabled = v),
+                    ),
+                  ),
+                ),
+                SizedBox(
+                  width: 280,
+                  child: Material(
+                    type: MaterialType.transparency,
+                    child: SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      title: const Text(
+                        '原生 ZIME 自动接受快传请求',
+                        style: TextStyle(fontSize: 12.5),
+                      ),
+                      value: _localSendNativeAutoAccept,
+                      onChanged: (v) =>
+                          setState(() => _localSendNativeAutoAccept = v),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: OutlinedButton(
+                onPressed: _saveLocalSendNativePrefs,
+                child: const Text('保存快传原生设置', style: TextStyle(fontSize: 12)),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        RheinmetallCard(
+          title: '多模态、在线语音与 AI 润色（写回原生 ZIME）',
+          children: [
+            Text(
+              '长按语音输入 / 多模态动作',
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+                color: cs.primary,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                SizedBox(
+                  width: 260,
+                  child: DropdownButtonFormField<String>(
+                    key: ValueKey('voice-hold-$_voiceHoldKey'),
+                    initialValue: _voiceHoldKey,
+                    isExpanded: true,
+                    decoration: const InputDecoration(labelText: '长按触发按键'),
+                    items: const [
+                      DropdownMenuItem(value: 'off', child: Text('关闭')),
+                      DropdownMenuItem(
+                        value: 'rightOption',
+                        child: Text('右 Option (⌥)（推荐）'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'rightCommand',
+                        child: Text('右 Command (⌘)'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'fn',
+                        child: Text('Fn / 地球键 (🌐)'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'leftOption',
+                        child: Text('左 Option (⌥)'),
+                      ),
+                    ],
+                    onChanged: (v) {
+                      if (v != null) setState(() => _voiceHoldKey = v);
+                    },
+                  ),
+                ),
+                SizedBox(
+                  width: 250,
+                  child: Material(
+                    type: MaterialType.transparency,
+                    child: SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      title: const Text(
+                        '松开后自动识别并直接上屏',
+                        style: TextStyle(fontSize: 12.5),
+                      ),
+                      value: _voiceHoldAutoCommit,
+                      onChanged: (v) =>
+                          setState(() => _voiceHoldAutoCommit = v),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                FilledButton.icon(
+                  onPressed: _triggerNativeAction(
+                    ZimeNativeBridge.openVoiceInput,
+                    '已请求原生 ZIME 打开语音输入',
+                  ),
+                  icon: const Icon(Icons.mic_rounded, size: 15),
+                  label: const Text('打开语音输入', style: TextStyle(fontSize: 12)),
+                ),
+                OutlinedButton.icon(
+                  onPressed: _triggerNativeAction(
+                    ZimeNativeBridge.openTextRewriteHud,
+                    '已请求原生 ZIME 打开 AI 改写浮窗',
+                  ),
+                  icon: const Icon(Icons.auto_awesome_rounded, size: 15),
+                  label: const Text(
+                    '打开 AI 改写浮窗',
+                    style: TextStyle(fontSize: 12),
+                  ),
+                ),
+                OutlinedButton.icon(
+                  onPressed: _triggerNativeAction(
+                    ZimeNativeBridge.startScreenOcr,
+                    '已请求原生 ZIME 截屏识字',
+                  ),
+                  icon: const Icon(Icons.document_scanner_rounded, size: 15),
+                  label: const Text(
+                    '截屏识字 (OCR)',
+                    style: TextStyle(fontSize: 12),
+                  ),
+                ),
+              ],
+            ),
+            const Divider(height: 22),
+            Material(
+              type: MaterialType.transparency,
+              child: SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                title: const Text(
+                  '优先使用在线语音大模型（Online ASR）',
+                  style: TextStyle(fontSize: 12.5),
+                ),
+                value: _onlineAsrEnabled,
+                onChanged: (v) => setState(() => _onlineAsrEnabled = v),
+              ),
+            ),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final preset in _asrPresets)
+                  ChoiceChip(
+                    label: Text(
+                      preset.name,
+                      style: const TextStyle(fontSize: 11.5),
+                    ),
+                    selected: _asrUrlCtrl.text.trim() == preset.url,
+                    onSelected: (_) {
+                      setState(() {
+                        _asrUrlCtrl.text = preset.url;
+                        _asrModelCtrl.text = preset.model;
+                      });
+                    },
+                  ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  flex: 2,
+                  child: TextField(
+                    controller: _asrUrlCtrl,
+                    onChanged: (_) => setState(() {}),
+                    decoration: const InputDecoration(
+                      labelText: 'ASR 接口地址',
+                      hintText: 'https://api.siliconflow.cn/v1',
                     ),
                   ),
                 ),
                 const SizedBox(width: 8),
-                OutlinedButton(
-                  onPressed: () => setState(() => _generatedPairingCode = _rust.generatePairingCode(length: 24)),
-                  child: const Text('重新生成'),
+                Expanded(
+                  child: TextField(
+                    controller: _asrModelCtrl,
+                    decoration: const InputDecoration(labelText: 'ASR 模型'),
+                  ),
                 ),
               ],
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _asrKeyCtrl,
+              obscureText: true,
+              decoration: const InputDecoration(labelText: 'ASR API Key'),
+            ),
+            const Divider(height: 22),
+            Material(
+              type: MaterialType.transparency,
+              child: SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                title: const Text(
+                  '语音识别后自动 AI 去口水词、加标点并润色',
+                  style: TextStyle(fontSize: 12.5),
+                ),
+                value: _aiPolishEnabled,
+                onChanged: (v) => setState(() => _aiPolishEnabled = v),
+              ),
+            ),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                SizedBox(
+                  width: 190,
+                  child: DropdownButtonFormField<String>(
+                    key: ValueKey('polish-$_aiPolishStyle'),
+                    initialValue: _aiPolishStyle,
+                    isExpanded: true,
+                    decoration: const InputDecoration(labelText: '默认润色风格'),
+                    items: const [
+                      DropdownMenuItem(value: 'smooth', child: Text('口语润色')),
+                      DropdownMenuItem(value: 'formal', child: Text('职场正式')),
+                      DropdownMenuItem(value: 'concise', child: Text('精简要点')),
+                      DropdownMenuItem(value: 'casual', child: Text('轻松聊天')),
+                      DropdownMenuItem(value: 'translate', child: Text('中英互译')),
+                    ],
+                    onChanged: (v) {
+                      if (v != null) setState(() => _aiPolishStyle = v);
+                    },
+                  ),
+                ),
+                for (final preset in _llmPresets)
+                  ChoiceChip(
+                    label: Text(
+                      preset.name,
+                      style: const TextStyle(fontSize: 11.5),
+                    ),
+                    selected: _aiUrlCtrl.text.trim() == preset.url,
+                    onSelected: (_) {
+                      setState(() {
+                        _aiUrlCtrl.text = preset.url;
+                        _aiModelCtrl.text = preset.model;
+                      });
+                    },
+                  ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  flex: 2,
+                  child: TextField(
+                    controller: _aiUrlCtrl,
+                    onChanged: (_) => setState(() {}),
+                    decoration: const InputDecoration(
+                      labelText: 'AI 接口地址',
+                      hintText: 'https://api.deepseek.com/v1',
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: TextField(
+                    controller: _aiModelCtrl,
+                    decoration: const InputDecoration(labelText: 'AI 模型'),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _aiKeyCtrl,
+              obscureText: true,
+              decoration: const InputDecoration(labelText: 'AI API Key'),
+            ),
+            const Divider(height: 22),
+            Text(
+              '本地离线语音兜底与截屏识字（Apple Speech / Vision）',
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+                color: cs.primary,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                SizedBox(
+                  width: 200,
+                  child: DropdownButtonFormField<String>(
+                    key: ValueKey('voice-locale-$_voiceLocale'),
+                    initialValue: _voiceLocale,
+                    isExpanded: true,
+                    decoration: const InputDecoration(labelText: '离线识别语言'),
+                    items: const [
+                      DropdownMenuItem(
+                        value: 'zh-CN',
+                        child: Text('简体中文 (zh-CN)'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'zh-TW',
+                        child: Text('繁體中文 (zh-TW)'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'en-US',
+                        child: Text('English (en-US)'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'ja-JP',
+                        child: Text('日本語 (ja-JP)'),
+                      ),
+                    ],
+                    onChanged: (v) {
+                      if (v != null) setState(() => _voiceLocale = v);
+                    },
+                  ),
+                ),
+                SizedBox(
+                  width: 260,
+                  child: Material(
+                    type: MaterialType.transparency,
+                    child: SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      title: const Text(
+                        '强制本地离线识别',
+                        style: TextStyle(fontSize: 12.5),
+                      ),
+                      value: _voiceOnDeviceOnly,
+                      onChanged: (v) => setState(() => _voiceOnDeviceOnly = v),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            Wrap(
+              spacing: 10,
+              runSpacing: 4,
+              children: [
+                SizedBox(
+                  width: 240,
+                  child: Material(
+                    type: MaterialType.transparency,
+                    child: SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      title: const Text(
+                        'OCR 完成后自动写入剪贴板',
+                        style: TextStyle(fontSize: 12.5),
+                      ),
+                      value: _ocrCopyToClipboard,
+                      onChanged: (v) => setState(() => _ocrCopyToClipboard = v),
+                    ),
+                  ),
+                ),
+                SizedBox(
+                  width: 240,
+                  child: Material(
+                    type: MaterialType.transparency,
+                    child: SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      title: const Text(
+                        'OCR 完成后尝试直接上屏',
+                        style: TextStyle(fontSize: 12.5),
+                      ),
+                      value: _ocrAutoInsert,
+                      onChanged: (v) => setState(() => _ocrAutoInsert = v),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                FilledButton(
+                  onPressed: _saveMultimodalNativePrefs,
+                  child: const Text(
+                    '保存多模态与 AI 设置',
+                    style: TextStyle(fontSize: 12),
+                  ),
+                ),
+                Text(
+                  '写入后立即通知原生 ZIME 重新加载偏好。',
+                  style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
+                ),
+              ],
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        RheinmetallCard(
+          title: '运行时路径与核心状态',
+          children: [
+            _kvRow(cs, '用户数据目录', _userDir),
+            _kvRow(cs, 'SharedSupport', ZimePaths.resolveSharedDataDir()),
+            _kvRow(cs, '词库 Manifest', ZimePaths.resolveManifestPath() ?? '未找到'),
+            _kvRow(cs, '下载目录', widget.settings.downloadDir),
+            _kvRow(cs, '设置文件', ConsoleSettings.filePath(_userDir)),
+            _kvRow(cs, 'Rust 动态库', _rust.loadedLibraryPath),
+            _kvRow(
+              cs,
+              'Rust 版本',
+              _rust.isLoaded ? 'v${_rust.coreVersion()}' : '未加载',
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: () {
+                _rust.reload();
+                setState(_loadData);
+              },
+              icon: const Icon(Icons.restart_alt_rounded, size: 15),
+              label: const Text(
+                '重新加载 Rust 动态库',
+                style: TextStyle(fontSize: 12),
+              ),
             ),
           ],
         ),
@@ -521,24 +4641,270 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
     );
   }
 
+  void _reloadNativePrefs() {
+    if (!_native.isSupported) {
+      setState(() => _nativeFeedback = '当前平台不支持读取 macOS 原生偏好');
+      return;
+    }
+    final prefs = _native.readAllSync(_nativePrefKeys);
+    setState(() {
+      _nativePrefs = prefs;
+      _initNativeUiValues();
+      _syncConfigRevision = _readNativeInt(
+        'zime.sync.configRevision',
+        _syncConfigRevision,
+      );
+      _nativeFeedback = '已从原生偏好重新读取 ${prefs.length} 项';
+    });
+  }
+
+  List<bool> _writeNativePreferences() {
+    return <bool>[
+      _native.writeString('zime.rime.activeSchemaId', _activeSchemaId),
+      _native.writeString('zime.candidate.orientation', _nativeOrientation),
+      _native.writeString('zime.candidate.theme', _nativeTheme),
+      _native.writeDouble('zime.candidate.fontSize', _nativeFontSize),
+      _native.writeBool('zime.candidate.showPreedit', _nativeShowPreedit),
+      _native.writeString('zime.candidate.comments', _nativeCommentMode),
+      _native.writeString(
+        'zime.candidate.preeditPosition',
+        _nativePreeditPosition,
+      ),
+      _native.writeBool(
+        'zime.typing.chinesePunctuation',
+        _nativeChinesePunctuation,
+      ),
+      _native.writeBool('zime.typing.traditionalOutput', _nativeTraditional),
+      _native.writeBool('zime.typing.neighborCorrection', _nativeNeighbor),
+      _native.writeBool('zime.behavior.shiftToggleAscii', _nativeShiftAscii),
+      _native.writeBool('zime.sync.enabled', _clipboardSyncEnabled),
+      _native.writeInt('zime.sync.port', _clipboardSyncPort),
+      _native.writeBool('zime.sync.allowSend', _clipboardAllowSend),
+      _native.writeBool('zime.sync.allowReceive', _clipboardAllowReceive),
+      _native.writeString(
+        'zime.sync.pairingCode',
+        widget.settings.syncPairingCode,
+      ),
+      _native.writeBool('zime.localsend.enabled', _localSendNativeEnabled),
+      _native.writeBool(
+        'zime.localsend.autoAccept',
+        _localSendNativeAutoAccept,
+      ),
+    ];
+  }
+
+  void _saveNativePreferences() {
+    if (!_native.isSupported) {
+      setState(() => _nativeFeedback = '当前平台不支持写回 macOS 原生偏好');
+      return;
+    }
+    final results = _writeNativePreferences();
+    final ok = results.every((e) => e);
+    if (ok) {
+      unawaited(ZimeNativeBridge.notifyPreferencesChanged());
+    }
+    setState(() {
+      _nativePrefs = _native.readAllSync(_nativePrefKeys);
+      _nativeFeedback = ok
+          ? '已写回 ${results.length} 项原生偏好（${_native.domain}），并通知原生 ZIME 即时应用'
+          : '部分原生偏好写入失败（成功 ${results.where((e) => e).length}/${results.length}）';
+    });
+  }
+
+  void _saveLocalSendNativePrefs() {
+    if (!_native.isSupported) {
+      setState(() => _nativeFeedback = '当前平台不支持写回 macOS 原生偏好');
+      return;
+    }
+    final results = <bool>[
+      _native.writeBool('zime.localsend.enabled', _localSendNativeEnabled),
+      _native.writeBool(
+        'zime.localsend.autoAccept',
+        _localSendNativeAutoAccept,
+      ),
+    ];
+    final ok = results.every((e) => e);
+    if (ok) unawaited(ZimeNativeBridge.notifyPreferencesChanged());
+    setState(() {
+      _nativePrefs = _native.readAllSync(_nativePrefKeys);
+      _nativeFeedback = ok ? '局域网快传原生设置已写回并通知 ZIME 应用' : '局域网快传原生设置写入失败';
+    });
+  }
+
+  void _saveMultimodalNativePrefs() {
+    if (!_native.isSupported) {
+      setState(() => _nativeFeedback = '当前平台不支持写回 macOS 原生偏好');
+      return;
+    }
+    final results = <bool>[
+      _native.writeString('zime.multimodal.voiceHoldKey', _voiceHoldKey),
+      _native.writeBool(
+        'zime.multimodal.voiceHoldAutoCommit',
+        _voiceHoldAutoCommit,
+      ),
+      _native.writeString('zime.multimodal.voiceLocale', _voiceLocale),
+      _native.writeBool(
+        'zime.multimodal.voiceOnDeviceOnly',
+        _voiceOnDeviceOnly,
+      ),
+      _native.writeBool(
+        'zime.multimodal.ocrCopyToClipboard',
+        _ocrCopyToClipboard,
+      ),
+      _native.writeBool('zime.multimodal.ocrAutoInsert', _ocrAutoInsert),
+      _native.writeBool('zime.ai.onlineAsrEnabled', _onlineAsrEnabled),
+      _native.writeString('zime.ai.onlineAsrBaseURL', _asrUrlCtrl.text.trim()),
+      _native.writeString('zime.ai.onlineAsrApiKey', _asrKeyCtrl.text.trim()),
+      _native.writeString('zime.ai.onlineAsrModel', _asrModelCtrl.text.trim()),
+      _native.writeBool('zime.ai.polishEnabled', _aiPolishEnabled),
+      _native.writeString('zime.ai.apiBaseURL', _aiUrlCtrl.text.trim()),
+      _native.writeString('zime.ai.apiKey', _aiKeyCtrl.text.trim()),
+      _native.writeString('zime.ai.model', _aiModelCtrl.text.trim()),
+      _native.writeString('zime.ai.polishStyle', _aiPolishStyle),
+    ];
+    final ok = results.every((e) => e);
+    if (ok) unawaited(ZimeNativeBridge.notifyPreferencesChanged());
+    setState(() {
+      _nativePrefs = _native.readAllSync(_nativePrefKeys);
+      _nativeFeedback = ok
+          ? '已写回多模态与 AI 偏好（${results.length} 项），并通知 ZIME 即时应用'
+          : '部分多模态偏好写入失败（成功 ${results.where((e) => e).length}/${results.length}）';
+    });
+  }
+
+  Future<void> _redeployRime() async {
+    setState(() => _deployMessage = '正在通知原生 ZIME 重新部署…');
+    final ok = await ZimeNativeBridge.redeployRime();
+    if (!mounted) return;
+    setState(() {
+      _deployMessage = ok ? '已请求 ZIME 重新部署 Rime' : '通知失败：请确认原生 ZIME 已安装并正在运行';
+    });
+  }
+
+  Future<void> _openUserDirectory() async {
+    final ok = await ZimeNativeBridge.openPath(_userDir);
+    if (!mounted) return;
+    if (!ok) {
+      setState(() => _deployMessage = '无法打开配置目录：$_userDir');
+    }
+  }
+
+  VoidCallback _triggerNativeAction(
+    Future<bool> Function() action,
+    String successMessage,
+  ) {
+    return () {
+      unawaited(() async {
+        final ok = await action();
+        if (!mounted) return;
+        setState(() {
+          _nativeFeedback = ok
+              ? successMessage
+              : '无法通知原生 ZIME（请确认 ZIME 正在运行且为 macOS）';
+        });
+      }());
+    };
+  }
+
+  void _saveSettings() {
+    final alias = _aliasCtrl.text.trim();
+    final dir = _downloadDirCtrl.text.trim();
+    if (alias.isEmpty || dir.isEmpty) {
+      setState(() => _settingsFeedback = '别名与接收目录不能为空');
+      return;
+    }
+    final old = widget.settings.copy();
+    widget.settings.localSendAlias = alias;
+    widget.settings.downloadDir = dir;
+    widget.settings.autoAcceptText = _autoAcceptText;
+    widget.settings.autoCopyReceivedText = _autoCopyReceivedText;
+    widget.settings.useRustStatsMerge = _useRustMerge;
+    final ok = widget.settings.save(_userDir);
+    final needsLocalSendRestart =
+        old.localSendAlias != alias ||
+        old.downloadDir != dir ||
+        old.autoAcceptText != _autoAcceptText;
+    if (needsLocalSendRestart) {
+      unawaited(_recreateLocalSend());
+    }
+    if (old.useRustStatsMerge != _useRustMerge) {
+      _loadData();
+    }
+    setState(() {
+      _settingsFeedback = ok
+          ? '已保存到 ${ConsoleSettings.filePath(_userDir)}'
+          : '保存失败：无法写入设置文件';
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // 关于 / 核心诊断
+  // ---------------------------------------------------------------------------
+
   Widget _buildAboutTab(ColorScheme cs) {
-    final promptPreview = _rust.aiPolishPrompt(_aiPreviewStyle, const ['ZIME', '莱茵金属', 'LocalSend']);
+    final promptPreview = _rust.aiPolishPrompt(_aiPreviewStyle, const [
+      'ZIME',
+      '莱茵金属',
+      'LocalSend',
+    ]);
     return ListView(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.fromLTRB(26, 22, 26, 28),
       children: [
         RheinmetallCard(
           title: 'ZIME 跨端架构诊断（薄原生输入壳 + Flutter 控制中心 + Rust 核心）',
           children: [
-            _kvRow(cs, '运行平台', '${Platform.operatingSystem} (${Platform.operatingSystemVersion})'),
-            _kvRow(cs, 'Rust zime-core', _rust.isLoaded ? '已直连 FFI · v${_rust.coreVersion()}' : '未加载（Dart 兜底）'),
+            _kvRow(
+              cs,
+              '运行平台',
+              '${Platform.operatingSystem} (${Platform.operatingSystemVersion})',
+            ),
+            _kvRow(
+              cs,
+              'Rust zime-core',
+              _rust.isLoaded
+                  ? '已直连 FFI · v${_rust.coreVersion()}'
+                  : '未加载（Dart 兜底）',
+            ),
             _kvRow(cs, '动态库路径', _rust.loadedLibraryPath),
+            _kvRow(
+              cs,
+              '短语编码校验',
+              _rust.phraseCodeValid('dz')
+                  ? 'zime_phrase_code_valid 可用'
+                  : 'Dart 兜底校验',
+            ),
+            if (_rust.loadError != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: SelectableText(
+                  '加载尝试记录：\n${_rust.loadError}',
+                  style: TextStyle(
+                    fontFamily: 'monospace',
+                    fontSize: 10.5,
+                    color: cs.error,
+                  ),
+                ),
+              ),
             const SizedBox(height: 12),
-            Text('Rust 统一 AI 润色 Prompt 实时验证', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: cs.onSurface)),
+            Text(
+              'Rust 统一 AI 润色 Prompt 实时验证',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: cs.onSurface,
+              ),
+            ),
             const SizedBox(height: 6),
             Wrap(
               spacing: 6,
               children: [
-                for (final s in const ['smooth', 'formal', 'concise', 'casual', 'translate'])
+                for (final s in const [
+                  'smooth',
+                  'formal',
+                  'concise',
+                  'casual',
+                  'translate',
+                ])
                   ChoiceChip(
                     label: Text(s, style: const TextStyle(fontSize: 11.5)),
                     selected: _aiPreviewStyle == s,
@@ -550,8 +4916,14 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
             Container(
               width: double.infinity,
               padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(color: cs.surfaceContainer, borderRadius: BorderRadius.circular(6)),
-              child: Text(promptPreview, style: TextStyle(fontSize: 11.5, color: cs.onSurfaceVariant)),
+              decoration: BoxDecoration(
+                color: cs.surfaceContainer,
+                borderRadius: BorderRadius.circular(2),
+              ),
+              child: Text(
+                promptPreview,
+                style: TextStyle(fontSize: 11.5, color: cs.onSurfaceVariant),
+              ),
             ),
           ],
         ),
@@ -559,23 +4931,128 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
     );
   }
 
-  Widget _kvRow(ColorScheme cs, String k, String v) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
+  // ---------------------------------------------------------------------------
+  // Shared helpers
+  // ---------------------------------------------------------------------------
+
+  Widget _metricTile(ColorScheme cs, String label, String value) {
+    final tokens = RheinmetallTokens.of(context);
+    return Container(
+      width: 158,
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 11),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [tokens.panelTop, tokens.panelBottom],
+        ),
+        borderRadius: BorderRadius.circular(2),
+        border: Border.all(
+          color: cs.outlineVariant.withValues(alpha: 0.7),
+          width: 0.8,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(k, style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              v,
-              textAlign: TextAlign.right,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontFamily: 'monospace', fontSize: 12, color: cs.onSurface),
+          Row(
+            children: [
+              Container(width: 14, height: 2, color: cs.primary),
+              const Spacer(),
+              Container(
+                width: 4,
+                height: 4,
+                color: tokens.amber.withValues(alpha: 0.75),
+              ),
+            ],
+          ),
+          const SizedBox(height: 9),
+          Text(
+            label,
+            style: TextStyle(
+              fontFamily: 'monospace',
+              fontSize: 10.5,
+              fontWeight: FontWeight.w500,
+              letterSpacing: 0.2,
+              color: cs.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 5),
+          Text(
+            value,
+            style: TextStyle(
+              fontFamily: 'monospace',
+              fontSize: 18,
+              fontWeight: FontWeight.w700,
+              height: 1.05,
+              color: cs.onSurface,
             ),
           ),
         ],
       ),
     );
   }
+
+  Widget _kvRow(ColorScheme cs, String k, String v) {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      decoration: BoxDecoration(
+        border: Border(
+          bottom: BorderSide(
+            color: cs.outlineVariant.withValues(alpha: 0.32),
+            width: 0.7,
+          ),
+        ),
+      ),
+      child: Row(
+        children: [
+          Text(
+            k,
+            style: TextStyle(
+              fontFamily: 'monospace',
+              fontSize: 11.5,
+              color: cs.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              v,
+              textAlign: TextAlign.right,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontFamily: 'monospace',
+                fontSize: 11.5,
+                fontWeight: FontWeight.w500,
+                color: cs.onSurface,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  static String _fmtInt(int value) {
+    final s = value.toString();
+    final negative = s.startsWith('-');
+    final digits = negative ? s.substring(1) : s;
+    final buf = StringBuffer(negative ? '-' : '');
+    for (var i = 0; i < digits.length; i++) {
+      if (i > 0 && (digits.length - i) % 3 == 0) buf.write(',');
+      buf.write(digits[i]);
+    }
+    return buf.toString();
+  }
+
+  static String _percent(double? v) =>
+      v == null ? '—' : '${(v * 100).toStringAsFixed(1)}%';
+
+  static String _formatDateTime(DateTime? d) {
+    if (d == null) return '—';
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '${d.year}-${two(d.month)}-${two(d.day)} ${two(d.hour)}:${two(d.minute)}';
+  }
 }
+
+const String multicastAddress = LocalSendHubClient.multicastAddr;

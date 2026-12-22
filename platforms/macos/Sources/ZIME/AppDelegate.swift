@@ -24,12 +24,15 @@ public enum AppPaths {
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     var server: IMKServer?
+    private var bridgeObservers: [NSObjectProtocol] = []
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         if let frameworksPath = Bundle.main.privateFrameworksPath {
             let pluginsDir = (frameworksPath as NSString).appendingPathComponent("rime-plugins")
             setenv("RIME_PLUGINS_DIR", pluginsDir, 1)
         }
+
+        installBridgeObservers()
 
         // Start Rime engine on background queue so main run loop & IMK menu stay instant
         DispatchQueue.global(qos: .userInitiated).async {
@@ -46,12 +49,83 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    private func installBridgeObservers() {
+        let center = DistributedNotificationCenter.default()
+        let queue = OperationQueue.main
+        bridgeObservers.append(center.addObserver(
+            forName: Notification.Name("com.ziven.zime.preferencesChanged"),
+            object: nil,
+            queue: queue
+        ) { [weak self] _ in
+            self?.handlePreferencesChanged()
+        })
+        bridgeObservers.append(center.addObserver(
+            forName: Notification.Name("com.ziven.zime.redeploy"),
+            object: nil,
+            queue: queue
+        ) { _ in
+            RimeEngine.shared.redeploy()
+        })
+        bridgeObservers.append(center.addObserver(
+            forName: Notification.Name("com.ziven.zime.syncUserData"),
+            object: nil,
+            queue: queue
+        ) { _ in
+            _ = RimeEngine.shared.syncUserData()
+            RimeEngine.shared.reloadLearnedWords()
+        })
+        bridgeObservers.append(center.addObserver(
+            forName: Notification.Name("com.ziven.zime.voiceInput"),
+            object: nil,
+            queue: queue
+        ) { _ in
+            VoiceHUDController.shared.showAndStartListening()
+        })
+        bridgeObservers.append(center.addObserver(
+            forName: Notification.Name("com.ziven.zime.textRewrite"),
+            object: nil,
+            queue: queue
+        ) { _ in
+            TextRewriteHUDController.shared.show()
+        })
+        bridgeObservers.append(center.addObserver(
+            forName: Notification.Name("com.ziven.zime.screenOCR"),
+            object: nil,
+            queue: queue
+        ) { _ in
+            ScreenOCRService.captureInteractiveAndRecognize { result in
+                if case .success(let text) = result {
+                    let pb = NSPasteboard.general
+                    pb.clearContents()
+                    pb.setString(text, forType: .string)
+                }
+            }
+        })
+    }
+
+    private func handlePreferencesChanged() {
+        let oldSchema = ZIMEPreferences.shared.activeSchemaId
+        ZIMEPreferences.shared.reloadFromDefaults()
+        let newSchema = ZIMEPreferences.shared.activeSchemaId
+        ClipboardSyncManager.shared.applyPreferences()
+        LocalSendService.shared.applyPreferences()
+        if oldSchema != newSchema {
+            NotificationCenter.default.post(name: .zimeSchemaDidChange, object: newSchema)
+        } else {
+            NotificationCenter.default.post(name: .zimeOptionsDidChange, object: nil)
+        }
+    }
+
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        SettingsWindowController.shared.show(userDataDir: AppPaths.userDataDir)
+        ZIMEHubLauncher.shared.show()
         return true
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        for observer in bridgeObservers {
+            DistributedNotificationCenter.default().removeObserver(observer)
+        }
+        bridgeObservers.removeAll()
         ClipboardSyncManager.shared.stop()
         LocalSendService.shared.stop()
         RimeEngine.shared.shutdown()

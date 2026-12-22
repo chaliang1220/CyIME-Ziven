@@ -381,7 +381,7 @@ public final class ZIMEInputController: IMKInputController {
     // MARK: - Input Source Menu
 
     override public func showPreferences(_ sender: Any!) {
-        SettingsWindowController.shared.show(userDataDir: AppPaths.userDataDir)
+        ZIMEHubLauncher.shared.show()
     }
 
     override public func menu() -> NSMenu! {
