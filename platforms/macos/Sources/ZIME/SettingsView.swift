@@ -76,6 +76,8 @@ struct SettingsView: View {
 
     @State private var cellDicts: [CellDictionaryInfo] = []
     @State private var dictStatus: String = ""
+    @State private var learnedWords: [RimeEngine.LearnedWordEntry] = []
+    @State private var learnedSearch: String = ""
     @State private var aiTestResult: String = ""
     @State private var aiTesting: Bool = false
 
@@ -207,6 +209,7 @@ struct SettingsView: View {
             }
             phrases = CustomPhraseStore.load(userDataDir: userDataDir)
             cellDicts = CellDictionaryManager.listAvailable(sharedDataDir: AppPaths.sharedDataDir, userDataDir: userDataDir)
+            learnedWords = RimeEngine.shared.listLearnedWords(limit: 120)
         }
     }
 
@@ -367,6 +370,74 @@ struct SettingsView: View {
                         .padding(.vertical, 5)
                         .background(
                             RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                .fill(m3.surfaceContainer)
+                        )
+                    }
+                }
+            }
+        }
+
+        M3Card("我的输入记忆（已学习个人词 · 删脏词 / 置顶）") {
+            HStack(spacing: 8) {
+                TextField("搜索已学词条或拼音编码...", text: $learnedSearch)
+                    .textFieldStyle(.roundedBorder)
+                Button("刷新") {
+                    _ = RimeEngine.shared.syncUserData()
+                    learnedWords = RimeEngine.shared.listLearnedWords(limit: 120)
+                }
+                .buttonStyle(M3OutlinedButtonStyle())
+            }
+
+            let query = learnedSearch.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            let filtered = query.isEmpty
+                ? Array(learnedWords.prefix(40))
+                : learnedWords.filter { $0.word.lowercased().contains(query) || $0.code.lowercased().contains(query) }.prefix(40).map { $0 }
+
+            if filtered.isEmpty {
+                Text("暂无匹配的个人养成词，打字选词后点击「刷新」即可查看。")
+                    .font(.caption)
+                    .foregroundStyle(m3.onSurfaceVariant)
+            } else {
+                VStack(spacing: 4) {
+                    ForEach(filtered) { entry in
+                        HStack(spacing: 8) {
+                            Text(entry.word)
+                                .font(.system(size: 13, weight: .medium))
+                                .foregroundStyle(m3.onSurface)
+                            Text(entry.code)
+                                .font(.system(size: 11.5, design: .monospaced))
+                                .foregroundStyle(m3.onSurfaceVariant)
+                            Spacer()
+                            Text("×\(entry.commits)")
+                                .font(.system(size: 11, design: .monospaced))
+                                .foregroundStyle(m3.primary)
+                            Button("置顶") {
+                                let cleanCode = entry.code.replacingOccurrences(of: " ", with: "").lowercased()
+                                if CustomPhraseStore.isValidCode(cleanCode) {
+                                    var list = CustomPhraseStore.load(userDataDir: userDataDir)
+                                    list.append(ZIMEBackupPhrase(Code: cleanCode, Text: entry.word, Weight: 100))
+                                    try? CustomPhraseStore.save(list, userDataDir: userDataDir)
+                                    phrases = list
+                                    dictStatus = "已将「\(entry.word)」置顶到自定义短语（重新部署后生效）"
+                                }
+                            }
+                            .buttonStyle(M3OutlinedButtonStyle())
+                            Button {
+                                if RimeEngine.shared.deleteLearnedWord(code: entry.code, word: entry.word) {
+                                    learnedWords.removeAll { $0.id == entry.id }
+                                    dictStatus = "已删除误学词「\(entry.word)」"
+                                }
+                            } label: {
+                                Image(systemName: "trash")
+                                    .font(.system(size: 11.5))
+                                    .foregroundStyle(m3.error)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .background(
+                            RoundedRectangle(cornerRadius: 6, style: .continuous)
                                 .fill(m3.surfaceContainer)
                         )
                     }

@@ -247,12 +247,102 @@ public final class RimeEngine {
         }
     }
 
+    public struct LearnedWordEntry: Identifiable, Equatable {
+        public let id: String
+        public let code: String
+        public let word: String
+        public let commits: Int
+        public let tick: Int64
+    }
+
     /// 返回按「自定义短语 → 最近高频养成词」排序的个人热词表，供在线语音大模型与 AI 润色参考。
     public func topPersonalHotwords(limit: Int = 80) -> [String] {
         stateLock.lock()
         let list = _rankedHotwords
         stateLock.unlock()
         return Array(list.prefix(limit))
+    }
+
+    /// 扫描本机 userdb 快照，返回按词频与最近使用排序的个人养成词列表（供「我的输入记忆」管理面板展示）。
+    public func listLearnedWords(limit: Int = 150) -> [LearnedWordEntry] {
+        let dir = userDataDir
+        guard !dir.isEmpty else { return [] }
+        let fm = FileManager.default
+        let syncRoot = (dir as NSString).appendingPathComponent("sync")
+        if !fm.fileExists(atPath: syncRoot) {
+            _ = syncUserData()
+        }
+        var byKey: [String: LearnedWordEntry] = [:]
+        if let subdirs = try? fm.contentsOfDirectory(atPath: syncRoot) {
+            for sub in subdirs where sub != "zime_cleanup" {
+                let subPath = (syncRoot as NSString).appendingPathComponent(sub)
+                guard let files = try? fm.contentsOfDirectory(atPath: subPath) else { continue }
+                for f in files where f.hasSuffix(".userdb.txt") {
+                    let full = (subPath as NSString).appendingPathComponent(f)
+                    guard let text = try? String(contentsOfFile: full, encoding: .utf8) else { continue }
+                    for line in text.split(whereSeparator: \.isNewline) {
+                        if line.hasPrefix("#") { continue }
+                        let cols = line.split(separator: "\t")
+                        guard cols.count >= 2 else { continue }
+                        let code = String(cols[0]).trimmingCharacters(in: .whitespaces)
+                        let word = String(cols[1]).trimmingCharacters(in: .whitespaces)
+                        guard !code.isEmpty, !word.isEmpty else { continue }
+                        var commits = 0
+                        var tick: Int64 = 0
+                        if cols.count >= 3 {
+                            for tok in cols[2].split(separator: " ") {
+                                if tok.hasPrefix("c="), let c = Int(tok.dropFirst(2)) { commits = c }
+                                else if tok.hasPrefix("t="), let t = Int64(tok.dropFirst(2)) { tick = t }
+                            }
+                        }
+                        guard commits > 0 else { continue }
+                        let key = "\(code)\t\(word)"
+                        if let old = byKey[key] {
+                            if commits > old.commits || tick > old.tick {
+                                byKey[key] = LearnedWordEntry(id: key, code: code, word: word, commits: max(commits, old.commits), tick: max(tick, old.tick))
+                            }
+                        } else {
+                            byKey[key] = LearnedWordEntry(id: key, code: code, word: word, commits: commits, tick: tick)
+                        }
+                    }
+                }
+            }
+        }
+        return byKey.values
+            .sorted { a, b in
+                if a.commits != b.commits { return a.commits > b.commits }
+                return a.tick > b.tick
+            }
+            .prefix(limit)
+            .map { $0 }
+    }
+
+    /// 删除一条误学的个人词（写入 Rime userdb tombstone `c=-1` 并触发原生 sync_user_data 立即清理）。
+    @discardableResult
+    public func deleteLearnedWord(code: String, word: String) -> Bool {
+        let dir = userDataDir
+        guard !dir.isEmpty, !code.isEmpty, !word.isEmpty else { return false }
+        let cleanupDir = ((dir as NSString).appendingPathComponent("sync") as NSString).appendingPathComponent("zime_cleanup")
+        try? FileManager.default.createDirectory(atPath: cleanupDir, withIntermediateDirectories: true)
+        let dest = (cleanupDir as NSString).appendingPathComponent("rime_ice.userdb.txt")
+        let tick = Int64(Date().timeIntervalSince1970)
+        let tombstone = """
+        # Rime user dictionary
+        #@/db_name\trime_ice
+        #@/db_type\tuserdb
+        #@/rime_version\t1.11.2
+        #@/tick\t\(tick)
+        #@/user_id\tzime_cleanup
+        \(code) \t\(word)\tc=-1 d=0 t=\(tick)
+        """
+        do {
+            try tombstone.write(toFile: dest, atomically: true, encoding: .utf8)
+            _ = syncUserData()
+            reloadLearnedWords()
+            return true
+        } catch {
+            return false
+        }
     }
 
     public func reloadLearnedWords() {
