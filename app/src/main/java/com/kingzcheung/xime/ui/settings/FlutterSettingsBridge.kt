@@ -11,7 +11,15 @@ import com.kingzcheung.xime.BuildConfig
 import com.kingzcheung.xime.MainActivity
 import com.kingzcheung.xime.model.DefaultModelInstaller
 import com.kingzcheung.xime.model.SentenceModelGuarantee
+import com.kingzcheung.xime.gloss.CandidateGlossary
+import com.kingzcheung.xime.model.ModelDownloadState
+import com.kingzcheung.xime.model.ModelManager
+import com.kingzcheung.xime.rime.AuxCodeComments
 import com.kingzcheung.xime.settings.AppLanguage
+import com.kingzcheung.xime.settings.CandidateCommentContent
+import com.kingzcheung.xime.settings.CandidateCommentMode
+import com.kingzcheung.xime.settings.CandidateRightKey
+import com.kingzcheung.xime.settings.SpellingPatches
 import com.kingzcheung.xime.settings.AppLanguages
 import com.kingzcheung.xime.settings.EnglishLongPress
 import com.kingzcheung.xime.settings.EnglishLongPressGroup
@@ -107,6 +115,7 @@ internal class FlutterSettingsBridge(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     @Volatile
     private var cachedPerfSource: PerformanceCosts.Source? = null
+    private var previewFeedback: FeedbackManager? = null
     @Volatile
     private var disposed = false
     @Volatile
@@ -139,6 +148,17 @@ internal class FlutterSettingsBridge(
         scope.launch { AppUpdater.skipped.collect { notifyOverviewChanged() } }
         scope.launch { LanUserDbSync.connectionState.collect { notifyOverviewChanged() } }
         scope.launch { LanUserDbSync.syncing.collect { notifyOverviewChanged() } }
+        scope.launch {
+            var glossComplete = false
+            ModelManager.downloadStates.collect { states ->
+                val complete = states[CandidateGlossary.MODEL_ID] is ModelDownloadState.Complete
+                if (complete && !glossComplete) {
+                    runCatching { CandidateGlossary.prepare(activity) }
+                }
+                glossComplete = complete
+                notifyCandidateChanged()
+            }
+        }
         SentenceModelGuarantee.ensure(activity)
         AppUpdater.checkIfDue(activity)
         scope.launch { LanUserDbSync.syncIfDue(activity) }
@@ -149,6 +169,11 @@ internal class FlutterSettingsBridge(
         channel.invokeMethod("overviewChanged", buildOverview())
     }
 
+    fun notifyCandidateChanged() {
+        if (disposed) return
+        channel.invokeMethod("candidateSettingsChanged", buildCandidateSettings())
+    }
+
     fun onResume() {
         if (disposed) return
         releaseNotesPrompt = ReleaseNotes.shouldPromptNow(activity)
@@ -157,6 +182,8 @@ internal class FlutterSettingsBridge(
 
     fun dispose() {
         disposed = true
+        runCatching { previewFeedback?.release() }
+        previewFeedback = null
         smartModelJob?.cancel()
         scope.cancel()
         prefs.unregisterOnSharedPreferenceChangeListener(listener)
@@ -649,8 +676,149 @@ internal class FlutterSettingsBridge(
             }
             "previewKeyEffectHaptic" -> {
                 val longPress = call.argument<Boolean>("longPress") ?: false
-                previewKeyEffectHaptic(longPress)
+                val keyUp = call.argument<Boolean>("keyUp") ?: false
+                previewKeyEffectHaptic(longPress, keyUp)
                 result.success(null)
+            }
+            "getCandidateSettings" -> result.success(buildCandidateSettings())
+            "setCandidateToggle" -> {
+                val name = call.argument<String>("name")
+                val enabled = call.argument<Boolean>("enabled")
+                if (name == null || enabled == null) {
+                    result.error("INVALID_ARGUMENT", "name and enabled are required", null)
+                    return
+                }
+                when (name) {
+                    "showPreeditPreview" -> SettingsPreferences.setShowPreeditPreview(activity, enabled)
+                    "preeditLineCorrected" -> SettingsPreferences.setPreeditLineCorrected(activity, enabled)
+                    "preeditTones" -> SettingsPreferences.setPreeditTones(activity, enabled)
+                    "doublePinyinExpand" -> {
+                        SpellingPatches.setDoublePinyinRawPreedit(activity, !enabled)
+                        scope.launch(Dispatchers.IO) { runCatching { SpellingPatches.apply(activity) } }
+                    }
+                    "showCorrectionMarks" -> SettingsPreferences.setShowCorrectionMarks(activity, enabled)
+                    "emphasizeSelected" -> SettingsPreferences.setEmphasizeSelectedCandidate(activity, enabled)
+                    "wideCandidateSpacing" -> SettingsPreferences.setWideCandidateSpacing(activity, enabled)
+                    "sentenceDragEdit" -> SettingsPreferences.setSentenceDragEdit(activity, enabled)
+                    "showCandidateCancel" -> SettingsPreferences.setShowCandidateCancelButton(activity, enabled)
+                    "associationCancelCross" -> SettingsPreferences.setAssociationCancelCross(activity, enabled)
+                    "handwritingWubiHints" -> prefs.edit()
+                        .putBoolean(SettingsPreferences.KEY_HANDWRITING_WUBI_HINTS, enabled).apply()
+                    "swipeExpand" -> {
+                        if (!enabled && SettingsPreferences.candidateRightKey(activity) != CandidateRightKey.EXPAND) {
+                            result.error("LOCKED", "swipe expand is locked by right key", null)
+                            return
+                        }
+                        SettingsPreferences.setCandidateSwipeExpand(activity, enabled)
+                    }
+                    else -> {
+                        result.error("INVALID_ARGUMENT", "Unknown candidate toggle: $name", null)
+                        return
+                    }
+                }
+                result.success(buildCandidateSettings())
+            }
+            "setCandidateChoice" -> {
+                val name = call.argument<String>("name")
+                val value = call.argument<String>("value")
+                if (name == null || value == null) {
+                    result.error("INVALID_ARGUMENT", "name and value are required", null)
+                    return
+                }
+                when (name) {
+                    "inputTextLocation" -> {
+                        if (value != SettingsPreferences.INPUT_TEXT_INPUT_BOX &&
+                            value != SettingsPreferences.INPUT_TEXT_CANDIDATE_BAR
+                        ) {
+                            result.error("INVALID_ARGUMENT", "Unknown input text location: $value", null)
+                            return
+                        }
+                        SettingsPreferences.setInputTextLocation(activity, value)
+                    }
+                    "preeditStyle" -> {
+                        if (value !in SettingsPreferences.PREEDIT_STYLES) {
+                            result.error("INVALID_ARGUMENT", "Unknown preedit style: $value", null)
+                            return
+                        }
+                        SettingsPreferences.setPreeditStyle(activity, value)
+                    }
+                    "preeditAlign" -> {
+                        if (value !in SettingsPreferences.PREEDIT_ALIGNS) {
+                            result.error("INVALID_ARGUMENT", "Unknown preedit align: $value", null)
+                            return
+                        }
+                        SettingsPreferences.setPreeditAlign(activity, value)
+                    }
+                    "rightKey" -> {
+                        val mode = CandidateRightKey.entries.firstOrNull { it.name == value }
+                        if (mode == null) {
+                            result.error("INVALID_ARGUMENT", "Unknown candidate right key: $value", null)
+                            return
+                        }
+                        SettingsPreferences.setCandidateRightKey(activity, mode)
+                    }
+                    "commentMode" -> {
+                        val mode = CandidateCommentMode.entries.firstOrNull { it.name == value }
+                        if (mode == null) {
+                            result.error("INVALID_ARGUMENT", "Unknown candidate comment mode: $value", null)
+                            return
+                        }
+                        SettingsPreferences.setCandidateCommentMode(activity, mode)
+                        CandidateGlossary.prepare(activity)
+                        AuxCodeComments.prepare(activity)
+                    }
+                    else -> {
+                        result.error("INVALID_ARGUMENT", "Unknown candidate choice: $name", null)
+                        return
+                    }
+                }
+                result.success(buildCandidateSettings())
+            }
+            "setCandidateCommentContent" -> {
+                val raw = call.argument<String>("content")
+                val content = CandidateCommentContent.entries.firstOrNull { it.name == raw }
+                if (content == null) {
+                    result.error("INVALID_ARGUMENT", "Unknown candidate comment content: $raw", null)
+                    return
+                }
+                val previous = SettingsPreferences.candidateCommentContent(activity)
+                if (content == CandidateCommentContent.GLOSS && previous != content) {
+                    startGlossDictionaryDownload()
+                }
+                if ((content == CandidateCommentContent.GLOSS || content == CandidateCommentContent.AUX_CODE) &&
+                    SettingsPreferences.candidateCommentMode(activity) == CandidateCommentMode.AUTO
+                ) {
+                    SettingsPreferences.setCandidateCommentMode(activity, CandidateCommentMode.SHOW)
+                }
+                SettingsPreferences.setCandidateCommentContent(activity, content)
+                CandidateGlossary.prepare(activity)
+                AuxCodeComments.prepare(activity)
+                result.success(buildCandidateSettings())
+            }
+            "setCandidateNumber" -> {
+                val name = call.argument<String>("name")
+                val value = call.argument<Number>("value")?.toFloat()
+                if (name == null || value == null) {
+                    result.error("INVALID_ARGUMENT", "name and value are required", null)
+                    return
+                }
+                when (name) {
+                    "preeditBubbleOpacity" -> SettingsPreferences.setPreeditBubbleOpacity(activity, value)
+                    "candidateTextSize" -> SettingsPreferences.setCandidateTextSize(
+                        activity, kotlin.math.round(value).toInt().coerceIn(12, 44))
+                    "pageSize" -> SettingsPreferences.setPageSize(
+                        activity, kotlin.math.round(value).toInt().coerceIn(20, 50))
+                    "pullThresholdDp" -> SettingsPreferences.setCandidatePullThresholdDp(activity, value)
+                    else -> {
+                        result.error("INVALID_ARGUMENT", "Unknown candidate number: $name", null)
+                        return
+                    }
+                }
+                result.success(buildCandidateSettings())
+            }
+            "downloadGlossDictionary" -> {
+                startGlossDictionaryDownload()
+                result.success(buildCandidateSettings())
             }
             "getHardwareKeyboardSettings" -> result.success(buildHardwareKeyboardSettings())
             "setHardwareKeyboardToggle" -> {
@@ -1087,17 +1255,14 @@ internal class FlutterSettingsBridge(
         return hasAmplitude to primitives
     }
 
-    private fun previewKeyEffectHaptic(longPress: Boolean) {
-        val feedback = FeedbackManager(activity.applicationContext)
-        feedback.initialize()
+    private fun previewKeyEffectHaptic(longPress: Boolean, keyUp: Boolean = false) {
+        val feedback = previewFeedback ?: FeedbackManager(activity.applicationContext)
+            .also { it.initialize() }
+            .also { previewFeedback = it }
         val view = activity.window?.decorView
         if (view != null) {
-            view.post { feedback.hapticFeedback(view, longPress = longPress) }
+            view.post { feedback.hapticFeedback(view, longPress = longPress, keyUp = keyUp) }
         }
-        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(
-            { runCatching { feedback.release() } },
-            900L,
-        )
     }
 
     private fun buildKeyEffectSettings(): Map<String, Any?> {
@@ -1159,6 +1324,54 @@ internal class FlutterSettingsBridge(
             "perfGapHold" to perfNote(PerformanceCosts.Item.KEY_GAP_LIGHT_HOLD),
             "perfGapSpace" to perfNote(PerformanceCosts.Item.KEY_GAP_LIGHT_SPACE),
             "perfGapVoice" to perfNote(PerformanceCosts.Item.KEY_GAP_LIGHT_VOICE),
+        )
+    }
+
+    private fun startGlossDictionaryDownload() {
+        if (CandidateGlossary.isInstalled(activity)) return
+        val state = ModelManager.downloadStates.value[CandidateGlossary.MODEL_ID]
+        if (state is ModelDownloadState.Downloading) return
+        ModelManager.getModel(CandidateGlossary.MODEL_ID)?.let {
+            ModelManager.downloadModelInBackground(activity, it)
+        }
+    }
+
+    private fun buildCandidateSettings(): Map<String, Any?> {
+        val model = ModelManager.getModel(CandidateGlossary.MODEL_ID)
+        val state = ModelManager.downloadStates.value[CandidateGlossary.MODEL_ID]
+        val gloss = mapOf(
+            "installed" to CandidateGlossary.isInstalled(activity),
+            "downloading" to (state is ModelDownloadState.Downloading),
+            "progress" to ((state as? ModelDownloadState.Downloading)?.progress ?: 0f),
+            "error" to (state as? ModelDownloadState.Error)?.message,
+            "size" to (model?.resolvedVersion()?.size ?: ""),
+        )
+        val rightKey = SettingsPreferences.candidateRightKey(activity)
+        return mapOf(
+            "inputTextLocation" to SettingsPreferences.getInputTextLocation(activity),
+            "showPreeditPreview" to SettingsPreferences.showPreeditPreview(activity),
+            "preeditStyle" to SettingsPreferences.preeditStyle(activity),
+            "preeditAlign" to SettingsPreferences.preeditAlign(activity),
+            "preeditLineCorrected" to SettingsPreferences.preeditLineCorrected(activity),
+            "preeditBubbleOpacity" to SettingsPreferences.preeditBubbleOpacity(activity).toDouble(),
+            "preeditTones" to SettingsPreferences.preeditTones(activity),
+            "doublePinyinExpand" to !SpellingPatches.doublePinyinRawPreedit(activity),
+            "showCorrectionMarks" to SettingsPreferences.showCorrectionMarks(activity),
+            "candidateTextSize" to SettingsPreferences.getCandidateTextSize(activity),
+            "emphasizeSelected" to SettingsPreferences.emphasizeSelectedCandidate(activity),
+            "wideCandidateSpacing" to SettingsPreferences.isWideCandidateSpacing(activity),
+            "pageSize" to SettingsPreferences.getPageSize(activity),
+            "swipeExpand" to SettingsPreferences.isCandidateSwipeExpand(activity),
+            "rightKey" to rightKey.name,
+            "pullThresholdDp" to SettingsPreferences.candidatePullThresholdDp(activity).toDouble(),
+            "sentenceDragEdit" to SettingsPreferences.isSentenceDragEdit(activity),
+            "showCandidateCancel" to SettingsPreferences.shouldShowCandidateCancelButton(activity),
+            "associationCancelCross" to SettingsPreferences.isAssociationCancelCross(activity),
+            "commentMode" to SettingsPreferences.candidateCommentMode(activity).name,
+            "handwritingWubiHints" to prefs.getBoolean(SettingsPreferences.KEY_HANDWRITING_WUBI_HINTS, false),
+            "commentContent" to SettingsPreferences.candidateCommentContent(activity).name,
+            "shapeCodeTitle" to SpellingPatches.auxCode(activity)?.title,
+            "gloss" to gloss,
         )
     }
 

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:zime_hub_ui/zime_hub_ui.dart';
 
@@ -120,13 +122,17 @@ class _KeyEffectPageState extends State<KeyEffectPage> {
                     child: data == null
                         ? Center(
                             child: _loadError == null
-                                ? const CircularProgressIndicator(strokeWidth: 2.5)
+                                ? const CircularProgressIndicator(
+                                    strokeWidth: 2.5,
+                                  )
                                 : Column(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
                                       Text(
                                         '加载按键效果设置失败',
-                                        style: TextStyle(color: cs.onSurfaceVariant),
+                                        style: TextStyle(
+                                          color: cs.onSurfaceVariant,
+                                        ),
                                       ),
                                       const SizedBox(height: 8),
                                       TextButton(
@@ -252,8 +258,10 @@ class _KeyEffectPageState extends State<KeyEffectPage> {
                 min: 0,
                 max: 100,
                 divisions: 20,
-                onChanged: (next) => setState(() => _drafts['soundVolume'] = next),
-                onChangeEnd: (next) => _persistNumber('soundVolume', next.roundToDouble()),
+                onChanged: (next) =>
+                    setState(() => _drafts['soundVolume'] = next),
+                onChangeEnd: (next) =>
+                    _persistNumber('soundVolume', next.roundToDouble()),
               ),
               _divider(cs),
               _ToggleRow(
@@ -356,11 +364,13 @@ class _KeyEffectPageState extends State<KeyEffectPage> {
                 ).round().clamp(0, data.maxLevel),
                 maxLevel: data.maxLevel,
                 label: data.levelLabel(
-                  _value('pressLevel', data.pressLevel.toDouble())
-                      .round()
-                      .clamp(0, data.maxLevel),
+                  _value(
+                    'pressLevel',
+                    data.pressLevel.toDouble(),
+                  ).round().clamp(0, data.maxLevel),
                 ),
-                onChanged: (next) => setState(() => _drafts['pressLevel'] = next),
+                onChanged: (next) =>
+                    setState(() => _drafts['pressLevel'] = next),
                 onCommit: (next) => _apply(
                   () => widget.host.setKeyEffectVibrationStrength(
                     'press',
@@ -377,9 +387,10 @@ class _KeyEffectPageState extends State<KeyEffectPage> {
                 ).round().clamp(0, data.maxLevel),
                 maxLevel: data.maxLevel,
                 label: data.levelLabel(
-                  _value('longPressLevel', data.longPressLevel.toDouble())
-                      .round()
-                      .clamp(0, data.maxLevel),
+                  _value(
+                    'longPressLevel',
+                    data.longPressLevel.toDouble(),
+                  ).round().clamp(0, data.maxLevel),
                 ),
                 onChanged: (next) =>
                     setState(() => _drafts['longPressLevel'] = next),
@@ -402,27 +413,24 @@ class _KeyEffectPageState extends State<KeyEffectPage> {
               title: '关闭',
               detail: '按下时键面颜色不变。',
               selected: data.faceLight == 'OFF',
-              onTap: () => _apply(
-                () => widget.host.setKeyEffectFaceLight('OFF'),
-              ),
+              onTap: () =>
+                  _apply(() => widget.host.setKeyEffectFaceLight('OFF')),
             ),
             _divider(cs),
             _LightTierRow(
               title: '仅亮灭',
               detail: '按下变色，松手立即恢复。',
               selected: data.faceLight == 'HIGHLIGHT',
-              onTap: () => _apply(
-                () => widget.host.setKeyEffectFaceLight('HIGHLIGHT'),
-              ),
+              onTap: () =>
+                  _apply(() => widget.host.setKeyEffectFaceLight('HIGHLIGHT')),
             ),
             _divider(cs),
             _LightTierRow(
               title: '炫光',
               detail: '按住发光，松手后逐渐淡出。',
               selected: data.faceLight == 'GLOW',
-              onTap: () => _apply(
-                () => widget.host.setKeyEffectFaceLight('GLOW'),
-              ),
+              onTap: () =>
+                  _apply(() => widget.host.setKeyEffectFaceLight('GLOW')),
             ),
             if (data.perfKeyGlow != null)
               Padding(
@@ -477,7 +485,7 @@ class _KeyEffectPageState extends State<KeyEffectPage> {
               style: TextStyle(fontSize: 11.5, color: cs.onSurfaceVariant),
             ),
             const SizedBox(height: 8),
-            _KeyPreview(data: data),
+            _KeyPreview(host: widget.host, data: data),
           ],
         ),
       ],
@@ -594,10 +602,7 @@ class _KeyEffectPageState extends State<KeyEffectPage> {
         ),
         Text(
           '调大更耗电。',
-          style: TextStyle(
-            fontSize: 11.5,
-            color: cs.onSurfaceVariant,
-          ),
+          style: TextStyle(fontSize: 11.5, color: cs.onSurfaceVariant),
         ),
         const SizedBox(height: 4),
         _ToggleRow(
@@ -605,63 +610,56 @@ class _KeyEffectPageState extends State<KeyEffectPage> {
           subtitle: '按键时光线往四周走。',
           value: data.gapTyping,
           perfNote: data.perfGapTyping,
-          onChanged: (value) => _apply(
-            () => widget.host.setKeyEffectToggle('gapTyping', value),
-          ),
+          onChanged: (value) =>
+              _apply(() => widget.host.setKeyEffectToggle('gapTyping', value)),
         ),
         _ToggleRow(
           title: '删除',
           subtitle: '删除时光线往回收。',
           value: data.gapDelete,
           perfNote: data.perfGapDelete,
-          onChanged: (value) => _apply(
-            () => widget.host.setKeyEffectToggle('gapDelete', value),
-          ),
+          onChanged: (value) =>
+              _apply(() => widget.host.setKeyEffectToggle('gapDelete', value)),
         ),
         _ToggleRow(
           title: '上屏和发送',
           subtitle: '点空格、回车时的光效',
           value: data.gapCommit,
           perfNote: data.perfGapCommit,
-          onChanged: (value) => _apply(
-            () => widget.host.setKeyEffectToggle('gapCommit', value),
-          ),
+          onChanged: (value) =>
+              _apply(() => widget.host.setKeyEffectToggle('gapCommit', value)),
         ),
         _ToggleRow(
           title: '切换大小写',
           subtitle: '切换大小写、中英、语言和符号页时整块键盘的光效',
           value: data.gapSwitch,
           perfNote: data.perfGapSwitch,
-          onChanged: (value) => _apply(
-            () => widget.host.setKeyEffectToggle('gapSwitch', value),
-          ),
+          onChanged: (value) =>
+              _apply(() => widget.host.setKeyEffectToggle('gapSwitch', value)),
         ),
         _ToggleRow(
           title: '长按进度',
           subtitle: '按住时沿键边显示进度',
           value: data.gapHold,
           perfNote: data.perfGapHold,
-          onChanged: (value) => _apply(
-            () => widget.host.setKeyEffectToggle('gapHold', value),
-          ),
+          onChanged: (value) =>
+              _apply(() => widget.host.setKeyEffectToggle('gapHold', value)),
         ),
         _ToggleRow(
           title: '空格移光标',
           subtitle: '滑动空格移动光标时的光效',
           value: data.gapSpace,
           perfNote: data.perfGapSpace,
-          onChanged: (value) => _apply(
-            () => widget.host.setKeyEffectToggle('gapSpace', value),
-          ),
+          onChanged: (value) =>
+              _apply(() => widget.host.setKeyEffectToggle('gapSpace', value)),
         ),
         _ToggleRow(
           title: '语音音量',
           subtitle: '说话时键缝显示音量',
           value: data.gapVoice,
           perfNote: data.perfGapVoice,
-          onChanged: (value) => _apply(
-            () => widget.host.setKeyEffectToggle('gapVoice', value),
-          ),
+          onChanged: (value) =>
+              _apply(() => widget.host.setKeyEffectToggle('gapVoice', value)),
         ),
       ],
     );
@@ -669,8 +667,9 @@ class _KeyEffectPageState extends State<KeyEffectPage> {
 }
 
 class _KeyPreview extends StatefulWidget {
-  const _KeyPreview({required this.data});
+  const _KeyPreview({required this.host, required this.data});
 
+  final SettingsHost host;
   final KeyEffectData data;
 
   @override
@@ -679,6 +678,19 @@ class _KeyPreview extends StatefulWidget {
 
 class _KeyPreviewState extends State<_KeyPreview> {
   int? _pressed;
+  bool _longPressActive = false;
+
+  Future<void> _haptic({bool longPress = false, bool keyUp = false}) async {
+    try {
+      await widget.host.previewKeyEffectHaptic(longPress, keyUp: keyUp);
+    } catch (_) {}
+  }
+
+  void _release(int index) {
+    _longPressActive = false;
+    if (_pressed == index) setState(() => _pressed = null);
+    if (widget.data.hapticOnKeyUp) unawaited(_haptic(keyUp: true));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -713,14 +725,30 @@ class _KeyPreviewState extends State<_KeyPreview> {
             Expanded(
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
-                onTapDown: (_) => setState(() => _pressed = i),
-                onTapUp: (_) => setState(() => _pressed = null),
-                onTapCancel: () => setState(() => _pressed = null),
+                onTapDown: (_) {
+                  _longPressActive = false;
+                  setState(() => _pressed = i);
+                  unawaited(_haptic());
+                },
+                onTapUp: (_) => _release(i),
+                onTapCancel: () {
+                  if (!_longPressActive && _pressed == i) {
+                    setState(() => _pressed = null);
+                  }
+                },
+                onLongPressStart: (_) {
+                  _longPressActive = true;
+                  setState(() => _pressed = i);
+                  unawaited(_haptic(longPress: true));
+                },
+                onLongPressEnd: (_) => _release(i),
                 child: AnimatedScale(
                   scale: data.keyAnimationEnabled && _pressed == i ? 0.9 : 1.0,
                   duration: duration,
                   child: AnimatedContainer(
-                    duration: _pressed == i ? const Duration(milliseconds: 40) : glowDuration,
+                    duration: _pressed == i
+                        ? const Duration(milliseconds: 40)
+                        : glowDuration,
                     height: 48,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
@@ -1033,7 +1061,9 @@ class _LightTierRow extends StatelessWidget {
         child: Row(
           children: [
             Icon(
-              selected ? Icons.radio_button_checked : Icons.radio_button_unchecked,
+              selected
+                  ? Icons.radio_button_checked
+                  : Icons.radio_button_unchecked,
               size: 18,
               color: cs.primary,
             ),

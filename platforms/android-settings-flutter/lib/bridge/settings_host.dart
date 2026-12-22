@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 
+import '../models/candidate.dart';
 import '../models/gesture_settings.dart';
 import '../models/hardware_keyboard.dart';
 import '../models/key_effect.dart';
@@ -35,7 +36,10 @@ abstract class SettingsHost {
     bool enabled,
   );
 
-  Future<GestureSettingsData> setGestureCornerMode(String keyboard, String mode);
+  Future<GestureSettingsData> setGestureCornerMode(
+    String keyboard,
+    String mode,
+  );
 
   Future<GestureSettingsData> setGestureToggle(String name, bool enabled);
 
@@ -78,12 +82,23 @@ abstract class SettingsHost {
 
   Future<KeyEffectData> setKeyEffectChoice(String name, String value);
 
-  Future<KeyEffectData> setKeyEffectVibrationStrength(
-    String target,
-    int level,
-  );
+  Future<KeyEffectData> setKeyEffectVibrationStrength(String target, int level);
 
-  Future<void> previewKeyEffectHaptic(bool longPress);
+  Future<void> previewKeyEffectHaptic(bool longPress, {bool keyUp = false});
+
+  Future<CandidateSettingsData> getCandidateSettings();
+
+  Future<CandidateSettingsData> setCandidateToggle(String name, bool enabled);
+
+  Future<CandidateSettingsData> setCandidateChoice(String name, String value);
+
+  Future<CandidateSettingsData> setCandidateCommentContent(String content);
+
+  Future<CandidateSettingsData> setCandidateNumber(String name, double value);
+
+  Future<CandidateSettingsData> downloadGlossDictionary();
+
+  void setCandidateListener(ValueChanged<CandidateSettingsData>? listener);
 
   Future<SmartPredictionData> getSmartPredictionSettings();
 
@@ -142,6 +157,7 @@ class MethodChannelSettingsHost implements SettingsHost {
   final MethodChannel _channel;
   ValueChanged<SettingsOverview>? _listener;
   ValueChanged<SmartPredictionData>? _smartListener;
+  ValueChanged<CandidateSettingsData>? _candidateListener;
 
   Future<Object?> _handleMethodCall(MethodCall call) async {
     if (call.method == 'overviewChanged') {
@@ -154,20 +170,28 @@ class MethodChannelSettingsHost implements SettingsHost {
       if (listener != null) {
         listener(SmartPredictionData.fromMap(call.arguments));
       }
+    } else if (call.method == 'candidateSettingsChanged') {
+      final listener = _candidateListener;
+      if (listener != null) {
+        listener(CandidateSettingsData.fromMap(call.arguments));
+      }
     }
     return null;
   }
 
   @override
-  void setSmartPredictionListener(
-    ValueChanged<SmartPredictionData>? listener,
-  ) {
+  void setSmartPredictionListener(ValueChanged<SmartPredictionData>? listener) {
     _smartListener = listener;
   }
 
   @override
   void setOverviewListener(ValueChanged<SettingsOverview>? listener) {
     _listener = listener;
+  }
+
+  @override
+  void setCandidateListener(ValueChanged<CandidateSettingsData>? listener) {
+    _candidateListener = listener;
   }
 
   @override
@@ -316,9 +340,8 @@ class MethodChannelSettingsHost implements SettingsHost {
       _hardwareCall('setHardwareKeyboardArrowKeys', {'value': value});
 
   @override
-  Future<HardwareKeyboardData> setHardwareKeyboardCandidateMode(
-    String value,
-  ) => _hardwareCall('setHardwareKeyboardCandidateMode', {'value': value});
+  Future<HardwareKeyboardData> setHardwareKeyboardCandidateMode(String value) =>
+      _hardwareCall('setHardwareKeyboardCandidateMode', {'value': value});
 
   @override
   Future<HardwareKeyboardData> setHardwareKeyboardFixedEdge(String? value) =>
@@ -376,11 +399,46 @@ class MethodChannelSettingsHost implements SettingsHost {
   });
 
   @override
-  Future<void> previewKeyEffectHaptic(bool longPress) {
+  Future<void> previewKeyEffectHaptic(bool longPress, {bool keyUp = false}) {
     return _channel.invokeMethod<void>('previewKeyEffectHaptic', {
       'longPress': longPress,
+      'keyUp': keyUp,
     });
   }
+
+  Future<CandidateSettingsData> _candidateCall(
+    String method, [
+    Map<String, Object?> args = const {},
+  ]) async {
+    final raw = await _channel.invokeMethod<Object?>(method, args);
+    return CandidateSettingsData.fromMap(raw);
+  }
+
+  @override
+  Future<CandidateSettingsData> getCandidateSettings() =>
+      _candidateCall('getCandidateSettings');
+
+  @override
+  Future<CandidateSettingsData> setCandidateToggle(String name, bool enabled) =>
+      _candidateCall('setCandidateToggle', {'name': name, 'enabled': enabled});
+
+  @override
+  Future<CandidateSettingsData> setCandidateChoice(String name, String value) =>
+      _candidateCall('setCandidateChoice', {'name': name, 'value': value});
+
+  @override
+  Future<CandidateSettingsData> setCandidateCommentContent(String content) =>
+      _candidateCall('setCandidateCommentContent', {'content': content});
+
+  @override
+  Future<CandidateSettingsData> setCandidateNumber(
+    String name,
+    double value,
+  ) => _candidateCall('setCandidateNumber', {'name': name, 'value': value});
+
+  @override
+  Future<CandidateSettingsData> downloadGlossDictionary() =>
+      _candidateCall('downloadGlossDictionary');
 
   Future<SmartPredictionData> _smartCall(
     String method, [

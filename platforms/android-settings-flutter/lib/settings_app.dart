@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:zime_hub_ui/zime_hub_ui.dart';
 
 import 'bridge/settings_host.dart';
+import 'candidates_page.dart';
 import 'gestures_settings_page.dart';
 import 'handwriting_settings_page.dart';
 import 'hardware_keyboard_page.dart';
@@ -287,6 +288,17 @@ class _AndroidSettingsAppState extends State<AndroidSettingsApp> {
       await navigator.push(
         MaterialPageRoute<void>(
           builder: (_) => SmartPredictionPage(host: _host),
+        ),
+      );
+      await _loadOverview();
+      return;
+    }
+    if (route == 'layout_display?page=candidates') {
+      final navigator = _navigatorKey.currentState;
+      if (navigator == null) return;
+      await navigator.push(
+        MaterialPageRoute<void>(
+          builder: (_) => CandidatesPage(host: _host),
         ),
       );
       await _loadOverview();
