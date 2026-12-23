@@ -111,6 +111,14 @@ class QwertyRowOptionsTest {
         assertTrue(letterLabelsUppercase(off.copy(uppercaseKeyLabels = true), ascii = true, profile = pinyin))
     }
 
+    @Test fun englishUppercaseLabelsOnlyAffectEnglishKeycaps() {
+        val prefs = KeyLabelCaseChoice.ENGLISH_UPPER.applyTo(KeyboardInputPreferences())
+        val pinyin = InputProfiles.describe("rime_ice")
+        assertFalse(letterLabelsUppercase(prefs, ascii = false, profile = pinyin))
+        assertTrue(letterLabelsUppercase(prefs, ascii = true, profile = pinyin))
+        assertFalse(letterLabelsUppercase(prefs, ascii = false, profile = InputProfiles.describe("japanese")))
+    }
+
     @Test fun syllableSplitSitsOnTheCommaKeyOrTheOnlyPunctuationKey() {
         val (comma, period) = spacePunctuationKeys(comma = true, period = true, fullWidth = true)
         assertEquals(true to false, syllableSplitOnPunctuation(true, comma, period))

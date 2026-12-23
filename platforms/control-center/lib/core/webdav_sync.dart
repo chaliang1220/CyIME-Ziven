@@ -54,6 +54,45 @@ class WebDavConfig {
       );
 }
 
+class SyncFollowerInfo {
+  final String id;
+  final String name;
+  final String platform;
+  final int lastSeen;
+
+  const SyncFollowerInfo({
+    required this.id,
+    required this.name,
+    required this.platform,
+    required this.lastSeen,
+  });
+
+  static SyncFollowerInfo? fromMap(Object? raw) {
+    if (raw is! Map) return null;
+    final id = raw['id'];
+    if (id is! String || id.isEmpty) return null;
+    final name = raw['name'];
+    final lastSeen = raw['lastSeen'];
+    return SyncFollowerInfo(
+      id: id,
+      name: name is String && name.isNotEmpty ? name : id,
+      platform: raw['platform'] is String ? raw['platform'] as String : '',
+      lastSeen: lastSeen is num ? lastSeen.toInt() : 0,
+    );
+  }
+
+  static List<SyncFollowerInfo> listFrom(Object? raw) {
+    final result = <SyncFollowerInfo>[];
+    if (raw is List) {
+      for (final item in raw) {
+        final follower = fromMap(item);
+        if (follower != null) result.add(follower);
+      }
+    }
+    return result;
+  }
+}
+
 class WebDavSyncResult {
   final bool ok;
   final String message;

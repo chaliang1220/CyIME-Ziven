@@ -2,13 +2,18 @@ package com.kingzcheung.xime.ui.settings
 
 import android.app.Activity
 import android.app.Application
+import android.content.ClipData
 import android.content.ClipboardManager as AndroidClipboardManager
+import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
 import android.net.Uri
+import android.os.Environment
+import android.provider.MediaStore
 import android.provider.Settings
 import android.view.inputmethod.InputMethodManager
+import androidx.core.content.FileProvider
 import com.kingzcheung.xime.BuildConfig
 import com.kingzcheung.xime.MainActivity
 import com.kingzcheung.xime.model.DefaultModelInstaller
@@ -30,6 +35,7 @@ import com.kingzcheung.xime.settings.DictEntry
 import com.kingzcheung.xime.settings.DictionaryExport
 import com.kingzcheung.xime.settings.DictionaryExportSources
 import com.kingzcheung.xime.settings.DoublePinyinScheme
+import com.kingzcheung.xime.settings.DoublePinyinSchemes
 import com.kingzcheung.xime.settings.LookupKeyboard
 import com.kingzcheung.xime.settings.PersonalDictManager
 import com.kingzcheung.xime.settings.PhraseImport
@@ -40,6 +46,9 @@ import com.kingzcheung.xime.settings.WordLookup
 import com.kingzcheung.xime.settings.WordLookupResult
 import com.kingzcheung.xime.settings.CandidateRightKey
 import com.kingzcheung.xime.settings.SpellingPatches
+import com.kingzcheung.xime.settings.TypoEffects
+import com.kingzcheung.xime.settings.TypoStrength
+import com.kingzcheung.xime.settings.LeaveEnglishOnOpen
 import com.kingzcheung.xime.settings.AppLanguages
 import com.kingzcheung.xime.settings.EnglishLongPress
 import com.kingzcheung.xime.settings.EnglishLongPressGroup
@@ -58,9 +67,19 @@ import com.kingzcheung.xime.settings.VibrationStrength
 import com.kingzcheung.xime.settings.KeysConfigHelper
 import com.kingzcheung.xime.settings.LanUserDbSync
 import com.kingzcheung.xime.settings.LanClipboardImageSync
+import com.kingzcheung.xime.settings.MemoryStats
+import com.kingzcheung.xime.settings.MemoryStats.withVoice
+import com.kingzcheung.xime.settings.StorageStats
+import com.kingzcheung.xime.service.AsrInferenceClient
+import java.io.File
+import java.io.IOException
+import java.io.RandomAccessFile
+import com.kingzcheung.xime.clipboard.ClipboardFilter
+import com.kingzcheung.xime.clipboard.ClipboardGroupStore
 import com.kingzcheung.xime.clipboard.ClipboardHistoryLimits
 import com.kingzcheung.xime.clipboard.ClipboardManager as HistoryClipboardManager
 import com.kingzcheung.xime.clipboard.ClipboardRetention
+import com.kingzcheung.xime.clipboard.ClipboardTab
 import com.kingzcheung.xime.clipboard.sync.ClipboardRelayChannel
 import com.kingzcheung.xime.clipboard.sync.DeviceHost
 import com.kingzcheung.xime.clipboard.sync.PULL_INTERVAL_CHOICES_S
@@ -76,11 +95,17 @@ import com.kingzcheung.xime.plugin.core.model.PluginCategory
 import com.kingzcheung.xime.plugin.core.runtime.PluginManager
 import com.kingzcheung.xime.plugin.core.lua.ws.NetworkPolicy
 import com.kingzcheung.xime.webdav.WebDav
+import com.kingzcheung.xime.webdav.WebDavBackup
+import com.kingzcheung.xime.webdav.WebDavClient
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
+import com.kingzcheung.xime.settings.BackupManager
+import com.kingzcheung.xime.settings.KeySettingsBackup
 import com.kingzcheung.xime.settings.LearnedMarkStyle
+import com.kingzcheung.xime.settings.PortableBackup
+import com.kingzcheung.xime.settings.PortableBackupIO
 import com.kingzcheung.xime.settings.SettingsPreferences
 import com.kingzcheung.xime.CustomLayoutActivity
 import com.kingzcheung.xime.association.AssociationManager
@@ -128,6 +153,12 @@ import com.kingzcheung.xime.ui.keyboard.isHandwritingSchema
 import com.kingzcheung.xime.model.BuiltinModelCatalog
 import com.kingzcheung.xime.settings.OrientationLayouts
 import com.kingzcheung.xime.settings.SchemaManager
+import com.kingzcheung.xime.settings.SchemaMeta
+import com.kingzcheung.xime.settings.SchemaManifestManager
+import com.kingzcheung.xime.settings.ImportManager
+import com.kingzcheung.xime.settings.ZimeInputDefaults
+import com.kingzcheung.xime.viewmodel.SchemaLocalViewModel
+import com.kingzcheung.xime.rime.SchemaChangeApplier
 import com.kingzcheung.xime.stats.TypingStats
 import com.kingzcheung.xime.stats.TypingStatsData
 import com.kingzcheung.xime.ui.theme.KeyboardThemes
@@ -142,13 +173,20 @@ import com.kingzcheung.xime.update.AppUpdater
 import com.kingzcheung.xime.update.ReleaseNoteMarkdown
 import com.kingzcheung.xime.update.ReleaseNotes
 import com.kingzcheung.xime.model.DownloadMirrors
+import com.kingzcheung.xime.model.DownloadRegion
+import com.kingzcheung.xime.model.ModelAutoUpdater
+import com.kingzcheung.xime.model.ModelImporter
+import com.kingzcheung.xime.settings.MarketVersionStore
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
 import com.kingzcheung.xime.ui.keyboard.CornerMode
 import com.kingzcheung.xime.ui.keyboard.CursorChoices
 import com.kingzcheung.xime.ui.keyboard.CursorGestureMode
+import com.kingzcheung.xime.ui.keyboard.KeyLabelCaseChoice
+import com.kingzcheung.xime.ui.keyboard.activeKeySlides
 import com.kingzcheung.xime.ui.keyboard.FormulaDelimiter
 import com.kingzcheung.xime.ui.keyboard.InputGestureLock
+import com.kingzcheung.xime.ui.keyboard.JapaneseLongVowelKey
 import com.kingzcheung.xime.ui.keyboard.InputGestureLocks
 import com.kingzcheung.xime.ui.keyboard.KeyGesturePlan
 import com.kingzcheung.xime.ui.keyboard.KeyOutcome
@@ -183,8 +221,11 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -217,10 +258,34 @@ internal class FlutterSettingsBridge(
     private var speechRemoteLoaded = false
     private val phraseMutex = Mutex()
     private val cellDictionaryMutex = Mutex()
+    private val schemaLocalViewModel = SchemaLocalViewModel(activity.application)
+    @Volatile
+    private var schemaDeploying = false
+    @Volatile
+    private var schemaDeployReport: String? = null
+    @Volatile
+    private var schemaImportReport: String? = null
+    @Volatile
+    private var schemaToast: String? = null
+    private var modelLocalRemoteLoaded = false
+    @Volatile
+    private var modelLocalRefreshing = false
+    @Volatile
+    private var modelLocalImporting = false
+    @Volatile
+    private var modelLocalToast: String? = null
     @Volatile
     private var phraseImportMessage: String? = null
     @Volatile
     private var clipboardSyncPageActive = false
+    @Volatile
+    private var storageClearing = false
+    private val portablePlans = mutableMapOf<String, PortableBackup.Plan>()
+    private val backupZipPlans = mutableMapOf<String, ByteArray>()
+    private val backupKeyPlans = mutableMapOf<String, KeySettingsBackup.Plan>()
+    private val backupPortablePlans = mutableMapOf<String, PortableBackup.Plan>()
+    private var storageVoiceClient: AsrInferenceClient? = null
+    private var storageVoiceBound = false
     @Volatile
     private var operationNote: String? = null
     private val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
@@ -253,6 +318,13 @@ internal class FlutterSettingsBridge(
         SentenceModelGuarantee.ensure(activity)
         AppUpdater.checkIfDue(activity)
         scope.launch { LanUserDbSync.syncIfDue(activity) }
+        scope.launch {
+            SchemaChangeApplier.finished.collect { usable ->
+                val problem = withContext(Dispatchers.IO) { RimeConfigHelper.deploymentProblem(activity) }
+                schemaDeployReport = if (usable) null
+                else problem.ifEmpty { "方案没有应用成功，原因见「关于 › 日志查看器」。可点列表底部「重新部署(修复)」再试。" }
+            }
+        }
     }
 
     fun notifyOverviewChanged() {
@@ -276,6 +348,12 @@ internal class FlutterSettingsBridge(
         runCatching { previewFeedback?.release() }
         previewFeedback = null
         smartModelJob?.cancel()
+        if (storageVoiceBound) {
+            runCatching { storageVoiceClient?.unbind() }
+        }
+        storageVoiceBound = false
+        storageVoiceClient = null
+        portablePlans.clear()
         if (clipboardSyncPageActive) {
             clipboardSyncPageActive = false
             runCatching { WindowsDevices.leaveSettings() }
@@ -1047,8 +1125,20 @@ internal class FlutterSettingsBridge(
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         if (handleDictionaryCall(call, result)) return
+        if (handleLanguageInputCall(call, result)) return
+        if (handleDoublePinyinCall(call, result)) return
+        if (handleSchemaCall(call, result)) return
+        if (handleModelLocalCall(call, result)) return
+        if (handleBackupCall(call, result)) return
         when (call.method) {
             "getSettingsOverview" -> result.success(buildOverview())
+            "getInitialRoute" -> result.success(
+                activity.intent?.getStringExtra(MainActivity.EXTRA_FLUTTER_INITIAL_ROUTE)
+            )
+            "closeSettings" -> {
+                activity.finish()
+                result.success(null)
+            }
             "setSttEnabled" -> {
                 val enabled = call.argument<Boolean>("enabled")
                 if (enabled == null) {
@@ -1262,6 +1352,321 @@ internal class FlutterSettingsBridge(
             }
             "getThemeSettings" -> result.success(buildThemeSettings())
             "getAboutSettings" -> result.success(buildAboutSettings())
+            "getStorageSpace" -> scope.launch {
+                try {
+                    result.success(buildStorageSpace())
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    result.error("STORAGE_ERROR", error.message ?: "读取存储空间失败", null)
+                }
+            }
+            "storageClear" -> {
+                val categoryId = call.argument<String>("categoryId")
+                val title = call.argument<String>("title").orEmpty()
+                if (categoryId == null) {
+                    result.error("INVALID_ARGUMENT", "categoryId is required", null)
+                    return
+                }
+                if (storageClearing) {
+                    result.error("BUSY", "正在清理其他项目，请稍候", null)
+                    return
+                }
+                storageClearing = true
+                scope.launch {
+                    val ok = try {
+                        withContext(Dispatchers.IO) {
+                            StorageStats.clearCategory(activity, categoryId)
+                        }
+                    } catch (cancelled: CancellationException) {
+                        storageClearing = false
+                        throw cancelled
+                    } catch (_: Exception) {
+                        null
+                    }
+                    storageClearing = false
+                    val message = when (ok) {
+                        true -> "$title 已清理"
+                        false -> "$title 清理失败，请重试"
+                        null -> "$title 清理出错"
+                    }
+                    try {
+                        val space = buildStorageSpace()
+                        result.success(
+                            mapOf(
+                                "message" to message,
+                                "categories" to space["categories"],
+                                "memory" to space["memory"],
+                            )
+                        )
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (error: Exception) {
+                        result.error("STORAGE_ERROR", error.message ?: "刷新存储空间失败", null)
+                    }
+                }
+            }
+            "refreshStorageMemory" -> scope.launch {
+                try {
+                    result.success(memoryMap(readStorageSnapshot()))
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    result.error("STORAGE_ERROR", error.message ?: "读取运行内存失败", null)
+                }
+            }
+            "releaseVoiceMemory" -> scope.launch {
+                try {
+                    val before = readStorageSnapshot()
+                    val client = storageVoiceClient
+                        ?: AsrInferenceClient(activity.applicationContext).also {
+                            storageVoiceClient = it
+                        }
+                    storageVoiceBound = true
+                    val released = client.releaseIdleModelsNow()
+                    var after = readStorageSnapshot()
+                    if (released) {
+                        for (attempt in 0 until 6) {
+                            val voice = after?.voice?.pssBytes ?: break
+                            val prior = before?.voice?.pssBytes
+                            if (prior != null && voice < prior - VOICE_RELEASE_DROP_BYTES) break
+                            delay(500)
+                            after = readStorageSnapshot()
+                        }
+                    }
+                    FileLogger.i(
+                        "FlutterSettingsBridge",
+                        "release voice: released=$released before=${before?.voice?.pssBytes?.shr(20)} MB " +
+                            "after=${after?.voice?.pssBytes?.shr(20)} MB",
+                    )
+                    val prior = before?.voice?.pssBytes
+                    val now = after?.voice?.pssBytes ?: 0L
+                    val message = when {
+                        !released -> "正在用语音，没有释放"
+                        prior != null && prior > now ->
+                            "语音模型已释放，空出 ${(prior - now) / (1024 * 1024)} MB"
+                        else -> "语音模型已释放"
+                    }
+                    result.success(mapOf("message" to message, "memory" to memoryMap(after)))
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    result.error("SPEECH_ERROR", error.message ?: "释放语音模型失败", null)
+                }
+            }
+            "getLogFiles" -> scope.launch {
+                try {
+                    result.success(buildLogViewerData())
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    result.error("LOG_ERROR", error.message ?: "读取日志列表失败", null)
+                }
+            }
+            "readLogFile" -> {
+                val name = call.argument<String>("name")
+                if (name == null) {
+                    result.error("INVALID_ARGUMENT", "name is required", null)
+                    return
+                }
+                scope.launch {
+                    try {
+                        result.success(readLogContent(name))
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (error: Exception) {
+                        result.error("LOG_ERROR", "读取日志失败: ${error.message}", null)
+                    }
+                }
+            }
+            "deleteLogFile" -> {
+                val name = call.argument<String>("name")
+                if (name == null) {
+                    result.error("INVALID_ARGUMENT", "name is required", null)
+                    return
+                }
+                scope.launch {
+                    try {
+                        withContext(Dispatchers.IO) { deleteLogByName(name) }
+                        result.success(null)
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (error: Exception) {
+                        result.error("LOG_ERROR", error.message ?: "删除日志失败", null)
+                    }
+                }
+            }
+            "clearAllLogs" -> scope.launch {
+                try {
+                    withContext(Dispatchers.IO) { FileLogger.clearAllLogs() }
+                    result.success(null)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    result.error("LOG_ERROR", error.message ?: "清空日志失败", null)
+                }
+            }
+            "shareLogFile" -> {
+                val name = call.argument<String>("name")
+                if (name == null) {
+                    result.error("INVALID_ARGUMENT", "name is required", null)
+                    return
+                }
+                try {
+                    shareLogByName(name)
+                    result.success(null)
+                } catch (error: Exception) {
+                    result.error("SHARE_FAILED", "分享失败: ${error.message}", null)
+                }
+            }
+            "saveLogFile" -> {
+                val name = call.argument<String>("name")
+                if (name == null) {
+                    result.error("INVALID_ARGUMENT", "name is required", null)
+                    return
+                }
+                scope.launch {
+                    try {
+                        result.success(saveLogToDownloads(name))
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (error: Exception) {
+                        result.error("SAVE_FAILED", "保存失败: ${error.message}", null)
+                    }
+                }
+            }
+            "getWebDavSettings" -> result.success(buildWebDavSettings())
+            "saveWebDavConfig" -> {
+                val config = WebDav.Config(
+                    url = call.argument<String>("url").orEmpty().trim(),
+                    user = call.argument<String>("user").orEmpty().trim(),
+                    password = call.argument<String>("password").orEmpty(),
+                    folder = call.argument<String>("folder").orEmpty().trim().ifBlank { WebDav.DEFAULT_FOLDER },
+                    passphrase = call.argument<String>("passphrase").orEmpty().trim(),
+                )
+                WebDav.save(activity, config)
+                ClipboardRelayChannel.accountChanged(activity)
+                result.success(mapOf("configured" to config.configured))
+            }
+            "testWebDavConnection" -> runWebDav(result) {
+                val problem = withContext(Dispatchers.IO) {
+                    WebDavClient(WebDav.config(activity)).test()
+                }
+                problem?.let { "连不上：$it" } ?: "已保存，连接正常"
+            }
+            "setWebDavBackupOptions" -> {
+                val includePersonal = call.argument<Boolean>("includePersonal")
+                val includeClipboardHistory = call.argument<Boolean>("includeClipboardHistory")
+                if (includePersonal == null || includeClipboardHistory == null) {
+                    result.error("INVALID_ARGUMENT", "includePersonal and includeClipboardHistory are required", null)
+                    return
+                }
+                BackupChoices.setIncludePersonal(activity, includePersonal)
+                BackupChoices.setIncludeClipboardHistory(activity, includeClipboardHistory)
+                result.success(null)
+            }
+            "webdavUploadBackup" -> {
+                val includePersonal = call.argument<Boolean>("includePersonal") ?: false
+                val includeClipboardHistory = call.argument<Boolean>("includeClipboardHistory") ?: false
+                runWebDav(result) {
+                    withContext(Dispatchers.IO) {
+                        WebDavBackup.upload(activity, includePersonal, includeClipboardHistory)
+                    }
+                }
+            }
+            "webdavListBackups" -> runWebDav(result) {
+                withContext(Dispatchers.IO) { WebDavBackup.list(activity) }.map {
+                    mapOf(
+                        "name" to it.name,
+                        "size" to it.size,
+                        "modifiedAt" to it.modifiedAt,
+                    )
+                }
+            }
+            "webdavUploadPortable" -> {
+                val includePersonal = call.argument<Boolean>("includePersonal") ?: false
+                runWebDav(result) {
+                    withContext(Dispatchers.IO) {
+                        WebDavBackup.uploadPortable(activity, includePersonal)
+                    }
+                }
+            }
+            "webdavReadPortable" -> {
+                val name = call.argument<String>("name")
+                if (name == null) {
+                    result.error("INVALID_ARGUMENT", "name is required", null)
+                    return
+                }
+                runWebDav(result) {
+                    val plan = withContext(Dispatchers.IO) {
+                        WebDavBackup.downloadPortable(WebDav.config(activity), name)
+                    }
+                    val token = java.util.UUID.randomUUID().toString()
+                    portablePlans.clear()
+                    portablePlans[token] = plan
+                    mapOf(
+                        "token" to token,
+                        "hasInput" to plan.hasInput,
+                        "hasDisplay" to plan.hasDisplay,
+                        "hasPersonal" to plan.hasPersonal,
+                        "cellCount" to plan.cells.size,
+                        "phraseCount" to plan.phrases.size,
+                        "databaseCount" to plan.databases.size,
+                        "hasLearning" to (plan.learning != null),
+                        "skipped" to plan.skipped,
+                    )
+                }
+            }
+            "webdavMergePortable" -> {
+                val token = call.argument<String>("token")
+                val input = call.argument<Boolean>("input")
+                val display = call.argument<Boolean>("display")
+                val personal = call.argument<Boolean>("personal")
+                if (token == null || input == null || display == null || personal == null) {
+                    result.error("INVALID_ARGUMENT", "token and merge selections are required", null)
+                    return
+                }
+                val plan = portablePlans.remove(token)
+                if (plan == null) {
+                    result.error("EXPIRED", "备份已失效，请重新读取", null)
+                    return
+                }
+                runWebDav(result) {
+                    withContext(Dispatchers.IO) {
+                        PortableBackupIO.merge(activity, plan.select(input, display, personal))
+                    }
+                }
+            }
+            "webdavDiscardPortable" -> {
+                call.argument<String>("token")?.let { portablePlans.remove(it) }
+                result.success(null)
+            }
+            "webdavRestoreBackup" -> {
+                val name = call.argument<String>("name")
+                if (name == null) {
+                    result.error("INVALID_ARGUMENT", "name is required", null)
+                    return
+                }
+                runWebDav(result) {
+                    withContext(Dispatchers.IO) {
+                        val bytes = WebDavBackup.download(activity, name)
+                        BackupManager.importBackup(activity, bytes).fold(
+                            onSuccess = { "恢复完成，设置已生效" },
+                            onFailure = { "恢复失败：${it.message ?: "未知错误"}" },
+                        )
+                    }
+                }
+            }
+            "webdavDeleteBackup" -> {
+                val name = call.argument<String>("name")
+                if (name == null) {
+                    result.error("INVALID_ARGUMENT", "name is required", null)
+                    return
+                }
+                runWebDav(result) {
+                    withContext(Dispatchers.IO) { WebDavBackup.delete(activity, name) }
+                }
+            }
             "checkAppUpdate" -> {
                 AppUpdater.check(activity)
                 result.success(null)
@@ -1313,6 +1718,64 @@ internal class FlutterSettingsBridge(
                 } catch (e: Exception) {
                     result.error("UNAVAILABLE", e.message ?: "加载同步设置失败", null)
                 }
+            }
+            "getClipboardGroups" -> result.success(buildClipboardGroups())
+            "takeClipboardGroupEntry" -> {
+                val entry = ClipboardGroupStore.getInstance(activity).takeKeyboardEntry()
+                result.success(entry?.ifEmpty { null })
+            }
+            "setClipboardGroupCategoryHidden" -> {
+                val filterName = call.argument<String>("filter")
+                val hidden = call.argument<Boolean>("hidden")
+                val filter = ClipboardFilter.entries.firstOrNull {
+                    it.name == filterName && it != ClipboardFilter.ALL
+                }
+                if (filter == null || hidden == null) {
+                    result.error("INVALID_ARGUMENT", "filter and hidden are required", null)
+                    return
+                }
+                ClipboardGroupStore.getInstance(activity).setHidden(filter, hidden)
+                result.success(buildClipboardGroups())
+            }
+            "setClipboardGroupOrder" -> {
+                val rawKeys = call.argument<List<*>>("keys")
+                if (rawKeys == null) {
+                    result.error("INVALID_ARGUMENT", "keys is required", null)
+                    return
+                }
+                ClipboardGroupStore.getInstance(activity).setTabOrder(rawKeys.mapNotNull { it as? String })
+                result.success(buildClipboardGroups())
+            }
+            "addClipboardGroup" -> {
+                val name = call.argument<String>("name")
+                if (name == null) {
+                    result.error("INVALID_ARGUMENT", "name is required", null)
+                    return
+                }
+                val recordKey = call.argument<String?>("recordKey")?.takeIf { it.isNotEmpty() }
+                val store = ClipboardGroupStore.getInstance(activity)
+                val error = store.add(name, listOfNotNull(recordKey))
+                result.success(mapOf("error" to error, "data" to buildClipboardGroups()))
+            }
+            "renameClipboardGroup" -> {
+                val id = call.argument<String>("id")
+                val name = call.argument<String>("name")
+                if (id == null || name == null) {
+                    result.error("INVALID_ARGUMENT", "id and name are required", null)
+                    return
+                }
+                val store = ClipboardGroupStore.getInstance(activity)
+                val error = store.rename(id, name)
+                result.success(mapOf("error" to error, "data" to buildClipboardGroups()))
+            }
+            "deleteClipboardGroup" -> {
+                val id = call.argument<String>("id")
+                if (id == null) {
+                    result.error("INVALID_ARGUMENT", "id is required", null)
+                    return
+                }
+                ClipboardGroupStore.getInstance(activity).delete(id)
+                result.success(buildClipboardGroups())
             }
             "enterClipboardSyncPage" -> {
                 ensureClipboardSyncServices()
@@ -1382,6 +1845,28 @@ internal class FlutterSettingsBridge(
                 LanUserDbSync.setIsHub(activity, isHub)
                 result.success(null)
             }
+            "kickLanFollower" -> {
+                val id = call.argument<String>("id")
+                if (id.isNullOrBlank()) {
+                    result.error("INVALID_ARGUMENT", "id is required", null)
+                    return
+                }
+                LanUserDbSync.kickFollower(activity, id)
+                result.success(null)
+            }
+            "unkickLanFollower" -> {
+                val id = call.argument<String>("id")
+                if (id.isNullOrBlank()) {
+                    result.error("INVALID_ARGUMENT", "id is required", null)
+                    return
+                }
+                LanUserDbSync.unkickFollower(activity, id)
+                result.success(null)
+            }
+            "clearLanKicked" -> {
+                LanUserDbSync.clearKicked(activity)
+                result.success(null)
+            }
             "syncLanNow" -> {
                 scope.launch {
                     withContext(Dispatchers.IO) {
@@ -1430,6 +1915,7 @@ internal class FlutterSettingsBridge(
                                 SettingsPreferences.setPluginEnabled(activity, pluginId, true)
                                 PluginManager.launchPlugin(pluginId)
                                 SettingsPreferences.setClipboardSyncEnabled(activity, true)
+                                LanUserDbSync.clearKicked(activity)
                             }
                         }
                         outcome.fold(
@@ -1939,6 +2425,13 @@ internal class FlutterSettingsBridge(
                 val before = KeyboardInputPreferences.read(activity)
                 var handled = true
                 when (name) {
+                    "chineseKeyLabelsUpper", "englishKeyLabelsUpper" -> {
+                        val current = KeyLabelCaseChoice.of(before)
+                        KeyLabelCaseChoice.forLanguages(
+                            chineseUpper = if (name == "chineseKeyLabelsUpper") enabled else current.chineseUpper,
+                            englishUpper = if (name == "englishKeyLabelsUpper") enabled else current.englishUpper,
+                        ).applyTo(before).save(activity)
+                    }
                     "swipeDistanceDelete", "reverseDeleteSwipe", "clearAllWhileComposing",
                     "clearBeforeCursorOnly", "edgeGestureExclusion", "cursorStepHaptic",
                     "cursorStepSound", "bottomLiftCursor", "voiceSwipeCancel", "languageKeyImePicker" -> {
@@ -2906,6 +3399,48 @@ internal class FlutterSettingsBridge(
         )
     }
 
+    private fun buildClipboardGroups(): Map<String, Any?> {
+        val state = ClipboardGroupStore.getInstance(activity).state.value
+        val tabs = state.sortableTabs().map { tab ->
+            when (tab) {
+                is ClipboardTab.Category -> mapOf(
+                    "key" to tab.key,
+                    "kind" to "category",
+                    "filter" to tab.filter.name,
+                    "label" to tab.label,
+                    "detail" to clipboardFilterDescription(tab.filter),
+                    "hidden" to (tab.filter in state.hidden),
+                )
+                is ClipboardTab.Group -> {
+                    val count = state.count(tab.group.id)
+                    mapOf(
+                        "key" to tab.key,
+                        "kind" to "group",
+                        "groupId" to tab.group.id,
+                        "label" to tab.label,
+                        "detail" to "$count 条",
+                        "count" to count,
+                        "hidden" to false,
+                    )
+                }
+            }
+        }
+        return mapOf(
+            "tabs" to tabs,
+            "builtInNames" to ClipboardFilter.entries.map { it.label },
+        )
+    }
+
+    private fun clipboardFilterDescription(filter: ClipboardFilter): String = when (filter) {
+        ClipboardFilter.TEXT -> "所有文字记录"
+        ClipboardFilter.LINK -> "含网址的记录"
+        ClipboardFilter.ADDRESS -> "含地址的记录"
+        ClipboardFilter.PHONE -> "含电话号码的记录"
+        ClipboardFilter.EMAIL -> "含邮箱的记录"
+        ClipboardFilter.IMAGE -> "复制的图片和最近截图"
+        else -> ""
+    }
+
     private suspend fun buildClipboardSyncSettings(): Map<String, Any?> = withContext(Dispatchers.IO) {
         ensureClipboardSyncServices()
         val historyManager = HistoryClipboardManager.getInstance(activity)
@@ -2956,10 +3491,21 @@ internal class FlutterSettingsBridge(
                 "connectionState" to LanUserDbSync.connectionState.value.name,
                 "endpoint" to endpoint?.first,
                 "syncing" to LanUserDbSync.syncing.value,
-                "status" to LanUserDbSync.status.value,
+                "status" to LanUserDbSync.statusWithAsrCompatibility(activity, LanUserDbSync.status.value),
                 "lastSyncOk" to LanUserDbSync.lastSyncOk.value,
                 "isHub" to LanUserDbSync.isHub(activity),
                 "lastHubName" to LanUserDbSync.lastHubName(activity),
+                "roleChangedAt" to LanUserDbSync.roleChangedAt(activity),
+                "followers" to LanUserDbSync.followers(activity).map { follower ->
+                    mapOf(
+                        "id" to follower.id,
+                        "name" to follower.name,
+                        "platform" to follower.platform,
+                        "lastSeen" to follower.last_seen,
+                    )
+                },
+                "kickedDevices" to LanUserDbSync.kickedDevices(activity),
+                "kicked" to LanUserDbSync.isKicked(activity),
                 "peerCount" to peerCount,
                 "deviceId" to deviceId,
                 "windowsEnabled" to windowsEnabled,
@@ -3085,6 +3631,168 @@ internal class FlutterSettingsBridge(
         "deviceModel" to AndroidPlatform.deviceLabel,
         "update" to buildAppUpdateInfo(),
     )
+
+    private suspend fun buildStorageSpace(): Map<String, Any?> = withContext(Dispatchers.IO) {
+        val categories = StorageStats.collectCategories(activity).map { category ->
+            mapOf(
+                "id" to category.id,
+                "title" to category.title,
+                "description" to category.description,
+                "sizeBytes" to category.sizeBytes,
+                "clearable" to category.clearable,
+                "navigable" to category.navigable,
+            )
+        }
+        mapOf(
+            "categories" to categories,
+            "memory" to memoryMap(readStorageSnapshot()),
+        )
+    }
+
+    private suspend fun readStorageSnapshot(): MemoryStats.Snapshot? {
+        val snapshot = withContext(Dispatchers.IO) {
+            runCatching { MemoryStats.read(activity) }.getOrNull()
+        } ?: return null
+        if (snapshot.voice == null) return snapshot
+        val client = storageVoiceClient
+            ?: AsrInferenceClient(activity.applicationContext).also { storageVoiceClient = it }
+        storageVoiceBound = true
+        return snapshot.withVoice(client.memoryKb())
+    }
+
+    private fun memoryMap(snapshot: MemoryStats.Snapshot?): Map<String, Any?>? = snapshot?.let { data ->
+        mapOf(
+            "processes" to data.processes.map { process ->
+                mapOf(
+                    "processName" to process.processName,
+                    "title" to process.title,
+                    "pssBytes" to process.pssBytes,
+                    "isVoice" to process.isVoice,
+                )
+            },
+            "availBytes" to data.availBytes,
+            "totalBytes" to data.totalBytes,
+            "lowMemory" to data.lowMemory,
+            "apkBytes" to data.apkBytes,
+        )
+    }
+
+    private fun logsDir(): File = StorageStats.logsDir(activity).also {
+        if (!it.exists()) it.mkdirs()
+    }
+
+    private fun logFileByName(name: String): File {
+        if (
+            name.isEmpty() ||
+            name.contains('/') ||
+            name.contains('\\') ||
+            name == "." ||
+            name == ".." ||
+            !name.endsWith(".log")
+        ) {
+            throw IllegalArgumentException("无效的日志文件")
+        }
+        val dir = logsDir().canonicalFile
+        val file = File(dir, name).canonicalFile
+        if (file.parentFile?.canonicalPath != dir.canonicalPath || !file.isFile) {
+            throw java.io.FileNotFoundException("日志文件不存在")
+        }
+        return file
+    }
+
+    private suspend fun buildLogViewerData(): Map<String, Any?> = withContext(Dispatchers.IO) {
+        val dir = logsDir()
+        val files = dir.listFiles()
+            ?.filter { it.isFile && it.name.endsWith(".log") }
+            ?.sortedByDescending { it.lastModified() }
+            ?: emptyList()
+        mapOf(
+            "directory" to (dir.absolutePath + File.separator),
+            "files" to files.map { file ->
+                mapOf(
+                    "name" to file.name,
+                    "sizeBytes" to file.length(),
+                    "modifiedAt" to file.lastModified(),
+                )
+            },
+        )
+    }
+
+    private fun readLogTail(file: File): Pair<List<String>, Boolean> {
+        RandomAccessFile(file, "r").use { raf ->
+            val length = raf.length()
+            val start = (length - LOG_TAIL_BYTES).coerceAtLeast(0L)
+            val bytes = ByteArray((length - start).toInt())
+            raf.seek(start)
+            raf.readFully(bytes)
+            val text = String(bytes, Charsets.UTF_8)
+            val content = if (start == 0L) text else text.substringAfter('\n')
+            return content.lines() to (start != 0L)
+        }
+    }
+
+    private suspend fun readLogContent(name: String): Map<String, Any?> = withContext(Dispatchers.IO) {
+        val file = logFileByName(name)
+        val (lines, truncated) = readLogTail(file)
+        mapOf(
+            "name" to file.name,
+            "lines" to lines,
+            "truncated" to truncated,
+        )
+    }
+
+    private suspend fun deleteLogByName(name: String) = withContext(Dispatchers.IO) {
+        val file = logFileByName(name)
+        if (!file.delete()) throw IOException("删除日志失败")
+        if (FileLogger.getCurrentLogFile()?.absolutePath == file.absolutePath) {
+            FileLogger.reopenLogFile()
+        }
+    }
+
+    private fun shareLogByName(name: String) {
+        val file = logFileByName(name)
+        val uri = FileProvider.getUriForFile(
+            activity,
+            "${activity.packageName}.fileprovider",
+            file,
+        )
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_SUBJECT, "ZIME 日志 - ${file.name}")
+            putExtra(Intent.EXTRA_STREAM, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            clipData = ClipData.newRawUri(null, uri)
+        }
+        activity.startActivity(Intent.createChooser(send, "分享日志"))
+    }
+
+    private suspend fun saveLogToDownloads(name: String): String = withContext(Dispatchers.IO) {
+        val file = logFileByName(name)
+        if (AndroidPlatform.mediaStoreDownloads) {
+            val values = ContentValues().apply {
+                put(MediaStore.Downloads.DISPLAY_NAME, file.name)
+                put(MediaStore.Downloads.MIME_TYPE, "text/plain")
+                put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+            }
+            val uri = activity.contentResolver.insert(
+                MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+                values,
+            ) ?: throw IOException("Failed to create MediaStore entry")
+            val output = activity.contentResolver.openOutputStream(uri)
+                ?: throw IOException("Failed to open output stream")
+            output.use { stream ->
+                file.inputStream().use { input -> input.copyTo(stream) }
+            }
+        } else {
+            val dest = File(
+                Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
+                file.name,
+            )
+            dest.parentFile?.mkdirs()
+            file.copyTo(dest, overwrite = true)
+        }
+        "Download/${file.name}"
+    }
 
     private fun buildAppUpdateInfo(): Map<String, Any?>? {
         if (!AppUpdater.supported) return null
@@ -3253,6 +3961,1581 @@ internal class FlutterSettingsBridge(
         is ModelDownloadState.Error -> mapOf("state" to "error", "message" to state.message)
         is ModelDownloadState.Complete -> mapOf("state" to "complete", "progress" to 1f)
         else -> null
+    }
+
+    private fun handleLanguageInputCall(call: MethodCall, result: MethodChannel.Result): Boolean {
+        when (call.method) {
+            "getLanguageInputSettings" -> {
+                val kind = call.argument<String>("kind")
+                if (kind == null) {
+                    result.error("INVALID_ARGUMENT", "kind is required", null)
+                    return true
+                }
+                scope.launch {
+                    try {
+                        result.success(withContext(Dispatchers.IO) { buildLanguageInputSettings(kind) })
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (error: Exception) {
+                        result.error("LANGUAGE_INPUT_ERROR", error.message ?: "读取输入设置失败", null)
+                    }
+                }
+                return true
+            }
+            "setLanguageInputSetting" -> {
+                val kind = call.argument<String>("kind")
+                val name = call.argument<String>("name")
+                val value = call.argument<Any?>("value")
+                if (kind == null || name == null || value == null) {
+                    result.error("INVALID_ARGUMENT", "kind, name and value are required", null)
+                    return true
+                }
+                scope.launch {
+                    try {
+                        val snapshot = withContext(Dispatchers.IO) {
+                            applyLanguageInputSetting(kind, name, value)
+                            buildLanguageInputSettings(kind)
+                        }
+                        result.success(snapshot)
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (error: Exception) {
+                        result.error("LANGUAGE_INPUT_ERROR", error.message ?: "保存失败，请重试", null)
+                    }
+                }
+                return true
+            }
+            else -> return false
+        }
+    }
+
+    private fun handleSchemaCall(call: MethodCall, result: MethodChannel.Result): Boolean {
+        when (call.method) {
+            "getSchemaSettings" -> runSchema(result) { buildSchemaSettings() }
+            "setSchemaImportWarningDismissed" -> {
+                val dismissed = call.argument<Boolean>("dismissed") ?: false
+                runSchema(result) {
+                    withContext(Dispatchers.IO) {
+                        SettingsPreferences.setSchemaImportWarningDismissed(activity, dismissed)
+                    }
+                    buildSchemaSettings()
+                }
+            }
+            "importSchemaFiles" -> {
+                val host = activity as? FlutterSettingsActivity
+                if (host == null) {
+                    result.error("SCHEMA_ERROR", "当前页面不支持选择文件", null)
+                    return true
+                }
+                host.pickOpenDocuments("*/*") { uris ->
+                    scope.launch {
+                        try {
+                            for (uri in uris) importSchemaUri(uri)
+                            if (uris.isNotEmpty()) awaitLocalPackageIdle()
+                            if (!disposed) result.success(buildSchemaSettings())
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (error: Exception) {
+                            if (!disposed) {
+                                result.error("SCHEMA_ERROR", error.message ?: "导入失败，请重试", null)
+                            }
+                        }
+                    }
+                }
+            }
+            "toggleSchema" -> {
+                val id = call.argument<String>("id")
+                if (id.isNullOrBlank()) {
+                    result.error("INVALID_ARGUMENT", "id is required", null)
+                    return true
+                }
+                runSchema(result) {
+                    toggleSchemaInternal(id)?.let { schemaToast = it }
+                    buildSchemaSettings()
+                }
+            }
+            "selectSchema" -> {
+                val id = call.argument<String>("id")
+                if (id.isNullOrBlank()) {
+                    result.error("INVALID_ARGUMENT", "id is required", null)
+                    return true
+                }
+                runSchema(result) {
+                    selectSchemaInternal(id)?.let { schemaToast = it }
+                    buildSchemaSettings()
+                }
+            }
+            "setSchemaLanguage" -> {
+                val schemaId = call.argument<String>("schemaId")
+                if (schemaId.isNullOrBlank()) {
+                    result.error("INVALID_ARGUMENT", "schemaId is required", null)
+                    return true
+                }
+                val languageId = call.argument<String?>("languageId")
+                val language = if (languageId.isNullOrBlank()) null else InputLanguage.fromId(languageId)
+                if (!languageId.isNullOrBlank() && language == null) {
+                    result.error("INVALID_ARGUMENT", "Unknown languageId", null)
+                    return true
+                }
+                if (language != null && language != InputLanguage.UNSPECIFIED && language !in SchemaLanguageChoice.choices) {
+                    result.error("INVALID_ARGUMENT", "Language cannot be assigned to schema", null)
+                    return true
+                }
+                runSchema(result) {
+                    withContext(Dispatchers.IO) { SchemaLanguageChoice.choose(activity, schemaId, language) }
+                    buildSchemaSettings()
+                }
+            }
+            "reorderSchemas" -> {
+                val ids = call.argument<List<String>>("ids")
+                if (ids == null) {
+                    result.error("INVALID_ARGUMENT", "ids is required", null)
+                    return true
+                }
+                runSchema(result) {
+                    withContext(Dispatchers.IO) {
+                        val allSchemas = SchemaManager.discoverSchemas(activity)
+                        val enabledSet = SchemaManager.getEnabledSchemas(activity).toSet()
+                        val englishEnabled = InputLanguage.ENGLISH in LanguagePreferences.enabled(activity)
+                        reorderEnabledModes(activity, allSchemas, enabledSet, englishEnabled, ids)
+                    }
+                    buildSchemaSettings()
+                }
+            }
+            "deploySchema" -> runSchema(result) { deploySchemaInternal(); buildSchemaSettings() }
+            "clearSchemaDeployReport" -> runSchema(result) {
+                schemaDeployReport = null
+                buildSchemaSettings()
+            }
+            "clearSchemaImportReport" -> runSchema(result) {
+                schemaImportReport = null
+                buildSchemaSettings()
+            }
+            "installSchemaPackage" -> withSchemaPackage(call, result) { pkg ->
+                schemaLocalViewModel.installPackage(pkg)
+                awaitLocalPackageIdle()
+            }
+            "deleteSchemaPackage" -> withSchemaPackage(call, result) { pkg ->
+                schemaLocalViewModel.clearToast()
+                schemaLocalViewModel.deleteDownloaded(pkg)
+                withTimeoutOrNull(8000) { schemaLocalViewModel.uiState.first { it.toastMessage != null } }
+                awaitLocalPackageIdle()
+            }
+            "uninstallSchemaPackage" -> withSchemaPackage(call, result) { pkg ->
+                schemaLocalViewModel.clearToast()
+                schemaLocalViewModel.uninstall(pkg)
+                withTimeoutOrNull(8000) { schemaLocalViewModel.uiState.first { it.toastMessage != null } }
+                awaitLocalPackageIdle()
+            }
+            "dismissSchemaPunctuationHint" -> withSchemaPackage(call, result) { pkg ->
+                schemaLocalViewModel.dismissPunctuationHint(pkg)
+            }
+            "confirmSchemaConflict" -> {
+                val keep = call.argument<Boolean>("keepUserConfig") ?: false
+                runSchema(result) {
+                    schemaLocalViewModel.confirmInstallWithReplace(keep)
+                    awaitLocalPackageIdle()
+                    buildSchemaSettings()
+                }
+            }
+            "cancelSchemaConflict" -> runSchema(result) {
+                schemaLocalViewModel.cancelConflictInstall()
+                awaitLocalPackageIdle()
+                buildSchemaSettings()
+            }
+            else -> return false
+        }
+        return true
+    }
+
+    private fun withSchemaPackage(
+        call: MethodCall,
+        result: MethodChannel.Result,
+        block: suspend (com.kingzcheung.xime.viewmodel.LocalPackageItem) -> Unit,
+    ) {
+        val id = call.argument<String>("id")
+        if (id.isNullOrBlank()) {
+            result.error("INVALID_ARGUMENT", "id is required", null)
+            return
+        }
+        runSchema(result) {
+            val item = schemaLocalViewModel.uiState.value.packages.firstOrNull { it.packageId == id }
+                ?: throw IllegalArgumentException("方案包不存在")
+            block(item)
+            buildSchemaSettings()
+        }
+    }
+
+    private suspend fun awaitLocalPackageIdle() {
+        withTimeoutOrNull(8000) {
+            schemaLocalViewModel.uiState.first { it.installingId == null && !it.isLoading }
+        }
+    }
+
+    private suspend fun importSchemaUri(uri: Uri) {
+        when (val importResult = ImportManager.import(activity, uri)) {
+            is ImportManager.ImportResult.Content -> {
+                schemaLocalViewModel.loadLocalPackages()
+                importResult.pendingPackageId?.let {
+                    schemaLocalViewModel.installImported(it, importResult.pendingName)
+                }
+                if (!importResult.success ||
+                    (importResult.pendingPackageId == null && '\n' in importResult.message)
+                ) {
+                    reportSchemaImport(importResult.message)
+                } else {
+                    schemaToast = importResult.message
+                }
+            }
+            is ImportManager.ImportResult.Plugin -> {
+                withContext(Dispatchers.IO) { PluginManager.loadEnabledPlugins() }
+                schemaLocalViewModel.loadLocalPackages()
+                schemaToast = "插件「${importResult.pluginInfo?.name}」安装成功"
+            }
+            is ImportManager.ImportResult.Failed -> reportSchemaImport("导入失败：${importResult.reason}")
+            is ImportManager.ImportResult.Unsupported -> schemaToast = "不支持的文件类型"
+        }
+    }
+
+    private fun reportSchemaImport(message: String) {
+        schemaImportReport = listOfNotNull(schemaImportReport, message).joinToString("\n\n")
+    }
+
+    private suspend fun toggleSchemaInternal(id: String): String? {
+        val allSchemas = SchemaManager.discoverSchemas(activity)
+        allSchemas.firstOrNull { it.schemaId == id } ?: throw IllegalArgumentException("方案不存在")
+        val enabled = SchemaManager.getEnabledSchemas(activity).toMutableList()
+        if (id in enabled) {
+            if (enabled.size <= 1) return "至少启用一个方案"
+            enabled.remove(id)
+        } else {
+            enabled.add(id)
+        }
+        val turnedOn = id in enabled
+        val enabledBefore = SchemaManager.getEnabledSchemas(activity)
+        val installed = allSchemas.map { it.toSchemaInfo() }
+        withContext(Dispatchers.IO) {
+            if (turnedOn) InputModes.placeNewlyEnabledLast(activity, installed, enabledBefore, listOf(id))
+            SchemaManager.setEnabledSchemas(activity, enabled)
+            if (turnedOn) {
+                LanguagePreferences.enableForSchema(activity, id)
+            } else {
+                RimeConfigHelper.moveOffDisabledSchema(activity)
+            }
+        }
+        SchemaChangeApplier.request(activity)
+        return null
+    }
+
+    private suspend fun selectSchemaInternal(id: String): String? {
+        val allSchemas = SchemaManager.discoverSchemas(activity)
+        val meta = allSchemas.firstOrNull { it.schemaId == id } ?: throw IllegalArgumentException("方案不存在")
+        val current = SettingsPreferences.getCurrentSchema(activity)
+        if (current == id) {
+            InputModes.selectProfile(activity, meta.toSchemaInfo())
+            return null
+        }
+        val previous = current
+        SettingsPreferences.setCurrentSchema(activity, id)
+        if (RimeEngine.isInitialized()) {
+            val available = RimeEngine.getInstance().getAvailableSchemas()
+            if (id in available) {
+                val switched = RimeEngine.getInstance().switchSchema(id)
+                if (switched) {
+                    InputModes.selectProfile(activity, meta.toSchemaInfo())
+                    ImeSchemaRequests.pick(id)
+                    return "已切换到${meta.name}"
+                }
+                SettingsPreferences.setCurrentSchema(activity, previous)
+                return "词库部署中，请稍后再切换方案"
+            }
+            SettingsPreferences.setCurrentSchema(activity, previous)
+            if (!SchemaChangeApplier.applying.value && !schemaDeploying) {
+                SchemaChangeApplier.request(activity)
+            }
+            return "正在应用方案更改，稍等再选"
+        }
+        InputModes.selectProfile(activity, meta.toSchemaInfo())
+        return null
+    }
+
+    private suspend fun deploySchemaInternal() {
+        if (schemaDeploying) return
+        schemaDeploying = true
+        val success = try {
+            withContext(Dispatchers.IO) {
+                KeysConfigHelper.loadConfig(activity)
+                KeyboardThemes.reload(activity)
+                RimeConfigHelper.redeploy(activity)
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            FileLogger.e("SchemaSettings", "Deployment repair failed", error)
+            RimeConfigHelper.recordFailure(activity, error)
+            false
+        } finally {
+            schemaDeploying = false
+        }
+        val problem = withContext(Dispatchers.IO) { RimeConfigHelper.deploymentProblem(activity) }
+        when {
+            success && problem.isEmpty() -> {
+                schemaDeployReport = null
+                schemaToast = "部署完成"
+            }
+            success -> {
+                schemaDeployReport = null
+                schemaToast = "部署完成，没生效的方案在那一行写了原因"
+            }
+            else -> {
+                schemaDeployReport = problem.ifEmpty { "部署失败，原因见「关于 › 日志查看器」。" }
+            }
+        }
+    }
+
+    private suspend fun buildSchemaSettings(): Map<String, Any?> = withContext(Dispatchers.IO) {
+        if (!KeysConfigHelper.hasLoadedLayoutBindings) KeysConfigHelper.loadConfig(activity)
+        val allSchemas = SchemaManager.discoverSchemas(activity)
+        val enabledList = SchemaManager.getEnabledSchemas(activity)
+        val enabledSet = enabledList.toSet()
+        val currentSchema = SettingsPreferences.getCurrentSchema(activity)
+        val deployed = RimeConfigHelper.compiledSchemaList(activity)?.toSet()
+        val problems = RimeConfigHelper.schemaProblems(activity)
+        val englishEnabled = InputLanguage.ENGLISH in LanguagePreferences.enabled(activity)
+        val installedIds = allSchemas.map { it.schemaId }.toSet()
+        val hiddenByDefault = ZimeInputDefaults.shapeAndStroke.toSet()
+        val visibleSchemas = allSchemas.filter { schema ->
+            val info = schema.toSchemaInfo()
+            val hidden = schema.schemaId in hiddenByDefault ||
+                (info.profile.language != InputLanguage.CHINESE &&
+                    info.profile.language != InputLanguage.ENGLISH)
+            ZimeInputDefaults.hasIndependentToggle(schema.schemaId, installedIds) &&
+                (!hidden || schema.schemaId in enabledSet)
+        }
+        val schemaById = visibleSchemas.associateBy { it.schemaId }
+        val fullOrder = orderedInstalledModeIds(activity, allSchemas)
+        val languageRank = InputModes.languageRank(activity)
+        fun rankOf(id: String) = languageRank(if (id == InputModes.ENGLISH) InputLanguage.ENGLISH
+            else schemaById[id]?.toSchemaInfo()?.profile?.language ?: InputLanguage.UNSPECIFIED)
+        val savedEnabledIds = fullOrder.filter { id ->
+            (id == InputModes.ENGLISH && englishEnabled) || (id in enabledSet && id in schemaById)
+        }.sortedBy { rankOf(it) }
+
+        fun schemaMap(meta: SchemaMeta): Map<String, Any?> {
+            val info = meta.toSchemaInfo()
+            val profile = info.profile
+            return mapOf(
+                "id" to meta.schemaId,
+                "name" to meta.name,
+                "version" to meta.version,
+                "author" to meta.author,
+                "resourceLabel" to info.resourceLabel,
+                "languageId" to profile.language.id,
+                "languageName" to profile.language.displayName,
+                "profileSummary" to profile.summary,
+                "languageAssignable" to meta.languageAssignable,
+                "languageChosen" to meta.languageChosen,
+                "languageActionLabel" to if (meta.languageChosen || meta.language != InputLanguage.UNSPECIFIED) "修改语言" else "选择语言",
+                "description" to ZimeInputDefaults.description(meta.schemaId),
+                "isCompiled" to SchemaManager.isSchemaCompiled(activity, meta.schemaId),
+                "listedWhenOff" to (meta.schemaId in ZimeInputDefaults.listedWhenOff),
+            )
+        }
+
+        val englishInfo = InputModes.english
+        val englishProfile = englishInfo.profile
+        val applying = SchemaChangeApplier.applying.value || schemaDeploying
+        val enabledRows = savedEnabledIds.map { id ->
+            if (id == InputModes.ENGLISH) {
+                mapOf(
+                    "id" to InputModes.ENGLISH,
+                    "name" to "英文",
+                    "version" to "",
+                    "author" to "",
+                    "resourceLabel" to englishInfo.resourceLabel,
+                    "languageId" to englishProfile.language.id,
+                    "languageName" to englishProfile.language.displayName,
+                    "profileSummary" to englishProfile.summary,
+                    "languageAssignable" to false,
+                    "languageChosen" to false,
+                    "languageActionLabel" to "选择语言",
+                    "description" to null,
+                    "isCompiled" to true,
+                    "listedWhenOff" to true,
+                    "isBuiltIn" to true,
+                    "enabled" to true,
+                    "isCurrent" to false,
+                    "status" to null,
+                )
+            } else {
+                val meta = schemaById.getValue(id)
+                val status = SchemaApplyStatus.of(id, true, applying, deployed, problems)
+                schemaMap(meta) + mapOf(
+                    "isBuiltIn" to false,
+                    "enabled" to true,
+                    "isCurrent" to (id == currentSchema),
+                    "status" to status?.let { mapOf("text" to it.text, "isError" to it.isError) },
+                )
+            }
+        }
+        val disabledSchemas = visibleSchemas
+            .filter { it.schemaId !in enabledSet }
+            .sortedBy { rankOf(it.schemaId) }
+            .sortedBy { it.schemaId !in ZimeInputDefaults.listedWhenOff }
+            .map { meta ->
+                schemaMap(meta) + mapOf(
+                    "isBuiltIn" to false,
+                    "enabled" to false,
+                    "isCurrent" to false,
+                    "status" to null,
+                )
+            }
+        val missingProblems = problems.filterKeys { key ->
+            key in enabledSet && key !in installedIds && key != InputModes.ENGLISH
+        }.map { (id, reason) -> mapOf("id" to id, "reason" to reason) }
+
+        val localState = schemaLocalViewModel.uiState.value
+        localState.toastMessage?.let { message ->
+            if ('\n' in message) reportSchemaImport(message) else schemaToast = message
+            schemaLocalViewModel.clearToast()
+        }
+        val toast = schemaToast.also { schemaToast = null }
+        val packages = localState.packages.filterNot { it.packageId == "builtin" }.map { pkg ->
+            mapOf(
+                "packageId" to pkg.packageId,
+                "displayName" to pkg.displayName,
+                "version" to pkg.version,
+                "installed" to pkg.installed,
+                "downloaded" to pkg.downloaded,
+                "schemaCount" to pkg.schemaCount,
+                "fileCount" to pkg.fileCount,
+                "missingPunctuation" to pkg.missingPunctuation,
+            )
+        }
+        val conflict = localState.conflictPackageId?.let { packageId ->
+            mapOf(
+                "packageId" to packageId,
+                "files" to localState.conflictingFiles.map { file ->
+                    mapOf(
+                        "fileName" to file.fileName,
+                        "userConfig" to SchemaManifestManager.isImportableUserConfig(file.fileName),
+                    )
+                },
+                "schemeIds" to localState.conflictingSchemeIds,
+                "canKeepUserConfig" to localState.canKeepUserConfigOnConflict,
+            )
+        }
+
+        mapOf(
+            "enabledRows" to enabledRows,
+            "disabledSchemas" to disabledSchemas,
+            "currentSchema" to currentSchema,
+            "enabledIds" to enabledList,
+            "installedSchemaIds" to installedIds.toList(),
+            "problems" to problems,
+            "missingProblems" to missingProblems,
+            "deployReport" to schemaDeployReport,
+            "isApplying" to SchemaChangeApplier.applying.value,
+            "isDeploying" to schemaDeploying,
+            "packages" to packages,
+            "packagesLoading" to localState.isLoading,
+            "installingId" to localState.installingId,
+            "conflict" to conflict,
+            "importReport" to schemaImportReport,
+            "importWarningDismissed" to SettingsPreferences.isSchemaImportWarningDismissed(activity),
+            "languageChoices" to SchemaLanguageChoice.choices.map {
+                mapOf("id" to it.id, "name" to it.displayName)
+            },
+            "unspecifiedLanguageId" to InputLanguage.UNSPECIFIED.id,
+            "unspecifiedLanguageName" to InputLanguage.UNSPECIFIED.displayName,
+            "toast" to toast,
+        )
+    }
+
+    private fun runSchema(
+        result: MethodChannel.Result,
+        block: suspend () -> Map<String, Any?>,
+    ) {
+        scope.launch {
+            try {
+                val snapshot = block()
+                if (!disposed) result.success(snapshot)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                if (!disposed) {
+                    result.error("SCHEMA_ERROR", error.message ?: "操作失败，请稍后重试", null)
+                }
+            }
+        }
+    }
+
+    private fun handleModelLocalCall(call: MethodCall, result: MethodChannel.Result): Boolean {
+        when (call.method) {
+            "getModelLocalSettings" -> runModelLocal(result) {
+                if (!modelLocalRemoteLoaded) {
+                    modelLocalRemoteLoaded = true
+                    startModelLocalRemoteRefresh()
+                }
+                buildModelLocalSettings()
+            }
+            "refreshModelLocalSettings" -> runModelLocal(result) {
+                refreshModelLocalRemote()
+                buildModelLocalSettings()
+            }
+            "setModelAutoUpdate" -> {
+                val enabled = call.argument<Boolean>("enabled")
+                if (enabled == null) {
+                    result.error("INVALID_ARGUMENT", "enabled is required", null)
+                    return true
+                }
+                runModelLocal(result) {
+                    withContext(Dispatchers.IO) { ModelAutoUpdater.setEnabled(activity, enabled) }
+                    buildModelLocalSettings()
+                }
+            }
+            "setModelDownloadRegion" -> {
+                val name = call.argument<String>("region")
+                val region = DownloadRegion.entries.firstOrNull { it.name == name }
+                if (region == null) {
+                    result.error("INVALID_ARGUMENT", "Unknown download region", null)
+                    return true
+                }
+                runModelLocal(result) {
+                    withContext(Dispatchers.IO) { DownloadMirrors.setRegion(activity, region) }
+                    buildModelLocalSettings()
+                }
+            }
+            "deleteLocalModel" -> {
+                val modelId = call.argument<String>("modelId")
+                if (modelId.isNullOrBlank()) {
+                    result.error("INVALID_ARGUMENT", "modelId is required", null)
+                    return true
+                }
+                runModelLocal(result) {
+                    deleteLocalModelInternal(modelId)
+                    buildModelLocalSettings()
+                }
+            }
+            "deleteModelUnknownFiles" -> {
+                val modelId = call.argument<String>("modelId")
+                if (modelId.isNullOrBlank()) {
+                    result.error("INVALID_ARGUMENT", "modelId is required", null)
+                    return true
+                }
+                runModelLocal(result) {
+                    deleteModelUnknownFilesInternal(modelId)
+                    buildModelLocalSettings()
+                }
+            }
+            "importModelFiles" -> {
+                val host = activity as? FlutterSettingsActivity
+                if (host == null) {
+                    result.error("MODEL_LOCAL_ERROR", "当前页面不支持选择文件", null)
+                    return true
+                }
+                if (modelLocalImporting) {
+                    result.error("BUSY", "正在导入，请稍候", null)
+                    return true
+                }
+                host.pickOpenDocuments("*/*") { uris ->
+                    runModelLocal(result) {
+                        if (uris.isNotEmpty()) {
+                            runModelLocalImport { ModelImporter.importDocuments(activity, uris) }
+                        }
+                        buildModelLocalSettings()
+                    }
+                }
+            }
+            "importModelFolder" -> {
+                val host = activity as? FlutterSettingsActivity
+                if (host == null) {
+                    result.error("MODEL_LOCAL_ERROR", "当前页面不支持选择文件夹", null)
+                    return true
+                }
+                if (modelLocalImporting) {
+                    result.error("BUSY", "正在导入，请稍候", null)
+                    return true
+                }
+                host.pickOpenDocumentTree { uri ->
+                    runModelLocal(result) {
+                        if (uri != null) {
+                            runModelLocalImport { ModelImporter.importTree(activity, uri) }
+                        }
+                        buildModelLocalSettings()
+                    }
+                }
+            }
+            else -> return false
+        }
+        return true
+    }
+
+    private fun backupSettingsMap(): Map<String, Any?> = mapOf(
+        "includePersonal" to BackupChoices.includePersonal(activity),
+        "includeClipboardHistory" to BackupChoices.includeClipboardHistory(activity),
+        "webdavConfigured" to runCatching { WebDav.isConfigured(activity) }.getOrDefault(false),
+    )
+
+    private fun backupPortablePlanMap(plan: PortableBackup.Plan, token: String): Map<String, Any?> = mapOf(
+        "token" to token,
+        "hasInput" to plan.hasInput,
+        "hasDisplay" to plan.hasDisplay,
+        "hasPersonal" to plan.hasPersonal,
+        "cellCount" to plan.cells.size,
+        "phraseCount" to plan.phrases.size,
+        "databaseCount" to plan.databases.size,
+        "hasLearning" to (plan.learning != null),
+        "skipped" to plan.skipped,
+    )
+
+    private fun backupDateStamp(): String =
+        java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault()).format(java.util.Date())
+
+    private fun handleBackupCall(call: MethodCall, result: MethodChannel.Result): Boolean {
+        when (call.method) {
+            "getBackupSettings" -> result.success(backupSettingsMap())
+            "setBackupIncludePersonal" -> {
+                val enabled = call.argument<Boolean>("enabled")
+                if (enabled == null) {
+                    result.error("INVALID_ARGUMENT", "enabled is required", null)
+                    return true
+                }
+                BackupChoices.setIncludePersonal(activity, enabled)
+                result.success(backupSettingsMap())
+            }
+            "setBackupIncludeClipboardHistory" -> {
+                val enabled = call.argument<Boolean>("enabled")
+                if (enabled == null) {
+                    result.error("INVALID_ARGUMENT", "enabled is required", null)
+                    return true
+                }
+                BackupChoices.setIncludeClipboardHistory(activity, enabled)
+                result.success(backupSettingsMap())
+            }
+            "exportBackupZip" -> {
+                val picker = activity as? FlutterSettingsActivity
+                if (picker == null) {
+                    result.error("UNAVAILABLE", "无法打开文件选择器", null)
+                    return true
+                }
+                val includePersonal = BackupChoices.includePersonal(activity)
+                val includeClipboardHistory = BackupChoices.includeClipboardHistory(activity)
+                picker.pickCreateDocument("ZIME备份-${backupDateStamp()}.zip", "application/zip") { uri ->
+                    if (uri == null) {
+                        if (!disposed) result.success(null)
+                        return@pickCreateDocument
+                    }
+                    scope.launch {
+                        val message = withContext(Dispatchers.IO) {
+                            BackupManager.exportTo(activity, uri, includePersonal, includeClipboardHistory).fold(
+                                onSuccess = {
+                                    "备份已导出" + if (includePersonal) "(含个人词库与学习数据)" else ""
+                                },
+                                onFailure = { "导出失败：${it.message ?: "未知错误"}" },
+                            )
+                        }
+                        if (!disposed) result.success(message)
+                    }
+                }
+            }
+            "importBackupFile" -> {
+                val picker = activity as? FlutterSettingsActivity
+                if (picker == null) {
+                    result.error("UNAVAILABLE", "无法打开文件选择器", null)
+                    return true
+                }
+                picker.pickOpenDocument("*/*") { uri ->
+                    if (uri == null) {
+                        if (!disposed) result.success(mapOf("kind" to "none"))
+                        return@pickOpenDocument
+                    }
+                    scope.launch {
+                        val payload: Map<String, Any?> = withContext(Dispatchers.IO) {
+                            val jsonKind = runCatching {
+                                activity.contentResolver.openInputStream(uri)?.use { input ->
+                                    BackupManager.probeJsonBackupKind(input)
+                                }
+                            }.getOrNull()
+                            if (jsonKind == KeySettingsBackup.FORMAT) {
+                                runCatching { KeySettingsBackup.readFrom(activity, uri) }.fold(
+                                    onSuccess = { plan ->
+                                        val token = java.util.UUID.randomUUID().toString()
+                                        synchronized(backupKeyPlans) {
+                                            backupKeyPlans.clear()
+                                            backupKeyPlans[token] = plan
+                                        }
+                                        mapOf(
+                                            "kind" to "keys",
+                                            "token" to token,
+                                            "message" to "已识别为「自定义按键备份」，确认后将仅恢复按键配置",
+                                        )
+                                    },
+                                    onFailure = {
+                                        mapOf(
+                                            "kind" to "none",
+                                            "message" to "所选文件是「自定义按键备份」，但无法导入：${it.message ?: "请检查文件后重试"}",
+                                        )
+                                    },
+                                )
+                            } else if (jsonKind == BackupManager.PORTABLE_JSON_KIND) {
+                                runCatching { PortableBackupIO.read(activity, uri) }.fold(
+                                    onSuccess = { plan ->
+                                        val token = java.util.UUID.randomUUID().toString()
+                                        synchronized(backupPortablePlans) {
+                                            backupPortablePlans.clear()
+                                            backupPortablePlans[token] = plan
+                                        }
+                                        backupPortablePlanMap(plan, token) + mapOf(
+                                            "kind" to "portable",
+                                            "message" to "已识别为「跨端备份（JSON）」，请选择要合并的项",
+                                        )
+                                    },
+                                    onFailure = {
+                                        mapOf(
+                                            "kind" to "none",
+                                            "message" to "所选文件是「跨端备份（JSON）」，但无法导入：${it.message ?: "请检查文件后重试"}",
+                                        )
+                                    },
+                                )
+                            } else {
+                                BackupManager.readBackup(activity, uri).fold(
+                                    onSuccess = { bytes ->
+                                        val token = java.util.UUID.randomUUID().toString()
+                                        synchronized(backupZipPlans) {
+                                            backupZipPlans.clear()
+                                            backupZipPlans[token] = bytes
+                                        }
+                                        mapOf("kind" to "zip", "token" to token)
+                                    },
+                                    onFailure = {
+                                        mapOf(
+                                            "kind" to "none",
+                                            "message" to "无法导入：${it.message ?: "未知错误"}",
+                                        )
+                                    },
+                                )
+                            }
+                        }
+                        if (!disposed) result.success(payload)
+                    }
+                }
+            }
+            "applyBackupZip" -> {
+                val token = call.argument<String>("token")
+                if (token == null) {
+                    result.error("INVALID_ARGUMENT", "token is required", null)
+                    return true
+                }
+                val bytes = backupZipPlans.remove(token)
+                if (bytes == null) {
+                    result.error("EXPIRED", "备份已失效，请重新读取", null)
+                    return true
+                }
+                scope.launch {
+                    val message = withContext(Dispatchers.IO) {
+                        BackupManager.importBackup(activity, bytes).fold(
+                            onSuccess = { "恢复完成，设置已生效" },
+                            onFailure = { "恢复失败：${it.message ?: "未知错误"}" },
+                        )
+                    }
+                    if (!disposed) result.success(message)
+                }
+            }
+            "exportBackupKeys" -> {
+                val picker = activity as? FlutterSettingsActivity
+                if (picker == null) {
+                    result.error("UNAVAILABLE", "无法打开文件选择器", null)
+                    return true
+                }
+                val fileName = "ZIME-按键配置-${backupDateStamp()}${KeySettingsBackup.FILE_SUFFIX}"
+                picker.pickCreateDocument(fileName, "application/json") { uri ->
+                    if (uri == null) {
+                        if (!disposed) result.success(null)
+                        return@pickCreateDocument
+                    }
+                    scope.launch {
+                        val message = withContext(Dispatchers.IO) {
+                            runCatching { KeySettingsBackup.exportTo(activity, uri) }.fold(
+                                onSuccess = { it },
+                                onFailure = { "导出失败：${it.message ?: "请检查所选位置后重试"}" },
+                            )
+                        }
+                        if (!disposed) result.success(message)
+                    }
+                }
+            }
+            "readBackupKeys" -> {
+                val picker = activity as? FlutterSettingsActivity
+                if (picker == null) {
+                    result.error("UNAVAILABLE", "无法打开文件选择器", null)
+                    return true
+                }
+                picker.pickOpenDocument("*/*") { uri ->
+                    if (uri == null) {
+                        if (!disposed) result.success(mapOf("kind" to "none"))
+                        return@pickOpenDocument
+                    }
+                    scope.launch {
+                        val payload: Map<String, Any?> = withContext(Dispatchers.IO) {
+                            runCatching { KeySettingsBackup.readFrom(activity, uri) }.fold(
+                                onSuccess = { plan ->
+                                    val token = java.util.UUID.randomUUID().toString()
+                                    backupKeyPlans.clear()
+                                    backupKeyPlans[token] = plan
+                                    mapOf("kind" to "keys", "token" to token)
+                                },
+                                onFailure = {
+                                    mapOf(
+                                        "kind" to "none",
+                                        "message" to "无法导入：${it.message ?: "请检查文件后重试"}",
+                                    )
+                                },
+                            )
+                        }
+                        if (!disposed) result.success(payload)
+                    }
+                }
+            }
+            "applyBackupKeys" -> {
+                val token = call.argument<String>("token")
+                if (token == null) {
+                    result.error("INVALID_ARGUMENT", "token is required", null)
+                    return true
+                }
+                val plan = backupKeyPlans.remove(token)
+                if (plan == null) {
+                    result.error("EXPIRED", "按键备份已失效，请重新读取", null)
+                    return true
+                }
+                scope.launch {
+                    val message = withContext(Dispatchers.IO) {
+                        runCatching { KeySettingsBackup.apply(activity, plan) }.fold(
+                            onSuccess = { "自定义按键已恢复" },
+                            onFailure = { "恢复失败：${it.message ?: "未知错误"}" },
+                        )
+                    }
+                    if (!disposed) result.success(message)
+                }
+            }
+            "exportBackupPortable" -> {
+                val picker = activity as? FlutterSettingsActivity
+                if (picker == null) {
+                    result.error("UNAVAILABLE", "无法打开文件选择器", null)
+                    return true
+                }
+                val includePersonal = BackupChoices.includePersonal(activity)
+                picker.pickCreateDocument("ZIME-Android.json", "application/json") { uri ->
+                    if (uri == null) {
+                        if (!disposed) result.success(null)
+                        return@pickCreateDocument
+                    }
+                    scope.launch {
+                        val message = withContext(Dispatchers.IO) {
+                            runCatching { PortableBackupIO.export(activity, uri, includePersonal) }.fold(
+                                onSuccess = { it },
+                                onFailure = { it.message ?: "请检查文件后重试" },
+                            )
+                        }
+                        if (!disposed) result.success(message)
+                    }
+                }
+            }
+            "readBackupPortable" -> {
+                val picker = activity as? FlutterSettingsActivity
+                if (picker == null) {
+                    result.error("UNAVAILABLE", "无法打开文件选择器", null)
+                    return true
+                }
+                picker.pickOpenDocument("*/*") { uri ->
+                    if (uri == null) {
+                        if (!disposed) result.success(mapOf("kind" to "none"))
+                        return@pickOpenDocument
+                    }
+                    scope.launch {
+                        val payload: Map<String, Any?> = withContext(Dispatchers.IO) {
+                            runCatching { PortableBackupIO.read(activity, uri) }.fold(
+                                onSuccess = { plan ->
+                                    val token = java.util.UUID.randomUUID().toString()
+                                    backupPortablePlans.clear()
+                                    backupPortablePlans[token] = plan
+                                    backupPortablePlanMap(plan, token) + mapOf("kind" to "portable")
+                                },
+                                onFailure = {
+                                    mapOf(
+                                        "kind" to "none",
+                                        "message" to (it.message ?: "请检查文件后重试"),
+                                    )
+                                },
+                            )
+                        }
+                        if (!disposed) result.success(payload)
+                    }
+                }
+            }
+            "mergeBackupPortable" -> {
+                val token = call.argument<String>("token")
+                val input = call.argument<Boolean>("input")
+                val display = call.argument<Boolean>("display")
+                val personal = call.argument<Boolean>("personal")
+                if (token == null || input == null || display == null || personal == null) {
+                    result.error("INVALID_ARGUMENT", "token and merge selections are required", null)
+                    return true
+                }
+                val plan = backupPortablePlans.remove(token)
+                if (plan == null) {
+                    result.error("EXPIRED", "备份已失效，请重新读取", null)
+                    return true
+                }
+                scope.launch {
+                    val message = withContext(Dispatchers.IO) {
+                        runCatching {
+                            PortableBackupIO.merge(activity, plan.select(input, display, personal))
+                        }.fold(
+                            onSuccess = { it },
+                            onFailure = {
+                                "未全部合并，已导入的内容会保留。${it.message ?: "请检查文件后重试"}"
+                            },
+                        )
+                    }
+                    if (!disposed) result.success(message)
+                }
+            }
+            "discardBackupPlan" -> {
+                call.argument<String>("token")?.let { token ->
+                    backupZipPlans.remove(token)
+                    backupKeyPlans.remove(token)
+                    backupPortablePlans.remove(token)
+                }
+                result.success(null)
+            }
+            else -> return false
+        }
+        return true
+    }
+
+    private fun runModelLocal(
+        result: MethodChannel.Result,
+        block: suspend () -> Map<String, Any?>,
+    ) {
+        scope.launch {
+            try {
+                val snapshot = block()
+                if (!disposed) result.success(snapshot)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                if (!disposed) {
+                    result.error("MODEL_LOCAL_ERROR", error.message ?: "操作失败，请稍后重试", null)
+                }
+            }
+        }
+    }
+
+    private fun startModelLocalRemoteRefresh() {
+        if (modelLocalRefreshing) return
+        modelLocalRefreshing = true
+        scope.launch {
+            try {
+                withContext(Dispatchers.IO) { ModelManager.loadFromRemote(activity) }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+            } finally {
+                modelLocalRefreshing = false
+            }
+        }
+    }
+
+    private suspend fun refreshModelLocalRemote() {
+        if (modelLocalRefreshing) {
+            withTimeoutOrNull(15_000) {
+                while (modelLocalRefreshing) delay(100)
+            }
+            return
+        }
+        modelLocalRefreshing = true
+        try {
+            withContext(Dispatchers.IO) { ModelManager.loadFromRemote(activity) }
+        } finally {
+            modelLocalRefreshing = false
+        }
+    }
+
+    private suspend fun runModelLocalImport(block: suspend () -> ModelImporter.Report) {
+        modelLocalImporting = true
+        try {
+            modelLocalToast = try {
+                block().message()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                "导入失败：${error.message}"
+            }
+        } finally {
+            modelLocalImporting = false
+        }
+    }
+
+    private suspend fun deleteLocalModelInternal(modelId: String) {
+        val success = withContext(Dispatchers.IO) {
+            val deleted = ModelManager.deleteModel(activity, modelId)
+            if (deleted) {
+                MarketVersionStore.removeModelVersion(activity, modelId)
+                ModelAutoUpdater.onUserDeleted(activity, modelId)
+            }
+            deleted
+        }
+        modelLocalToast = if (success) "模型已删除" else "删除失败"
+    }
+
+    private suspend fun deleteModelUnknownFilesInternal(modelId: String) {
+        val model = ModelManager.getModel(modelId) ?: throw IllegalArgumentException("模型不存在")
+        val success = withContext(Dispatchers.IO) { ModelManager.deleteUnknownRuntimeFiles(activity, model) }
+        modelLocalToast = if (success) "已删除" else "删除失败"
+    }
+
+    private suspend fun buildModelLocalSettings(): Map<String, Any?> = withContext(Dispatchers.IO) {
+        val packaged = com.kingzcheung.xime.model.packagedPacks(activity)
+        val allModels = ModelManager.getAllModels().filterNot { it.id in packaged }
+        val versions = MarketVersionStore.getAllModelVersions(activity)
+        data class LocalModelEntry(
+            val model: com.kingzcheung.xime.model.ModelInfo,
+            val isDownloaded: Boolean,
+            val diskSize: Long,
+            val unknownFiles: List<String>,
+            val installedVersion: String?,
+        )
+
+        val entries = allModels.map { model ->
+            val downloaded = ModelManager.isModelDownloaded(activity, model)
+            val size = if (downloaded) ModelManager.getModelSizeOnDisk(activity, model.id) else 0L
+            val installedVersion = if (downloaded) {
+                ModelManager.installedVersionOf(activity, model)?.version ?: versions[model.id]
+            } else null
+            LocalModelEntry(
+                model = model,
+                isDownloaded = downloaded,
+                diskSize = size,
+                unknownFiles = if (downloaded) emptyList() else ModelManager.unknownRuntimeFiles(activity, model),
+                installedVersion = installedVersion,
+            )
+        }
+        val localModels = entries.filter { it.isDownloaded }.map { entry ->
+            val updateNote = ModelAutoUpdater.updateNote(activity, entry.model, entry.installedVersion)
+            val keeps = SentenceModelGuarantee.keepsTier(entry.model.id)
+            val detail = buildString {
+                entry.installedVersion?.let { append("版本 $it") }
+                if (entry.diskSize > 0) {
+                    if (isNotEmpty()) append(" · ")
+                    append(modelFormatSize(entry.diskSize))
+                }
+                updateNote?.let { append(" · $it") }
+                if (keeps) append(" · 必须留一档，可下载别的档替换")
+            }
+            mapOf(
+                "id" to entry.model.id,
+                "name" to entry.model.name,
+                "categoryLabel" to modelCategoryLabel(entry.model.category),
+                "detail" to detail,
+                "canDelete" to !keeps,
+                "deleteNote" to modelDeleteNote(activity, entry.model.id),
+            )
+        }
+        val unknownItems = entries
+            .filter { it.unknownFiles.isNotEmpty() }
+            .distinctBy { it.unknownFiles }
+            .map { entry ->
+                mapOf(
+                    "modelId" to entry.model.id,
+                    "name" to entry.unknownFiles.joinToString("、"),
+                    "tag" to "认不出版本",
+                    "detail" to "和「${entry.model.name}」同名，挡着它安装",
+                    "files" to entry.unknownFiles,
+                )
+            }
+        val autoUpdate = ModelAutoUpdater.isEnabled(activity)
+        val region = DownloadMirrors.region(activity)
+        val detectedChina = DownloadMirrors.detectChina(activity)
+        val regionOptions = DownloadRegion.entries.map { option ->
+            mapOf(
+                "name" to option.name,
+                "label" to if (option == DownloadRegion.AUTO) {
+                    "${option.label}(当前：${if (detectedChina) "中国大陆" else "海外"})"
+                } else option.label,
+                "description" to option.description,
+                "selected" to (option == region),
+            )
+        }
+        val toast = modelLocalToast.also { modelLocalToast = null }
+        mapOf(
+            "models" to localModels,
+            "unknownItems" to unknownItems,
+            "autoUpdate" to autoUpdate,
+            "downloadRegion" to region.name,
+            "detectedChina" to detectedChina,
+            "downloadRegions" to regionOptions,
+            "refreshing" to modelLocalRefreshing,
+            "isImporting" to modelLocalImporting,
+            "toast" to toast,
+        )
+    }
+
+    private fun handleDoublePinyinCall(call: MethodCall, result: MethodChannel.Result): Boolean {
+        when (call.method) {
+            "getDoublePinyinSettings" -> runDoublePinyin(result) { buildDoublePinyinSettings() }
+            "setDoublePinyinFlag" -> {
+                val name = call.argument<String>("name")
+                val value = call.argument<Boolean>("value")
+                if (name == null || value == null) {
+                    result.error("INVALID_ARGUMENT", "name and value are required", null)
+                    return true
+                }
+                runDoublePinyin(result) {
+                    applyDoublePinyinFlag(name, value)
+                    buildDoublePinyinSettings()
+                }
+            }
+            "copyDoublePinyinScheme" -> {
+                val sourceId = call.argument<String>("id")
+                if (sourceId == null) {
+                    result.error("INVALID_ARGUMENT", "id is required", null)
+                    return true
+                }
+                runDoublePinyin(result) {
+                    val scheme = DoublePinyinSchemes.find(sourceId)
+                        ?: throw IllegalArgumentException("找不到双拼方案：$sourceId")
+                    require(scheme.ownLayout == null) { "这个方案不能复制" }
+                    val names = DoublePinyinSchemes.all(activity).map { it.name }.toSet()
+                    val name = generateSequence(1) { it + 1 }
+                        .map { if (it == 1) "我的双拼" else "我的双拼 $it" }
+                        .first { it !in names }
+                    serializeDoublePinyinScheme(DoublePinyinScheme.fresh(scheme, name), emptySet())
+                }
+            }
+            "setDoublePinyinEnabled" -> {
+                val id = call.argument<String>("id")
+                val enabled = call.argument<Boolean>("enabled")
+                if (id == null || enabled == null) {
+                    result.error("INVALID_ARGUMENT", "id and enabled are required", null)
+                    return true
+                }
+                runDoublePinyin(result) {
+                    DoublePinyinSchemes.setEnabled(activity, id, enabled)
+                    buildDoublePinyinSettings()
+                }
+            }
+            "saveDoublePinyinScheme" -> {
+                val raw = call.argument<Map<String, Any?>>("scheme")
+                if (raw == null) {
+                    result.error("INVALID_ARGUMENT", "scheme is required", null)
+                    return true
+                }
+                runDoublePinyin(result) {
+                    DoublePinyinSchemes.save(activity, decodeDoublePinyinScheme(raw))
+                    buildDoublePinyinSettings()
+                }
+            }
+            "deleteDoublePinyinScheme" -> {
+                val id = call.argument<String>("id")
+                if (id == null) {
+                    result.error("INVALID_ARGUMENT", "id is required", null)
+                    return true
+                }
+                runDoublePinyin(result) {
+                    DoublePinyinSchemes.delete(activity, id)
+                    buildDoublePinyinSettings()
+                }
+            }
+            else -> return false
+        }
+        return true
+    }
+
+    private fun runDoublePinyin(result: MethodChannel.Result, block: () -> Any?) {
+        scope.launch {
+            try {
+                val snapshot = withContext(Dispatchers.IO) { block() }
+                result.success(snapshot)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                result.error("DOUBLE_PINYIN_ERROR", error.message ?: "保存失败，请重试", null)
+            }
+        }
+    }
+
+    private fun applyDoublePinyinFlag(name: String, value: Boolean) {
+        when (name) {
+            "abbreviation" -> {
+                SpellingPatches.setDoublePinyinAbbreviation(activity, value)
+                runCatching { SpellingPatches.apply(activity) }
+            }
+            "showFullPinyin" -> {
+                SpellingPatches.setDoublePinyinRawPreedit(activity, !value)
+                runCatching { SpellingPatches.apply(activity) }
+            }
+            "semicolonOnShift" -> {
+                val prefs = KeyboardInputPreferences.read(activity)
+                if (value) {
+                    val lock = InputGestureLocks.lockFor(
+                        prefs,
+                        InputGestureLock.Option.SEMICOLON_ON_SHIFT,
+                        true,
+                    )?.takeIf { !prefs.doublePinyinSemicolonOnShift }
+                    if (lock != null) throw IllegalStateException(lock.message)
+                }
+                prefs.copy(doublePinyinSemicolonOnShift = value).save(activity)
+            }
+            else -> throw IllegalArgumentException("Unknown double pinyin flag: $name")
+        }
+    }
+
+    private fun buildDoublePinyinSettings(): Map<String, Any?> {
+        val schemes = DoublePinyinSchemes.all(activity)
+        val enabled = SchemaManager.getEnabledSchemas(activity).toSet()
+        val prefs = KeyboardInputPreferences.read(activity)
+        val lock = InputGestureLocks.lockFor(
+            prefs,
+            InputGestureLock.Option.SEMICOLON_ON_SHIFT,
+            true,
+        )?.takeIf { !prefs.doublePinyinSemicolonOnShift }
+        return mapOf(
+            "schemes" to schemes.map { serializeDoublePinyinScheme(it, enabled) },
+            "abbreviation" to SpellingPatches.doublePinyinAbbreviation(activity),
+            "showFullPinyin" to !SpellingPatches.doublePinyinRawPreedit(activity),
+            "semicolonOnShift" to prefs.doublePinyinSemicolonOnShift,
+            "semicolonLockMessage" to lock?.message,
+            "specials" to DoublePinyinScheme.SPECIAL_INITIALS,
+            "plainInitials" to DoublePinyinScheme.PLAIN_INITIALS.map { it.toString() },
+            "finals" to DoublePinyinScheme.FINALS,
+            "zeroSyllables" to DoublePinyinScheme.ZERO_SYLLABLES,
+            "syllables" to DoublePinyinScheme.SYLLABLES,
+        )
+    }
+
+    private fun serializeDoublePinyinScheme(
+        scheme: DoublePinyinScheme,
+        enabled: Set<String>,
+    ): Map<String, Any?> {
+        val t9 = DoublePinyinScheme.t9Id(scheme.id)
+        val labels = scheme.keyLabels()
+        val ownRows = scheme.ownLayout?.let { section ->
+            runCatching {
+                val layout = InputProfiles.resolveLayout(section)
+                KeysConfigHelper.previewKeyRows(layout, InputLanguage.CHINESE)
+                    .map { row -> row.filter { it.length == 1 && it[0] in labels }.joinToString("") }
+                    .filter { it.isNotEmpty() }
+            }.getOrNull()
+        }?.takeIf { it.isNotEmpty() }
+        return mapOf(
+            "id" to scheme.id,
+            "name" to scheme.name,
+            "custom" to DoublePinyinSchemes.isCustom(scheme.id),
+            "ownLayout" to scheme.ownLayout,
+            "usesSemicolon" to scheme.usesSemicolon,
+            "preview" to runCatching { scheme.preview() }.getOrDefault("?"),
+            "collisionCount" to runCatching { scheme.collisions().size }.getOrDefault(0),
+            "enabled" to (scheme.id in enabled),
+            "t9Id" to t9,
+            "t9Enabled" to (scheme.ownLayout == null && t9 in enabled),
+            "copyAllowed" to (scheme.ownLayout == null),
+            "ownKeyRows" to ownRows,
+            "initials" to scheme.initials.mapValues { it.value.toString() },
+            "finals" to scheme.finals.mapValues { it.value.toString() },
+            "zero" to scheme.zero,
+            "plainInitials" to scheme.plainInitials.mapKeys { it.key.toString() }.mapValues { it.value.toString() },
+        )
+    }
+
+    private fun decodeDoublePinyinScheme(raw: Map<String, Any?>): DoublePinyinScheme {
+        fun stringMap(name: String, required: Boolean = true): Map<String, String> {
+            val map = raw[name] as? Map<*, *>
+            if (map == null) {
+                if (required) throw IllegalArgumentException("scheme.$name is required")
+                return emptyMap()
+            }
+            val result = LinkedHashMap<String, String>()
+            for ((key, value) in map) {
+                if (key is String && value is String) result[key] = value
+            }
+            return result
+        }
+        fun charMap(name: String): Map<String, Char> =
+            stringMap(name).mapValues { entry -> entry.value.singleOrNull() ?: throw IllegalArgumentException("scheme.$name has invalid key") }
+        val id = raw["id"] as? String ?: throw IllegalArgumentException("scheme.id is required")
+        val name = raw["name"] as? String ?: throw IllegalArgumentException("scheme.name is required")
+        val plain = stringMap("plainInitials", required = false)
+            .mapNotNull { (key, value) ->
+                val from = key.singleOrNull()
+                val to = value.singleOrNull()
+                if (from != null && to != null) from to to else null
+            }.toMap()
+        return DoublePinyinScheme(
+            id = id,
+            name = name,
+            initials = charMap("initials"),
+            finals = charMap("finals"),
+            zero = stringMap("zero"),
+            plainInitials = plain,
+            ownLayout = raw["ownLayout"] as? String,
+        )
+    }
+
+    private fun buildLanguageInputSettings(kind: String): Map<String, Any?> {
+        val input = KeyboardInputPreferences.read(activity)
+        return when (kind) {
+            "chinese" -> {
+                val support = runCatching { TypoCorrectionSupport.of(activity) }
+                    .getOrDefault(TypoCorrectionSupport.ALL)
+                val defaults = KeyboardInputPreferences()
+                val typos = SpellingPatches.Typo.entries.associateWith { SpellingPatches.typo(activity, it) }
+                val on = typos.filterValues { it }.keys
+                val lead = TypoStrength.lead(activity)
+                val digit = TypoStrength.digit(activity)
+                val table = runCatching { TypoEffects.table(activity) }.getOrNull()
+                val fullBoard = table?.fullPinyin
+                val fuzzy = SpellingPatches.fuzzy(activity)
+                val hasCylm = runCatching {
+                    val dir = SchemaManager.getRimeDir(activity)
+                    dir.resolve("cylm_model.lm").isFile && dir.resolve("cylm_lexicon.cylx").isFile
+                }.getOrDefault(false)
+                val toggles = linkedMapOf<String, Boolean>(
+                    "cylmLongAlternative" to input.cylmLongAlternative,
+                    "traditionalOutput" to input.traditionalOutput,
+                    "rareCharacters" to input.rareCharacters,
+                    "japaneseKanji" to input.japaneseKanji,
+                    "koreanHanja" to input.koreanHanja,
+                    "cantoneseCharacters" to input.cantoneseCharacters,
+                    "mixedAutoSpace" to input.mixedAutoSpace,
+                    "calculator" to input.calculator,
+                    "datetimeCandidates" to input.datetimeCandidates,
+                    "candidateEmoji" to input.candidateEmoji,
+                    "symbolNames" to input.symbolNames,
+                    "chemicalFormulas" to input.chemicalFormulas,
+                    "greekLetters" to input.greekLetters,
+                    "neighborCorrection" to input.neighborCorrection,
+                    "doublePinyinCorrection" to input.doublePinyinCorrection,
+                    "typoTransposition" to typos.getValue(SpellingPatches.Typo.TRANSPOSITION),
+                    "typoExtra" to typos.getValue(SpellingPatches.Typo.EXTRA),
+                    "typoOmission" to typos.getValue(SpellingPatches.Typo.OMISSION),
+                    "t9TypingCorrection" to input.t9TypingCorrection,
+                    "fuzzyT9Digits" to SpellingPatches.fuzzyT9Digits(activity),
+                    "fuzzyDoublePinyin" to SpellingPatches.fuzzyDoublePinyin(activity),
+                )
+                mapOf(
+                    "toggles" to toggles,
+                    "hasCylm" to hasCylm,
+                    "supportFullPinyin" to support.fullPinyin,
+                    "supportDoublePinyin" to support.doublePinyin,
+                    "supportNineKey" to support.nineKey,
+                    "showDoublePinyinCorrection" to (support.doublePinyin ||
+                        input.doublePinyinCorrection != defaults.doublePinyinCorrection),
+                    "typoLead" to lead.id,
+                    "typoDigit" to digit.id,
+                    "leadOptions" to TypoStrength.Lead.entries.map { mapOf("id" to it.id, "title" to it.title) },
+                    "digitOptions" to TypoStrength.Digit.entries.map { mapOf("id" to it.id, "title" to it.title) },
+                    "leadText" to fullBoard?.let { TypoEffects.leadText(it, lead, on) },
+                    "typoEffects" to mapOf(
+                        "transposition" to fullBoard?.let {
+                            TypoEffects.typoText(it, SpellingPatches.Typo.TRANSPOSITION, input.neighborCorrection, lead, on)
+                        },
+                        "extra" to fullBoard?.let {
+                            TypoEffects.typoText(it, SpellingPatches.Typo.EXTRA, input.neighborCorrection, lead, on)
+                        },
+                        "omission" to fullBoard?.let {
+                            TypoEffects.typoText(it, SpellingPatches.Typo.OMISSION, input.neighborCorrection, lead, on)
+                        },
+                    ).filterValues { it != null },
+                    "digitText" to table?.let { TypoEffects.digitText(it.nineKey, digit) },
+                    "typoSummary" to fullBoard?.let {
+                        TypoEffects.summary(it, input.neighborCorrection, lead, on)
+                    }.orEmpty(),
+                    "fuzzyItems" to SpellingPatches.Fuzzy.entries.map {
+                        mapOf(
+                            "id" to it.id,
+                            "title" to it.title,
+                            "example" to it.example,
+                            "enabled" to (it in fuzzy),
+                        )
+                    },
+                    "usingDoublePinyin" to runCatching { SpellingPatches.usingDoublePinyin(activity) }.getOrDefault(false),
+                    "usingNineKey" to runCatching { SpellingPatches.usingNineKey(activity) }.getOrDefault(false),
+                )
+            }
+            "english" -> mapOf(
+                "toggles" to linkedMapOf(
+                    "addressFieldsEnglish" to input.addressFieldsEnglish,
+                    "leaveEnglishOnOpen" to LeaveEnglishOnOpen.enabled(activity),
+                    "englishAutoSpace" to input.englishAutoSpace,
+                    "directWordCompletion" to SettingsPreferences.isDirectWordCompletionEnabled(activity),
+                    "englishNextWord" to EnglishNextWords.isEnabled(activity),
+                    "englishPunctuationSpace" to input.englishPunctuationSpace,
+                    "englishTypoCorrection" to input.englishTypoCorrection,
+                    "englishCapitalI" to input.englishCapitalI,
+                    "emailSuffixes" to input.emailSuffixes,
+                ),
+            )
+            "japanese" -> mapOf(
+                "toggles" to linkedMapOf(
+                    "directKana" to SettingsPreferences.isJapaneseDirectKanaEnabled(activity),
+                    "directKatakana" to SettingsPreferences.isJapaneseDirectKanaKatakana(activity),
+                    "kanaDirectionHints" to input.kanaDirectionHints,
+                    "handwritingVisualAssist" to SettingsPreferences.isJapaneseHandwritingVisualAssistEnabled(activity),
+                    "handwritingKeepInk" to SettingsPreferences.isJapaneseHandwritingKeepInkEnabled(activity),
+                    "handwritingReadings" to SettingsPreferences.isJapaneseHandwritingReadingsEnabled(activity),
+                    "candidateReadings" to SettingsPreferences.isJapaneseCandidateReadingsEnabled(activity),
+                ),
+                "longVowelKey" to input.japaneseLongVowelKey.name,
+            )
+            else -> throw IllegalArgumentException("Unknown language input kind: $kind")
+        }
+    }
+
+    private fun applyLanguageInputSetting(kind: String, name: String, value: Any) {
+        val input = KeyboardInputPreferences.read(activity)
+        fun flag(): Boolean = value as? Boolean
+            ?: throw IllegalArgumentException("$name requires a boolean value")
+        fun text(): String = value as? String
+            ?: throw IllegalArgumentException("$name requires a string value")
+        fun applyPatches() {
+            runCatching { SpellingPatches.apply(activity) }
+        }
+        when (kind) {
+            "chinese" -> when (name) {
+                "cylmLongAlternative" -> input.copy(cylmLongAlternative = flag()).save(activity)
+                "traditionalOutput" -> input.copy(traditionalOutput = flag()).save(activity)
+                "rareCharacters" -> input.copy(rareCharacters = flag()).save(activity)
+                "japaneseKanji" -> input.copy(japaneseKanji = flag()).save(activity)
+                "koreanHanja" -> input.copy(koreanHanja = flag()).save(activity)
+                "cantoneseCharacters" -> input.copy(cantoneseCharacters = flag()).save(activity)
+                "mixedAutoSpace" -> input.copy(mixedAutoSpace = flag()).save(activity)
+                "calculator" -> input.copy(calculator = flag()).save(activity)
+                "datetimeCandidates" -> input.copy(datetimeCandidates = flag()).save(activity)
+                "candidateEmoji" -> input.copy(candidateEmoji = flag()).save(activity)
+                "symbolNames" -> input.copy(symbolNames = flag()).save(activity)
+                "chemicalFormulas" -> input.copy(chemicalFormulas = flag()).save(activity)
+                "greekLetters" -> input.copy(greekLetters = flag()).save(activity)
+                "neighborCorrection" -> input.copy(neighborCorrection = flag()).save(activity)
+                "doublePinyinCorrection" -> {
+                    input.copy(doublePinyinCorrection = flag()).save(activity)
+                    applyPatches()
+                }
+                "typoTransposition" -> {
+                    SpellingPatches.setTypo(activity, SpellingPatches.Typo.TRANSPOSITION, flag())
+                    applyPatches()
+                }
+                "typoExtra" -> {
+                    SpellingPatches.setTypo(activity, SpellingPatches.Typo.EXTRA, flag())
+                    applyPatches()
+                }
+                "typoOmission" -> {
+                    SpellingPatches.setTypo(activity, SpellingPatches.Typo.OMISSION, flag())
+                    applyPatches()
+                }
+                "t9TypingCorrection" -> input.copy(t9TypingCorrection = flag()).save(activity)
+                "typoLead" -> {
+                    val raw = text()
+                    val chosen = TypoStrength.Lead.entries.firstOrNull { it.id == raw }
+                        ?: throw IllegalArgumentException("Unknown typo strength: $raw")
+                    TypoStrength.setLead(activity, chosen)
+                    applyPatches()
+                }
+                "typoDigit" -> {
+                    val raw = text()
+                    val chosen = TypoStrength.Digit.entries.firstOrNull { it.id == raw }
+                        ?: throw IllegalArgumentException("Unknown typo strength: $raw")
+                    TypoStrength.setDigit(activity, chosen)
+                    applyPatches()
+                }
+                "fuzzyT9Digits" -> {
+                    SpellingPatches.setFuzzyT9Digits(activity, flag())
+                    applyPatches()
+                }
+                "fuzzyDoublePinyin" -> {
+                    SpellingPatches.setFuzzyDoublePinyin(activity, flag())
+                    applyPatches()
+                }
+                else -> if (name.startsWith("fuzzy:")) {
+                    val id = name.removePrefix("fuzzy:")
+                    val item = SpellingPatches.Fuzzy.entries.firstOrNull { it.id == id }
+                        ?: throw IllegalArgumentException("Unknown fuzzy pinyin: $id")
+                    SpellingPatches.setFuzzy(activity, item, flag())
+                    applyPatches()
+                } else {
+                    throw IllegalArgumentException("Unknown Chinese input setting: $name")
+                }
+            }
+            "english" -> when (name) {
+                "addressFieldsEnglish" -> input.copy(addressFieldsEnglish = flag()).save(activity)
+                "leaveEnglishOnOpen" -> {
+                    prefs.edit().putBoolean(LeaveEnglishOnOpen.PREF_KEY, flag()).apply()
+                }
+                "englishAutoSpace" -> input.copy(englishAutoSpace = flag()).save(activity)
+                "directWordCompletion" -> {
+                    SettingsPreferences.setDirectWordCompletionEnabled(activity, flag())
+                }
+                "englishNextWord" -> {
+                    prefs.edit().putBoolean(EnglishNextWords.PREF_KEY, flag()).apply()
+                }
+                "englishPunctuationSpace" -> input.copy(englishPunctuationSpace = flag()).save(activity)
+                "englishTypoCorrection" -> input.copy(englishTypoCorrection = flag()).save(activity)
+                "englishCapitalI" -> input.copy(englishCapitalI = flag()).save(activity)
+                "emailSuffixes" -> input.copy(emailSuffixes = flag()).save(activity)
+                else -> throw IllegalArgumentException("Unknown English input setting: $name")
+            }
+            "japanese" -> when (name) {
+                "directKana" -> SettingsPreferences.setJapaneseDirectKanaEnabled(activity, flag())
+                "directKatakana" -> SettingsPreferences.setJapaneseDirectKanaKatakana(activity, flag())
+                "kanaDirectionHints" -> input.copy(kanaDirectionHints = flag()).save(activity)
+                "longVowelKey" -> {
+                    val raw = text()
+                    val mode = JapaneseLongVowelKey.entries.firstOrNull { it.name == raw }
+                        ?: throw IllegalArgumentException("Unknown long vowel key: $raw")
+                    input.copy(japaneseLongVowelKey = mode).save(activity)
+                }
+                "handwritingVisualAssist" -> {
+                    SettingsPreferences.setJapaneseHandwritingVisualAssistEnabled(activity, flag())
+                }
+                "handwritingKeepInk" -> {
+                    SettingsPreferences.setJapaneseHandwritingKeepInkEnabled(activity, flag())
+                }
+                "handwritingReadings" -> {
+                    SettingsPreferences.setJapaneseHandwritingReadingsEnabled(activity, flag())
+                }
+                "candidateReadings" -> {
+                    SettingsPreferences.setJapaneseCandidateReadingsEnabled(activity, flag())
+                }
+                else -> throw IllegalArgumentException("Unknown Japanese input setting: $name")
+            }
+            else -> throw IllegalArgumentException("Unknown language input kind: $kind")
+        }
+    }
+
+    private fun buildWebDavSettings(): Map<String, Any?> {
+        val config = WebDav.config(activity)
+        return mapOf(
+            "url" to config.url,
+            "user" to config.user,
+            "password" to config.password,
+            "folder" to config.folder.ifBlank { WebDav.DEFAULT_FOLDER },
+            "passphrase" to config.passphrase,
+            "configured" to config.configured,
+            "includePersonal" to BackupChoices.includePersonal(activity),
+            "includeClipboardHistory" to BackupChoices.includeClipboardHistory(activity),
+        )
+    }
+
+    private fun runWebDav(result: MethodChannel.Result, block: suspend () -> Any?) {
+        scope.launch {
+            try {
+                result.success(block())
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                result.error("WEBDAV_ERROR", error.message ?: error.javaClass.simpleName, null)
+            }
+        }
     }
 
     private fun runSpeechMutation(result: MethodChannel.Result, block: () -> Unit) {
@@ -4146,9 +6429,10 @@ internal class FlutterSettingsBridge(
                 )
             }
             val tryPlan = shown.planKeyGestures(keyboard, sample)
-            val sideOutcome = if (KeySlide.CURSOR in shown.keySlides[keyboard]) KeySlide.CURSOR.label else KeyOutcome.None.label()
-            val cornerPlanComposing = if (cornerOn && KeySlide.STROKE in on)
-                settings.planKeyGestures(keyboard, sample, composing = true) else null
+            val activeSlides = shown.activeKeySlides(keyboard)
+            val sideOutcome = if (KeySlide.CURSOR in activeSlides) KeySlide.CURSOR.label else KeyOutcome.None.label()
+            val strokePlan = if (KeySlide.STROKE in activeSlides)
+                shown.planKeyGestures(keyboard, sample, composing = true) else null
             mapOf(
                 "name" to keyboard.name,
                 "title" to keyboard.rowTitle(),
@@ -4169,7 +6453,7 @@ internal class FlutterSettingsBridge(
                         "上下滑现在给了「${occupier.labelOn(keyboard)}」，这个键盘临时按「${CornerMode.LONG_ONLY.label}」出角标；" +
                             "关掉「${occupier.labelOn(keyboard)}」自动回到「${stored.label}」"
                     } else null,
-                    "strokeNote" to cornerPlanComposing?.let {
+                    "strokeNote" to strokePlan?.takeIf { cornerOn }?.let {
                         "开着「${KeySlide.STROKE.label}」：打拼音时滑动都归笔画，长按 ${it.longPress.label()}"
                     },
                 ),
@@ -4177,9 +6461,7 @@ internal class FlutterSettingsBridge(
                     "label" to sample.label,
                     "plan" to planMap(tryPlan),
                     "side" to sideOutcome,
-                    "strokeLongPress" to if (KeySlide.STROKE in shown.keySlides[keyboard]) {
-                        shown.planKeyGestures(keyboard, sample, composing = true).longPress.label()
-                    } else null,
+                    "strokeLongPress" to strokePlan?.longPress?.label(),
                 ),
             )
         }
@@ -4188,13 +6470,17 @@ internal class FlutterSettingsBridge(
             "现在长按字母出的是角标。在上面「按键角标的符号和数字」选「滑动＋字母气泡」，长按才弹出这一排。"
         } else null
         val spaceHold = CursorChoices.spaceHold(settings)
+        val keyLabelCase = KeyLabelCaseChoice.of(settings)
         val voiceSwipeCancelLock = InputGestureLocks.lockFor(settings, InputGestureLock.Option.VOICE_SWIPE_CANCEL, true)
             ?.takeIf { !settings.voiceSwipeCancel }?.message
-        val showCursorSteps = settings.cursorGesture != CursorGestureMode.NONE || settings.bottomLiftCursor
+        val showCursorSteps = settings.cursorGesture != CursorGestureMode.NONE || settings.bottomLiftCursor ||
+            CursorChoices.keyboardSwipe(settings)
         return mapOf(
             "note" to note,
             "keyboards" to keyboards,
             "shared" to mapOf(
+                "chineseKeyLabelsUpper" to keyLabelCase.chineseUpper,
+                "englishKeyLabelsUpper" to keyLabelCase.englishUpper,
                 "reverseSymbolSwipe" to settings.reverseSymbolSwipe,
                 "symbolLongPressSeconds" to settings.symbolLongPressSeconds,
                 "symbolLongPressLabel" to symbolLongPressLabel(settings.symbolLongPressSeconds),
@@ -4370,6 +6656,8 @@ internal class FlutterSettingsBridge(
 
     companion object {
         const val CHANNEL = "com.ziven.zime/settings"
+        private const val VOICE_RELEASE_DROP_BYTES = 20L * 1024 * 1024
+        private const val LOG_TAIL_BYTES = 512 * 1024
 
         private val OBSERVED_KEYS = setOf(
             SettingsPreferences.KEY_STT_ENABLED,

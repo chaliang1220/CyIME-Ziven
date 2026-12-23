@@ -4,6 +4,7 @@ class SyncNodeSummary {
   final String name;
   final String path;
   final bool isPeer;
+  final bool isLocal;
   final int fileCount;
   final int totalBytes;
   final DateTime? latestModified;
@@ -13,6 +14,7 @@ class SyncNodeSummary {
     required this.name,
     required this.path,
     required this.isPeer,
+    this.isLocal = false,
     required this.fileCount,
     required this.totalBytes,
     required this.latestModified,
@@ -34,6 +36,49 @@ class SyncOverview {
   });
 }
 
+String? _readLocalInstallationId(String userDir) {
+  final file = File('$userDir/installation.yaml');
+  if (!file.existsSync()) return null;
+  try {
+    for (final line in file.readAsLinesSync()) {
+      final m = RegExp(r'^\s*installation_id\s*:\s*"?([^"#\s]+)"?').firstMatch(line);
+      if (m != null) return m.group(1)?.trim();
+    }
+  } catch (_) {}
+  return null;
+}
+
+/// Safely deletes a non-local sync node snapshot directory under `<userDir>/sync/`
+/// and cascades deletion to its matching peer typing stats file under `<userDir>/typing_stats_peers/`.
+String? deleteSyncNodeDirectory(String userDir, String nodeName) {
+  final clean = nodeName.trim();
+  if (clean.isEmpty || clean.contains('/') || clean.contains('\\') || clean == '.' || clean == '..') {
+    return '无效的节点目录名';
+  }
+  final localId = _readLocalInstallationId(userDir);
+  if (localId != null && clean == localId) {
+    return '不能删除本机主同步目录';
+  }
+  final target = Directory('$userDir/sync/$clean');
+  try {
+    if (target.existsSync()) {
+      target.deleteSync(recursive: true);
+    }
+    // 联动清理输入统计里对应的对端节点文件（如 peer_android-xxx -> typing_stats_peers/android-xxx.txt）
+    final peerId = clean.startsWith('peer_') ? clean.substring('peer_'.length) : clean;
+    for (final candidate in {clean, peerId}) {
+      if (candidate.isEmpty) continue;
+      final statsFile = File('$userDir/typing_stats_peers/$candidate.txt');
+      if (statsFile.existsSync()) {
+        statsFile.deleteSync();
+      }
+    }
+    return null;
+  } catch (e) {
+    return '删除失败：$e';
+  }
+}
+
 /// Scans the real on-disk `sync/` workspace shared by macOS and Android devices.
 SyncOverview inspectSyncWorkspace(String userDir) {
   final syncDir = '$userDir/sync';
@@ -41,6 +86,7 @@ SyncOverview inspectSyncWorkspace(String userDir) {
   if (!dir.existsSync()) {
     return SyncOverview(syncDir: syncDir, exists: false, nodes: const []);
   }
+  final localId = _readLocalInstallationId(userDir);
   final nodes = <SyncNodeSummary>[];
   try {
     for (final entity in dir.listSync()) {
@@ -66,6 +112,7 @@ SyncOverview inspectSyncWorkspace(String userDir) {
         name: name,
         path: entity.path,
         isPeer: name.startsWith('peer_'),
+        isLocal: localId != null && name == localId,
         fileCount: fileCount,
         totalBytes: totalBytes,
         latestModified: latest,

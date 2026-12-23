@@ -3,8 +3,13 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:zime_hub_ui/zime_hub_ui.dart';
 
+import 'about_document_pages.dart';
+import 'backup_settings_page.dart';
 import 'bridge/settings_host.dart';
+import 'log_viewer_page.dart';
 import 'models/about_settings.dart';
+import 'release_notes_page.dart';
+import 'storage_space_page.dart';
 
 const _repoUrl = 'https://github.com/chaliang1220/CyIME-Ziven';
 
@@ -127,12 +132,8 @@ class _AboutSettingsPageState extends State<AboutSettingsPage> {
     }
   }
 
-  Future<void> _openNativeRoute(String route) async {
-    try {
-      await widget.host.openNativeRoute(route);
-    } catch (_) {
-      _showError('打开页面失败');
-    }
+  void _push(Widget page) {
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
   }
 
   Future<void> _openUrl(String url) async {
@@ -252,6 +253,19 @@ class _AboutSettingsPageState extends State<AboutSettingsPage> {
                 value: update.autoCheck,
                 onChanged: _setAutoCheck,
               ),
+              const RheinmetallRuleDivider(),
+              RheinmetallSettingRow(
+                key: const ValueKey('about-release-notes'),
+                contentPadding: const EdgeInsets.symmetric(vertical: 4),
+                title: const Text('更新内容'),
+                subtitle: const Text('查看安装包里各版本的更新说明'),
+                trailing: Icon(
+                  Icons.chevron_right,
+                  size: 18,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+                onTap: () => _push(ReleaseNotesPage(host: widget.host)),
+              ),
             ],
           ),
         ],
@@ -281,17 +295,24 @@ class _AboutSettingsPageState extends State<AboutSettingsPage> {
           code: 'MODULE // DIAGNOSTICS',
           children: [
             _AboutRouteRow(
+              icon: Icons.backup_outlined,
+              title: '备份与恢复',
+              subtitle: '导出或恢复本地 ZIP、按键与跨端 JSON 备份',
+              onTap: () => _push(BackupSettingsPage(host: widget.host)),
+            ),
+            const RheinmetallRuleDivider(),
+            _AboutRouteRow(
               icon: Icons.storage_rounded,
               title: '存储空间',
               subtitle: '查看词库、模型与本地缓存占用并按项清理',
-              onTap: () => _openNativeRoute('storage_space'),
+              onTap: () => _push(StorageSpacePage(host: widget.host)),
             ),
             const RheinmetallRuleDivider(),
             _AboutRouteRow(
               icon: Icons.bug_report_outlined,
               title: '日志查看器',
               subtitle: '查看或导出本机运行与崩溃日志',
-              onTap: () => _openNativeRoute('log_viewer'),
+              onTap: () => _push(LogViewerPage(host: widget.host)),
             ),
           ],
         ),
@@ -304,21 +325,21 @@ class _AboutSettingsPageState extends State<AboutSettingsPage> {
               icon: Icons.privacy_tip_outlined,
               title: '隐私说明',
               subtitle: '本地离线边界、可选在线语音与多端同步说明',
-              onTap: () => _openNativeRoute('privacy'),
+              onTap: () => _push(const PrivacySettingsPage()),
             ),
             const RheinmetallRuleDivider(),
             _AboutRouteRow(
               icon: Icons.description_outlined,
               title: '开源许可证',
               subtitle: 'GNU GPLv3 · 含上游 CyIME / Xime / Rime 许可清单',
-              onTap: () => _openNativeRoute('licenses'),
+              onTap: () => _push(LicensesSettingsPage(host: widget.host)),
             ),
             const RheinmetallRuleDivider(),
             _AboutRouteRow(
               icon: Icons.favorite_border,
               title: '开源鸣谢',
               subtitle: '致谢 Rime、雾凇拼音、CyIME 与开源社区',
-              onTap: () => _openNativeRoute('credits'),
+              onTap: () => _push(CreditsSettingsPage(host: widget.host)),
             ),
           ],
         ),

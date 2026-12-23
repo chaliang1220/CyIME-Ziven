@@ -16,11 +16,11 @@ class SettingsRefreshRateTest {
     }
 
     @Test fun neverChangesResolution() {
-        assertNull(SettingsRefreshRate.pickHighest(m60, listOf(m60, big120)))
+        assertNull(SettingsRefreshRate.pickHighest(m60, listOf(big120)))
     }
 
-    @Test fun leavesAloneWhenAlreadyHighest() {
-        assertNull(SettingsRefreshRate.pickHighest(m120, listOf(m60, m90, m120)))
-        assertNull(SettingsRefreshRate.pickHighest(m60, listOf(m60)))
+    @Test fun stillVotesHighestWhenDisplayAlreadyReportsIt() {
+        assertEquals(2, SettingsRefreshRate.pickHighest(m120, listOf(m60, m90, m120)))
+        assertEquals(1, SettingsRefreshRate.pickHighest(m60, listOf(m60)))
     }
 }

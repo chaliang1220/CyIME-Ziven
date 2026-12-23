@@ -180,6 +180,11 @@ public final class ZIMEPreferences: ObservableObject {
         static let syncDeviceRole = "zime.sync.deviceRole"
         static let syncConfigRevision = "zime.sync.configRevision"
         static let syncLastHubName = "zime.sync.lastHubName"
+        static let syncAsrCompatibility = "zime.sync.asrCompatibility"
+        static let syncRoleChangedAt = "zime.sync.roleChangedAt"
+        static let syncFollowers = "zime.sync.followers"
+        static let syncKickedDevices = "zime.sync.kickedDevices"
+        static let syncKicked = "zime.sync.kicked"
         static let localSendEnabled = "zime.localsend.enabled"
         static let localSendAutoAccept = "zime.localsend.autoAccept"
     }
@@ -429,6 +434,27 @@ public final class ZIMEPreferences: ObservableObject {
         didSet { defaults.set(syncLastHubName, forKey: Keys.syncLastHubName) }
     }
 
+    public var syncAsrCompatibility: String? {
+        get { defaults.string(forKey: Keys.syncAsrCompatibility) }
+        set { defaults.set(newValue, forKey: Keys.syncAsrCompatibility) }
+    }
+
+    @Published public var syncRoleChangedAt: Int64 {
+        didSet { defaults.set(Int(syncRoleChangedAt), forKey: Keys.syncRoleChangedAt) }
+    }
+
+    @Published public var syncFollowersJson: String {
+        didSet { defaults.set(syncFollowersJson, forKey: Keys.syncFollowers) }
+    }
+
+    @Published public var syncKickedDevices: [String] {
+        didSet { defaults.set(syncKickedDevices, forKey: Keys.syncKickedDevices) }
+    }
+
+    @Published public var syncKicked: Bool {
+        didSet { defaults.set(syncKicked, forKey: Keys.syncKicked) }
+    }
+
     @Published public var localSendEnabled: Bool {
         didSet { defaults.set(localSendEnabled, forKey: Keys.localSendEnabled) }
     }
@@ -494,6 +520,10 @@ public final class ZIMEPreferences: ObservableObject {
         syncDeviceRole = SyncDeviceRole(rawValue: defaults.string(forKey: Keys.syncDeviceRole) ?? "") ?? .hub
         syncConfigRevision = defaults.integer(forKey: Keys.syncConfigRevision)
         syncLastHubName = defaults.string(forKey: Keys.syncLastHubName) ?? ""
+        syncRoleChangedAt = Int64(defaults.integer(forKey: Keys.syncRoleChangedAt))
+        syncFollowersJson = defaults.string(forKey: Keys.syncFollowers) ?? "[]"
+        syncKickedDevices = defaults.stringArray(forKey: Keys.syncKickedDevices) ?? []
+        syncKicked = defaults.bool(forKey: Keys.syncKicked)
         localSendEnabled = defaults.object(forKey: Keys.localSendEnabled) == nil ? true : defaults.bool(forKey: Keys.localSendEnabled)
         localSendAutoAccept = defaults.object(forKey: Keys.localSendAutoAccept) == nil ? true : defaults.bool(forKey: Keys.localSendAutoAccept)
     }
@@ -566,7 +596,63 @@ public final class ZIMEPreferences: ObservableObject {
         self.syncDeviceRole = SyncDeviceRole(rawValue: defaults.string(forKey: Keys.syncDeviceRole) ?? "") ?? .hub
         self.syncConfigRevision = defaults.integer(forKey: Keys.syncConfigRevision)
         self.syncLastHubName = defaults.string(forKey: Keys.syncLastHubName) ?? ""
+        self.syncRoleChangedAt = Int64(defaults.integer(forKey: Keys.syncRoleChangedAt))
+        self.syncFollowersJson = defaults.string(forKey: Keys.syncFollowers) ?? "[]"
+        self.syncKickedDevices = defaults.stringArray(forKey: Keys.syncKickedDevices) ?? []
+        self.syncKicked = defaults.bool(forKey: Keys.syncKicked)
         self.localSendEnabled = defaults.object(forKey: Keys.localSendEnabled) == nil ? true : defaults.bool(forKey: Keys.localSendEnabled)
         self.localSendAutoAccept = defaults.object(forKey: Keys.localSendAutoAccept) == nil ? true : defaults.bool(forKey: Keys.localSendAutoAccept)
+    }
+
+    // MARK: - Sync role / followers / kick list
+
+    public func followerList() -> [SyncFollower] {
+        guard let data = syncFollowersJson.data(using: .utf8),
+              let list = try? JSONDecoder().decode([SyncFollower].self, from: data) else { return [] }
+        return list.filter { !syncKickedDevices.contains($0.id) }
+    }
+
+    public func setFollowerList(_ list: [SyncFollower]) {
+        let dedup = Dictionary(grouping: list.filter { !$0.id.isEmpty }, by: { $0.id }).compactMap { $0.value.max(by: { $0.last_seen < $1.last_seen }) }
+        let sorted = dedup.sorted { $0.last_seen > $1.last_seen }
+        let json = (try? JSONEncoder().encode(sorted)).flatMap { String(data: $0, encoding: .utf8) } ?? "[]"
+        if syncFollowersJson != json { syncFollowersJson = json }
+    }
+
+    public func recordFollower(id: String, name: String, platform: String) {
+        guard !id.isEmpty, id != syncDeviceId, !syncKickedDevices.contains(id) else { return }
+        var list = followerList().filter { $0.id != id }
+        list.insert(SyncFollower(
+            id: id,
+            name: name.isEmpty ? id : name,
+            platform: platform,
+            last_seen: Int64(Date().timeIntervalSince1970 * 1000)
+        ), at: 0)
+        setFollowerList(list)
+    }
+
+    public func setSyncRole(_ role: SyncDeviceRole) {
+        if syncDeviceRole != role {
+            syncAsrCompatibility = nil
+            syncDeviceRole = role
+            syncRoleChangedAt = Int64(Date().timeIntervalSince1970 * 1000)
+        }
+        if syncKicked { syncKicked = false }
+    }
+
+    public func autoDemoteToFollower(hubName: String) {
+        if syncDeviceRole != .follower { syncDeviceRole = .follower }
+        if !hubName.isEmpty { syncLastHubName = hubName }
+    }
+
+    public func kickFollower(id: String) {
+        guard !id.isEmpty, id != syncDeviceId else { return }
+        if !syncKickedDevices.contains(id) { syncKickedDevices.append(id) }
+        setFollowerList(followerList().filter { $0.id != id })
+    }
+
+    public func unkickFollower(id: String) {
+        syncKickedDevices.removeAll { $0 == id }
+        if syncKicked && syncDeviceRole == .follower { syncKicked = false }
     }
 }

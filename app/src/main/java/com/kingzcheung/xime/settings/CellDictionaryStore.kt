@@ -382,6 +382,92 @@ class CellDictionaryStore(val directory: File) {
             appliedWordRevision = wordRevision ?: old.appliedWordRevision)) // preserve any newer user selection
     }
 
+    /** Root-authoritative full replace from sync: custom files and selection are overwritten. */
+    internal fun replaceFromSync(
+        cells: List<SyncCellContent>,
+        selectedIds: Set<String>,
+        selectedEnglish: Boolean,
+    ): Set<String> = synchronized(lock) {
+        directory.mkdirs()
+        val old = read()
+        val builtins = old.installed.filter { it.id.startsWith("builtin_") }
+        val customEntries = mutableListOf<InstalledCellDictionary>()
+        val customIds = hashSetOf<String>()
+        val allowed = Regex("(sogou_[0-9]+|local_[a-f0-9]{24})")
+        fun countLines(text: String): Int = text.lineSequence().count { it.isNotBlank() }
+        fun countRimeRows(text: String): Int {
+            var inBody = false
+            var count = 0
+            for (line in text.lineSequence()) {
+                if (!inBody) {
+                    if (line.trim() == "...") inBody = true
+                    continue
+                }
+                val trimmed = line.trim()
+                if (trimmed.isNotEmpty() && !trimmed.startsWith('#') && trimmed.contains('\t')) count++
+            }
+            return count
+        }
+        for (cell in cells) {
+            val id = cell.id
+            if (!allowed.matches(id) || cell.content.isEmpty()) continue
+            writeAtomic(dictionaryFile(id), cell.content)
+            if (cell.english.isBlank()) englishFile(id).delete()
+            else writeAtomic(englishFile(id), cell.english)
+            if (cell.stroke.isBlank()) strokeWordsFile(id).delete()
+            else writeAtomic(strokeWordsFile(id), cell.stroke)
+            val count = if (cell.count > 0) cell.count else countRimeRows(cell.content)
+            val sha = cell.sha256.ifBlank { digest(cell.content.toByteArray(Charsets.UTF_8)) }
+            customIds += id
+            customEntries += InstalledCellDictionary(
+                id = id,
+                name = cell.name.ifBlank { id },
+                category = cell.category.ifBlank { "自定义与同步词库" },
+                count = count,
+                skipped = cell.skipped,
+                sourceUrl = cell.source_url,
+                sha256 = sha,
+                english = countLines(cell.english),
+                stroke = countLines(cell.stroke),
+                annotated = cell.annotated,
+                known = cell.known,
+                readingsChecked = cell.readings_checked,
+                weightsKept = cell.weights_kept,
+                weightFormat = if (cell.weight_format > 0) cell.weight_format else 3,
+            )
+        }
+        directory.listFiles()?.forEach { file ->
+            val name = file.name
+            if (!name.startsWith("cell_")) return@forEach
+            val suffix = when {
+                name.endsWith(".dict.yaml") -> ".dict.yaml"
+                name.endsWith(".en.txt") -> ".en.txt"
+                name.endsWith(".stroke.txt") -> ".stroke.txt"
+                else -> return@forEach
+            }
+            val id = name.removePrefix("cell_").removeSuffix(suffix)
+            if (!id.startsWith("builtin_") && id !in customIds) file.delete()
+        }
+        val builtinIds = builtins.mapTo(hashSetOf()) { it.id }
+        val selected = selectedIds.filter { id ->
+            if (id.startsWith("builtin_")) id in builtinIds && dictionaryFile(id).isFile
+            else id in customIds && dictionaryFile(id).isFile
+        }.toSet()
+        val installed = builtins + customEntries.sortedBy { it.id }
+        save(CellDictionaryState(
+            installed = installed,
+            selected = selected,
+            applied = selected,
+            seeded = old.seeded + builtinIds,
+            selectedEnglish = selectedEnglish,
+            appliedEnglish = selectedEnglish,
+            downloadedWordRevision = 0,
+            appliedWordRevision = 0,
+            reimportPending = false,
+        ))
+        selected
+    }
+
     /** Commit only after the engine accepted the selection; repair its previous state on failure. */
     fun activate(ids: Set<String>, english: Boolean, prepareAndDeploy: (Set<String>, Boolean, Int) -> Unit): Unit = synchronized(lock) {
         val previous = read()

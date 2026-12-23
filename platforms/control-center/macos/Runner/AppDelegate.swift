@@ -12,11 +12,9 @@ class AppDelegate: FlutterAppDelegate {
   }
 
   override func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-    if !flag {
-      for window in sender.windows where window is MainFlutterWindow {
-        window.makeKeyAndOrderFront(nil)
-      }
-      sender.activate(ignoringOtherApps: true)
+    if let window = sender.windows.compactMap({ $0 as? MainFlutterWindow }).first {
+      window.showHub()
+      return false
     }
     return true
   }

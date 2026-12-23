@@ -1,9 +1,14 @@
+import 'dart:io';
+
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zime_control_center/core/app_auto_switch.dart';
+import 'package:zime_control_center/core/desktop_shell.dart';
 import 'package:zime_control_center/main.dart';
 import 'package:zime_hub_ui/zime_hub_ui.dart';
 import 'package:zime_control_center/widgets/app_switch_picker_dialog.dart';
+import 'package:zime_control_center/widgets/rheinmetall_action_menu.dart';
 import 'package:zime_control_center/widgets/rheinmetall_dropdown.dart';
 
 void main() {
@@ -33,6 +38,68 @@ void main() {
     await tester.pump();
     expect(find.text('MODULE 01 // TELEMETRY'), findsOneWidget);
     expect(find.text('SYSTEM LINK'), findsOneWidget);
+  });
+
+  testWidgets('Hub switches between the menu bar and Dock', (tester) async {
+    tester.view.physicalSize = const Size(1100, 760);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final changes = <bool>[];
+    final messenger = TestDefaultBinaryMessengerBinding
+        .instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(DesktopShell.channel, (call) async {
+      switch (call.method) {
+        case 'getMenuBarOnly':
+          return true;
+        case 'setMenuBarOnly':
+          changes.add(call.arguments as bool);
+          return null;
+      }
+      throw MissingPluginException();
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(DesktopShell.channel, null));
+
+    await tester.pumpWidget(
+      const ZimeControlCenterApp(autoStartLocalSend: false),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('控制台设置'));
+    await tester.pumpAndSettle();
+
+    final mode = find.byKey(const ValueKey('hub-menu-bar-only-switch'));
+    final settingsScroll = find.descendant(
+      of: find.byKey(const ValueKey('hub-settings-list')),
+      matching: find.byType(Scrollable),
+    ).first;
+    await tester.scrollUntilVisible(mode, 220, scrollable: settingsScroll);
+    await tester.pumpAndSettle();
+    expect(tester.widget<RheinmetallSwitchTile>(mode).value, isTrue);
+    await tester.tap(find.descendant(of: mode, matching: find.byType(RheinmetallSwitch)));
+    await tester.pumpAndSettle();
+    expect(tester.widget<RheinmetallSwitchTile>(mode).value, isFalse);
+    await tester.tap(find.descendant(of: mode, matching: find.byType(RheinmetallSwitch)));
+    await tester.pumpAndSettle();
+    expect(tester.widget<RheinmetallSwitchTile>(mode).value, isTrue);
+    expect(changes, [false, true]);
+  }, skip: !Platform.isMacOS);
+
+  testWidgets('sync tab renders unique root authority card', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(1100, 760);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      const ZimeControlCenterApp(autoStartLocalSend: false),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('跨端同步').last);
+    await tester.pumpAndSettle();
+    expect(find.text('根服务器与从节点'), findsOneWidget);
+    expect(find.text('MODULE // AUTHORITY'), findsOneWidget);
+    expect(find.textContaining('根服务器全局唯一'), findsWidgets);
   });
 
   testWidgets('RheinmetallDropdown opens compact panel and selects value', (
@@ -242,5 +309,67 @@ void main() {
     await tester.tap(find.text('测试开关'));
     await tester.pumpAndSettle();
     expect(value, false);
+  });
+
+  testWidgets('RheinmetallActionMenu renders styled actions and selects value', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(420, 320);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    String? picked;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildRheinmetallTheme(Brightness.light),
+        home: Scaffold(
+          body: Align(
+            alignment: Alignment.topRight,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: RheinmetallActionMenu(
+                title: '生物词汇大全',
+                tooltip: '生物词汇大全的更多操作',
+                items: const [
+                  RheinmetallActionMenuItem(
+                    value: 'source',
+                    label: '查看来源',
+                    icon: Icons.open_in_new_rounded,
+                  ),
+                  RheinmetallActionMenuItem(
+                    value: 'remove',
+                    label: '删除词库',
+                    icon: Icons.delete_outline_rounded,
+                    enabled: false,
+                    destructive: true,
+                  ),
+                ],
+                onSelected: (value) => picked = value,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.byIcon(Icons.more_vert_rounded));
+    await tester.pumpAndSettle();
+    expect(find.text('ACTIONS // 生物词汇大全'), findsOneWidget);
+    expect(find.text('02 OPT'), findsOneWidget);
+    expect(find.text('查看来源'), findsOneWidget);
+    expect(find.text('删除词库'), findsOneWidget);
+
+    final menuRect = tester.getRect(
+      find.byKey(const ValueKey('rheinmetall-action-source')),
+    );
+    expect(menuRect.right, lessThanOrEqualTo(420));
+
+    await tester.tap(find.byKey(const ValueKey('rheinmetall-action-remove')));
+    await tester.pump();
+    expect(picked, isNull);
+
+    await tester.tap(find.byKey(const ValueKey('rheinmetall-action-source')));
+    await tester.pumpAndSettle();
+    expect(picked, 'source');
+    expect(find.text('ACTIONS // 生物词汇大全'), findsNothing);
   });
 }

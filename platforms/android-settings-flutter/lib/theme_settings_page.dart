@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:zime_hub_ui/zime_hub_ui.dart';
 
@@ -88,70 +90,19 @@ class _ThemeSettingsPageState extends State<ThemeSettingsPage> {
   Future<void> _previewTheme(ThemeOption option) async {
     final data = _data;
     if (data == null) return;
+    final brightness = Theme.of(context).brightness;
+    final initialDark = switch (data.darkMode) {
+      0 => false,
+      1 => true,
+      _ => brightness == Brightness.dark,
+    };
     await showDialog<void>(
       context: context,
-      builder: (dialogContext) {
-        final cs = Theme.of(dialogContext).colorScheme;
-        return AlertDialog(
-          title: Text(option.name),
-          content: SizedBox(
-            width: 360,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(2),
-                  child: AspectRatio(
-                    aspectRatio: 1.75,
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: CustomPaint(
-                            painter: _KeyboardPreviewPainter(
-                              palette: option.light,
-                              dark: false,
-                            ),
-                          ),
-                        ),
-                        Expanded(
-                          child: CustomPaint(
-                            painter: _KeyboardPreviewPainter(
-                              palette: option.dark,
-                              dark: true,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  option.isDynamic
-                      ? '跟随系统壁纸取色，浅色与深色各一套键盘配色。'
-                      : '左侧为浅色键盘，右侧为深色键盘；应用后键盘立即使用该主题。',
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    height: 1.4,
-                    color: cs.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child: const Text('关闭'),
-            ),
-            FilledButton(
-              onPressed: () => _applyTheme(option),
-              child: const Text('应用主题'),
-            ),
-          ],
-        );
-      },
+      builder: (_) => _ThemePreviewDialog(
+        option: option,
+        initialDark: initialDark,
+        onApply: () => _applyTheme(option),
+      ),
     );
   }
 
@@ -314,18 +265,22 @@ class _ThemeCard extends StatelessWidget {
                   children: [
                     Expanded(
                       child: CustomPaint(
-                        painter: _KeyboardPreviewPainter(
+                        key: ValueKey('theme-preview-${option.id}-light'),
+                        painter: _ThemeCardPreviewPainter(
                           palette: option.light,
-                          dark: false,
+                          isLeft: true,
                         ),
+                        child: const SizedBox.expand(),
                       ),
                     ),
                     Expanded(
                       child: CustomPaint(
-                        painter: _KeyboardPreviewPainter(
+                        key: ValueKey('theme-preview-${option.id}-dark'),
+                        painter: _ThemeCardPreviewPainter(
                           palette: option.dark,
-                          dark: true,
+                          isLeft: false,
                         ),
+                        child: const SizedBox.expand(),
                       ),
                     ),
                   ],
@@ -367,6 +322,92 @@ class _ThemeCard extends StatelessWidget {
   }
 }
 
+class _ThemePreviewDialog extends StatefulWidget {
+  const _ThemePreviewDialog({
+    required this.option,
+    required this.initialDark,
+    required this.onApply,
+  });
+
+  final ThemeOption option;
+  final bool initialDark;
+  final VoidCallback onApply;
+
+  @override
+  State<_ThemePreviewDialog> createState() => _ThemePreviewDialogState();
+}
+
+class _ThemePreviewDialogState extends State<_ThemePreviewDialog> {
+  late bool _dark = widget.initialDark;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final option = widget.option;
+    final palette = _dark ? option.dark : option.light;
+    return AlertDialog(
+      title: Text(option.name),
+      content: SizedBox(
+        width: 360,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            RheinmetallSegmented<bool>(
+              key: const ValueKey('theme-preview-mode'),
+              values: const [false, true],
+              selected: _dark,
+              labelOf: (value) => value ? '深色' : '浅色',
+              onSelected: (value) => setState(() => _dark = value),
+            ),
+            const SizedBox(height: 10),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: AspectRatio(
+                aspectRatio: 1.5,
+                child: CustomPaint(
+                  key: ValueKey(
+                    'theme-preview-dialog-${option.id}-${_dark ? 'dark' : 'light'}',
+                  ),
+                  painter: _KeyboardPreviewPainter(
+                    palette: palette,
+                    dark: _dark,
+                  ),
+                  child: const SizedBox.expand(),
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              option.isDynamic
+                  ? '跟随系统壁纸取色，浅色与深色各一套键盘配色。'
+                  : '${_dark ? '深色' : '浅色'}键盘预览；切换上方可查看另一套配色，应用后键盘立即使用该主题。',
+              style: TextStyle(
+                fontSize: 11.5,
+                height: 1.4,
+                color: cs.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('关闭'),
+        ),
+        FilledButton(onPressed: widget.onApply, child: const Text('应用主题')),
+      ],
+    );
+  }
+}
+
+const _qwertyRow0 = ['Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P'];
+const _qwertyRow1 = ['A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L'];
+const _qwertyRow2 = ['Z', 'X', 'C', 'V', 'B', 'N', 'M'];
+
+enum _PreviewKeyIcon { shift, backspace, globe }
+
 class _KeyboardPreviewPainter extends CustomPainter {
   const _KeyboardPreviewPainter({required this.palette, required this.dark});
 
@@ -375,10 +416,10 @@ class _KeyboardPreviewPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final rect = Offset.zero & size;
-    canvas.drawRect(rect, Paint()..color = palette.background);
+    canvas.drawRect(Offset.zero & size, Paint()..color = palette.background);
 
-    final candidateHeight = size.height * 0.22;
+    final scale = size.width / 360.0;
+    final candidateHeight = size.height * 0.205;
     canvas.drawRect(
       Rect.fromLTWH(0, 0, size.width, candidateHeight),
       Paint()..color = palette.candidateBg,
@@ -388,92 +429,390 @@ class _KeyboardPreviewPainter extends CustomPainter {
       Offset(size.width, candidateHeight),
       Paint()
         ..color = palette.divider
-        ..strokeWidth = 0.7,
+        ..strokeWidth = math.max(0.5, scale),
     );
+    _paintCandidates(canvas, size, candidateHeight, scale);
 
-    final bar = Paint()..color = palette.candidateText.withValues(alpha: 0.8);
-    final selected = Paint()..color = palette.selectedText;
-    final candidateY = candidateHeight / 2 - 2;
-    var x = size.width * 0.10;
-    final widths = [0.20, 0.16, 0.13];
-    for (var i = 0; i < widths.length; i++) {
-      final w = size.width * widths[i];
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromLTWH(x, candidateY, w, 4),
-          const Radius.circular(1),
-        ),
-        i == 0 ? selected : bar,
-      );
-      x += w + size.width * 0.08;
-    }
+    final hPad = size.width * 0.015;
+    final keyboardTop = candidateHeight + size.height * 0.012;
+    final keyboardBottom = size.height - size.height * 0.032;
+    final gapX = math.max(1.0, size.width * 0.011);
+    final gapY = math.max(1.0, size.height * 0.012);
+    final rowHeight = (keyboardBottom - keyboardTop - gapY * 3) / 4;
+    final contentWidth = size.width - hPad * 2;
+    final left = hPad;
+    final radius = math.min(size.width * 0.022, rowHeight * 0.32);
+    final labelSize = math.max(6.0, 14 * scale);
+    final spaceSize = math.max(5.0, 9 * scale);
 
-    final keyboardTop = candidateHeight + size.height * 0.07;
-    final keyboardHeight = size.height - keyboardTop - size.height * 0.08;
-    final rowHeight = keyboardHeight / 2.2;
-    final gap = size.width * 0.025;
-    final keyPaint = Paint()..color = palette.key;
-    final specialPaint = Paint()..color = palette.special;
-    final enterPaint = Paint()..color = palette.enter;
-    final textPaint = Paint()
-      ..color = palette.keyText.withValues(alpha: dark ? 0.9 : 0.75);
-
-    void drawRow(
-      double top,
-      int keys, {
-      bool specialFirst = false,
-      bool enterLast = false,
+    void drawKey(
+      Rect rect,
+      Color color, {
+      String? label,
+      _PreviewKeyIcon? icon,
+      double? fontSize,
     }) {
-      final left = size.width * 0.07;
-      final usable = size.width - left * 2;
-      final totalGap = gap * (keys - 1);
-      final keyWidth = (usable - totalGap) / keys;
-      for (var i = 0; i < keys; i++) {
-        final isSpecial = specialFirst && i == 0;
-        final isEnter = enterLast && i == keys - 1;
-        final keyRect = Rect.fromLTWH(
-          left + i * (keyWidth + gap),
-          top,
-          keyWidth,
-          rowHeight,
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(rect, Radius.circular(radius)),
+        Paint()..color = color,
+      );
+      if (icon != null) {
+        _paintIcon(canvas, rect, icon, palette.keyText);
+      } else if (label != null) {
+        _paintCenteredText(
+          canvas,
+          label,
+          rect.center,
+          TextStyle(
+            color: palette.keyText,
+            fontSize: fontSize ?? labelSize,
+            fontWeight: FontWeight.w500,
+            height: 1,
+          ),
         );
-        final rrect = RRect.fromRectAndRadius(
-          keyRect,
-          Radius.circular(size.width * 0.018),
-        );
-        canvas.drawRRect(
-          rrect,
-          isEnter ? enterPaint : (isSpecial ? specialPaint : keyPaint),
-        );
-        if (!isEnter) {
-          final barWidth = keyWidth * 0.42;
-          canvas.drawRRect(
-            RRect.fromRectAndRadius(
-              Rect.fromLTWH(
-                keyRect.center.dx - barWidth / 2,
-                keyRect.center.dy - 1.2,
-                barWidth,
-                2.4,
-              ),
-              const Radius.circular(1),
-            ),
-            textPaint,
-          );
-        }
       }
     }
 
-    drawRow(keyboardTop, 8);
-    drawRow(
-      keyboardTop + rowHeight + gap,
-      8,
-      specialFirst: true,
-      enterLast: true,
+    final row0Top = keyboardTop;
+    final keyWidth = (contentWidth - gapX * 9) / 10;
+    for (var i = 0; i < _qwertyRow0.length; i++) {
+      drawKey(
+        Rect.fromLTWH(
+          left + i * (keyWidth + gapX),
+          row0Top,
+          keyWidth,
+          rowHeight,
+        ),
+        palette.key,
+        label: _qwertyRow0[i],
+      );
+    }
+
+    final row1Top = row0Top + rowHeight + gapY;
+    final row1Left = left + (contentWidth - (keyWidth * 9 + gapX * 8)) / 2;
+    for (var i = 0; i < _qwertyRow1.length; i++) {
+      drawKey(
+        Rect.fromLTWH(
+          row1Left + i * (keyWidth + gapX),
+          row1Top,
+          keyWidth,
+          rowHeight,
+        ),
+        palette.key,
+        label: _qwertyRow1[i],
+      );
+    }
+
+    final row2Top = row1Top + rowHeight + gapY;
+    final unit = (contentWidth - gapX * 2) / 9.8;
+    final shiftRect = Rect.fromLTWH(left, row2Top, unit * 1.4, rowHeight);
+    drawKey(shiftRect, palette.special, icon: _PreviewKeyIcon.shift);
+    final midLeft = shiftRect.right + gapX;
+    final midWidth = unit * 7;
+    final midKeyWidth = (midWidth - gapX * 6) / 7;
+    for (var i = 0; i < _qwertyRow2.length; i++) {
+      drawKey(
+        Rect.fromLTWH(
+          midLeft + i * (midKeyWidth + gapX),
+          row2Top,
+          midKeyWidth,
+          rowHeight,
+        ),
+        palette.key,
+        label: _qwertyRow2[i],
+      );
+    }
+    drawKey(
+      Rect.fromLTWH(midLeft + midWidth + gapX, row2Top, unit * 1.4, rowHeight),
+      palette.special,
+      icon: _PreviewKeyIcon.backspace,
     );
+
+    final bottomTop = row2Top + rowHeight + gapY;
+    final bottomUnit = (contentWidth - gapX * 6) / 10;
+    final bottomSpecs =
+        <
+          ({
+            String? label,
+            Color color,
+            double weight,
+            _PreviewKeyIcon? icon,
+            double? fontSize,
+          })
+        >[
+          (
+            label: '!@#',
+            color: palette.special,
+            weight: 1.2,
+            icon: null,
+            fontSize: null,
+          ),
+          (
+            label: '123',
+            color: palette.special,
+            weight: 1.2,
+            icon: null,
+            fontSize: null,
+          ),
+          (
+            label: '，',
+            color: palette.key,
+            weight: 1.0,
+            icon: null,
+            fontSize: null,
+          ),
+          (
+            label: '空格',
+            color: palette.key,
+            weight: 2.9,
+            icon: null,
+            fontSize: spaceSize,
+          ),
+          (
+            label: '。',
+            color: palette.key,
+            weight: 1.0,
+            icon: null,
+            fontSize: null,
+          ),
+          (
+            label: null,
+            color: palette.special,
+            weight: 1.0,
+            icon: _PreviewKeyIcon.globe,
+            fontSize: null,
+          ),
+          (
+            label: '确定',
+            color: palette.enter,
+            weight: 1.7,
+            icon: null,
+            fontSize: null,
+          ),
+        ];
+    var x = left;
+    for (final spec in bottomSpecs) {
+      final width = bottomUnit * spec.weight;
+      drawKey(
+        Rect.fromLTWH(x, bottomTop, width, rowHeight),
+        spec.color,
+        label: spec.label,
+        icon: spec.icon,
+        fontSize: spec.fontSize,
+      );
+      x += width + gapX;
+    }
+  }
+
+  void _paintCandidates(
+    Canvas canvas,
+    Size size,
+    double candidateHeight,
+    double scale,
+  ) {
+    final fontSize = math.max(7.0, 21 * scale);
+    final selected = _layoutText(
+      'ZIME',
+      TextStyle(
+        color: palette.selectedText,
+        fontSize: fontSize,
+        fontWeight: FontWeight.w700,
+        height: 1,
+      ),
+    );
+    final normal = _layoutText(
+      '输入法',
+      TextStyle(
+        color: palette.candidateText,
+        fontSize: fontSize,
+        fontWeight: FontWeight.w400,
+        height: 1,
+      ),
+    );
+    final padH = math.max(2.0, 6 * scale);
+    final padV = math.max(1.5, 4 * scale);
+    final pillWidth = selected.width + padH * 2;
+    final pillHeight = selected.height + padV * 2;
+    final centerY = candidateHeight / 2;
+    final pillRect = Rect.fromLTWH(
+      math.max(4.0, size.width * 0.032),
+      centerY - pillHeight / 2,
+      pillWidth,
+      pillHeight,
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        pillRect,
+        Radius.circular(math.max(2.0, 5 * scale)),
+      ),
+      Paint()..color = palette.accent.withValues(alpha: 0.2),
+    );
+    selected.paint(
+      canvas,
+      Offset(pillRect.left + padH, centerY - selected.height / 2),
+    );
+    normal.paint(
+      canvas,
+      Offset(
+        pillRect.right + math.max(3.0, 5 * scale),
+        centerY - normal.height / 2,
+      ),
+    );
+  }
+
+  TextPainter _layoutText(String text, TextStyle style) => TextPainter(
+    text: TextSpan(text: text, style: style),
+    textDirection: TextDirection.ltr,
+    maxLines: 1,
+    textScaler: TextScaler.noScaling,
+  )..layout();
+
+  void _paintCenteredText(
+    Canvas canvas,
+    String text,
+    Offset center,
+    TextStyle style,
+  ) {
+    final painter = _layoutText(text, style);
+    painter.paint(
+      canvas,
+      Offset(center.dx - painter.width / 2, center.dy - painter.height / 2),
+    );
+  }
+
+  void _paintIcon(Canvas canvas, Rect rect, _PreviewKeyIcon icon, Color color) {
+    final center = rect.center;
+    final unit = math.min(rect.width, rect.height);
+    final stroke = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = math.max(1.0, unit * 0.065)
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    switch (icon) {
+      case _PreviewKeyIcon.shift:
+        final w = unit * 0.36;
+        final h = unit * 0.38;
+        final path = Path()
+          ..moveTo(center.dx, center.dy - h / 2)
+          ..lineTo(center.dx + w / 2, center.dy + h * 0.02)
+          ..lineTo(center.dx + w * 0.17, center.dy + h * 0.02)
+          ..lineTo(center.dx + w * 0.17, center.dy + h / 2)
+          ..lineTo(center.dx - w * 0.17, center.dy + h / 2)
+          ..lineTo(center.dx - w * 0.17, center.dy + h * 0.02)
+          ..lineTo(center.dx - w / 2, center.dy + h * 0.02)
+          ..close();
+        canvas.drawPath(path, stroke);
+      case _PreviewKeyIcon.backspace:
+        final w = unit * 0.44;
+        final h = unit * 0.30;
+        final left = center.dx - w / 2;
+        final right = center.dx + w / 2;
+        final top = center.dy - h / 2;
+        final bottom = center.dy + h / 2;
+        final path = Path()
+          ..moveTo(left, center.dy)
+          ..lineTo(left + w * 0.24, top)
+          ..lineTo(right, top)
+          ..lineTo(right, bottom)
+          ..lineTo(left + w * 0.24, bottom)
+          ..close();
+        canvas.drawPath(path, stroke);
+        final crossCenter = Offset(left + w * 0.66, center.dy);
+        final crossW = w * 0.15;
+        final crossH = h * 0.26;
+        canvas.drawLine(
+          Offset(crossCenter.dx - crossW, crossCenter.dy - crossH),
+          Offset(crossCenter.dx + crossW, crossCenter.dy + crossH),
+          stroke,
+        );
+        canvas.drawLine(
+          Offset(crossCenter.dx + crossW, crossCenter.dy - crossH),
+          Offset(crossCenter.dx - crossW, crossCenter.dy + crossH),
+          stroke,
+        );
+      case _PreviewKeyIcon.globe:
+        final r = unit * 0.17;
+        canvas.drawCircle(center, r, stroke);
+        canvas.drawOval(
+          Rect.fromCenter(center: center, width: r * 1.1, height: r * 2),
+          stroke,
+        );
+        canvas.drawLine(
+          Offset(center.dx - r, center.dy),
+          Offset(center.dx + r, center.dy),
+          stroke,
+        );
+    }
   }
 
   @override
   bool shouldRepaint(covariant _KeyboardPreviewPainter oldDelegate) {
     return oldDelegate.palette != palette || oldDelegate.dark != dark;
+  }
+}
+
+class _ThemeCardPreviewPainter extends CustomPainter {
+  const _ThemeCardPreviewPainter({required this.palette, required this.isLeft});
+
+  final ThemePalette palette;
+  final bool isLeft;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawRect(Offset.zero & size, Paint()..color = palette.background);
+    final pad = size.width * 0.075;
+    final topBar = size.height * 0.19;
+    if (isLeft) {
+      final barHeight = math.max(1.5, size.height * 0.065);
+      final barWidth = size.width * 0.30;
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(size.width * 0.10, topBar * 0.32, barWidth, barHeight),
+          Radius.circular(barHeight / 2),
+        ),
+        Paint()..color = palette.accent,
+      );
+    }
+    final gap = math.max(1.0, size.width * 0.035);
+    final rowGap = math.max(1.0, size.height * 0.035);
+    final top = topBar + rowGap;
+    final rowsHeight = size.height - top - pad - rowGap * 2;
+    final rowHeight = rowsHeight / 3;
+    final left = pad;
+    final contentWidth = size.width - pad * 2;
+    final radius = math.max(1.0, size.width * 0.025);
+
+    void drawBlock(double x, double y, double w, Color color) {
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(x, y, w, rowHeight),
+          Radius.circular(radius),
+        ),
+        Paint()..color = color,
+      );
+    }
+
+    final keyWidth = (contentWidth - gap * 4) / 5;
+    for (var row = 0; row < 2; row++) {
+      final y = top + row * (rowHeight + rowGap);
+      for (var i = 0; i < 5; i++) {
+        drawBlock(left + i * (keyWidth + gap), y, keyWidth, palette.key);
+      }
+    }
+    final y = top + 2 * (rowHeight + rowGap);
+    final unit = (contentWidth - gap) / 4;
+    if (isLeft) {
+      drawBlock(left, y, unit, palette.special);
+      drawBlock(left + unit + gap, y, unit * 3, palette.key);
+    } else {
+      drawBlock(left, y, unit * 3, palette.key);
+      drawBlock(left + unit * 3 + gap, y, unit, palette.enter);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _ThemeCardPreviewPainter oldDelegate) {
+    return oldDelegate.palette != palette || oldDelegate.isLeft != isLeft;
   }
 }

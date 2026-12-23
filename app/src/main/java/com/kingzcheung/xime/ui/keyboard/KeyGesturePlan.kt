@@ -138,7 +138,7 @@ private fun KeyboardInputPreferences.planLeftToRight(
     composing: Boolean,
 ): KeyGesturePlan {
     val kp = forSlideKeyboard(keyboard)
-    val slides = keySlides[keyboard]
+    val slides = activeKeySlides(keyboard)
     val english = keyboard == SlideKeyboard.OTHER_LETTERS
     val t9 = keyboard == SlideKeyboard.T9
     val singleLetter = !t9 && !key.twoLetters

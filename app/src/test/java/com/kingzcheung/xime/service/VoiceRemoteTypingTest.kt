@@ -15,6 +15,7 @@ import org.junit.runner.RunWith
 import org.mockito.ArgumentMatchers.anyInt
 import org.mockito.ArgumentMatchers.anyLong
 import org.mockito.Mock
+import org.mockito.Mockito.mock
 import org.mockito.Mockito.never
 import org.mockito.Mockito.verify
 import org.mockito.junit.MockitoJUnitRunner
@@ -50,6 +51,11 @@ class VoiceRemoteTypingTest {
     @Before
     fun setup() {
         whenever(mockContext.getSharedPreferences(any(), anyInt())).thenReturn(mockPrefs)
+        val editor = mock(SharedPreferences.Editor::class.java)
+        whenever(mockPrefs.edit()).thenReturn(editor)
+        whenever(editor.putBoolean(any(), any())).thenReturn(editor)
+        whenever(editor.putString(any(), any())).thenReturn(editor)
+        whenever(editor.clear()).thenReturn(editor)
         whenever(mockPrefs.getBoolean(any(), any<Boolean>())).thenAnswer { it.getArgument(1) }
         whenever(mockPrefs.getBoolean(eq(SettingsPreferences.KEY_STT_USE_LOCAL), any<Boolean>())).thenReturn(true)
         whenever(mockManager.finishTimeoutMs).thenReturn(8000L)

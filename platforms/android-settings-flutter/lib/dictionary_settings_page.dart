@@ -1,5 +1,8 @@
 import 'package:flutter/services.dart'
-    show FilteringTextInputFormatter, LengthLimitingTextInputFormatter, PlatformException;
+    show
+        FilteringTextInputFormatter,
+        LengthLimitingTextInputFormatter,
+        PlatformException;
 import 'package:material_ui/material_ui.dart';
 import 'package:zime_hub_ui/zime_hub_ui.dart';
 
@@ -123,9 +126,7 @@ class _DictionarySettingsPageState extends State<DictionarySettingsPage> {
     final key = phrasePinKey(entry.code);
     for (final row in data.pinRows) {
       for (final pin in row.pins) {
-        if (pin.word == entry.word &&
-            pin.code == key &&
-            pin.place > 0) {
+        if (pin.word == entry.word && pin.code == key && pin.place > 0) {
           return pin.place;
         }
       }
@@ -212,10 +213,7 @@ class _DictionarySettingsPageState extends State<DictionarySettingsPage> {
       title: '词库',
       code: 'ZIME // DICTIONARY',
       onBack: () => Navigator.of(context).pop(),
-      trailing: TextButton(
-        onPressed: () {},
-        child: const Text('贡献'),
-      ),
+      trailing: TextButton(onPressed: () {}, child: const Text('贡献')),
       child: Stack(
         children: [
           Column(
@@ -432,8 +430,7 @@ class _DictionarySettingsPageState extends State<DictionarySettingsPage> {
               (query.isEmpty ||
                   row.word.contains(query) ||
                   row.codes.any(
-                    (code) =>
-                        code.toLowerCase().contains(query.toLowerCase()),
+                    (code) => code.toLowerCase().contains(query.toLowerCase()),
                   )),
         )
         .toList();
@@ -445,12 +442,11 @@ class _DictionarySettingsPageState extends State<DictionarySettingsPage> {
           scrollDirection: Axis.horizontal,
           child: Row(
             children: [
-              for (final chip
-                  in <(String, String)>[
-                    (pinFilterAll, '全部'),
-                    (pinFilterCurrent, '当前方案'),
-                    ...pinGroups.map((group) => (group, group)),
-                  ]) ...[
+              for (final chip in <(String, String)>[
+                (pinFilterAll, '全部'),
+                (pinFilterCurrent, '当前方案'),
+                ...pinGroups.map((group) => (group, group)),
+              ]) ...[
                 if (chip.$1 != pinFilterAll) const SizedBox(width: 8),
                 DictionaryFilterChip(
                   semanticKey: ValueKey('pin-filter-${chip.$2}'),
@@ -503,7 +499,9 @@ class _DictionarySettingsPageState extends State<DictionarySettingsPage> {
         );
       }
     } else {
-      widgets.add(DictionaryPanel(children: [for (final row in pins) rowWidget(row)]));
+      widgets.add(
+        DictionaryPanel(children: [for (final row in pins) rowWidget(row)]),
+      );
     }
     return widgets;
   }
@@ -567,7 +565,8 @@ class _PhraseEditSheetState extends State<_PhraseEditSheet> {
     if (word.trim().isEmpty || code.trim().isEmpty) return;
     final weight = int.tryParse(_weightController.text.trim());
     final rawPlace = int.tryParse(_placeController.text.trim());
-    final place = rawPlace != null && rawPlace >= 1 && rawPlace <= phraseMaxPlace
+    final place =
+        rawPlace != null && rawPlace >= 1 && rawPlace <= phraseMaxPlace
         ? rawPlace
         : null;
     Navigator.of(context).pop(_PhraseEditResult(word, code, weight, place));
@@ -614,9 +613,7 @@ class _PhraseEditSheetState extends State<_PhraseEditSheet> {
               TextField(
                 controller: _weightController,
                 maxLines: 1,
-                decoration: const InputDecoration(
-                  labelText: '排序(可不填，数字大的在前)',
-                ),
+                decoration: const InputDecoration(labelText: '排序(可不填，数字大的在前)'),
               ),
               const SizedBox(height: 12),
               TextField(

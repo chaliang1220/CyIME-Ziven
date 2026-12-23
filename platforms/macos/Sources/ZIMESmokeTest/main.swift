@@ -24,6 +24,8 @@ struct ZIMESmokeTest {
         testFuzzyPinyinPatcher(sharedDir: sharedDir)
         testFuzzyPinyinRuntime(sharedDir: sharedDir)
         testPairedSymbols()
+        testSyncDictionaryOverwrite()
+        testSyncRoleKickPreferences()
 
         print("[SmokeTest] ALL PHASE 1, 2 & 3 TESTS PASSED!")
     }
@@ -181,6 +183,8 @@ struct ZIMESmokeTest {
         let decoded = try! JSONDecoder().decode(ZIMEPortableBackup.self, from: exportedData)
         assertCondition(decoded.schema == 1, "Exported schema != 1")
         assertCondition(decoded.source == "macos", "Exported source != macos")
+        assertCondition(decoded.typing == nil, "Mac backup should omit placeholder typing preferences")
+        assertCondition(decoded.shared?.Prediction == nil && decoded.shared?.MixedInput == nil, "Mac backup should omit placeholder shared preferences")
         assertCondition(decoded.phrases.count == 2, "Exported phrases count != 2")
         print("[SmokeTest] Portable Backup v1 PASS")
     }
@@ -540,6 +544,101 @@ struct ZIMESmokeTest {
         print("[SmokeTest] OCR recognized: '\(text)'")
         assertCondition(text.contains("你好") && text.contains("ZIME"), "Unexpected OCR result: \(text)")
         print("[SmokeTest] Offline Vision OCR PASS")
+    }
+
+    static func testSyncDictionaryOverwrite() {
+        print("[SmokeTest] Testing root-authoritative dictionary overwrite...")
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent("zime-sync-dict-\(UUID().uuidString)")
+        let userDir = root.appendingPathComponent("user").path
+        let sharedDir = root.appendingPathComponent("shared").path
+        defer { try? fm.removeItem(at: root) }
+        try? fm.createDirectory(atPath: userDir, withIntermediateDirectories: true)
+        try? fm.createDirectory(atPath: sharedDir, withIntermediateDirectories: true)
+        try? "schema:\n  schema_id: rime_ice\nfilters:\n  - lua_filter@*pin_cand_filter\n"
+            .write(toFile: (sharedDir as NSString).appendingPathComponent("rime_ice.schema.yaml"), atomically: true, encoding: .utf8)
+
+        let cellContent = "---\nname: cell_local_abc123\nversion: \"1\"\nsort: by_weight\n...\n你好\tni hao\t1000\n"
+        let dict = SyncDictionary(
+            phrases: [ZIMEBackupPhrase(Code: "nihao", Text: "你好呀", Weight: 5)],
+            pins: [SyncPin(code: "nihao", word: "你好", pinned_at: 10, place: 2, schema: "rime_ice")],
+            hidden_words: ["坏词"],
+            selected_cells: ["local_abc123"],
+            custom_cells: [
+                SyncCellContent(
+                    id: "local_abc123",
+                    name: "测试",
+                    category: "同步",
+                    content: cellContent,
+                    english: "Hello\nTeam Spirit\n",
+                    sha256: "abc",
+                    count: 1
+                )
+            ],
+            selected_english: true,
+            auto_update: false
+        )
+        assertCondition(SyncDictionaryStore.apply(dict, userDir: userDir, sharedDataDir: sharedDir), "SyncDictionary apply failed")
+        let captured = SyncDictionaryStore.capture(userDir: userDir, sharedDataDir: sharedDir)
+        assertCondition(captured.phrases.count == 1 && captured.phrases[0].Text == "你好呀", "Root phrase overwrite mismatch")
+        assertCondition(captured.pins.count == 1 && captured.pins[0].place == 2, "Root pins overwrite mismatch")
+        assertCondition(captured.hidden_words == ["坏词"], "Root hidden list overwrite mismatch")
+        assertCondition(captured.selected_cells.contains("local_abc123"), "Root selected cell mismatch")
+        assertCondition(captured.custom_cells.first?.content == cellContent, "Custom cell content mismatch")
+        assertCondition(captured.custom_cells.first?.english == "Hello\nTeam Spirit\n", "Custom cell English mismatch")
+        assertCondition(captured.selected_english && !captured.auto_update, "Root toggles mismatch")
+        let englishTable = (userDir as NSString).appendingPathComponent("user_zime_cells_en26.dict.yaml")
+        let englishText = (try? String(contentsOfFile: englishTable, encoding: .utf8)) ?? ""
+        assertCondition(englishText.contains("Hello\thello\t100") && englishText.contains("Team Spirit\tteamspirit\t100"), "English cell table mismatch")
+        let schemaPatch = (userDir as NSString).appendingPathComponent("rime_ice.custom.yaml")
+        let patchText = (try? String(contentsOfFile: schemaPatch, encoding: .utf8)) ?? ""
+        assertCondition(patchText.contains("# BEGIN ZIME DICTIONARY") && patchText.contains("pin_cand_filter:") && patchText.contains("zime_hidden_filter"), "Root schema patch mismatch")
+
+        let empty = SyncDictionary()
+        assertCondition(SyncDictionaryStore.apply(empty, userDir: userDir, sharedDataDir: sharedDir), "Empty root dictionary apply failed")
+        let after = SyncDictionaryStore.capture(userDir: userDir, sharedDataDir: sharedDir)
+        assertCondition(after.phrases.isEmpty && after.pins.isEmpty && after.hidden_words.isEmpty, "Empty root list did not replace previous data")
+        assertCondition(after.selected_cells.isEmpty && after.custom_cells.isEmpty && !after.selected_english, "Empty root cells did not replace previous cells")
+        let stateDir = (userDir as NSString).appendingPathComponent("cell-dictionaries")
+        assertCondition(!fm.fileExists(atPath: englishTable), "English table not removed after root disabled it")
+        assertCondition(!fm.fileExists(atPath: (stateDir as NSString).appendingPathComponent("cell_local_abc123.dict.yaml")), "Stale custom cell file not removed")
+        assertCondition(!fm.fileExists(atPath: (userDir as NSString).appendingPathComponent("cell_local_abc123.dict.yaml")), "Stale root cell copy not removed")
+        let afterPatch = (try? String(contentsOfFile: schemaPatch, encoding: .utf8)) ?? ""
+        assertCondition(!afterPatch.contains("# BEGIN ZIME DICTIONARY") && !afterPatch.contains("zime_hidden_filter"), "Root schema managed block not removed")
+        print("[SmokeTest] Root-authoritative dictionary overwrite PASS")
+    }
+
+    static func testSyncRoleKickPreferences() {
+        print("[SmokeTest] Testing unique root role arbitration and kick preferences...")
+        let suiteName = "com.ziven.zime.syncsmoke.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let prefs = ZIMEPreferences(defaults: defaults)
+
+        prefs.setSyncRole(.follower)
+        let followerTs = prefs.syncRoleChangedAt
+        assertCondition(followerTs > 0, "Role change timestamp not stamped")
+        prefs.setSyncRole(.hub)
+        let hubTs = prefs.syncRoleChangedAt
+        assertCondition(prefs.syncDeviceRole == .hub && hubTs >= followerTs, "Root role change not persisted")
+
+        prefs.recordFollower(id: "android-1", name: "手机", platform: "android")
+        assertCondition(prefs.followerList().count == 1, "Follower not recorded")
+        prefs.kickFollower(id: "android-1")
+        assertCondition(prefs.syncKickedDevices.contains("android-1") && prefs.followerList().isEmpty, "Kick did not remove follower")
+        prefs.recordFollower(id: "android-1", name: "手机", platform: "android")
+        assertCondition(prefs.followerList().isEmpty, "Kicked follower was recorded again")
+        prefs.unkickFollower(id: "android-1")
+        prefs.recordFollower(id: "android-1", name: "手机", platform: "android")
+        assertCondition(prefs.followerList().count == 1, "Unkicked follower not restorable")
+
+        prefs.syncKicked = true
+        prefs.autoDemoteToFollower(hubName: "手机")
+        assertCondition(prefs.syncDeviceRole == .follower && prefs.syncLastHubName == "手机", "Auto-demotion did not follow new root")
+        assertCondition(prefs.syncRoleChangedAt == hubTs, "Auto-demotion must preserve role timestamp")
+        prefs.setSyncRole(.follower)
+        assertCondition(!prefs.syncKicked && prefs.syncRoleChangedAt == hubTs, "Same-role selection should clear kicked without restamping")
+        print("[SmokeTest] Unique root role arbitration PASS")
     }
 
     static func syncHTTP(method: String, url: URL, headers: [String: String], body: Data? = nil) -> (Int, [String: String], Data) {

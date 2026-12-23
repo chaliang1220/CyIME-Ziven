@@ -38,6 +38,7 @@ class SpaceSwipeCursorTest {
     private var moved = 0
     private var spaces = 0
     private var voiceStarts = 0
+    private var voiceEnds = 0
 
     private fun setKey(gesture: CursorGestureMode) {
         rule.setContent {
@@ -47,7 +48,7 @@ class SpaceSwipeCursorTest {
                 LocalKeyboardInputActions provides KeyboardInputActions(
                     onCursorMove = { moved += it },
                     onVoiceToggle = { voiceStarts++ },
-                    onVoiceHoldEnd = {}),
+                    onVoiceHoldEnd = { voiceEnds++ }),
             ) {
                 Box(Modifier.size(320.dp, 64.dp)) {
                     SpaceKeyButton(onClick = { spaces++ }, backgroundColor = Color.White, textColor = Color.Black,
@@ -132,12 +133,14 @@ class SpaceSwipeCursorTest {
         rule.onNodeWithTag("space").performTouchInput { down(Offset(10f, centerY)) }
         rule.mainClock.advanceTimeBy(600L)
         assertEquals(1, voiceStarts)
+        assertEquals(0, voiceEnds)
         rule.onNodeWithTag("space").performTouchInput {
             repeat(10) { moveBy(Offset(width * 0.03f, 0f)) }
             up()
         }
         rule.mainClock.autoAdvance = true
         rule.waitForIdle()
+        assertEquals(1, voiceEnds)
         assertEquals(0, moved)
         assertFalse(spaces > 0)
     }
@@ -180,7 +183,8 @@ class SpaceSwipeCursorTest {
     /** #933：键盘面板滑动光标起滑后垂直滑出当前字母行（甚至切过上/下排并回拉），仍持续移光标且不误出字或符号。 */
     @Test fun `keyboard panel cursor swipe keeps moving across vertical key rows without misfiring keys`() {
         AppFonts.initialize(androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>())
-        val prefs = KeyboardInputPreferences(cursorGesture = CursorGestureMode.KEYBOARD)
+        val prefs = CursorChoices.withSpaceHold(KeyboardInputPreferences(), SpaceHoldAction.VOICE_TOGGLE)
+            .forSlideKeyboard(SlideKeyboard.CHINESE_LETTERS)
         val pressed = mutableListOf<String>()
         val stepsList = mutableListOf<Int>()
         val suppress = androidx.compose.runtime.mutableStateOf(false)

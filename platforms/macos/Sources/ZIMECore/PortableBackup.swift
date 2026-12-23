@@ -74,7 +74,6 @@ private struct RustExportPrefsInput: Codable {
     let source: String
     let preferences: [String: String]
     let shared: ZIMESharedSection
-    let typing: ZIMETypingSection
 }
 
 public enum PortableBackupError: LocalizedError {
@@ -157,14 +156,6 @@ public enum PortableBackupManager {
                 PreeditPosition: prefs.preeditPosition.rawValue,
                 TraditionalOutput: prefs.traditionalOutput,
                 ChinesePunctuation: prefs.chinesePunctuation,
-                NeighborCorrection: prefs.neighborCorrection,
-                Prediction: true,
-                MixedInput: true
-            ),
-            typing: ZIMETypingSection(
-                Prediction: true,
-                Continuous: true,
-                MixedInput: true,
                 NeighborCorrection: prefs.neighborCorrection
             )
         )

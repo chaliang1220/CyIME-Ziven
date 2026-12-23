@@ -86,7 +86,7 @@ public final class InMemoryClipboardStorage: ClipboardStorage {
 }
 
 public final class ClipboardSyncServer {
-    public struct Config {
+    public struct Config: Equatable {
         public var port: UInt16
         public var pairingCode: String
         public var allowSendToPhone: Bool
@@ -201,7 +201,7 @@ public final class ClipboardSyncServer {
             }
             var acc = buffer
             if let data { acc.append(data) }
-            if acc.count > 16_777_216 {
+            if acc.count > 67_108_864 {
                 self.sendResponse(conn: conn, status: 413, statusText: "Payload Too Large")
                 return
             }
@@ -214,7 +214,7 @@ public final class ClipboardSyncServer {
                     return
                 }
                 let isLargeBody = headerStr.hasPrefix("POST /api/userdb/sync ") || headerStr.hasPrefix("PUT /api/clipboard/image ")
-                let maxBody = isLargeBody ? 16_000_000 : 262_144
+                let maxBody = isLargeBody ? 64_000_000 : 262_144
                 if contentLength > maxBody {
                     self.sendResponse(conn: conn, status: 413, statusText: "Payload Too Large")
                     return
@@ -299,7 +299,14 @@ public final class ClipboardSyncServer {
             }
             DispatchQueue.global(qos: .userInitiated).async {
                 let (status, respBody) = handler(body)
-                let statusText = status == 200 ? "OK" : (status == 400 ? "Bad Request" : "Internal Server Error")
+                let statusText: String
+                switch status {
+                case 200: statusText = "OK"
+                case 400: statusText = "Bad Request"
+                case 403: statusText = "Forbidden"
+                case 413: statusText = "Payload Too Large"
+                default: statusText = "Internal Server Error"
+                }
                 self.queue.async {
                     self.sendResponse(
                         conn: conn,

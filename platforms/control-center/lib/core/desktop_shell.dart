@@ -45,7 +45,7 @@ class DesktopShell {
   String get shortcutLabel => isMacOS ? macShortcut : otherShortcut;
 
   String get trayDescription => switch (os) {
-    'macos' => '菜单栏常驻，关闭窗口后继续在后台运行',
+    'macos' => '关闭窗口后继续在后台运行',
     'windows' => '系统托盘常驻，关闭窗口后继续在后台运行',
     'linux' => '系统托盘常驻，关闭窗口后继续在后台运行',
     _ => '当前平台不支持托盘常驻',
@@ -170,6 +170,29 @@ X-GNOME-Autostart-enabled=true
       );
       return true;
     } catch (_) {
+      return false;
+    }
+  }
+
+  Future<bool?> menuBarOnly() async {
+    if (!isMacOS) return null;
+    try {
+      return await channel.invokeMethod<bool>('getMenuBarOnly');
+    } on MissingPluginException {
+      return null;
+    } on PlatformException {
+      return null;
+    }
+  }
+
+  Future<bool> setMenuBarOnly(bool enabled) async {
+    if (!isMacOS) return false;
+    try {
+      await channel.invokeMethod<void>('setMenuBarOnly', enabled);
+      return true;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException {
       return false;
     }
   }

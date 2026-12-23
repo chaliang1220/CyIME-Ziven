@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:zime_hub_ui/zime_hub_ui.dart';
 
 import 'bridge/settings_host.dart';
+import 'hardware_keyboard_settings_page.dart';
 import 'models/candidate.dart';
 import 'models/gesture_settings.dart';
 import 'models/key_effect.dart';
@@ -14,6 +15,24 @@ const _heightPresets = <(String, String)>[
 ];
 
 const _candidatePresets = <(int, String)>[(16, '小'), (19, '中'), (23, '大')];
+
+const _inputTextLocations = <(String, String)>[
+  ('input_box', '显示在输入框'),
+  ('candidate_bar', '显示在候选栏'),
+];
+
+const _preeditStyles = <(String, String, String)>[
+  ('bubble', '气泡', '浮在键盘上方，会挡住一点输入框'),
+  ('line', '小标签', '贴着键盘上边，和拼音一样宽，不挡输入框'),
+  ('block', '方块', '比小标签更高、字更大，不挡输入框'),
+  ('strip', '整行', '键盘加高一行放拼音，和键盘连成一块'),
+];
+
+const _preeditAligns = <(String, String)>[
+  ('left', '靠左'),
+  ('center', '居中'),
+  ('right', '靠右'),
+];
 
 class LayoutSettingsPage extends StatefulWidget {
   const LayoutSettingsPage({
@@ -32,10 +51,12 @@ class LayoutSettingsPage extends StatefulWidget {
 class _LayoutSettingsPageState extends State<LayoutSettingsPage> {
   String _heightPreset = 'standard';
   late bool _numberRow = widget.initial.numberRow;
+  late bool _enterSends = widget.initial.enterSends;
   CandidateSettingsData? _candidate;
   KeyEffectData? _keyEffect;
   GestureSettingsData? _gesture;
   double _soundVolume = 50;
+  double? _preeditOpacityDraft;
   Object? _loadError;
   bool _loading = true;
 
@@ -65,6 +86,7 @@ class _LayoutSettingsPageState extends State<LayoutSettingsPage> {
         _soundVolume = effect.soundVolume.toDouble();
         _candidate = results[2] as CandidateSettingsData;
         _gesture = results[3] as GestureSettingsData;
+        _preeditOpacityDraft = null;
         _loading = false;
       });
     } catch (error) {
@@ -112,6 +134,18 @@ class _LayoutSettingsPageState extends State<LayoutSettingsPage> {
     }
   }
 
+  Future<void> _saveEnterSends(bool enabled) async {
+    final previous = _enterSends;
+    setState(() => _enterSends = enabled);
+    try {
+      await widget.host.setKeyboardLayoutToggle('enterSends', enabled);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _enterSends = previous);
+      _showError();
+    }
+  }
+
   Future<void> _saveCandidateSize(int sp) async {
     try {
       final data = await widget.host.setCandidateNumber(
@@ -121,6 +155,36 @@ class _LayoutSettingsPageState extends State<LayoutSettingsPage> {
       if (!mounted) return;
       setState(() => _candidate = data);
     } catch (_) {
+      _showError();
+    }
+  }
+
+  Future<void> _applyCandidate(
+    Future<CandidateSettingsData> Function() action,
+  ) async {
+    try {
+      final data = await action();
+      if (!mounted) return;
+      setState(() => _candidate = data);
+    } catch (_) {
+      _showError();
+    }
+  }
+
+  Future<void> _savePreeditBubbleOpacity(double value) async {
+    try {
+      final data = await widget.host.setCandidateNumber(
+        'preeditBubbleOpacity',
+        value,
+      );
+      if (!mounted) return;
+      setState(() {
+        _candidate = data;
+        _preeditOpacityDraft = null;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _preeditOpacityDraft = null);
       _showError();
     }
   }
@@ -185,6 +249,148 @@ class _LayoutSettingsPageState extends State<LayoutSettingsPage> {
     );
   }
 
+  Widget _buildPreeditCard(
+    BuildContext context,
+    CandidateSettingsData candidate,
+  ) {
+    final style = _preeditStyles.firstWhere(
+      (item) => item.$1 == candidate.preeditStyle,
+      orElse: () => _preeditStyles.first,
+    );
+    final opacity = (_preeditOpacityDraft ?? candidate.preeditBubbleOpacity)
+        .clamp(0.2, 1.0)
+        .toDouble();
+    final onSurfaceVariant = Theme.of(context).colorScheme.onSurfaceVariant;
+    return RheinmetallCard(
+      title: '拼音显示',
+      code: 'MODULE // PREEDIT',
+      children: [
+        const RheinmetallSettingRow(
+          contentPadding: EdgeInsets.symmetric(vertical: 4),
+          title: Text('编码显示'),
+          subtitle: Text('未上屏的编码显示在哪里'),
+        ),
+        const SizedBox(height: 8),
+        RheinmetallSegmented<String>(
+          values: _inputTextLocations.map((item) => item.$1).toList(),
+          selected: candidate.inputTextLocation,
+          labelOf: (value) =>
+              _inputTextLocations.firstWhere((item) => item.$1 == value).$2,
+          onSelected: (value) => _applyCandidate(
+            () => widget.host.setCandidateChoice('inputTextLocation', value),
+          ),
+        ),
+        if (candidate.inputTextLocation == 'candidate_bar') ...[
+          const RheinmetallRuleDivider(),
+          RheinmetallSwitchTile(
+            title: const Text('显示拼音编辑栏'),
+            subtitle: const Text('打字时显示拼音，部分方案可点按修改'),
+            semanticLabel: '显示拼音编辑栏',
+            value: candidate.showPreeditPreview,
+            onChanged: (value) => _applyCandidate(
+              () => widget.host.setCandidateToggle('showPreeditPreview', value),
+            ),
+          ),
+          if (candidate.showPreeditPreview) ...[
+            const RheinmetallRuleDivider(),
+            const RheinmetallSettingRow(
+              contentPadding: EdgeInsets.symmetric(vertical: 4),
+              title: Text('拼音位置'),
+              subtitle: Text('气泡、小标签、方块或键盘顶上一行'),
+            ),
+            const SizedBox(height: 8),
+            RheinmetallSegmented<String>(
+              values: _preeditStyles.map((item) => item.$1).toList(),
+              selected: style.$1,
+              labelOf: (value) =>
+                  _preeditStyles.firstWhere((item) => item.$1 == value).$2,
+              onSelected: (value) => _applyCandidate(
+                () => widget.host.setCandidateChoice('preeditStyle', value),
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              style.$3,
+              style: TextStyle(
+                fontSize: 11.5,
+                height: 1.35,
+                color: onSurfaceVariant,
+              ),
+            ),
+            const RheinmetallRuleDivider(),
+            const RheinmetallSettingRow(
+              contentPadding: EdgeInsets.symmetric(vertical: 4),
+              title: Text('拼音靠哪边'),
+              subtitle: Text('四种样式都能选靠左、居中或靠右'),
+            ),
+            const SizedBox(height: 8),
+            RheinmetallSegmented<String>(
+              values: _preeditAligns.map((item) => item.$1).toList(),
+              selected: candidate.preeditAlign,
+              labelOf: (value) =>
+                  _preeditAligns.firstWhere((item) => item.$1 == value).$2,
+              onSelected: (value) => _applyCandidate(
+                () => widget.host.setCandidateChoice('preeditAlign', value),
+              ),
+            ),
+            if (candidate.preeditStyle != 'bubble') ...[
+              const RheinmetallRuleDivider(),
+              RheinmetallSwitchTile(
+                title: const Text('拼音显示改正后的读音'),
+                subtitle: const Text('首选是纠错来的词时换成改正后的读音，改动的字母标红'),
+                semanticLabel: '拼音显示改正后的读音',
+                value: candidate.preeditLineCorrected,
+                onChanged: (value) => _applyCandidate(
+                  () => widget.host.setCandidateToggle(
+                    'preeditLineCorrected',
+                    value,
+                  ),
+                ),
+              ),
+            ] else ...[
+              const RheinmetallRuleDivider(),
+              RheinmetallSettingRow(
+                contentPadding: const EdgeInsets.symmetric(vertical: 4),
+                title: const Text('拼音气泡不透明度'),
+                subtitle: Text('调低更透明 · ${(opacity * 100).round()}%'),
+              ),
+              Slider(
+                value: opacity,
+                min: 0.2,
+                max: 1.0,
+                divisions: 16,
+                onChanged: (value) => setState(() {
+                  _preeditOpacityDraft = (value * 20).round() / 20;
+                }),
+                onChangeEnd: _savePreeditBubbleOpacity,
+              ),
+            ],
+            const RheinmetallRuleDivider(),
+            RheinmetallSwitchTile(
+              title: const Text('拼音显示声调'),
+              subtitle: const Text("按首选字标调，如 jiù'shì'zhè'yàng，只改显示"),
+              semanticLabel: '拼音显示声调',
+              value: candidate.preeditTones,
+              onChanged: (value) => _applyCandidate(
+                () => widget.host.setCandidateToggle('preeditTones', value),
+              ),
+            ),
+          ],
+        ],
+        const RheinmetallRuleDivider(),
+        RheinmetallSwitchTile(
+          title: const Text('显示纠错标记'),
+          subtitle: const Text('在纠错候选旁显示改正后的拼音'),
+          semanticLabel: '显示纠错标记',
+          value: candidate.showCorrectionMarks,
+          onChanged: (value) => _applyCandidate(
+            () => widget.host.setCandidateToggle('showCorrectionMarks', value),
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _buildBody(BuildContext context) {
     if (_loading) {
       return const Center(child: CircularProgressIndicator(strokeWidth: 2.5));
@@ -207,6 +413,7 @@ class _LayoutSettingsPageState extends State<LayoutSettingsPage> {
     );
     final vibrationOn = effect.hapticMode != 'disabled';
     final spaceCursor = gesture.cursor.spaceHold == 'CURSOR';
+    final spaceVoice = gesture.cursor.spaceHold == 'VOICE_TOGGLE';
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
       children: [
@@ -248,6 +455,24 @@ class _LayoutSettingsPageState extends State<LayoutSettingsPage> {
               labelOf: (value) =>
                   _candidatePresets.firstWhere((item) => item.$1 == value).$2,
               onSelected: _saveCandidateSize,
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        _buildPreeditCard(context, candidate),
+        const SizedBox(height: 14),
+        RheinmetallCard(
+          title: '输入习惯',
+          code: 'MODULE // INPUT',
+          children: [
+            RheinmetallSwitchTile(
+              title: const Text('回车发送'),
+              subtitle: Text(
+                _enterSends ? '应用支持时点按发送，长按换行' : '回车换行，!@# + 回车发送',
+              ),
+              semanticLabel: '回车发送',
+              value: _enterSends,
+              onChanged: _saveEnterSends,
             ),
           ],
         ),
@@ -335,14 +560,17 @@ class _LayoutSettingsPageState extends State<LayoutSettingsPage> {
           code: 'MODULE // GESTURES',
           children: [
             RheinmetallSwitchTile(
-              title: const Text('空格左右滑移光标'),
-              subtitle: const Text('按住空格左右滑动移动光标'),
-              semanticLabel: '空格左右滑移光标',
+              title: const Text('长按空格移动光标'),
+              subtitle: const Text('关闭后按住空格说话，松手上屏。在键区左右滑动移动光标。'),
+              note: spaceVoice && !gesture.cursor.sttEnabled
+                  ? '打开「语音转文本」后可用'
+                  : null,
+              semanticLabel: '长按空格移动光标',
               value: spaceCursor,
               onChanged: (value) => _applyGesture(
                 () => widget.host.setGestureChoice(
                   'spaceHold',
-                  value ? 'CURSOR' : 'REPEAT',
+                  value ? 'CURSOR' : 'VOICE_TOGGLE',
                 ),
               ),
             ),
@@ -368,10 +596,67 @@ class _LayoutSettingsPageState extends State<LayoutSettingsPage> {
             const RheinmetallRuleDivider(),
             RheinmetallSwitchTile(
               title: const Text('滑行输入'),
-              subtitle: const Text('一笔划过多个按键输入整词'),
+              subtitle: Text(
+                spaceVoice ? '键区横滑移动光标时暂停滑行输入' : '一笔划过多个按键输入整词',
+              ),
               semanticLabel: '滑行输入',
-              value: _glideOn(gesture),
-              onChanged: (value) => _toggleSlide('GLIDE', value),
+              value: !spaceVoice && _glideOn(gesture),
+              onChanged: spaceVoice ? null : (value) => _toggleSlide('GLIDE', value),
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        RheinmetallCard(
+          title: '键帽字母大小写',
+          children: [
+            RheinmetallSwitchTile(
+              title: const Text('中文键帽显示大写'),
+              subtitle: const Text('关闭时默认显示小写'),
+              semanticLabel: '中文键帽显示大写',
+              value: gesture.shared.chineseKeyLabelsUpper,
+              onChanged: (value) => _applyGesture(
+                () => widget.host.setGestureToggle('chineseKeyLabelsUpper', value),
+              ),
+            ),
+            const RheinmetallRuleDivider(),
+            RheinmetallSwitchTile(
+              title: const Text('英文键帽显示大写'),
+              subtitle: const Text('关闭时默认显示小写'),
+              semanticLabel: '英文键帽显示大写',
+              value: gesture.shared.englishKeyLabelsUpper,
+              onChanged: (value) => _applyGesture(
+                () => widget.host.setGestureToggle('englishKeyLabelsUpper', value),
+              ),
+            ),
+            const Text('实际输入大小写仍由 Shift 控制'),
+          ],
+        ),
+        const SizedBox(height: 14),
+        RheinmetallCard(
+          title: '物理键盘',
+          code: 'MODULE // HARDWARE KEYBOARD',
+          children: [
+            RheinmetallSettingRow(
+              key: const ValueKey('layout-hardware-keyboard'),
+              contentPadding: const EdgeInsets.symmetric(vertical: 4),
+              secondary: Icon(
+                Icons.keyboard_alt_outlined,
+                size: 19,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+              title: const Text('物理键盘'),
+              subtitle: const Text('语言切换、工具快捷键、候选窗口与悬浮工具栏'),
+              trailing: Icon(
+                Icons.chevron_right,
+                size: 18,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) =>
+                      HardwareKeyboardSettingsPage(host: widget.host),
+                ),
+              ),
             ),
           ],
         ),

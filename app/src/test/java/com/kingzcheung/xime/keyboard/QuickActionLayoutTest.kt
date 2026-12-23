@@ -9,7 +9,7 @@ class QuickActionLayoutTest {
         val toolbar = listOf("schema", "emoji", "phrases", "clipboard")
         val layout = QuickActionLayout.normalize(toolbar, QuickActionLayout.defaultMenu(toolbar))
         assertEquals(toolbar, layout.toolbar)
-        assertEquals(listOf("settings"), layout.menu)
+        assertEquals(listOf("settings", "arrange"), layout.menu)
     }
 
     @Test fun eachEntryLivesInOnePlaceAndSettingsCannotBeRemoved() {

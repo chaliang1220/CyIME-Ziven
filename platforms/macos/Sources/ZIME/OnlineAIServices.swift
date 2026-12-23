@@ -57,6 +57,8 @@ public enum OnlineAIServices {
     public static let asrPresets: [OnlineProviderPreset] = [
         OnlineProviderPreset(id: "siliconflow", name: "硅基流动", baseURL: "https://api.siliconflow.cn/v1", model: "FunAudioLLM/SenseVoiceSmall"),
         OnlineProviderPreset(id: "dashscope", name: "千问 Omni", baseURL: "https://cn-beijing.maas.qianwenaiapi.com/compatible-mode/v1", model: "qwen3.5-omni-flash"),
+        OnlineProviderPreset(id: "dashscope_qwen_rt", name: "阿里实时 (Qwen3流式)", baseURL: DashScopeRealtimeASR.qwenRealtimeURL, model: DashScopeRealtimeASR.defaultQwenRealtimeModel),
+        OnlineProviderPreset(id: "dashscope_paraformer_rt", name: "阿里实时 (Paraformer流式)", baseURL: DashScopeRealtimeASR.inferenceWSURL, model: DashScopeRealtimeASR.defaultParaformerModel),
         OnlineProviderPreset(id: "groq", name: "Groq", baseURL: "https://api.groq.com/openai/v1", model: "whisper-large-v3-turbo"),
         OnlineProviderPreset(id: "openai", name: "OpenAI", baseURL: "https://api.openai.com/v1", model: "whisper-1"),
         OnlineProviderPreset(id: "mimo", name: "小米 MiMo", baseURL: "https://api.xiaomimimo.com/v1", model: "mimo-v2.5-asr"),
@@ -99,6 +101,51 @@ public enum OnlineAIServices {
         return wav
     }
 
+    /// 裁剪 16kHz 16-bit 单声道 PCM 首尾明显静音（保留两侧 160ms 余量），减小 HTTP 上传体积。
+    public static func trimSilence(pcm16Data: Data, sampleRate: Int = 16000) -> Data {
+        let minBytesToTrim = sampleRate * 2 * 3 / 2 // 超过 1.5s 才裁剪
+        guard pcm16Data.count >= minBytesToTrim else { return pcm16Data }
+        let frameBytes = (sampleRate / 50) * 2 // 20ms
+        let padBytes = frameBytes * 8 // 160ms
+        let threshold: Int32 = 220
+
+        let count = pcm16Data.count
+        var firstActive = -1
+        var lastActive = -1
+        pcm16Data.withUnsafeBytes { raw in
+            guard let base = raw.bindMemory(to: Int16.self).baseAddress else { return }
+            let sampleCount = count / 2
+            let frameSamples = frameBytes / 2
+            var s = 0
+            while s < sampleCount {
+                let end = min(s + frameSamples, sampleCount)
+                var peak: Int32 = 0
+                for idx in s..<end {
+                    let v = abs(Int32(Int16(littleEndian: base[idx])))
+                    if v > peak { peak = v }
+                }
+                if peak >= threshold {
+                    if firstActive < 0 { firstActive = s * 2 }
+                    lastActive = end * 2
+                }
+                s = end
+            }
+        }
+        guard firstActive >= 0 else { return pcm16Data }
+        let from = max(0, firstActive - padBytes) & ~1
+        let to = min(count, lastActive + padBytes) & ~1
+        guard to - from >= frameBytes * 4, to - from < count else { return pcm16Data }
+        return pcm16Data.subdata(in: from..<to)
+    }
+
+    /// 判断当前配置是否支持把 AI 润色合并进 Omni 音频识别的同一次请求中。
+    public static func willCombinePolish(baseURL: String, model: String, polishStyle: AIPolishStyle?) -> Bool {
+        guard let style = polishStyle, style != .raw else { return false }
+        if DashScopeRealtimeASR.isRealtime(baseURL: baseURL, model: model) { return false }
+        let lowerModel = model.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return lowerModel.contains("omni")
+    }
+
     // MARK: - Online ASR Transcription
 
     @discardableResult
@@ -107,6 +154,7 @@ public enum OnlineAIServices {
         baseURL: String,
         apiKey: String,
         model: String,
+        polishStyle: AIPolishStyle? = nil,
         completion: @escaping (Result<String, Error>) -> Void
     ) -> URLSessionDataTask? {
         let trimmedBase = baseURL.trimmingCharacters(in: .whitespacesAndNewlines).trimmingCharacters(in: CharacterSet(charactersIn: "/"))
@@ -153,9 +201,16 @@ public enum OnlineAIServices {
             let hotwords = RimeEngine.shared.topPersonalHotwords(limit: 80)
             let hotwordHint = hotwords.isEmpty ? "" : "\n参考用户个人常用词库（若发音相近请优先采用这些准确词形）：\(hotwords.joined(separator: "、"))"
             if lowerModel.contains("omni") {
+                let instruction: String
+                if let style = polishStyle, style != .raw {
+                    instruction = "请先准确听写这段语音，再直接按以下风格要求输出最终文本（不要分两步、不要解释、不要加引号；若音频为空或无有效人声，只输出空字符串）：\n"
+                        + style.systemPrompt + hotwordHint
+                } else {
+                    instruction = "请逐字精确转写这段语音内容，只输出转写后的文本本身，不要回复、不要解释、不要加引号。如果音频为空或无有效人声，只输出空字符串。" + hotwordHint
+                }
                 contentParts.append([
                     "type": "text",
-                    "text": "请逐字精确转写这段语音内容，只输出转写后的文本本身，不要回复、不要解释、不要加引号。如果音频为空或无有效人声，只输出空字符串。" + hotwordHint
+                    "text": instruction
                 ])
             }
             let payload: [String: Any] = [
@@ -289,6 +344,8 @@ public enum OnlineAIServices {
         let payload: [String: Any] = [
             "model": mdl,
             "temperature": style == .correct ? 0.0 : 0.25,
+            "enable_thinking": false,
+            "max_tokens": min(max(trimmedInput.count * 3 + 48, 96), 768),
             "messages": [
                 ["role": "system", "content": systemPrompt],
                 ["role": "user", "content": trimmedInput]

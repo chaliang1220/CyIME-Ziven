@@ -209,6 +209,8 @@ class SharedGesture {
     required this.symbolLongPressLabel,
     required this.symbolSwipeDp,
     required this.fourteenLetterSwipeDp,
+    this.chineseKeyLabelsUpper = false,
+    this.englishKeyLabelsUpper = false,
     this.longPressNote,
   });
 
@@ -217,6 +219,8 @@ class SharedGesture {
   final String symbolLongPressLabel;
   final double symbolSwipeDp;
   final double fourteenLetterSwipeDp;
+  final bool chineseKeyLabelsUpper;
+  final bool englishKeyLabelsUpper;
   final String? longPressNote;
 
   static SharedGesture fromMap(Object? raw) {
@@ -227,6 +231,8 @@ class SharedGesture {
       symbolLongPressLabel: _string(map['symbolLongPressLabel']),
       symbolSwipeDp: _double(map['symbolSwipeDp'], 40),
       fourteenLetterSwipeDp: _double(map['fourteenLetterSwipeDp'], 32),
+      chineseKeyLabelsUpper: _bool(map['chineseKeyLabelsUpper']),
+      englishKeyLabelsUpper: _bool(map['englishKeyLabelsUpper']),
       longPressNote: map['longPressNote'] is String
           ? map['longPressNote'] as String
           : null,

@@ -36,6 +36,7 @@ public final class VoiceInputService: ObservableObject {
     public static let shared = VoiceInputService()
 
     @Published public var isListening: Bool = false
+    @Published public private(set) var isStarting = false
     @Published public var isProcessing: Bool = false
     @Published public var isUsingOnlineASR: Bool = false
     @Published public var rawTranscript: String = ""
@@ -44,12 +45,19 @@ public final class VoiceInputService: ObservableObject {
     @Published public var audioHistory: [Float] = Array(repeating: 0.0, count: 24)
     @Published public var recordingSeconds: Double = 0.0
     @Published public var committedFlash: Bool = false
+    /// 方案 B：已先把原文秒上屏，当前展示轻量润色询问条，用户点选风格后原地替换已上屏文本。
+    @Published public var polishPromptActive: Bool = false
+    @Published public var lastCommittedText: String = ""
+    @Published public var inPlacePolishApplied: Bool = false
     @Published public var statusText: String = "就绪"
     @Published public var errorMessage: String?
     @Published public var settingsAction: VoiceSettingsAction?
     @Published public var activePolishStyle: AIPolishStyle = .smooth
-    public var autoCommitOnFinish: Bool = false
+    private var autoCommitOnFinish = false
+    private var waitForRelease = false
     public var onAutoCommit: ((String) -> Void)?
+    /// 原地替换已上屏文本回调：(oldCommittedText, newPolishedText)。
+    public var onReplaceCommittedText: ((String, String) -> Void)?
 
     private let audioEngine = AVAudioEngine()
     private var speechRecognizer: SFSpeechRecognizer?
@@ -66,6 +74,8 @@ public final class VoiceInputService: ObservableObject {
     private var localLiveDraft: String = ""
     private var sessionGeneration: Int = 0
     private var activeNetworkTask: URLSessionDataTask?
+    private var realtimeSession: DashScopeRealtimeSession?
+    private var realtimeHasPartial = false
 
     private init() {
         let saved = ZIMEPreferences.shared.aiPolishStyle
@@ -82,8 +92,17 @@ public final class VoiceInputService: ObservableObject {
         return prefs.aiPolishEnabled && !prefs.aiApiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
-    public func startListening(localeIdentifier: String? = nil, onDeviceOnly: Bool? = nil) {
+    public func startListening(
+        localeIdentifier: String? = nil,
+        onDeviceOnly: Bool? = nil,
+        autoCommitOnFinish: Bool = false,
+        waitForRelease: Bool = false
+    ) {
         cancelListening()
+        self.autoCommitOnFinish = autoCommitOnFinish
+        self.waitForRelease = waitForRelease
+        isStarting = true
+        let generation = sessionGeneration
         errorMessage = nil
         settingsAction = nil
         rawTranscript = ""
@@ -104,7 +123,8 @@ public final class VoiceInputService: ObservableObject {
             statusText = "正在检查麦克风权限..."
             AVCaptureDevice.requestAccess(for: .audio) { [weak self] micGranted in
                 DispatchQueue.main.async {
-                    guard let self else { return }
+                    guard let self, self.sessionGeneration == generation else { return }
+                    self.isStarting = false
                     guard micGranted else {
                         self.errorMessage = "未获得麦克风权限，请在「系统设置 → 隐私与安全性 → 麦克风」中允许 ZIME。"
                         self.settingsAction = .micPrivacy
@@ -122,8 +142,9 @@ public final class VoiceInputService: ObservableObject {
         statusText = "正在检查权限..."
         SFSpeechRecognizer.requestAuthorization { [weak self] authStatus in
             DispatchQueue.main.async {
-                guard let self else { return }
+                guard let self, self.sessionGeneration == generation else { return }
                 guard authStatus == .authorized else {
+                    self.isStarting = false
                     self.errorMessage = "未获得语音识别权限，请在「系统设置 → 隐私与安全性 → 语音识别」中允许 ZIME，或在「多模态」设置中开启在线语音大模型。"
                     self.settingsAction = .speechPrivacy
                     self.statusText = "无语音权限"
@@ -131,6 +152,8 @@ public final class VoiceInputService: ObservableObject {
                 }
                 AVCaptureDevice.requestAccess(for: .audio) { micGranted in
                     DispatchQueue.main.async {
+                        guard self.sessionGeneration == generation else { return }
+                        self.isStarting = false
                         guard micGranted else {
                             self.errorMessage = "未获得麦克风权限，请在「系统设置 → 隐私与安全性 → 麦克风」中允许 ZIME。"
                             self.settingsAction = .micPrivacy
@@ -148,7 +171,13 @@ public final class VoiceInputService: ObservableObject {
     /// - 在线优先模式：优先发在线大模型；若弱网/断网/报错，自动无缝回退到刚才本地实时转写的草稿；
     /// - 拿到转写文本后先即时展示，再集中 AI 润色后上屏。
     public func stopListening() {
-        let wasOnlineListening = isListening && isUsingOnlineASR
+        if isStarting {
+            cancelListening()
+            statusText = "已停止"
+            return
+        }
+        guard isListening else { return }
+        let wasOnlineListening = isUsingOnlineASR
         let capturedLocalDraft = localLiveDraft.trimmingCharacters(in: .whitespacesAndNewlines)
 
         if audioEngine.isRunning {
@@ -168,6 +197,40 @@ public final class VoiceInputService: ObservableObject {
             let captured = pcmBuffer
             pcmBuffer = Data()
             pcmLock.unlock()
+
+            if let rtSession = realtimeSession {
+                realtimeSession = nil
+                let gen = sessionGeneration
+                isProcessing = true
+                statusText = "阿里实时定稿中..."
+                rtSession.finish(timeout: 8.0) { [weak self] result in
+                    guard let self, self.sessionGeneration == gen else { return }
+                    switch result {
+                    case .success(let text):
+                        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+                        if !trimmed.isEmpty {
+                            self.handleTranscribedText(trimmed, sourceTag: "阿里实时识别完成", alreadyPolished: false)
+                        } else if !capturedLocalDraft.isEmpty {
+                            self.handleTranscribedText(capturedLocalDraft, sourceTag: "已回退本地识别", alreadyPolished: false)
+                        } else {
+                            self.isProcessing = false
+                            self.statusText = "未识别到有效语音"
+                        }
+                    case .failure(let err):
+                        let rtFallback = rtSession.latestTranscript.trimmingCharacters(in: .whitespacesAndNewlines)
+                        if !rtFallback.isEmpty {
+                            self.handleTranscribedText(rtFallback, sourceTag: "已保留实时转写", alreadyPolished: false)
+                        } else if !capturedLocalDraft.isEmpty {
+                            self.handleTranscribedText(capturedLocalDraft, sourceTag: "弱网已回退本地识别", alreadyPolished: false)
+                        } else {
+                            self.isProcessing = false
+                            self.errorMessage = err.localizedDescription
+                            self.statusText = "识别失败"
+                        }
+                    }
+                }
+                return
+            }
 
             guard captured.count >= 3200 else {
                 if !capturedLocalDraft.isEmpty {
@@ -194,9 +257,17 @@ public final class VoiceInputService: ObservableObject {
     /// 直接中断（立即中止麦克风、在途在线识别与 AI 润色请求，丢弃结果，绝不上屏）。
     public func cancelListening() {
         sessionGeneration += 1
+        isStarting = false
         activeNetworkTask?.cancel()
         activeNetworkTask = nil
+        realtimeSession?.cancel()
+        realtimeSession = nil
+        realtimeHasPartial = false
+        polishPromptActive = false
+        lastCommittedText = ""
+        inPlacePolishApplied = false
         autoCommitOnFinish = false
+        waitForRelease = false
         if audioEngine.isRunning {
             audioEngine.stop()
             audioEngine.inputNode.removeTap(onBus: 0)
@@ -259,6 +330,28 @@ public final class VoiceInputService: ObservableObject {
         pcmLock.lock()
         pcmBuffer = Data()
         pcmLock.unlock()
+        realtimeSession?.cancel()
+        realtimeSession = nil
+        realtimeHasPartial = false
+
+        let prefs = ZIMEPreferences.shared
+        let gen = sessionGeneration
+        if DashScopeRealtimeASR.isRealtime(baseURL: prefs.onlineAsrBaseURL, model: prefs.onlineAsrModel),
+           !prefs.onlineAsrApiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            let hotwords = RimeEngine.shared.topPersonalHotwords(limit: 50)
+            let rt = DashScopeRealtimeSession(
+                baseURL: prefs.onlineAsrBaseURL,
+                apiKey: prefs.onlineAsrApiKey,
+                model: prefs.onlineAsrModel,
+                hotwords: hotwords
+            ) { [weak self] partial in
+                guard let self, self.sessionGeneration == gen, self.isListening else { return }
+                self.realtimeHasPartial = true
+                self.transcript = partial
+            }
+            rt.preconnect()
+            self.realtimeSession = rt
+        }
 
         // 若本地语音识别已授权且可用，则静默并行启动本地实时转写，实现「边说边出字 + 弱网秒兜底」
         var liveReq: SFSpeechAudioBufferRecognitionRequest?
@@ -281,7 +374,9 @@ public final class VoiceInputService: ObservableObject {
                         let draft = result.bestTranscription.formattedString
                         if !draft.isEmpty {
                             self.localLiveDraft = draft
-                            self.transcript = draft
+                            if !self.realtimeHasPartial {
+                                self.transcript = draft
+                            }
                         }
                     }
                 }
@@ -303,6 +398,7 @@ public final class VoiceInputService: ObservableObject {
                 self.pcmLock.lock()
                 self.pcmBuffer.append(pcm)
                 self.pcmLock.unlock()
+                self.realtimeSession?.feed(pcm)
             }
         }
 
@@ -310,6 +406,8 @@ public final class VoiceInputService: ObservableObject {
         do {
             try audioEngine.start()
         } catch {
+            realtimeSession?.cancel()
+            realtimeSession = nil
             errorMessage = "无法启动麦克风：\(error.localizedDescription)"
             statusText = "麦克风启动失败"
             return
@@ -317,7 +415,11 @@ public final class VoiceInputService: ObservableObject {
 
         isListening = true
         startDurationTimer()
-        statusText = (liveReq != nil) ? "实时转写中 · 松开在线精校" : "正在聆听 · 松开在线识别"
+        if realtimeSession != nil {
+            statusText = "阿里实时流式转写中..."
+        } else {
+            statusText = (liveReq != nil) ? "实时转写中 · 松开在线精校" : "正在聆听 · 松开在线识别"
+        }
     }
 
     private func convertTo16kPCM(buffer: AVAudioPCMBuffer) -> Data? {
@@ -344,27 +446,41 @@ public final class VoiceInputService: ObservableObject {
 
     private func submitOnlineASR(pcmData: Data, localFallback: String) {
         let prefs = ZIMEPreferences.shared
-        let wav = OnlineAIServices.encodeWav(pcm16Data: pcmData, sampleRate: 16000)
+        let trimmedPcm = OnlineAIServices.trimSilence(pcm16Data: pcmData, sampleRate: 16000)
+        let wav = OnlineAIServices.encodeWav(pcm16Data: trimmedPcm, sampleRate: 16000)
+        let desiredPolish: AIPolishStyle? = (aiPolishReady && activePolishStyle != .raw) ? activePolishStyle : nil
+        let combinedPolish = OnlineAIServices.willCombinePolish(
+            baseURL: prefs.onlineAsrBaseURL,
+            model: prefs.onlineAsrModel,
+            polishStyle: desiredPolish
+        )
         let gen = sessionGeneration
         isProcessing = true
-        statusText = localFallback.isEmpty ? "在线大模型识别中..." : "在线精校转写中..."
+        statusText = combinedPolish
+            ? "在线识别并\(desiredPolish?.title ?? "润色")中..."
+            : (localFallback.isEmpty ? "在线大模型识别中..." : "在线精校转写中...")
 
         activeNetworkTask?.cancel()
         activeNetworkTask = OnlineAIServices.transcribe(
             wavData: wav,
             baseURL: prefs.onlineAsrBaseURL,
             apiKey: prefs.onlineAsrApiKey,
-            model: prefs.onlineAsrModel
+            model: prefs.onlineAsrModel,
+            polishStyle: combinedPolish ? desiredPolish : nil
         ) { [weak self] result in
             guard let self, self.sessionGeneration == gen else { return }
             self.activeNetworkTask = nil
             switch result {
             case .success(let text):
-                self.handleTranscribedText(text, sourceTag: "在线识别完成")
+                self.handleTranscribedText(
+                    text,
+                    sourceTag: combinedPolish ? "已\(desiredPolish?.title ?? "润色")" : "在线识别完成",
+                    alreadyPolished: combinedPolish
+                )
             case .failure(let err):
                 // 弱网 / 断网 / 接口报错时，自动无缝回退本地实时转写草稿，保证绝不丢字
                 if !localFallback.isEmpty {
-                    self.handleTranscribedText(localFallback, sourceTag: "弱网已回退本地识别")
+                    self.handleTranscribedText(localFallback, sourceTag: "弱网已回退本地识别", alreadyPolished: false)
                 } else {
                     self.isProcessing = false
                     self.errorMessage = err.localizedDescription
@@ -374,16 +490,88 @@ public final class VoiceInputService: ObservableObject {
         }
     }
 
-    /// 统一后处理：先即时显示转写原文，再按需集中 AI 润色并自动上屏。
-    private func handleTranscribedText(_ text: String, sourceTag: String) {
+    /// 统一后处理：
+    /// - 自动上屏模式（方案 B）：立刻秒上屏原文（0 等待），若已开启 AI 润色则弹出极简润色询问条，用户点一下再原地替换。
+    /// - 手动审阅模式：保持原有面板展示并按需润色。
+    private func handleTranscribedText(_ text: String, sourceTag: String, alreadyPolished: Bool = false) {
         self.rawTranscript = text
         self.transcript = text
-        if self.aiPolishReady && self.activePolishStyle != .raw {
+        if self.autoCommitOnFinish {
+            self.autoCommitOnFinish = false
+            let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty else {
+                self.isProcessing = false
+                self.statusText = sourceTag
+                return
+            }
+            self.isProcessing = false
+            self.committedFlash = true
+            self.lastCommittedText = trimmed
+            self.inPlacePolishApplied = alreadyPolished
+            let offerPolish = !alreadyPolished && self.aiPolishReady && self.activePolishStyle != .raw && trimmed.count >= 3
+            self.polishPromptActive = offerPolish
+            self.statusText = offerPolish ? "已上屏 · 点选风格原地润色" : "已上屏"
+            self.onAutoCommit?(trimmed)
+            return
+        }
+        if !alreadyPolished && self.aiPolishReady && self.activePolishStyle != .raw {
             self.applyPolish(rawText: text, style: self.activePolishStyle)
         } else {
             self.isProcessing = false
             self.statusText = sourceTag
             self.triggerAutoCommitIfNeeded(text)
+        }
+    }
+
+    /// 方案 B：用户点击润色条上的风格按钮，异步极速润色并原地替换刚才上屏的文字。
+    public func polishCommittedInPlace(_ style: AIPolishStyle) {
+        let source = rawTranscript.isEmpty ? lastCommittedText : rawTranscript
+        let oldCommitted = lastCommittedText
+        guard !source.isEmpty, !oldCommitted.isEmpty, !isListening else { return }
+        activePolishStyle = style
+        ZIMEPreferences.shared.aiPolishStyle = style.rawValue
+        if style == .raw {
+            if oldCommitted != source {
+                onReplaceCommittedText?(oldCommitted, source)
+                lastCommittedText = source
+                transcript = source
+            }
+            inPlacePolishApplied = false
+            statusText = "已还原原文"
+            return
+        }
+        let gen = sessionGeneration
+        isProcessing = true
+        errorMessage = nil
+        statusText = "AI \(style.title)中..."
+        activeNetworkTask?.cancel()
+        activeNetworkTask = OnlineAIServices.polishText(source, style: style) { [weak self] result in
+            guard let self, self.sessionGeneration == gen else { return }
+            self.activeNetworkTask = nil
+            self.isProcessing = false
+            switch result {
+            case .success(let polished):
+                let trimmed = polished.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !trimmed.isEmpty, trimmed != self.lastCommittedText {
+                    let prev = self.lastCommittedText
+                    self.onReplaceCommittedText?(prev, trimmed)
+                    self.lastCommittedText = trimmed
+                    self.transcript = trimmed
+                    self.inPlacePolishApplied = true
+                }
+                self.statusText = "已原地\(style.title)"
+            case .failure:
+                self.statusText = "润色失败，已保留原文"
+            }
+        }
+    }
+
+    public func dismissPolishPrompt() {
+        polishPromptActive = false
+        lastCommittedText = ""
+        inPlacePolishApplied = false
+        if !isListening && !isProcessing {
+            committedFlash = false
         }
     }
 
@@ -473,14 +661,16 @@ public final class VoiceInputService: ObservableObject {
 
         isListening = true
         startDurationTimer()
+        let generation = sessionGeneration
         recognitionTask = recognizer.recognitionTask(with: request) { [weak self] result, error in
             DispatchQueue.main.async {
-                guard let self else { return }
+                guard let self, self.sessionGeneration == generation, self.isListening else { return }
                 if let result {
                     self.rawTranscript = result.bestTranscription.formattedString
                     self.transcript = self.rawTranscript
                     if result.isFinal {
-                        self.stopListening()
+                        if !self.waitForRelease { self.stopListening() }
+                        return
                     }
                 }
                 if let error, self.isListening {

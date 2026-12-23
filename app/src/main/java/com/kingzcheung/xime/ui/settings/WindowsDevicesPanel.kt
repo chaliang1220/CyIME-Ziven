@@ -149,7 +149,7 @@ fun WindowsDevicesPanel() {
             endpointUrl = lanEndpoint?.first,
             connState = connState,
             syncing = userDbSyncing || imageBusy,
-            syncStatusMessage = imageSyncMessage ?: userDbSyncStatus,
+            syncStatusMessage = LanUserDbSync.statusWithAsrCompatibility(context, imageSyncMessage ?: userDbSyncStatus),
             lastSyncOk = lastSyncOk,
             errorMessage = error,
             onSyncNow = {

@@ -69,6 +69,46 @@ class SyncPeer {
   }
 }
 
+class SyncFollowerData {
+  const SyncFollowerData({
+    required this.id,
+    required this.name,
+    required this.platform,
+    required this.lastSeen,
+  });
+
+  final String id;
+  final String name;
+  final String platform;
+  final int lastSeen;
+
+  static SyncFollowerData? fromMap(Object? raw) {
+    if (raw is! Map) return null;
+    final map = Map<Object?, Object?>.from(raw);
+    final id = map['id'];
+    if (id is! String || id.isEmpty) return null;
+    final name = map['name'];
+    final lastSeen = map['lastSeen'];
+    return SyncFollowerData(
+      id: id,
+      name: name is String && name.isNotEmpty ? name : id,
+      platform: map['platform'] is String ? map['platform'] as String : '',
+      lastSeen: lastSeen is num ? lastSeen.toInt() : 0,
+    );
+  }
+
+  static List<SyncFollowerData> listFrom(Object? raw) {
+    final result = <SyncFollowerData>[];
+    if (raw is List) {
+      for (final item in raw) {
+        final follower = fromMap(item);
+        if (follower != null) result.add(follower);
+      }
+    }
+    return result;
+  }
+}
+
 class PairingConfirmationInfo {
   const PairingConfirmationInfo({
     required this.requestId,
@@ -198,6 +238,10 @@ class ClipboardSyncData {
     required this.lastSyncOk,
     required this.isHub,
     required this.lastHubName,
+    required this.roleChangedAt,
+    required this.followers,
+    required this.kickedDevices,
+    required this.kicked,
     required this.peerCount,
     required this.deviceId,
     required this.syncEnabled,
@@ -243,6 +287,10 @@ class ClipboardSyncData {
   final bool? lastSyncOk;
   final bool isHub;
   final String lastHubName;
+  final int roleChangedAt;
+  final List<SyncFollowerData> followers;
+  final List<String> kickedDevices;
+  final bool kicked;
   final int peerCount;
   final String deviceId;
   final bool syncEnabled;
@@ -335,6 +383,14 @@ class ClipboardSyncData {
         if (device != null) hostDevices.add(device);
       }
     }
+    final kickedDevices = <String>[];
+    final kickedRaw = lan['kickedDevices'];
+    if (kickedRaw is List) {
+      for (final item in kickedRaw) {
+        if (item is String && item.isNotEmpty) kickedDevices.add(item);
+      }
+    }
+    final roleChangedAt = lan['roleChangedAt'];
 
     return ClipboardSyncData(
       history: history,
@@ -349,6 +405,10 @@ class ClipboardSyncData {
       lastHubName: lan['lastHubName'] is String
           ? lan['lastHubName'] as String
           : '',
+      roleChangedAt: roleChangedAt is num ? roleChangedAt.toInt() : 0,
+      followers: SyncFollowerData.listFrom(lan['followers']),
+      kickedDevices: kickedDevices,
+      kicked: lan['kicked'] == true,
       peerCount: lan['peerCount'] is num
           ? (lan['peerCount'] as num).toInt()
           : 0,

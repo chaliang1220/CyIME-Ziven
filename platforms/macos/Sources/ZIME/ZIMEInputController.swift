@@ -163,10 +163,7 @@ public final class ZIMEInputController: IMKInputController {
 
     override public func deactivateServer(_ sender: Any!) {
         cancelVoiceHoldTimer()
-        if voiceHoldActive {
-            voiceHoldActive = false
-            VoiceInputService.shared.stopListening()
-        }
+        finishVoiceHold()
         TypingStatsManager.shared.flush()
         CandidateWindowController.shared.hide()
         super.deactivateServer(sender)
@@ -203,11 +200,17 @@ public final class ZIMEInputController: IMKInputController {
         guard event.type == .keyDown else { return false }
 
         // Esc 键随时立即中断正在进行的语音录音、在线识别或 AI 润色
-        if event.keyCode == 53 && (VoiceInputService.shared.isListening || VoiceInputService.shared.isProcessing) {
+        let voice = VoiceInputService.shared
+        if event.keyCode == 53 && (voice.isStarting || voice.isListening || voice.isProcessing || voice.polishPromptActive) {
             cancelVoiceHoldTimer()
             voiceHoldActive = false
             VoiceHUDController.shared.hide()
             return true
+        }
+
+        // 用户继续打字时立即收起「秒上屏后的润色询问条」，完全不打扰正常输入
+        if VoiceInputService.shared.polishPromptActive {
+            VoiceHUDController.shared.dismissPolishPromptIfActive()
         }
 
         // Any key pressed while Shift/VoiceHold is held cancels pure tap/hold trigger
@@ -476,6 +479,16 @@ public final class ZIMEInputController: IMKInputController {
         voiceHoldWorkItem = nil
     }
 
+    private func finishVoiceHold() {
+        guard voiceHoldActive else { return }
+        voiceHoldActive = false
+        if VoiceInputService.shared.isStarting {
+            VoiceHUDController.shared.hide()
+        } else {
+            VoiceInputService.shared.stopListening()
+        }
+    }
+
     private func handleVoiceHoldFlagsChanged(_ event: NSEvent, client: IMKTextInput) -> Bool {
         let holdKey = ZIMEPreferences.shared.voiceHoldKey
         guard let targetKeyCode = holdKey.macKeyCode else { return false }
@@ -492,11 +505,18 @@ public final class ZIMEInputController: IMKInputController {
             }
         }()
 
+        // Check release first because the other key of the same modifier can keep its flag set.
+        if voiceHoldActive && (!relevantFlags.contains(expectedFlag) || isTargetKey) {
+            finishVoiceHold()
+            return true
+        }
+
         // Target key pressed alone -> start 0.28s hold timer
         if isTargetKey && relevantFlags == expectedFlag {
             cancelVoiceHoldTimer()
             let item = DispatchWorkItem { [weak self] in
                 guard let self else { return }
+                self.voiceHoldWorkItem = nil
                 self.voiceHoldActive = true
                 VoiceHUDController.shared.onCommitText = { [weak self] text in
                     NSPasteboard.general.clearContents()
@@ -506,8 +526,32 @@ public final class ZIMEInputController: IMKInputController {
                         TypingStatsManager.shared.recordCommit(text: text, source: .voice)
                     }
                 }
+                VoiceHUDController.shared.onReplaceCommittedText = { [weak self] oldText, newText in
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(newText, forType: .string)
+                    guard let activeClient = self?.client() ?? (client as IMKTextInput?) else { return }
+                    let oldLen = (oldText as NSString).length
+                    let sel = activeClient.selectedRange()
+                    if sel.location != NSNotFound && sel.location >= oldLen {
+                        let range = NSRange(location: sel.location - oldLen, length: oldLen)
+                        activeClient.insertText(newText, replacementRange: range)
+                    } else {
+                        // 某些不支持 selectedRange 的应用：发退格删掉旧字再插入润色文本
+                        let charCount = oldText.count
+                        if let src = CGEventSource(stateID: .hidSystemState) {
+                            for _ in 0..<charCount {
+                                CGEvent(keyboardEventSource: src, virtualKey: 51, keyDown: true)?.post(tap: .cghidEventTap)
+                                CGEvent(keyboardEventSource: src, virtualKey: 51, keyDown: false)?.post(tap: .cghidEventTap)
+                            }
+                        }
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.04) {
+                            activeClient.insertText(newText, replacementRange: NSRange(location: NSNotFound, length: 0))
+                        }
+                    }
+                }
                 VoiceHUDController.shared.showAndStartListening(
-                    autoCommitOnFinish: ZIMEPreferences.shared.voiceHoldAutoCommit
+                    autoCommitOnFinish: ZIMEPreferences.shared.voiceHoldAutoCommit,
+                    waitForRelease: true
                 )
             }
             voiceHoldWorkItem = item
@@ -515,13 +559,7 @@ public final class ZIMEInputController: IMKInputController {
             return false
         }
 
-        // Target key released (or another modifier interrupted)
         cancelVoiceHoldTimer()
-        if voiceHoldActive && (!relevantFlags.contains(expectedFlag) || isTargetKey) {
-            voiceHoldActive = false
-            VoiceInputService.shared.stopListening()
-            return true
-        }
         return false
     }
 

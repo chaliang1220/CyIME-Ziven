@@ -145,7 +145,7 @@ class KeyboardLayoutSettings {
     this.pairedSymbols = true,
     this.digitSmartPunctuation = false,
     this.emojiReturn = true,
-    this.enterSends = true,
+    this.enterSends = false,
     this.splitKeyboard = false,
     this.splitRightG = true,
     this.fillBlankAreas = true,

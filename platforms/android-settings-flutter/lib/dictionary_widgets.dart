@@ -15,10 +15,9 @@ String phrasePinKey(String code) =>
 
 String wordsCount(int count) {
   if (count >= 10000) {
-    final value = (count / 10000).toStringAsFixed(1).replaceFirst(
-      RegExp(r'\.0$'),
-      '',
-    );
+    final value = (count / 10000)
+        .toStringAsFixed(1)
+        .replaceFirst(RegExp(r'\.0$'), '');
     return '约 $value 万词';
   }
   return '约 $count 词';
@@ -60,9 +59,7 @@ class DictionarySearchField extends StatelessWidget {
       textInputAction: TextInputAction.search,
       decoration: InputDecoration(
         hintText: hintText,
-        prefixIcon: showSearchIcon
-            ? const Icon(Icons.search, size: 20)
-            : null,
+        prefixIcon: showSearchIcon ? const Icon(Icons.search, size: 20) : null,
         suffixIcon: showSearchIcon && controller.text.isNotEmpty
             ? IconButton(
                 tooltip: '清空',

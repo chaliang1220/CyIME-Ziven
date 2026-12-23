@@ -107,6 +107,7 @@ data class KeyboardInputPreferences(
     val uppercaseKeyLabels: Boolean = false,
     /** 像搜狗：中文时字母键显示大写，英文时照 Shift 显示（平时小写），只改显示（默认关）。 */
     val chineseUppercaseKeyLabels: Boolean = false,
+    val englishUppercaseKeyLabels: Boolean = false,
     val fixedSymbols: String = "",
     val keyHighlightEnabled: Boolean = true,
     val keyGlowEnabled: Boolean = false,
@@ -517,6 +518,7 @@ data class KeyboardInputPreferences(
         /** 字母键帽显示大写。 */
         const val UPPERCASE_KEY_LABELS_KEY = "uppercase_key_labels"
         const val CHINESE_UPPERCASE_KEY_LABELS_KEY = "chinese_uppercase_key_labels"
+        const val ENGLISH_UPPERCASE_KEY_LABELS_KEY = "english_uppercase_key_labels"
         /** 时间日期候选开关；同中英混输，输入法按键前读它（ImeKeyRouter），关掉时设 Rime 选项 _zime_datetime_off。 */
         const val DATETIME_CANDIDATES_KEY = "datetime_candidates"
         /** 中文滑行输入；新键，旧版本没写过，读不到就是关。 */
@@ -619,7 +621,7 @@ data class KeyboardInputPreferences(
         const val BLIND_TYPING_KEY = "blind_typing"
         const val QWERTY_SEMICOLON_KEY = "qwerty_semicolon_key"
         internal val watchedKeys: Set<String> by lazy {
-            setOf(CORNER_SYMBOL_INPUT_KEY, KeyEffectPreferences.HIGHLIGHT, KeyEffectPreferences.GLOW, KeyEffectPreferences.ANIMATION, KeyEffectPreferences.CANDIDATE_MOTION, SettingsPreferences.KEY_SHOW_PRESS_BUBBLE,
+            setOf(CORNER_SYMBOL_INPUT_KEY, ENGLISH_UPPERCASE_KEY_LABELS_KEY, KeyEffectPreferences.HIGHLIGHT, KeyEffectPreferences.GLOW, KeyEffectPreferences.ANIMATION, KeyEffectPreferences.CANDIDATE_MOTION, SettingsPreferences.KEY_SHOW_PRESS_BUBBLE,
                 SettingsPreferences.KEY_SHOW_PREEDIT_PREVIEW, SettingsPreferences.KEY_CANDIDATE_SWIPE_EXPAND, SettingsPreferences.KEY_SENTENCE_DRAG_EDIT, SettingsPreferences.KEY_INLINE_PREEDIT_PREVIEW, SettingsPreferences.KEY_PREEDIT_STYLE, SettingsPreferences.KEY_PREEDIT_ALIGN, SettingsPreferences.KEY_INPUT_TEXT_LOCATION,
                 SettingsPreferences.KEY_PREEDIT_BUBBLE_OPACITY, SettingsPreferences.KEY_PREEDIT_TONES,
                 com.kingzcheung.xime.settings.LetterSwipeBindings.CHINESE, com.kingzcheung.xime.settings.LetterSwipeBindings.ENGLISH,
@@ -678,15 +680,8 @@ data class KeyboardInputPreferences(
             candidateMotionEnabled = false,
             gapLight = com.kingzcheung.xime.settings.KeyGapLightConfig(),
             frostedGlass = FrostedGlassConfig(),
-            showPressBubble = true,
-            showPreeditPreview = true,
             candidateSwipeExpand = false,
             sentenceDragEdit = true,
-            inputTextLocation = SettingsPreferences.INPUT_TEXT_CANDIDATE_BAR,
-            preeditStyle = SettingsPreferences.PREEDIT_STYLE_BUBBLE,
-            preeditAlign = SettingsPreferences.PREEDIT_ALIGN_LEFT,
-            preeditBubbleOpacity = SettingsPreferences.DEFAULT_PREEDIT_BUBBLE_OPACITY,
-            preeditTones = false,
             chineseLetterSwipes = emptyMap(),
             englishLetterSwipes = emptyMap(),
             t9Swipes = emptyMap(),
@@ -695,7 +690,6 @@ data class KeyboardInputPreferences(
             fillBlankAreas = false,
             wideKeys = false,
             evenMergedKeys = false,
-            numberRow = false,
             numberRowFullHeight = false,
             numberPadTop789 = false,
             splitGapPortrait = null,
@@ -718,11 +712,9 @@ data class KeyboardInputPreferences(
             reverseSymbolSwipe = true,
             clearAllWhileComposing = false,
             clearBeforeCursorOnly = false,
-            swipeDistanceDelete = true,
             reverseDeleteSwipe = false,
             clearSwipePercent = 100f,
             deleteRepeatSpeed = com.kingzcheung.xime.keyboard.DeleteRepeatSpeed.DEFAULT,
-            kanaDirectionHints = false,
             flickDirectionDisc = true,
             letterLongPressMenu = false,
             t9MergeZeroIntoEnter = false,
@@ -733,8 +725,6 @@ data class KeyboardInputPreferences(
             hideFunctionKeyHints = false,
             spaceNameFade = true,
             blindTyping = false,
-            uppercaseKeyLabels = false,
-            chineseUppercaseKeyLabels = false,
             fixedSymbols = "",
         )
 
@@ -980,6 +970,7 @@ data class KeyboardInputPreferences(
                 blindTyping = prefs.getBoolean(BLIND_TYPING_KEY, false),
                 uppercaseKeyLabels = prefs.getBoolean(UPPERCASE_KEY_LABELS_KEY, false),
                 chineseUppercaseKeyLabels = prefs.getBoolean(CHINESE_UPPERCASE_KEY_LABELS_KEY, false),
+                englishUppercaseKeyLabels = prefs.getBoolean(ENGLISH_UPPERCASE_KEY_LABELS_KEY, false),
                 handwritingPauseSeconds = normalizeHandwritingPause(pause),
                 handwritingRecognizeWhileWriting = prefs.getBoolean(HANDWRITING_RECOGNIZE_EARLY_KEY, false),
                 penAutoHandwriting = prefs.getBoolean(PEN_AUTO_HANDWRITING_KEY, true),
@@ -1089,6 +1080,7 @@ data class KeyboardInputPreferences(
             .putBoolean(BLIND_TYPING_KEY, blindTyping)
             .putBoolean(UPPERCASE_KEY_LABELS_KEY, uppercaseKeyLabels)
             .putBoolean(CHINESE_UPPERCASE_KEY_LABELS_KEY, chineseUppercaseKeyLabels)
+            .putBoolean(ENGLISH_UPPERCASE_KEY_LABELS_KEY, englishUppercaseKeyLabels)
             .putFloat("handwriting_pause_seconds_v2", normalizeHandwritingPause(handwritingPauseSeconds))
             .putFloat("handwriting_pause_seconds", normalizeHandwritingPause(handwritingPauseSeconds))
             .putBoolean(HANDWRITING_RECOGNIZE_EARLY_KEY, handwritingRecognizeWhileWriting)

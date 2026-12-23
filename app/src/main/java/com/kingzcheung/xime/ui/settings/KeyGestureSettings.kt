@@ -53,6 +53,7 @@ import com.kingzcheung.xime.ui.keyboard.KeySlide
 import com.kingzcheung.xime.ui.keyboard.KeyboardInputPreferences
 import com.kingzcheung.xime.ui.keyboard.SlideKeyboard
 import com.kingzcheung.xime.ui.keyboard.effectiveCornerMode
+import com.kingzcheung.xime.ui.keyboard.activeKeySlides
 import com.kingzcheung.xime.ui.keyboard.label
 import com.kingzcheung.xime.ui.keyboard.limitedTo
 import com.kingzcheung.xime.ui.keyboard.planKeyGestures
@@ -175,7 +176,7 @@ private fun KeyboardPickCard(keyboard: SlideKeyboard, selected: Boolean, modifie
 
 /** 占着上下滑、让角标临时只长按的那一样（滑行、键上手写、九键拂动），没有就是 null。 */
 internal fun KeyboardInputPreferences.cornerOccupier(keyboard: SlideKeyboard): KeySlide? {
-    val set = keySlides[keyboard]
+    val set = activeKeySlides(keyboard)
     return when {
         KeySlide.GLIDE in set -> KeySlide.GLIDE
         KeySlide.HANDWRITING in set -> KeySlide.HANDWRITING

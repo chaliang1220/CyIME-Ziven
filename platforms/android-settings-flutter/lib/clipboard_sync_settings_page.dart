@@ -6,6 +6,7 @@ import 'package:zime_hub_ui/zime_hub_ui.dart';
 
 import 'bridge/settings_host.dart';
 import 'models/clipboard_sync.dart';
+import 'webdav_settings_page.dart';
 
 const _windowsPluginId = 'builtin.windows.secure';
 
@@ -383,11 +384,13 @@ class _ClipboardSyncSettingsPageState extends State<ClipboardSyncSettingsPage>
   }
 
   Future<void> _openWebDav() async {
-    try {
-      await widget.host.openNativeRoute('webdav_sync');
-    } catch (_) {
-      _showMessage('打开 WebDAV 设置失败');
-    }
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => WebDavSettingsPage(host: widget.host),
+      ),
+    );
+    if (!mounted) return;
+    await _refresh();
   }
 
   @override
@@ -811,14 +814,20 @@ class _ClipboardSyncSettingsPageState extends State<ClipboardSyncSettingsPage>
   Widget _buildNodeRoleCard(ClipboardSyncData data) {
     final cs = Theme.of(context).colorScheme;
     final description = data.isHub
-        ? '本机作为全局配置权威，同步时向所有关联设备下发在线语音 / AI 模型与词库开关。'
+        ? '本机是唯一根服务器：短语、固定与屏蔽名单、细胞词库及英文开关以本机为准，同步后会整表覆盖所有从节点。'
         : data.lastHubName.trim().isNotEmpty
-        ? '当前跟随主节点「${data.lastHubName}」，自动同步模型配置，各端词频与统计无冲突合并。'
-        : '自动采纳根服务器的模型与词库配置；各设备独立保存快照，词频与统计无冲突累加。';
+        ? '当前跟随主节点「${data.lastHubName}」。同步时以主节点为准整表覆盖本机词库配置；若其他设备被设为根服务器，本机将自动降为从节点。'
+        : '尚未发现主节点。任一设备被设为根服务器后，本机同步时会自动跟随，并以主节点词库配置整表覆盖本机。';
     return RheinmetallCard(
       title: '多端节点角色',
       code: 'MODULE // NODE',
-      trailing: RheinmetallStatusTag(label: data.isHub ? '根服务器' : '跟随节点'),
+      trailing: RheinmetallStatusTag(
+        label: data.kicked
+            ? '被移出同步'
+            : data.isHub
+            ? '根服务器'
+            : '跟随节点',
+      ),
       children: [
         Text(
           '${data.deviceId} · 已合并 ${data.peerCount} 台设备',
@@ -847,8 +856,257 @@ class _ClipboardSyncSettingsPageState extends State<ClipboardSyncSettingsPage>
             color: cs.onSurfaceVariant,
           ),
         ),
+        if (data.kicked) ...[
+          const SizedBox(height: 10),
+          Container(
+            key: const ValueKey('node-role-kicked-banner'),
+            width: double.infinity,
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: cs.error.withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(2),
+              border: Border.all(
+                color: cs.error.withValues(alpha: 0.45),
+                width: 0.7,
+              ),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.block_rounded, size: 16, color: cs.error),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    data.lastHubName.trim().isNotEmpty
+                        ? '本机已被主节点「${data.lastHubName}」移出同步，自动同步已暂停，词库不会再被覆盖。请让主节点恢复本机后重新检查同步。'
+                        : '本机已被主节点移出同步，自动同步已暂停，词库不会再被覆盖。请让主节点恢复本机后重新检查同步。',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      height: 1.4,
+                      color: cs.error,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: OutlinedButton.icon(
+              key: const ValueKey('node-role-recheck'),
+              onPressed: () => _run(
+                () => widget.host.syncLanNow(),
+                failureMessage: '同步失败，请重试',
+              ),
+              icon: const Icon(Icons.refresh_rounded, size: 16),
+              label: const Text('重新检查同步'),
+            ),
+          ),
+        ],
+        if (data.isHub) ...[
+          const SizedBox(height: 12),
+          Text(
+            '从节点（${data.followers.length}）',
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: cs.onSurfaceVariant,
+            ),
+          ),
+          if (data.followers.isEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(
+                '暂无已同步的从节点。从节点完成一次同步后会出现在这里。',
+                style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
+              ),
+            )
+          else
+            for (final follower in data.followers)
+              _buildFollowerRow(follower),
+        ],
+        if (data.kickedDevices.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          Text(
+            '已移出同步的设备（${data.kickedDevices.length}）',
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: cs.onSurfaceVariant,
+            ),
+          ),
+          for (final id in data.kickedDevices)
+            _buildKickedDeviceRow(id),
+        ],
       ],
     );
+  }
+
+  Widget _buildFollowerRow(SyncFollowerData follower) {
+    final cs = Theme.of(context).colorScheme;
+    final platform = _syncPlatformLabel(follower.platform);
+    final meta = [
+      if (platform.isNotEmpty) platform,
+      '最近同步 ${_formatFollowerSeen(follower.lastSeen)}',
+    ].join(' · ');
+    return Container(
+      key: ValueKey('follower-row-${follower.id}'),
+      margin: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: cs.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(2),
+        border: Border.all(
+          color: cs.outlineVariant.withValues(alpha: 0.65),
+          width: 0.7,
+        ),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.devices_rounded, size: 16, color: cs.onSurfaceVariant),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  follower.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  '${follower.id}${meta.isEmpty ? '' : ' · $meta'}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: 'monospace',
+                    fontSize: 10.5,
+                    color: cs.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          OutlinedButton(
+            key: ValueKey('kick-follower-${follower.id}'),
+            onPressed: () => _run(
+              () => widget.host.kickLanFollower(follower.id),
+              failureMessage: '移出失败，请重试',
+            ),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: cs.error,
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              minimumSize: const Size(0, 30),
+              visualDensity: VisualDensity.compact,
+            ),
+            child: const Text('移出', style: TextStyle(fontSize: 11.5)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildKickedDeviceRow(String id) {
+    final cs = Theme.of(context).colorScheme;
+    SyncFollowerData? known;
+    for (final follower in _data?.followers ?? const <SyncFollowerData>[]) {
+      if (follower.id == id) {
+        known = follower;
+        break;
+      }
+    }
+    return Container(
+      key: ValueKey('kicked-row-$id'),
+      margin: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: cs.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(2),
+        border: Border.all(
+          color: cs.outlineVariant.withValues(alpha: 0.65),
+          width: 0.7,
+        ),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.block_rounded, size: 16, color: cs.error),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  known?.name ?? id,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  id,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: 'monospace',
+                    fontSize: 10.5,
+                    color: cs.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          OutlinedButton(
+            key: ValueKey('unkick-follower-$id'),
+            onPressed: () => _run(
+              () => widget.host.unkickLanFollower(id),
+              failureMessage: '恢复失败，请重试',
+            ),
+            style: OutlinedButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              minimumSize: const Size(0, 30),
+              visualDensity: VisualDensity.compact,
+            ),
+            child: const Text('恢复', style: TextStyle(fontSize: 11.5)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _syncPlatformLabel(String platform) {
+    switch (platform.toLowerCase()) {
+      case 'macos':
+      case 'mac':
+        return 'macOS';
+      case 'windows':
+        return 'Windows';
+      case 'android':
+        return 'Android';
+      case 'ios':
+        return 'iOS';
+      case 'linux':
+        return 'Linux';
+      default:
+        return platform;
+    }
+  }
+
+  String _formatFollowerSeen(int milliseconds) {
+    if (milliseconds <= 0) return '尚未上报';
+    final time = DateTime.fromMillisecondsSinceEpoch(milliseconds);
+    String two(int value) => value.toString().padLeft(2, '0');
+    return '${two(time.month)}-${two(time.day)} ${two(time.hour)}:${two(time.minute)}';
   }
 
   Widget _buildLocalSendCard(ClipboardSyncData data) {

@@ -646,34 +646,12 @@ class SpeechRecognitionManager(
             fun receive(text: String, partial: Boolean) {
                 if (!active) return
                 val rawTrimmed = text.trim()
-                val shouldPolish = !partial && rawTrimmed.length >= 3 &&
-                    aiProcessingAllowed && VoiceAiPolisher.isActive(context)
-                if (shouldPolish && !switching) {
-                    // 先把实时转写出来的原文即时展示给用户，再统一做一次 AI 文本处理替换
-                    val draftSeg = SpeechSegment(
-                        text = rawTrimmed,
-                        language = language,
-                        serverPunctuation = currentBackend.resultKeepsPunctuation,
-                        localStopFinal = false,
-                    )
-                    val draftResult = prefix + draftSeg
-                    postForSession(session) {
-                        if (!active || cancelRequested) return@postForSession
-                        val segmented = segmentedTextCallback
-                        if (segmented != null) segmented(draftResult, true)
-                        else partialResultCallback?.invoke(draftResult.joinToString(" ") { it.text })
-                    }
-                }
-                val aiPolished = if (shouldPolish) {
-                    VoiceAiPolisher.polish(context, rawTrimmed, language = language)
-                        .getOrNull()
-                        ?.takeIf { it.isNotBlank() }
-                } else null
-                val finalText = aiPolished ?: rawTrimmed
+                // 方案 B：定稿立刻秒上屏，不再阻塞等待 AI 润色；润色改为上屏后的轻量浮条按需原地替换。
+                val finalText = rawTrimmed
                 val segment = SpeechSegment(
                     text = finalText,
                     language = language,
-                    serverPunctuation = !partial && (currentBackend.resultKeepsPunctuation || aiPolished != null),
+                    serverPunctuation = !partial && currentBackend.resultKeepsPunctuation,
                     localStopFinal = !partial && finishingBackend && currentBackend.isLocalBackend,
                 )
                 val result = if (segment.text.isEmpty()) prefix else prefix + segment

@@ -23,6 +23,8 @@ class MainFlutterWindow: NSWindow {
   private var hotKeyRef: EventHotKeyRef?
   private var hotKeyHandlerRef: EventHandlerRef?
   private var hideOnClose = true
+  private static let menuBarOnlyKey = "HubMenuBarOnly"
+  private var menuBarOnly = true
 
   override func awakeFromNib() {
     self.styleMask.insert(.fullSizeContentView)
@@ -56,10 +58,9 @@ class MainFlutterWindow: NSWindow {
 
     installDragArea()
     RegisterGeneratedPlugins(registry: flutterViewController)
-    setupDesktopShell(binaryMessenger: flutterViewController.engine.binaryMessenger)
-
     super.awakeFromNib()
     self.title = "ZIME Hub"
+    setupDesktopShell(binaryMessenger: flutterViewController.engine.binaryMessenger)
   }
 
   deinit {
@@ -113,12 +114,42 @@ class MainFlutterWindow: NSWindow {
           "tray": true,
           "shortcut": "⌥⇧⌘Z"
         ])
+      case "getMenuBarOnly":
+        result(self.menuBarOnly)
+      case "setMenuBarOnly":
+        guard let enabled = call.arguments as? Bool else {
+          result(FlutterError(code: "invalidArgument", message: "Expected a Boolean", details: nil))
+          return
+        }
+        guard self.applyMenuBarOnly(enabled) else {
+          result(FlutterError(code: "activationPolicy", message: "Could not change the Hub display mode", details: nil))
+          return
+        }
+        UserDefaults.standard.set(enabled, forKey: Self.menuBarOnlyKey)
+        if self.isVisible { self.showHub() }
+        result(nil)
       default:
         result(FlutterMethodNotImplemented)
       }
     }
-    setupStatusItem()
+    UserDefaults.standard.register(defaults: [Self.menuBarOnlyKey: true])
+    if !applyMenuBarOnly(UserDefaults.standard.bool(forKey: Self.menuBarOnlyKey)) {
+      setupStatusItem()
+    }
     setupGlobalHotKey()
+  }
+
+  private func applyMenuBarOnly(_ enabled: Bool) -> Bool {
+    let policy: NSApplication.ActivationPolicy = enabled ? .accessory : .regular
+    guard NSApp.activationPolicy() == policy || NSApp.setActivationPolicy(policy) else { return false }
+    menuBarOnly = enabled
+    if enabled {
+      if statusItem == nil { setupStatusItem() }
+    } else if let statusItem {
+      NSStatusBar.system.removeStatusItem(statusItem)
+      self.statusItem = nil
+    }
+    return true
   }
 
   private func setupStatusItem() {

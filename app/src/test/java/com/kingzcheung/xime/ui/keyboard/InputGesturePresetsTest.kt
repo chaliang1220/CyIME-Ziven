@@ -49,13 +49,15 @@ class InputGesturePresetsTest {
         assertEquals(KeyLabelCaseChoice.LOWER, KeyLabelCaseChoice.of(base))
         assertEquals(KeyLabelCaseChoice.UPPER, KeyLabelCaseChoice.of(base.copy(uppercaseKeyLabels = true)))
         assertEquals(KeyLabelCaseChoice.CHINESE_UPPER, KeyLabelCaseChoice.of(base.copy(chineseUppercaseKeyLabels = true)))
+        assertEquals(KeyLabelCaseChoice.ENGLISH_UPPER, KeyLabelCaseChoice.of(base.copy(englishUppercaseKeyLabels = true)))
         // 加锁以前两个都开着：键盘按「一律大写」画（QwertyRowOptions）。
         assertEquals(KeyLabelCaseChoice.UPPER, KeyLabelCaseChoice.of(
             base.copy(uppercaseKeyLabels = true, chineseUppercaseKeyLabels = true)))
         for (choice in KeyLabelCaseChoice.entries) {
             val applied = choice.applyTo(base.copy(uppercaseKeyLabels = true, chineseUppercaseKeyLabels = true))
             assertEquals(choice, KeyLabelCaseChoice.of(applied))
-            assertFalse("$choice writes at most one", applied.uppercaseKeyLabels && applied.chineseUppercaseKeyLabels)
+            assertTrue(listOf(applied.uppercaseKeyLabels, applied.chineseUppercaseKeyLabels, applied.englishUppercaseKeyLabels)
+                .count { it } <= 1)
         }
     }
 
@@ -91,6 +93,28 @@ class InputGesturePresetsTest {
         assertEquals(KeySlides().set(SlideKeyboard.MERGED, setOf(KeySlide.CORNER)), none.keySlides)
         assertEquals(SpaceHoldAction.REPEAT, CursorChoices.spaceHold(none))
         assertNull(CursorChoices.keyboardSwipeLock(base.copy(glideTyping = true)))
+    }
+
+    @Test fun `holding space for voice makes every key area use horizontal cursor swipes`() {
+        val configured = base.withKeySlide(SlideKeyboard.CHINESE_LETTERS, KeySlide.HANDWRITING)
+            .withKeySlide(SlideKeyboard.OTHER_LETTERS, KeySlide.GLIDE)
+            .withKeySlide(SlideKeyboard.T9, KeySlide.STROKE)
+        val voice = CursorChoices.withSpaceHold(configured, SpaceHoldAction.VOICE_TOGGLE)
+        assertEquals(configured.keySlides, voice.keySlides)
+        assertTrue(CursorChoices.keyboardSwipe(voice))
+        for (keyboard in SlideKeyboard.entries + null) {
+            val active = voice.forSlideKeyboard(keyboard)
+            assertEquals(SpaceHoldAction.VOICE_TOGGLE, active.effectiveSpaceHold)
+            assertEquals(CursorGestureMode.KEYBOARD, active.cursorGesture)
+            assertTrue(active.cornerSwipeActive)
+            assertFalse(active.englishGlideActive || active.keyboardHandwritingActive ||
+                active.strokeAssistSlideActive || active.fourteenLetterSwipeActive)
+        }
+
+        val restored = CursorChoices.withSpaceHold(voice, SpaceHoldAction.CURSOR)
+        assertEquals(configured, restored)
+        assertTrue(restored.forSlideKeyboard(SlideKeyboard.OTHER_LETTERS).englishGlideActive)
+        assertTrue(restored.forSlideKeyboard(SlideKeyboard.MERGED).fourteenLetterSwipeActive)
     }
 
     /** 合成一个选择的几对不再产生锁；剩下的锁照旧。 */

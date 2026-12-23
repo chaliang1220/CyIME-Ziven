@@ -11,6 +11,7 @@ class FlutterSettingsActivity : FlutterActivity() {
     private var bridge: FlutterSettingsBridge? = null
     private var removingTask = false
     private var pendingDocumentPick: ((Uri?) -> Unit)? = null
+    private var pendingDocumentsPick: ((List<Uri>) -> Unit)? = null
     private var pendingImagePick: ((Uri?) -> Unit)? = null
     private var pendingScanCode: ((String?) -> Unit)? = null
 
@@ -38,6 +39,26 @@ class FlutterSettingsActivity : FlutterActivity() {
         startActivityForResult(intent, REQUEST_OPEN_DOCUMENT)
     }
 
+    fun pickOpenDocumentTree(onPicked: (Uri?) -> Unit) {
+        pendingDocumentPick = onPicked
+        startActivityForResult(
+            Intent(Intent.ACTION_OPEN_DOCUMENT_TREE),
+            REQUEST_OPEN_DOCUMENT_TREE,
+        )
+    }
+
+    fun pickOpenDocuments(
+        mimeType: String = "*/*",
+        onPicked: (List<Uri>) -> Unit,
+    ) {
+        pendingDocumentsPick = onPicked
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT)
+            .addCategory(Intent.CATEGORY_OPENABLE)
+            .setType(mimeType)
+            .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+        startActivityForResult(intent, REQUEST_OPEN_DOCUMENTS)
+    }
+
     fun pickImage(onPicked: (Uri?) -> Unit) {
         pendingImagePick = onPicked
         val intent = Intent(Intent.ACTION_GET_CONTENT)
@@ -57,11 +78,24 @@ class FlutterSettingsActivity : FlutterActivity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         when (requestCode) {
-            REQUEST_CREATE_DOCUMENT, REQUEST_OPEN_DOCUMENT -> {
+            REQUEST_CREATE_DOCUMENT, REQUEST_OPEN_DOCUMENT, REQUEST_OPEN_DOCUMENT_TREE -> {
                 val callback = pendingDocumentPick
                 pendingDocumentPick = null
                 val uri = if (resultCode == Activity.RESULT_OK) data?.data else null
                 callback?.invoke(uri)
+            }
+            REQUEST_OPEN_DOCUMENTS -> {
+                val callback = pendingDocumentsPick
+                pendingDocumentsPick = null
+                val uris = if (resultCode == Activity.RESULT_OK) {
+                    val clip = data?.clipData
+                    when {
+                        clip != null -> (0 until clip.itemCount).mapNotNull { clip.getItemAt(it).uri }
+                        data?.data != null -> listOf(data.data!!)
+                        else -> emptyList()
+                    }
+                } else emptyList()
+                callback?.invoke(uris)
             }
             REQUEST_PICK_IMAGE -> {
                 val callback = pendingImagePick
@@ -89,6 +123,11 @@ class FlutterSettingsActivity : FlutterActivity() {
         super.finish()
     }
 
+    override fun onCreate(savedInstanceState: android.os.Bundle?) {
+        super.onCreate(savedInstanceState)
+        SettingsRefreshRate.apply(this)
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         bridge = FlutterSettingsBridge(this, flutterEngine.dartExecutor.binaryMessenger)
@@ -103,6 +142,7 @@ class FlutterSettingsActivity : FlutterActivity() {
         bridge?.dispose()
         bridge = null
         pendingDocumentPick = null
+        pendingDocumentsPick = null
         pendingImagePick = null
         pendingScanCode = null
         super.onDestroy()
@@ -112,6 +152,8 @@ class FlutterSettingsActivity : FlutterActivity() {
         const val REQUEST_CREATE_DOCUMENT = 4201
         const val REQUEST_OPEN_DOCUMENT = 4202
         const val REQUEST_PICK_IMAGE = 4203
+        const val REQUEST_OPEN_DOCUMENTS = 4205
+        const val REQUEST_OPEN_DOCUMENT_TREE = 4206
         const val REQUEST_SCAN_PAIRING = 4204
     }
 }

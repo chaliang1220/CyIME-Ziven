@@ -70,6 +70,13 @@ class ClipboardManager private constructor(private val context: Context) {
         private const val INTERNAL_IMAGE_CLIP_LABEL = "zime_image"
         /** Label of text written by clipboard sync, so history files it as received from another device. */
         internal const val RECEIVED_CLIP_LABEL = "zime_received"
+        /** 小米妙享/跨设备剪贴板把同一条内容反复写回系统剪贴板时带的标签。 */
+        internal const val UNIVERSAL_CLIP_LABEL = "universalClipData"
+        internal fun clipFingerprint(text: String): Long =
+            (text.hashCode().toLong() shl 32) xor (text.length.toLong() and 0xffffffffL)
+        /** 小米妙享把同一条内容每隔约 0.5 秒写回一次：正文没变就忽略，避免反复刷新已消费记录。 */
+        internal fun isRepeatedUniversalClip(label: CharSequence?, previousFingerprint: Long?, text: String): Boolean =
+            label?.toString() == UNIVERSAL_CLIP_LABEL && previousFingerprint == clipFingerprint(text)
         /** 短信验证码只用一次：自动复制 10 分钟后从系统剪贴板删掉。 */
         internal const val SMS_CODE_LIFETIME_MS = 10 * 60_000L
         /** 默认（「退格不删建议条」关着）：候选栏提示验证码 3 分钟，和以前一样。 */
@@ -280,6 +287,11 @@ class ClipboardManager private constructor(private val context: Context) {
                 if (!text.isNullOrEmpty()) {
                     // 读到内容才算读过：系统不给读时拿到的是空的，弹出键盘时还要补读。
                     lastReadClipTimestamp = clipData.description.timestamp
+                    if (isRepeatedUniversalClip(clipData.description.label, lastTextFingerprint, text)) {
+                        Log.i(TAG, "skip repeated universal clipboard rewrite")
+                        return
+                    }
+                    lastTextFingerprint = clipFingerprint(text)
                     if (clipData.description.label == VerificationCodeSmsReceiver.CLIP_LABEL && VerificationCodeExtractor.isCode(text)) {
                         // Automatic SMS codes stay in memory and never enter history or sync.
                         val timestamp = clipData.description.timestamp
@@ -391,6 +403,8 @@ class ClipboardManager private constructor(private val context: Context) {
 
     /** 监听或弹出键盘时已经读过的那一条（系统给每次复制记的时间），同一条不再读第二次。 */
     @Volatile private var lastReadClipTimestamp = -1L
+    /** 最近一次读到文字内容的指纹，用来忽略小米妙享对同一条内容的反复重写。 */
+    @Volatile private var lastTextFingerprint: Long? = null
     /** 从这时起的复制都该由监听读到；没读到的就是漏了（无痕开关一变就从那时重新算，开着无痕时的复制不补）。 */
     @Volatile private var listeningSince = Long.MAX_VALUE
     /** 弹出键盘时为哪一条复制补读过、补读了几次。 */

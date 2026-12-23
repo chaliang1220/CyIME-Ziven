@@ -98,7 +98,7 @@ enum class ToolbarButton(
 
         /** 已精简的功能不再提供快捷入口，旧偏好里的 id 在渲染时直接忽略。 */
         val LOCKED_HIDDEN = setOf(HANDWRITING_LOOKUP, TRANSCRIBE, TYPO_REPORT, FEEDBACK_LOG,
-            FLOATING, ONE_HANDED, GLASS, ARRANGE) + LAYOUT_GESTURES
+            FLOATING, ONE_HANDED, GLASS) + LAYOUT_GESTURES
 
         val CUSTOMIZABLE = entries.toList()
 

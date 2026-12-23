@@ -176,30 +176,31 @@ val KeyboardInputPreferences.keyboardHandwritingActive: Boolean
     // 12-13 起按键盘选（KeySlides）：键盘上那份里一个键盘只会开一种，开着就是在起作用。
     get() = keyboardHandwriting
 
-/** 键帽上的字母：原「字母键显示大写」「中文键盘字母显示大写」两个互锁开关。 */
-enum class KeyLabelCaseChoice(val label: String) {
-    LOWER("小写"),
-    UPPER("大写"),
-    /** 中文时大写、英文时小写（按 Shift 才大写），像搜狗。 */
-    CHINESE_UPPER("中文大写");
+/** 中英文键帽在 Shift 关闭时的显示。 */
+enum class KeyLabelCaseChoice(val label: String, val chineseUpper: Boolean, val englishUpper: Boolean) {
+    LOWER("中英小写", false, false),
+    UPPER("中英大写", true, true),
+    CHINESE_UPPER("仅中文大写", true, false),
+    ENGLISH_UPPER("仅英文大写", false, true);
 
     fun applyTo(settings: KeyboardInputPreferences): KeyboardInputPreferences = settings.copy(
-        uppercaseKeyLabels = this == UPPER, chineseUppercaseKeyLabels = this == CHINESE_UPPER)
+        uppercaseKeyLabels = this == UPPER,
+        chineseUppercaseKeyLabels = this == CHINESE_UPPER,
+        englishUppercaseKeyLabels = this == ENGLISH_UPPER)
 
     companion object {
         /** 两个都开着（加锁以前）时键盘按「一律大写」画，见 QwertyRowOptions。 */
-        fun of(settings: KeyboardInputPreferences): KeyLabelCaseChoice = when {
-            settings.uppercaseKeyLabels -> UPPER
-            settings.chineseUppercaseKeyLabels -> CHINESE_UPPER
-            else -> LOWER
-        }
+        fun of(settings: KeyboardInputPreferences): KeyLabelCaseChoice =
+            if (settings.uppercaseKeyLabels) UPPER
+            else forLanguages(settings.chineseUppercaseKeyLabels, settings.englishUppercaseKeyLabels)
+
+        fun forLanguages(chineseUpper: Boolean, englishUpper: Boolean): KeyLabelCaseChoice =
+            entries.first { it.chineseUpper == chineseUpper && it.englishUpper == englishUpper }
     }
 }
 
 /**
- * 空格长按和整个键盘滑动移光标：原「滑动移动光标」（长按空格／键盘滑动／关闭）和「长按空格」两处都能选
- * “长按空格移动光标”。现在长按空格是一个三选一，整个键盘滑动是一个开关；存的仍是 cursorGesture 和 spaceHold。
- * 长按空格=移动光标 ↔ cursorGesture=SPACE；开关开 ↔ KEYBOARD；其余 ↔ NONE。
+ * 空格长按与键盘滑动移光标的设置。语音模式临时启用键区横滑移光标，见 [forSlideKeyboard]。
  */
 object CursorChoices {
     val spaceHoldChoices = listOf(SpaceHoldAction.CURSOR, SpaceHoldAction.REPEAT, SpaceHoldAction.VOICE_TOGGLE)
@@ -215,11 +216,12 @@ object CursorChoices {
         else -> settings.withSpaceHold(action)
     }
 
-    /** 有没有键盘开着「移动光标」。 */
-    fun keyboardSwipe(settings: KeyboardInputPreferences): Boolean = settings.keySlides.any(KeySlide.CURSOR)
+    /** 有没有键盘正在使用「移动光标」。 */
+    fun keyboardSwipe(settings: KeyboardInputPreferences): Boolean =
+        spaceHold(settings) == SpaceHoldAction.VOICE_TOGGLE || settings.keySlides.any(KeySlide.CURSOR)
 
-    /** 不再有锁（12-13）：键盘滑动移光标在各键盘「键上滑动」里选，和长按空格互不影响。 */
-    fun keyboardSwipeLock(@Suppress("UNUSED_PARAMETER") settings: KeyboardInputPreferences): String? = null
+    fun keyboardSwipeLock(settings: KeyboardInputPreferences): String? =
+        if (spaceHold(settings) == SpaceHoldAction.VOICE_TOGGLE) "长按空格说话时，左右滑键盘移动光标" else null
 
     /** 旧开关的写法：开 = 每个键盘都加上「移动光标」（角标照旧，和它冲突的滑行、选字母、拂动、手写关掉）；关 = 拿掉（[toggleKeySlide]）。 */
     fun withKeyboardSwipe(settings: KeyboardInputPreferences, on: Boolean): KeyboardInputPreferences =

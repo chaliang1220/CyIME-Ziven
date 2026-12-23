@@ -209,6 +209,52 @@ public final class ZimeControlServer {
         case "localsend.status":
             return onMain { ["ok": true, "status": Self.localSendStatus()] }
 
+        case "sync.status":
+            return onMain { ["ok": true, "status": Self.clipboardSyncStatus()] }
+
+        case "sync.reload":
+            return onMain {
+                ZIMEPreferences.shared.reloadFromDefaults()
+                ClipboardSyncManager.shared.applyPreferences()
+                return ["ok": true, "status": Self.clipboardSyncStatus()]
+            }
+
+        case "sync.setRole":
+            guard let rawRole = request["role"] as? String,
+                  let role = SyncDeviceRole(rawValue: rawRole) else {
+                return ["ok": false, "error": "role must be hub or follower"]
+            }
+            return onMain {
+                let p = ZIMEPreferences.shared
+                p.setSyncRole(role)
+                return ["ok": true, "status": Self.clipboardSyncStatus()]
+            }
+
+        case "sync.kickFollower":
+            guard let id = request["id"] as? String, !id.isEmpty else {
+                return ["ok": false, "error": "缺少从节点 id"]
+            }
+            return onMain {
+                ZIMEPreferences.shared.kickFollower(id: id)
+                return ["ok": true, "status": Self.clipboardSyncStatus()]
+            }
+
+        case "sync.unkickFollower":
+            guard let id = request["id"] as? String, !id.isEmpty else {
+                return ["ok": false, "error": "缺少从节点 id"]
+            }
+            return onMain {
+                ZIMEPreferences.shared.unkickFollower(id: id)
+                return ["ok": true, "status": Self.clipboardSyncStatus()]
+            }
+
+        case "sync.clearKicked":
+            return onMain {
+                let p = ZIMEPreferences.shared
+                if p.syncKicked { p.syncKicked = false }
+                return ["ok": true, "status": Self.clipboardSyncStatus()]
+            }
+
         case "localsend.start":
             onMain {
                 ZIMEPreferences.shared.reloadFromDefaults()
@@ -286,9 +332,11 @@ public final class ZimeControlServer {
 
         case "webdav.sync":
             onMain { ZIMEPreferences.shared.reloadFromDefaults() }
-            return waitForResult { done in
+            var result = waitForResult { done in
                 WebDAVSyncManager.shared.syncNow(silent: false) { ok, message in done(ok, message) }
             }
+            result["status"] = onMain { Self.webDavStatus() }
+            return result
 
         case "appswitch.list_apps":
             let forceRefresh = (request["force"] as? Bool) ?? false
@@ -324,14 +372,58 @@ public final class ZimeControlServer {
         ]
     }
 
+    private static func clipboardSyncStatus() -> [String: Any] {
+        let manager = ClipboardSyncManager.shared
+        let prefs = ZIMEPreferences.shared
+        let port = manager.activePort > 0
+            ? Int(manager.activePort)
+            : prefs.clipboardSyncPort
+        var out: [String: Any] = [
+            "running": manager.isRunning,
+            "enabled": prefs.clipboardSyncEnabled,
+            "port": port,
+            "configuredPort": prefs.clipboardSyncPort,
+            "statusText": manager.statusText,
+            "url": manager.serverURLDisplay,
+            "deviceId": prefs.syncDeviceId,
+            "deviceName": prefs.syncDeviceName,
+            "deviceRole": prefs.syncDeviceRole.rawValue,
+            "roleChangedAt": prefs.syncRoleChangedAt,
+            "lastHubName": prefs.syncLastHubName,
+            "kicked": prefs.syncKicked,
+            "followers": prefs.followerList().map { Self.followerMap($0) },
+            "kickedDevices": prefs.syncKickedDevices,
+        ]
+        return out
+    }
+
+    private static func followerMap(_ follower: SyncFollower) -> [String: Any] {
+        [
+            "id": follower.id,
+            "name": follower.name,
+            "platform": follower.platform,
+            "lastSeen": follower.last_seen,
+        ]
+    }
+
     private static func webDavStatus() -> [String: Any] {
         let manager = WebDAVSyncManager.shared
+        let prefs = ZIMEPreferences.shared
         var out: [String: Any] = [
             "isSyncing": manager.isSyncing,
             "statusText": manager.statusText,
+            "deviceRole": prefs.syncDeviceRole.rawValue,
+            "roleChangedAt": prefs.syncRoleChangedAt,
+            "lastHubName": prefs.syncLastHubName,
+            "kicked": prefs.syncKicked,
+            "followers": prefs.followerList().map { Self.followerMap($0) },
+            "kickedDevices": prefs.syncKickedDevices,
         ]
         if let success = manager.lastSyncSuccess {
             out["lastSyncSuccess"] = success
+        }
+        if let note = prefs.syncAsrCompatibility {
+            out["asrCompatibility"] = note
         }
         return out
     }

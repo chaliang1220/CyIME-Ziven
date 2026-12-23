@@ -16,8 +16,9 @@ final class ZIMEHubLauncher {
     private init() {}
 
     func show() {
-        if activateRunningHub() { return }
-        guard let url = locateHubApp() else {
+        let runningHub = NSRunningApplication.runningApplications(withBundleIdentifier: hubBundleId)
+            .first { !$0.isTerminated }
+        guard let url = runningHub?.bundleURL ?? locateHubApp() else {
             showMissingAlert()
             return
         }
@@ -61,17 +62,6 @@ final class ZIMEHubLauncher {
             return repoHub
         }
         return nil
-    }
-
-    private func activateRunningHub() -> Bool {
-        guard let app = NSRunningApplication
-            .runningApplications(withBundleIdentifier: hubBundleId)
-            .first(where: { !$0.isTerminated }) else {
-            return false
-        }
-        app.unhide()
-        app.activate(options: [.activateAllWindows])
-        return true
     }
 
     private func showMissingAlert() {

@@ -38,14 +38,8 @@ class DictionaryPhraseEntry {
     final word = _string(map['word']);
     return DictionaryPhraseEntry(
       word: word,
-      shownWord: _string(
-        map['shown'],
-        word.replaceAll('\u2028', '↵'),
-      ),
-      typedWord: _string(
-        map['typed'],
-        word.replaceAll('\u2028', '\n'),
-      ),
+      shownWord: _string(map['shown'], word.replaceAll('\u2028', '↵')),
+      typedWord: _string(map['typed'], word.replaceAll('\u2028', '\n')),
       code: _string(map['code']),
       weight: _nullableInt(map['weight']),
     );
@@ -107,10 +101,7 @@ class DictionaryPinRow {
     final word = _string(map['word']);
     return DictionaryPinRow(
       word: word,
-      shownWord: _string(
-        map['shown'],
-        word.replaceAll('\u2028', '↵'),
-      ),
+      shownWord: _string(map['shown'], word.replaceAll('\u2028', '↵')),
       codes: _list(map['codes']).map((e) => _string(e)).toList(),
       place: _int(map['place']),
       group: _string(map['group']),
@@ -138,7 +129,9 @@ class DictionaryPhrasesData {
   static DictionaryPhrasesData fromMap(Object? raw) {
     final map = _asMap(raw);
     return DictionaryPhrasesData(
-      entries: _list(map['entries']).map(DictionaryPhraseEntry.fromMap).toList(),
+      entries: _list(map['entries'])
+          .map(DictionaryPhraseEntry.fromMap)
+          .toList(),
       pinRows: _list(map['pinRows']).map(DictionaryPinRow.fromMap).toList(),
       pinGroups: _list(map['pinGroups']).map((e) => _string(e)).toList(),
       currentPinGroup: _string(map['currentPinGroup']),
@@ -399,9 +392,9 @@ class CellDictionaryStateData {
   static CellDictionaryStateData fromMap(Object? raw) {
     final map = _asMap(raw);
     return CellDictionaryStateData(
-      installed: _list(
-        map['installed'],
-      ).map(InstalledCellDictionary.fromMap).toList(),
+      installed: _list(map['installed'])
+          .map(InstalledCellDictionary.fromMap)
+          .toList(),
       selected: _list(map['selected']).map((e) => _string(e)).toSet(),
       applied: _list(map['applied']).map((e) => _string(e)).toSet(),
       selectedEnglish: _bool(map['selectedEnglish']),
@@ -455,11 +448,15 @@ class CellDictionaryData {
     return CellDictionaryData(
       dictionaries: CellDictionaryStateData.fromMap(map['dictionaries']),
       autoUpdate: _bool(map['autoUpdate']),
-      builtins: _list(catalog['builtins']).map(BuiltinCellDictionary.fromMap).toList(),
-      offers: _list(catalog['offers']).map(CellDictionaryOffer.fromMap).toList(),
-      exportFormats: _list(
-        catalog['exportFormats'],
-      ).map(DictionaryExportFormatOption.fromMap).toList(),
+      builtins: _list(catalog['builtins'])
+          .map(BuiltinCellDictionary.fromMap)
+          .toList(),
+      offers: _list(catalog['offers'])
+          .map(CellDictionaryOffer.fromMap)
+          .toList(),
+      exportFormats: _list(catalog['exportFormats'])
+          .map(DictionaryExportFormatOption.fromMap)
+          .toList(),
       sourceUrl: _string(catalog['sourceUrl']),
       costCurve: DictionaryCostCurve.fromMap(map['costCurve']),
       message: _nullableString(map['message']),
@@ -476,10 +473,7 @@ class DeletedCandidate {
 
   static DeletedCandidate fromMap(Object? raw) {
     final map = _asMap(raw);
-    return DeletedCandidate(
-      word: _string(map['word']),
-      t9: _bool(map['t9']),
-    );
+    return DeletedCandidate(word: _string(map['word']), t9: _bool(map['t9']));
   }
 }
 
@@ -491,7 +485,10 @@ class LookupSource {
 
   static LookupSource fromMap(Object? raw) {
     final map = _asMap(raw);
-    return LookupSource(name: _string(map['name']), detail: _string(map['detail']));
+    return LookupSource(
+      name: _string(map['name']),
+      detail: _string(map['detail']),
+    );
   }
 }
 
@@ -684,18 +681,18 @@ class JapaneseLookupData {
       query: _string(map['query']),
       exactReading: _nullableString(map['exactReading']),
       hasContent: _bool(map['hasContent']),
-      readingMatches: _list(
-        map['readingMatches'],
-      ).map(JapaneseRelatedWord.fromMap).toList(),
-      prefixMatches: _list(
-        map['prefixMatches'],
-      ).map(JapaneseRelatedWord.fromMap).toList(),
-      suffixMatches: _list(
-        map['suffixMatches'],
-      ).map(JapaneseRelatedWord.fromMap).toList(),
-      kanjiEntries: _list(
-        map['kanjiEntries'],
-      ).map(JapaneseKanjiEntry.fromMap).toList(),
+      readingMatches: _list(map['readingMatches'])
+          .map(JapaneseRelatedWord.fromMap)
+          .toList(),
+      prefixMatches: _list(map['prefixMatches'])
+          .map(JapaneseRelatedWord.fromMap)
+          .toList(),
+      suffixMatches: _list(map['suffixMatches'])
+          .map(JapaneseRelatedWord.fromMap)
+          .toList(),
+      kanjiEntries: _list(map['kanjiEntries'])
+          .map(JapaneseKanjiEntry.fromMap)
+          .toList(),
     );
   }
 }

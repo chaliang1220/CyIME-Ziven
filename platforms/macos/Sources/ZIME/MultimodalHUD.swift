@@ -10,17 +10,20 @@ private struct VoiceHUDView: View {
     @ObservedObject var voice = VoiceInputService.shared
     let onCommit: (String) -> Void
     let onClose: () -> Void
+    let onInPlacePolish: (AIPolishStyle) -> Void
 
     @State private var appeared = false
 
     private var isCompactAudioDeck: Bool {
-        voice.errorMessage == nil && (voice.isListening || voice.isProcessing || voice.committedFlash)
+        voice.errorMessage == nil && (voice.isStarting || voice.isListening || voice.isProcessing || voice.committedFlash)
     }
 
     var body: some View {
         let m3 = M3Palette.forScheme(colorScheme)
         VStack(spacing: 0) {
-            if isCompactAudioDeck {
+            if voice.polishPromptActive && !voice.isListening && voice.errorMessage == nil {
+                inPlacePolishBar(m3: m3)
+            } else if isCompactAudioDeck {
                 slimAudioBar(m3: m3)
             } else {
                 expandedReviewDeck(m3: m3)
@@ -58,6 +61,94 @@ private struct VoiceHUDView: View {
         }
         .buttonStyle(.plain)
         .help(help)
+    }
+
+    // MARK: - 1b. 方案 B：秒上屏后的轻量「原地润色」悬浮询问条
+
+    @ViewBuilder
+    private func inPlacePolishBar(m3: M3Palette) -> some View {
+        let quickStyles: [AIPolishStyle] = [.smooth, .formal, .concise, .translate]
+        HStack(spacing: 0) {
+            Rectangle()
+                .fill(voice.isProcessing ? m3.amber : m3.success)
+                .frame(width: 3)
+
+            HStack(spacing: 7) {
+                if voice.isProcessing {
+                    ProgressView()
+                        .controlSize(.mini)
+                        .scaleEffect(0.75)
+                        .frame(width: 14, height: 14)
+                    Text(voice.statusText)
+                        .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                        .foregroundStyle(m3.amberInk)
+                } else {
+                    Image(systemName: "sparkles")
+                        .font(.system(size: 10.5, weight: .bold))
+                        .foregroundStyle(m3.amber)
+                    Text(voice.inPlacePolishApplied ? "已替换" : "润色?")
+                        .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                        .foregroundStyle(m3.onSurface)
+
+                    ForEach(quickStyles) { style in
+                        let isPreferred = voice.activePolishStyle == style
+                        Button {
+                            onInPlacePolish(style)
+                        } label: {
+                            Text(style.title)
+                                .font(.system(size: 10, weight: isPreferred ? .bold : .medium, design: .monospaced))
+                                .lineLimit(1)
+                                .fixedSize()
+                                .foregroundStyle(isPreferred ? m3.amberInk : m3.onSurfaceVariant)
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 3.5)
+                                .background(
+                                    ChamferShape(cut: 3).fill(
+                                        isPreferred ? m3.amber.opacity(m3.isDark ? 0.22 : 0.16) : m3.surfaceContainerHigh
+                                    )
+                                )
+                                .overlay(
+                                    ChamferShape(cut: 3).strokeBorder(
+                                        isPreferred ? m3.amber.opacity(0.75) : m3.outlineVariant.opacity(0.65),
+                                        lineWidth: 0.75
+                                    )
+                                )
+                        }
+                        .buttonStyle(.plain)
+                    }
+
+                    if voice.inPlacePolishApplied {
+                        Button {
+                            onInPlacePolish(.raw)
+                        } label: {
+                            Text("还原")
+                                .font(.system(size: 10, weight: .medium, design: .monospaced))
+                                .foregroundStyle(m3.onSurfaceVariant)
+                                .padding(.horizontal, 5)
+                                .padding(.vertical, 3.5)
+                                .background(ChamferShape(cut: 3).fill(m3.surfaceContainerHigh))
+                                .overlay(ChamferShape(cut: 3).strokeBorder(m3.outlineVariant.opacity(0.6), lineWidth: 0.7))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+
+                iconButton(
+                    systemName: "xmark",
+                    foreground: m3.onSurfaceVariant,
+                    fill: m3.surfaceContainerHigh,
+                    border: m3.outlineVariant.opacity(0.7),
+                    help: "关闭润色提示",
+                    action: onClose
+                )
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 7)
+        }
+        .fixedSize(horizontal: true, vertical: true)
+        .rheinmetallPlate(m3, cut: 6, accent: voice.isProcessing ? m3.amber : m3.success)
+        .shadow(color: Color.black.opacity(m3.isDark ? 0.45 : 0.16), radius: 10, x: 0, y: 4)
+        .padding(10)
     }
 
     // MARK: - 1. 细长精密悬浮音频条（日夜双色适配）
@@ -295,43 +386,45 @@ private struct VoiceHUDView: View {
                 )
             }
 
-            HStack(spacing: 4) {
-                ForEach(AIPolishStyle.allCases) { style in
-                    let selected = voice.activePolishStyle == style
-                    Button {
-                        voice.selectStyleAndRepolish(style)
-                    } label: {
-                        HStack(spacing: 3) {
-                            if selected {
-                                Rectangle()
-                                    .fill(m3.amber)
-                                    .frame(width: 3, height: 3)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 4) {
+                    ForEach(AIPolishStyle.allCases) { style in
+                        let selected = voice.activePolishStyle == style
+                        Button {
+                            voice.selectStyleAndRepolish(style)
+                        } label: {
+                            HStack(spacing: 3) {
+                                if selected {
+                                    Rectangle()
+                                        .fill(m3.amber)
+                                        .frame(width: 3, height: 3)
+                                }
+                                Text(style.title)
+                                    .font(.system(size: 10, weight: selected ? .bold : .regular, design: .monospaced))
+                                    .lineLimit(1)
+                                    .fixedSize()
                             }
-                            Text(style.title)
-                                .font(.system(size: 10, weight: selected ? .bold : .regular, design: .monospaced))
-                                .lineLimit(1)
-                                .fixedSize()
+                            .foregroundStyle(selected ? m3.amberInk : m3.onSurfaceVariant)
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 3.5)
+                            .background(
+                                ChamferShape(cut: 3)
+                                    .fill(
+                                        selected
+                                            ? m3.amber.opacity(m3.isDark ? 0.18 : 0.15)
+                                            : m3.surfaceContainerHigh
+                                    )
+                            )
+                            .overlay(
+                                ChamferShape(cut: 3)
+                                    .strokeBorder(
+                                        selected ? m3.amber.opacity(0.7) : m3.outlineVariant.opacity(0.6),
+                                        lineWidth: 0.75
+                                    )
+                            )
                         }
-                        .foregroundStyle(selected ? m3.amberInk : m3.onSurfaceVariant)
-                        .padding(.horizontal, 5)
-                        .padding(.vertical, 3.5)
-                        .background(
-                            ChamferShape(cut: 3)
-                                .fill(
-                                    selected
-                                        ? m3.amber.opacity(m3.isDark ? 0.18 : 0.15)
-                                        : m3.surfaceContainerHigh
-                                )
-                        )
-                        .overlay(
-                            ChamferShape(cut: 3)
-                                .strokeBorder(
-                                    selected ? m3.amber.opacity(0.7) : m3.outlineVariant.opacity(0.6),
-                                    lineWidth: 0.75
-                                )
-                        )
+                        .buttonStyle(.plain)
                     }
-                    .buttonStyle(.plain)
                 }
             }
 
@@ -360,7 +453,7 @@ private struct VoiceHUDView: View {
             }
         }
         .padding(14)
-        .frame(width: 348)
+        .frame(width: 404)
         .rheinmetallPlate(m3, cut: 8, accent: accentColor)
         .shadow(color: Color.black.opacity(m3.isDark ? 0.5 : 0.18), radius: 14, x: 0, y: 6)
         .padding(12)
@@ -381,6 +474,7 @@ public final class VoiceHUDController {
     private var stateCancellable: AnyCancellable?
     private var pendingAnchorFrame: NSRect?
     public var onCommitText: ((String) -> Void)?
+    public var onReplaceCommittedText: ((String, String) -> Void)?
 
     private init() {
         stateCancellable = VoiceInputService.shared.objectWillChange.sink { [weak self] _ in
@@ -417,6 +511,19 @@ public final class VoiceHUDController {
             },
             onClose: { [weak self] in
                 self?.hide()
+            },
+            onInPlacePolish: { [weak self] style in
+                guard let self else { return }
+                self.autoHideWorkItem?.cancel()
+                self.autoHideWorkItem = nil
+                VoiceInputService.shared.polishCommittedInPlace(style)
+                let work = DispatchWorkItem { [weak self] in
+                    if !VoiceInputService.shared.isProcessing {
+                        self?.hide()
+                    }
+                }
+                self.autoHideWorkItem = work
+                DispatchQueue.main.asyncAfter(deadline: .now() + 5.0, execute: work)
             }
         )
         let hosting = NSHostingView(rootView: view)
@@ -427,7 +534,7 @@ public final class VoiceHUDController {
         hostingView = hosting
     }
 
-    public func showAndStartListening(autoCommitOnFinish: Bool = false) {
+    public func showAndStartListening(autoCommitOnFinish: Bool = false, waitForRelease: Bool = false) {
         autoHideWorkItem?.cancel()
         autoHideWorkItem = nil
         ensurePanel()
@@ -435,18 +542,23 @@ public final class VoiceHUDController {
             fitPanelToContent(keeping: panel.frame)
         }
         positionBottomCenter()
-        VoiceInputService.shared.autoCommitOnFinish = autoCommitOnFinish
+        VoiceInputService.shared.onReplaceCommittedText = { [weak self] oldText, newText in
+            self?.onReplaceCommittedText?(oldText, newText)
+        }
         VoiceInputService.shared.onAutoCommit = { [weak self] text in
             guard let self else { return }
             self.onCommitText?(text)
+            let delay: TimeInterval = VoiceInputService.shared.polishPromptActive ? 4.5 : 0.65
             let work = DispatchWorkItem { [weak self] in
-                self?.hide()
+                if !VoiceInputService.shared.isProcessing {
+                    self?.hide()
+                }
             }
             self.autoHideWorkItem = work
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.65, execute: work)
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
         }
         panel?.orderFrontRegardless()
-        VoiceInputService.shared.startListening()
+        VoiceInputService.shared.startListening(autoCommitOnFinish: autoCommitOnFinish, waitForRelease: waitForRelease)
     }
 
     private func syncPanelToContent() {
@@ -479,6 +591,14 @@ public final class VoiceHUDController {
         let x = visible.midX - w / 2.0
         let y = visible.minY + 22.0
         panel.setFrameOrigin(NSPoint(x: x, y: y))
+    }
+
+    public func dismissPolishPromptIfActive() {
+        guard VoiceInputService.shared.polishPromptActive else { return }
+        VoiceInputService.shared.dismissPolishPrompt()
+        autoHideWorkItem?.cancel()
+        autoHideWorkItem = nil
+        panel?.orderOut(nil)
     }
 
     public func hide() {

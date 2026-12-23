@@ -28,8 +28,10 @@ object CellWordAutoUpdate {
     private val running = AtomicBoolean(false)
 
     fun isEnabled(context: Context): Boolean =
-        CellDictionaryManager.canDownload(context) &&
-            SettingsPreferences.getPrefsPublic(context).getBoolean(KEY_ENABLED, true)
+        CellDictionaryManager.canDownload(context) && isPreferenceEnabled(context)
+
+    fun isPreferenceEnabled(context: Context): Boolean =
+        SettingsPreferences.getPrefsPublic(context).getBoolean(KEY_ENABLED, true)
 
     fun setEnabled(context: Context, enabled: Boolean) {
         SettingsPreferences.getPrefsPublic(context).edit().putBoolean(KEY_ENABLED, enabled).apply()

@@ -133,9 +133,17 @@ internal object PortableBackup {
         val learning = doc.personal?.learning?.let { PersonalLearningData.decode(it) }
         val snapshots = doc.personal?.rime_userdb.orEmpty()
         val databases = PortableUserDb.validate(snapshots)
-        val changes = PortablePreferences.read(if (mobile) doc.shared else doc.preferences, mobile && doc.typing == null)
-        val plan = Plan(doc.typing, phrases, learning, cells,
-            doc.phrases.size - phrases.size + packs.size - cells.size + snapshots.size - databases.size, databases, changes)
+        val mac = doc.source == "macos"
+        val fields = when {
+            mac -> JsonObject(doc.preferences.orEmpty() + doc.shared.orEmpty())
+            mobile -> doc.shared
+            else -> doc.preferences
+        }
+        val changes = PortablePreferences.read(fields, mobile && doc.typing == null)
+        // Mac v1 backups may contain placeholder typing values. Android keeps its input preferences.
+        val plan = Plan(doc.typing.takeUnless { mac }, phrases, learning, cells,
+            doc.phrases.size - phrases.size + packs.size - cells.size + snapshots.size - databases.size, databases,
+            if (mac) changes.copy(input = JsonObject(emptyMap())) else changes)
         require(plan.hasInput || plan.hasDisplay || plan.hasPersonal) { "备份中没有本机可合并的内容" }
         return plan
     }

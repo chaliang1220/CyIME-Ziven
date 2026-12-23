@@ -3156,6 +3156,7 @@ fun KeyboardView(
         // 下面三块盖在键盘上的提示（语音没起来、方案还在加载、正在加载词库）各自是单独的函数：写在这个大 lambda 里
         // 它在正式包里会超过 256 个寄存器，R8 会写错指令（见 proguard-rules.pro）。
         state.voiceNotice?.let { notice -> KeyboardVoiceNoticeLayer(notice, keyTextColor, keyboardBgColor, keyboardContext) }
+        com.kingzcheung.xime.speech.VoiceInPlacePolishLayer(keyTextColor, keyboardBgColor, accentColor, keyboardContext)
         state.forgetUndoMessage?.let { message ->
             KeyboardForgetUndoLayer(
                 message,

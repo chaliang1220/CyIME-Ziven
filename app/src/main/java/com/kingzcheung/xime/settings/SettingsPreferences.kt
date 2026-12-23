@@ -93,7 +93,7 @@ object SettingsPreferences {
      * 默认关 = 回车换行、Ctrl+回车发送（用户 11-05）。见 EnterKeyAction。
      */
     const val KEY_ENTER_SENDS = "enter_sends"
-    fun isEnterSendsEnabled(context: Context): Boolean = false
+    fun isEnterSendsEnabled(context: Context): Boolean = getPrefs(context).getBoolean(KEY_ENTER_SENDS, false)
     fun setEnterSendsEnabled(context: Context, enabled: Boolean) {
         getPrefs(context).edit().putBoolean(KEY_ENTER_SENDS, enabled).apply()
     }
@@ -354,7 +354,7 @@ object SettingsPreferences {
 
     fun getToolbarButtons(context: Context): List<String> {
         return com.kingzcheung.xime.keyboard.ToolbarButton.normalizeIds(
-            DEFAULT_TOOLBAR_BUTTONS.split(",").filter { it.isNotEmpty() })
+            (getPrefs(context).getString(KEY_TOOLBAR_BUTTONS, null) ?: DEFAULT_TOOLBAR_BUTTONS).split(",").filter { it.isNotEmpty() })
     }
 
     fun setToolbarButtons(context: Context, buttons: List<String>) {
@@ -368,7 +368,8 @@ object SettingsPreferences {
     fun getMenuButtons(context: Context): List<String> {
         val toolbar = getToolbarButtons(context)
         return com.kingzcheung.xime.keyboard.QuickActionLayout.normalize(toolbar,
-            com.kingzcheung.xime.keyboard.QuickActionLayout.defaultMenu(toolbar), emptyList()).menu
+            getPrefs(context).getString(KEY_MENU_BUTTONS, null)?.split(",")?.filter { it.isNotEmpty() }
+                ?: com.kingzcheung.xime.keyboard.QuickActionLayout.defaultMenu(toolbar)).menu
     }
 
     /**
@@ -619,7 +620,7 @@ object SettingsPreferences {
     const val KEY_PREEDIT_BUBBLE_OPACITY = "preedit_bubble_opacity"
     /** 「拼音显示声调」（用户 11-20）：气泡／小签里的拼音按首选的读音标调，只改显示。新键，默认关（拼音显示默认照原样）。 */
     const val KEY_PREEDIT_TONES = "preedit_tones"
-    fun preeditTones(context: Context) = false
+    fun preeditTones(context: Context) = getPrefs(context).getBoolean(KEY_PREEDIT_TONES, false)
     fun setPreeditTones(context: Context, enabled: Boolean) =
         getPrefs(context).edit().putBoolean(KEY_PREEDIT_TONES, enabled).apply()
     /**
@@ -627,11 +628,11 @@ object SettingsPreferences {
      * 关掉时照打的字母显示，和气泡一样。不管候选旁边的纠错标记（那个是「显示纠错标记」）。
      */
     const val KEY_PREEDIT_LINE_CORRECTED = "preedit_line_corrected"
-    fun preeditLineCorrected(context: Context) = true
+    fun preeditLineCorrected(context: Context) = getPrefs(context).getBoolean(KEY_PREEDIT_LINE_CORRECTED, true)
     fun setPreeditLineCorrected(context: Context, enabled: Boolean) =
         getPrefs(context).edit().putBoolean(KEY_PREEDIT_LINE_CORRECTED, enabled).apply()
 
-    fun showPreeditPreview(context: Context) = true
+    fun showPreeditPreview(context: Context) = getPrefs(context).getBoolean(KEY_SHOW_PREEDIT_PREVIEW, true)
     fun setShowPreeditPreview(context: Context, show: Boolean) =
         getPrefs(context).edit().putBoolean(KEY_SHOW_PREEDIT_PREVIEW, show).apply()
     /**
@@ -656,7 +657,13 @@ object SettingsPreferences {
         legacyInline == true -> PREEDIT_STYLE_LINE
         else -> PREEDIT_STYLE_BUBBLE
     }
-    fun preeditStyle(context: Context): String = PREEDIT_STYLE_BUBBLE
+    fun preeditStyle(context: Context): String {
+        val prefs = getPrefs(context)
+        return resolvePreeditStyle(
+            prefs.getString(KEY_PREEDIT_STYLE, null),
+            if (prefs.contains(KEY_INLINE_PREEDIT_PREVIEW)) prefs.getBoolean(KEY_INLINE_PREEDIT_PREVIEW, false) else null,
+        )
+    }
     fun setPreeditStyle(context: Context, style: String) {
         if (style in PREEDIT_STYLES) getPrefs(context).edit().putString(KEY_PREEDIT_STYLE, style).apply()
     }
@@ -669,7 +676,8 @@ object SettingsPreferences {
     const val PREEDIT_ALIGN_CENTER = "center"
     const val PREEDIT_ALIGN_RIGHT = "right"
     val PREEDIT_ALIGNS = listOf(PREEDIT_ALIGN_LEFT, PREEDIT_ALIGN_CENTER, PREEDIT_ALIGN_RIGHT)
-    fun preeditAlign(context: Context): String = PREEDIT_ALIGN_LEFT
+    fun preeditAlign(context: Context): String =
+        getPrefs(context).getString(KEY_PREEDIT_ALIGN, null)?.takeIf { it in PREEDIT_ALIGNS } ?: PREEDIT_ALIGN_LEFT
     fun setPreeditAlign(context: Context, align: String) {
         if (align in PREEDIT_ALIGNS) getPrefs(context).edit().putString(KEY_PREEDIT_ALIGN, align).apply()
     }
@@ -681,7 +689,8 @@ object SettingsPreferences {
     const val DEFAULT_PREEDIT_BUBBLE_OPACITY = 0.8f
     fun normalizePreeditBubbleOpacity(value: Float): Float =
         if (!value.isFinite()) DEFAULT_PREEDIT_BUBBLE_OPACITY else kotlin.math.round(value.coerceIn(0.2f, 1f) * 20f) / 20f
-    fun preeditBubbleOpacity(context: Context) = DEFAULT_PREEDIT_BUBBLE_OPACITY
+    fun preeditBubbleOpacity(context: Context) =
+        normalizePreeditBubbleOpacity(getPrefs(context).getFloat(KEY_PREEDIT_BUBBLE_OPACITY, DEFAULT_PREEDIT_BUBBLE_OPACITY))
     fun setPreeditBubbleOpacity(context: Context, opacity: Float) =
         getPrefs(context).edit().putFloat(KEY_PREEDIT_BUBBLE_OPACITY, normalizePreeditBubbleOpacity(opacity)).apply()
     private const val KEY_PAGE_SIZE = "page_size"
@@ -696,7 +705,7 @@ object SettingsPreferences {
      * 候选旁的纠错读音默认不显示（用户 11-19：「纠错也别显示了他屏幕就这么窄」）；纠错照常，拼音在候选上方一行时读音照样在那一行。
      * 只改没存过时的默认，亲手开过或关过的照旧。11-19 拼音默认改回气泡时（e8e3dc48）把它一起改回了显示，那句只说拼音。
      */
-    fun showCorrectionMarks(context: Context): Boolean = false
+    fun showCorrectionMarks(context: Context): Boolean = getPrefs(context).getBoolean(KEY_SHOW_CORRECTION_MARKS, false)
 
     fun setShowCorrectionMarks(context: Context, show: Boolean) {
         getPrefs(context).edit().putBoolean(KEY_SHOW_CORRECTION_MARKS, show).apply()
@@ -847,7 +856,8 @@ object SettingsPreferences {
         getPrefs(context).edit().putBoolean(KEY_WIDE_CANDIDATE_SPACING, wide).apply()
     }
 
-    fun getInputTextLocation(context: Context): String = INPUT_TEXT_CANDIDATE_BAR
+    fun getInputTextLocation(context: Context): String =
+        getPrefs(context).getString(KEY_INPUT_TEXT_LOCATION, INPUT_TEXT_CANDIDATE_BAR) ?: INPUT_TEXT_CANDIDATE_BAR
 
     fun setInputTextLocation(context: Context, location: String) {
         getPrefs(context).edit().putString(KEY_INPUT_TEXT_LOCATION, location).apply()

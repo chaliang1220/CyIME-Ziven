@@ -2069,6 +2069,11 @@ a b c  A B C  拼音	=
 盲打模式	Touch typing mode
 隐藏字母、数字和角标，保留功能键	Hide letters, digits and hints but keep function keys
 键帽字母大小写	Key label case
+中英小写	Lowercase on both
+中英大写	Uppercase on both
+仅中文大写	Uppercase on Chinese
+仅英文大写	Uppercase on English
+设置平时的键帽显示。输入大小写仍由 Shift 控制。	Set the default key labels. Shift still controls what you type.
 收起{0}	Collapse {0}
 展开{0}	Expand {0}
 上下滑输入符号	Swipe up/down for symbols

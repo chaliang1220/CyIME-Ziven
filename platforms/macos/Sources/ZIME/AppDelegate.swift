@@ -34,6 +34,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         installBridgeObservers()
         ZimeControlServer.shared.start()
+        // 同步服务不依赖 Rime 引擎初始化，避免引擎异常时局域网同步一起失效。
+        ClipboardSyncManager.shared.applyPreferences()
         // Ensure the resident app owns periodic WebDAV sync even when Hub is closed.
         _ = WebDAVSyncManager.shared
         WebDAVSyncManager.shared.scheduleAutoSyncIfEnabled()
@@ -55,7 +57,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 waitForDeploy: true
             )
             DispatchQueue.main.async {
-                ClipboardSyncManager.shared.applyPreferences()
                 LocalSendService.shared.applyPreferences()
             }
         }

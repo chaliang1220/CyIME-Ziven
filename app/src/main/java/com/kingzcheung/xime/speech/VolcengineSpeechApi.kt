@@ -334,7 +334,7 @@ internal object VolcengineSpeechApi {
         model: String,
         private val httpError: (Int, String?) -> String,
         private val onPartial: (String) -> Unit,
-    ) {
+    ) : OnlineLiveSession {
         private val url = endpoint(baseUrl)
         private val headers = headers(appId, apiKey, resourceId(model, url), UUID.randomUUID().toString())
         private val lock = Any()
@@ -348,7 +348,7 @@ internal object VolcengineSpeechApi {
         private val done = CountDownLatch(1)
         @Volatile private var text: String? = null
         @Volatile private var failure: String? = null
-        @Volatile var latestTranscript = ""
+        @Volatile override var latestTranscript = ""
             private set
 
         private fun end(result: String?, error: String?) {
@@ -370,7 +370,7 @@ internal object VolcengineSpeechApi {
             socket = client.newWebSocket(request, listener)
         }
 
-        fun feed(pcm: ByteArray) {
+        override fun feed(pcm: ByteArray) {
             if (pcm.isEmpty() || ended.get()) return
             synchronized(lock) {
                 if (lastSent) return
@@ -389,7 +389,7 @@ internal object VolcengineSpeechApi {
         }
 
         /** 发最后一包并等结果，最多 [timeoutMs]（比键盘收尾的 30 秒短，超时能显示这里的原因）。 */
-        fun finish(timeoutMs: Long = 25_000L): String {
+        override fun finish(timeoutMs: Long): String {
             val ws = synchronized(lock) {
                 if (!lastSent) {
                     connect()
@@ -407,7 +407,7 @@ internal object VolcengineSpeechApi {
             return text.orEmpty().trim()
         }
 
-        fun cancel() {
+        override fun cancel() {
             end(null, "已取消")
             synchronized(lock) { lastSent = true; socket }?.cancel()
         }

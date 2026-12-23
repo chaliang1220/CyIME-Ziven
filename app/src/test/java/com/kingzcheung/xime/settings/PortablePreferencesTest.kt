@@ -51,7 +51,7 @@ class PortablePreferencesTest {
         assertEquals("soft_blue", SettingsPreferences.getKeyboardTheme(context))
         assertEquals(2, SettingsPreferences.getDarkMode(context))
         assertEquals(22, SettingsPreferences.getCandidateTextSize(context))
-        assertEquals(SettingsPreferences.INPUT_TEXT_CANDIDATE_BAR, SettingsPreferences.getInputTextLocation(context))
+        assertEquals(SettingsPreferences.INPUT_TEXT_INPUT_BOX, SettingsPreferences.getInputTextLocation(context))
         assertEquals(CandidateCommentMode.AUTO, SettingsPreferences.candidateCommentMode(context))
         assertFalse(SettingsPreferences.isPairedSymbolsEnabled(context))
         PortableBackupIO.merge(context, desktop)
@@ -59,5 +59,30 @@ class PortablePreferencesTest {
         assertFalse(prefs.getBoolean(KeyboardInputPreferences.CANDIDATE_EMOJI_KEY, true))
         assertEquals("keep", prefs.getString("current_schema", null))
         assertFalse(prefs.contains("backup_include_personal"))
+    }
+
+    @Test fun macBackupMergesPhrasesAndAppearanceWithoutReplacingInputPreferences() = runBlocking {
+        val prefs = SettingsPreferences.getPrefsPublic(context)
+        val flags = mapOf(
+            SettingsPreferences.KEY_CHINESE_PREDICTION to false,
+            SettingsPreferences.KEY_ASSOCIATION_SINGLE_MODE to true,
+            KeyboardInputPreferences.MIXED_INPUT_KEY to false,
+            "neighbor_correction" to false,
+            SettingsPreferences.KEY_PAIRED_SYMBOLS to false,
+            KeyboardInputPreferences.TRADITIONAL_OUTPUT_KEY to true,
+        )
+        prefs.edit().apply { flags.forEach { (key, value) -> putBoolean(key, value) } }.commit()
+        val plan = PortableBackup.decode("""{"schema":1,"source":"macos",
+            "preferences":{"activeSchemaId":"rime_ice","PairedSymbols":true},
+            "shared":{"Theme":"dark","TraditionalOutput":false},
+            "typing":{"Prediction":true,"Continuous":true,"MixedInput":true,"NeighborCorrection":true},
+            "phrases":[{"Code":"dz","Text":"我的地址"}]}""")
+        assertFalse(plan.hasInput)
+        assertTrue(plan.hasPersonal && plan.hasDisplay)
+        PortableBackupIO.merge(context, plan)
+        flags.forEach { (key, value) -> assertEquals(key, value, prefs.getBoolean(key, !value)) }
+        assertEquals(1, SettingsPreferences.getDarkMode(context))
+        val phraseFile = PersonalDictManager.getCustomPhraseFile(context)
+        assertTrue(PersonalDictManager.parseStableDbEntries(phraseFile.readText()).any { it.word == "我的地址" })
     }
 }

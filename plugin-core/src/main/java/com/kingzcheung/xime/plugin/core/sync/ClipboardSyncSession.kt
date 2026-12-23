@@ -67,6 +67,12 @@ class ClipboardSyncSession(
     fun localChanged(snapshot: SyncClipboardSnapshot) {
         if (!active) return
         if (snapshot == lastObserved) return
+        val previous = lastObserved
+        if (previous != null && !snapshot.text.isNullOrBlank() &&
+            snapshot.text == previous.text && snapshot.sensitive == previous.sensitive) {
+            lastObserved = snapshot
+            return
+        }
         lastObserved = snapshot
         generation++
         if (!allowPush()) { pending = null; return }
@@ -88,7 +94,7 @@ class ClipboardSyncSession(
             if (!allowPush()) pending = null
             val copy = pending
             if (copy != null) {
-                if (clipboard.read() != copy) { pending = null }
+                if (!sameContent(clipboard.read(), copy)) { pending = null }
                 else {
                     if (now() < retryAt) return
                     val profile = ClipboardProfile.fromText(copy.text!!, "ZIME-Android")
@@ -101,7 +107,7 @@ class ClipboardSyncSession(
                         check(plugin.push(profile)) { "剪贴板推送未被接收" }
                         currentCoroutineContext().ensureActive()
                         if (!active) return
-                        if (pending == copy) pending = null
+                        if (pending?.let { sameContent(it, copy) } == true) pending = null
                         succeeded()
                     } catch (cancelled: CancellationException) { throw cancelled }
                     catch (error: Exception) {
@@ -126,9 +132,10 @@ class ClipboardSyncSession(
                     if (!clipboard.writeIfUnchanged(before, remote.text)) {
                         return
                     }
-                    selfWritten = clipboard.read()
-                    lastObserved = selfWritten
-                    if (pending == selfWritten) pending = null // Also tolerate synchronous host notifications.
+                    val written = clipboard.read()
+                    selfWritten = written
+                    lastObserved = written
+                    if (pending == written || pending?.let { sameContent(it, written) } == true) pending = null // Also tolerate synchronous host notifications.
                 }
                 plugin.acknowledgePull(remote.hash)
                 succeeded()
@@ -137,6 +144,9 @@ class ClipboardSyncSession(
         } finally { pumping = false }
     }
 }
+
+private fun sameContent(a: SyncClipboardSnapshot, b: SyncClipboardSnapshot): Boolean =
+    a.text == b.text && a.sensitive == b.sensitive
 
 private const val FIRST_RETRY_MS = 5_000L
 private const val MAX_RETRY_MS = 24 * 60 * 60 * 1_000L

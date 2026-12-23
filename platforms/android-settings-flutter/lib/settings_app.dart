@@ -3,10 +3,12 @@ import 'package:zime_hub_ui/zime_hub_ui.dart';
 
 import 'bridge/settings_host.dart';
 import 'about_settings_page.dart';
+import 'clipboard_groups_page.dart';
 import 'clipboard_sync_settings_page.dart';
 import 'dictionary_settings_page.dart';
 import 'language_settings_page.dart';
 import 'layout_settings_page.dart';
+import 'release_notes_page.dart';
 import 'speech_settings_page.dart';
 import 'theme_settings_page.dart';
 import 'typing_stats_page.dart';
@@ -26,13 +28,14 @@ class _AndroidSettingsAppState extends State<AndroidSettingsApp> {
   late final SettingsHost _host;
   SettingsOverview? _overview;
   Object? _loadError;
+  String? _rootRoute;
 
   @override
   void initState() {
     super.initState();
     _host = widget.host ?? MethodChannelSettingsHost();
     _host.setOverviewListener(_handleOverviewChanged);
-    _loadOverview();
+    _loadOverview(initial: true);
   }
 
   @override
@@ -46,17 +49,35 @@ class _AndroidSettingsAppState extends State<AndroidSettingsApp> {
     setState(() => _overview = overview);
   }
 
-  Future<void> _loadOverview() async {
+  Future<void> _loadOverview({bool initial = false}) async {
     try {
+      final routeFuture = initial
+          ? _host.getInitialRoute().catchError((_) => null)
+          : Future<String?>.value(null);
       final overview = await _host.getSettingsOverview();
+      final route = await routeFuture;
       if (!mounted) return;
+      final rootRoute = initial && route == 'clipboard_groups' ? route : null;
       setState(() {
         _overview = overview;
         _loadError = null;
+        if (initial) _rootRoute = rootRoute;
       });
+      if (initial && route != null && route.isNotEmpty && rootRoute == null) {
+        await _handleOpenRoute(route);
+      }
     } catch (error) {
       if (!mounted) return;
       setState(() => _loadError = error);
+    }
+  }
+
+  Future<void> _closeRootRoute() async {
+    try {
+      await _host.closeSettings();
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _rootRoute = null);
     }
   }
 
@@ -116,6 +137,19 @@ class _AndroidSettingsAppState extends State<AndroidSettingsApp> {
       await _loadOverview();
       return;
     }
+    if (route == 'clipboard_groups') {
+      final navigator = _navigatorKey.currentState;
+      if (navigator == null) return;
+      await navigator.push(
+        MaterialPageRoute<void>(
+          builder: (_) => ClipboardGroupsPage(
+            host: _host,
+            onBack: () => Navigator.of(navigator.context).pop(),
+          ),
+        ),
+      );
+      return;
+    }
     if (route == 'layout_display') {
       final overview = _overview;
       final navigator = _navigatorKey.currentState;
@@ -171,7 +205,29 @@ class _AndroidSettingsAppState extends State<AndroidSettingsApp> {
       await _loadOverview();
       return;
     }
+    if (route == 'release_notes') {
+      final navigator = _navigatorKey.currentState;
+      if (navigator == null) return;
+      await navigator.push(
+        MaterialPageRoute<void>(builder: (_) => ReleaseNotesPage(host: _host)),
+      );
+      await _loadOverview();
+      return;
+    }
     await _openNativeRoute(route);
+  }
+
+  Future<void> _dismissReleaseNotesPrompt() async {
+    final previous = _overview;
+    if (previous == null) return;
+    setState(() => _overview = previous.copyWith(releaseNotesPrompt: false));
+    try {
+      await _host.dismissReleaseNotesPrompt();
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _overview = previous);
+      _showMessage('操作失败，请重试');
+    }
   }
 
   Future<void> _openNativeRoute(String route) async {
@@ -287,11 +343,14 @@ class _AndroidSettingsAppState extends State<AndroidSettingsApp> {
                 _loadOverview();
               },
             )
+          : _rootRoute == 'clipboard_groups'
+          ? ClipboardGroupsPage(host: _host, onBack: _closeRootRoute)
           : _SettingsHome(
               overview: overview,
               onToggleStt: _setSttEnabled,
               onToggleTypingStats: _setTypingStatsEnabled,
               onOpenRoute: _handleOpenRoute,
+              onDismissReleaseNotes: _dismissReleaseNotesPrompt,
               onSystemAction: _openSystemAction,
             ),
     );
@@ -349,6 +408,7 @@ class _SettingsHome extends StatefulWidget {
     required this.onToggleStt,
     required this.onToggleTypingStats,
     required this.onOpenRoute,
+    required this.onDismissReleaseNotes,
     required this.onSystemAction,
   });
 
@@ -356,6 +416,7 @@ class _SettingsHome extends StatefulWidget {
   final ValueChanged<bool> onToggleStt;
   final ValueChanged<bool> onToggleTypingStats;
   final ValueChanged<String> onOpenRoute;
+  final VoidCallback onDismissReleaseNotes;
   final ValueChanged<String> onSystemAction;
 
   @override
@@ -439,6 +500,14 @@ class _SettingsHomeState extends State<_SettingsHome> {
           else ...[
             _HeroCard(overview: widget.overview),
             const SizedBox(height: 14),
+            if (widget.overview.releaseNotesPrompt) ...[
+              _ReleaseNotesPromptCard(
+                appVersion: widget.overview.appVersion,
+                onOpen: () => widget.onOpenRoute('release_notes'),
+                onDismiss: widget.onDismissReleaseNotes,
+              ),
+              const SizedBox(height: 14),
+            ],
             if (!widget.overview.imeActive) ...[
               _EnablePromptCard(onSystemAction: widget.onSystemAction),
               const SizedBox(height: 14),
@@ -563,6 +632,58 @@ class _HeroCard extends StatelessWidget {
                 active ? '已启用 · 当前主题：${overview.themeName}' : '尚未设为默认输入法',
                 style: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant),
               ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _ReleaseNotesPromptCard extends StatelessWidget {
+  const _ReleaseNotesPromptCard({
+    required this.appVersion,
+    required this.onOpen,
+    required this.onDismiss,
+  });
+
+  final String appVersion;
+  final VoidCallback onOpen;
+  final VoidCallback onDismiss;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return RheinmetallCard(
+      title: '更新内容',
+      code: 'ALERT // RELEASE NOTES',
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: RheinmetallSettingRow(
+                key: const ValueKey('release-notes-notice'),
+                contentPadding: const EdgeInsets.symmetric(vertical: 4),
+                secondary: Icon(
+                  Icons.new_releases_outlined,
+                  size: 19,
+                  color: cs.primary,
+                ),
+                title: Text('已更新到 ZIME $appVersion'),
+                subtitle: const Text('查看本次更新内容'),
+                trailing: Icon(
+                  Icons.chevron_right,
+                  size: 18,
+                  color: cs.onSurfaceVariant,
+                ),
+                onTap: onOpen,
+              ),
+            ),
+            IconButton(
+              key: const ValueKey('release-notes-dismiss'),
+              tooltip: '不再提示这一版',
+              onPressed: onDismiss,
+              icon: Icon(Icons.close, size: 18, color: cs.onSurfaceVariant),
             ),
           ],
         ),
@@ -926,8 +1047,8 @@ List<_SettingsSection> _buildSections(SettingsOverview overview) {
         const _SettingEntry(
           icon: Icons.keyboard,
           title: '键盘与手感',
-          subtitle: '键盘高度、按键震动与音效、手势',
-          searchKey: '键盘 手感 布局 高度 震动 音效 气泡 候选字号 数字行 手势 滑行',
+          subtitle: '键盘高度、拼音显示、按键反馈与手势',
+          searchKey: '键盘 手感 布局 高度 震动 音效 气泡 候选字号 数字行 手势 滑行 拼音 拼音显示 编码显示 输入框 候选栏 拼音位置 小标签 方块 整行 声调 键帽 字母 大小写 大写 小写',
           sectionTitle: 'ZIME',
           route: 'layout_display',
         ),

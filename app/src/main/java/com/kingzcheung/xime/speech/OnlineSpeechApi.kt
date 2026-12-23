@@ -57,6 +57,8 @@ object OnlineSpeechApi {
         Preset("硅基流动", "https://api.siliconflow.cn/v1", "FunAudioLLM/SenseVoiceSmall"),
         Preset("小米 MiMo", "https://api.xiaomimimo.com/v1", "mimo-v2.5-asr"),
         Preset("千问 Omni", "https://cn-beijing.maas.qianwenaiapi.com/compatible-mode/v1", "qwen3.5-omni-flash"),
+        Preset("阿里实时 (Qwen3流式)", DashScopeRealtimeSpeechApi.QWEN_REALTIME_URL, DashScopeRealtimeSpeechApi.DEFAULT_QWEN_REALTIME_MODEL),
+        Preset("阿里实时 (Paraformer流式)", DashScopeRealtimeSpeechApi.INFERENCE_WS_URL, DashScopeRealtimeSpeechApi.DEFAULT_PARAFORMER_MODEL),
         Preset("阿里百炼", "https://dashscope.aliyuncs.com/compatible-mode/v1", "qwen3-asr-flash"),
         Preset("腾讯 TokenHub", "https://tokenhub.tencentmaas.com/v1/wand/asrproxy/sync_transcribe", "hy-asr-3.0-preview"),
         Preset("火山引擎（豆包）", "wss://openspeech.bytedance.com/api/v3/sauc/bigmodel_async", VolcengineSpeechApi.DEFAULT_STREAM_RESOURCE),
@@ -188,6 +190,9 @@ object OnlineSpeechApi {
     /** 用户填的地址 → 实际请求地址：填到 /v1 为止也行，填全也行。 */
     internal fun endpoint(baseUrl: String, model: String = ""): String {
         if (VolcengineSpeechApi.isVolcengine(baseUrl)) return VolcengineSpeechApi.endpoint(baseUrl)
+        if (DashScopeRealtimeSpeechApi.isDashScopeRealtime(baseUrl, model)) {
+            return DashScopeRealtimeSpeechApi.endpoint(baseUrl, model)
+        }
         val url = baseUrl.trim().trimEnd('/')
         if (isTokenHub(url) || isDeepSeekAsr(url) || url.endsWith("/audio/transcriptions") || url.endsWith("/chat/completions")) return url
         return if (isChatAudio(url, model)) "$url/chat/completions" else "$url/audio/transcriptions"
@@ -200,17 +205,29 @@ object OnlineSpeechApi {
         return "$url/chat/completions"
     }
 
-    /** 对话接口识别的请求体：一条用户消息带音频；Omni 多模态模型附带精确转写指令与用户个人热词。 */
-    internal fun chatAudioBody(model: String, wav: ByteArray, language: InputLanguage, hotwords: List<String> = emptyList()): JSONObject {
+    /** 对话接口识别的请求体：一条用户消息带音频；Omni 多模态模型附带精确转写指令、个人热词，开启 AI 润色时合并在同一次请求中完成。 */
+    internal fun chatAudioBody(
+        model: String,
+        wav: ByteArray,
+        language: InputLanguage,
+        hotwords: List<String> = emptyList(),
+        polishStyle: VoiceAiPolisher.Style? = null,
+    ): JSONObject {
         val normalizedModel = if (model.endsWith("-filetrans")) model.removeSuffix("-filetrans") else model
         val audio = JSONObject().put("data", "data:audio/wav;base64," + Base64.getEncoder().encodeToString(wav)).put("format", "wav")
         val content = JSONArray().put(JSONObject().put("type", "input_audio").put("input_audio", audio))
         if ("omni" in normalizedModel.lowercase()) {
             val hint = if (hotwords.isEmpty()) "" else "\n参考用户个人常用词库（若发音相近请优先采用这些准确词形）：${hotwords.joinToString("、")}"
+            val instruction = if (polishStyle != null) {
+                "请先准确听写这段语音，再直接按以下风格要求输出最终文本（不要分两步、不要解释、不要加引号；若音频为空或无有效人声，只输出空字符串）：\n" +
+                    polishStyle.systemPrompt + hint
+            } else {
+                "请逐字精确转写这段语音内容，只输出转写后的文本本身，不要回复、不要解释、不要加引号。如果音频为空或无有效人声，只输出空字符串。" + hint
+            }
             content.put(
                 JSONObject()
                     .put("type", "text")
-                    .put("text", "请逐字精确转写这段语音内容，只输出转写后的文本本身，不要回复、不要解释、不要加引号。如果音频为空或无有效人声，只输出空字符串。" + hint)
+                    .put("text", instruction)
             )
         }
         return JSONObject().put("model", normalizedModel)
@@ -224,6 +241,43 @@ object OnlineSpeechApi {
                     }
                 }
             }
+    }
+
+    internal data class TranscribeOutcome(val text: String, val alreadyPolished: Boolean = false)
+
+    /** 裁剪 16kHz 16-bit 单声道 PCM 首尾明显静音（保留两侧 160ms 余量），减小 HTTP 上传体积。 */
+    internal fun trimSilence(pcm: ByteArray): ByteArray {
+        val minBytesToTrim = SAMPLE_RATE * 2 * 3 / 2 // 超过 1.5s 才裁剪
+        if (pcm.size < minBytesToTrim) return pcm
+        val frameBytes = 320 * 2 // 20ms
+        val padBytes = frameBytes * 8 // 160ms
+        val threshold = 220 // 约 -43 dBFS
+        fun frameActive(start: Int, end: Int): Boolean {
+            var peak = 0
+            var i = start
+            while (i + 1 < end) {
+                val sample = ((pcm[i + 1].toInt() shl 8) or (pcm[i].toInt() and 0xFF))
+                val abs = if (sample < 0) -sample else sample
+                if (abs > peak) peak = abs
+                i += 2
+            }
+            return peak >= threshold
+        }
+        var firstActive = -1
+        var lastActive = -1
+        var pos = 0
+        while (pos < pcm.size) {
+            val end = minOf(pos + frameBytes, pcm.size)
+            if (frameActive(pos, end)) {
+                if (firstActive < 0) firstActive = pos
+                lastActive = end
+            }
+            pos = end
+        }
+        if (firstActive < 0) return pcm // 全静音（如测试接口用的 1s 静音），原样保留
+        val from = ((firstActive - padBytes).coerceAtLeast(0)) and -2
+        val to = ((lastActive + padBytes).coerceAtMost(pcm.size)) and -2
+        return if (to - from >= frameBytes * 4 && to - from < pcm.size) pcm.copyOfRange(from, to) else pcm
     }
 
     /** 对话接口的回包：choices[0].message.content，可能是字符串，也可能是分段列表。 */
@@ -251,24 +305,51 @@ object OnlineSpeechApi {
     }
 
     /** [pcm] 为 16 kHz 单声道 16 位小端 PCM。在后台线程调用。 */
-    fun transcribe(context: Context, pcm: ByteArray, language: InputLanguage): Result<String> = runCatching {
+    fun transcribe(context: Context, pcm: ByteArray, language: InputLanguage): Result<String> =
+        transcribeDetailed(context, pcm, language, allowCombinedPolish = false).map { it.text }
+
+    internal fun transcribeDetailed(
+        context: Context,
+        pcm: ByteArray,
+        language: InputLanguage,
+        allowCombinedPolish: Boolean = true,
+    ): Result<TranscribeOutcome> = runCatching {
         if (!hasNetwork(context)) error("当前无网络，已切换本地模型")
         val config = config(context)
         require(config.apiKey.isNotBlank()) { "未填写密钥" }
         // 请求头只能是英文字符；密钥里混进中文或符号时 OkHttp 会把整个密钥写进报错，这里先拦下。
         require(config.apiKey.all { it in '!'..'~' }) { "密钥里有多余的文字，请重新粘贴密钥" }
+        val trimmedPcm = trimSilence(pcm)
         if (config.bodyTemplate.isNotBlank()) {
-            return@runCatching post(config.baseUrl, config, wav(pcm), language)
+            return@runCatching TranscribeOutcome(post(config.baseUrl, config, wav(trimmedPcm), language))
         }
         if (VolcengineSpeechApi.isVolcengine(config.baseUrl)) {
-            return@runCatching VolcengineSpeechApi.transcribe(client, config.baseUrl, config.appId, config.apiKey,
-                config.model, pcm, ::httpError)
+            return@runCatching TranscribeOutcome(
+                VolcengineSpeechApi.transcribe(client, config.baseUrl, config.appId, config.apiKey, config.model, trimmedPcm, ::httpError)
+            )
+        }
+        if (DashScopeRealtimeSpeechApi.isDashScopeRealtime(config.baseUrl, config.model)) {
+            val hotwords = VoiceWords.cloudHotwords(context, 50)
+            return@runCatching TranscribeOutcome(
+                DashScopeRealtimeSpeechApi.transcribe(
+                    client, config.baseUrl, config.apiKey, config.model, language, trimmedPcm, ::httpError, hotwords
+                )
+            )
         }
         val url = endpoint(config.baseUrl, config.model)
-        val wav = wav(pcm)
+        val wav = wav(trimmedPcm)
         val hotwords = VoiceWords.cloudHotwords(context, 80)
-        try {
-            post(url, config, wav, language, hotwords)
+        // Omni 多模态音频模型 + 已开启 AI 润色时，将润色指令合并进同一次请求，免去二次大模型往返。
+        val combinedPolishStyle = if (
+            allowCombinedPolish &&
+            url.endsWith("/chat/completions") &&
+            "omni" in config.model.lowercase() &&
+            VoiceAiPolisher.isActive(context)
+        ) {
+            VoiceAiPolisher.config(context).style
+        } else null
+        val text = try {
+            post(url, config, wav, language, hotwords, combinedPolishStyle)
         } catch (e: HttpFailure) {
             // 不认识的服务商：OpenAI 式地址 404，换成对话接口再试一次；还不行就把两个地址都写出来。
             // 服务商明说是模型名不对（Groq：The model `x` does not exist）时不换接口，直接说模型名。
@@ -276,28 +357,49 @@ object OnlineSpeechApi {
             val fallback = if (e.code == 404 && !isChatAudio(config.baseUrl, config.model)) chatFallback(config.baseUrl) else null
             if (fallback == null) throw e
             try {
-                post(fallback, config, wav, language, hotwords)
+                post(fallback, config, wav, language, hotwords, combinedPolishStyle)
             } catch (second: HttpFailure) {
                 if (second.code != 404) throw second
                 error("接口地址或模型名不对（404）：试过 ${e.url} 和 ${second.url}" + (e.detail?.let { "（$it）" } ?: ""))
             }
         }
+        TranscribeOutcome(text, alreadyPolished = combinedPolishStyle != null)
     }.recoverCatching { error ->
         throw if (error is java.io.IOException) IllegalStateException("连不上服务器", error) else error
     }
 
     /**
-     * 火山引擎(豆包)双向流式地址：这次录音边说边发、边出字（[VolcengineSpeechApi.LiveSession]）。
+     * 火山引擎(豆包) 或 阿里百炼实时(Qwen3 / Paraformer) 双向流式地址：边说边发、边出字。
      * 其他接口、没填密钥或密钥有多余文字时为 null：照旧录完整段上传，错误由 [transcribe] 报。
      */
-    internal fun liveSession(context: Context, onPartial: (String) -> Unit): VolcengineSpeechApi.LiveSession? {
+    internal fun liveSession(
+        context: Context,
+        language: InputLanguage = InputLanguage.CHINESE,
+        onPartial: (String) -> Unit,
+    ): OnlineLiveSession? {
         val config = config(context)
-        if (config.bodyTemplate.isNotBlank() || config.apiKey.isBlank() || !config.apiKey.all { it in '!'..'~' } || !VolcengineSpeechApi.isLive(config.baseUrl)) return null
-        return VolcengineSpeechApi.LiveSession(client, config.baseUrl, config.appId, config.apiKey, config.model, ::httpError, onPartial)
+        if (config.bodyTemplate.isNotBlank() || config.apiKey.isBlank() || !config.apiKey.all { it in '!'..'~' }) return null
+        if (DashScopeRealtimeSpeechApi.isDashScopeRealtime(config.baseUrl, config.model)) {
+            val hotwords = VoiceWords.cloudHotwords(context, 50)
+            return DashScopeRealtimeSpeechApi.LiveSession(
+                client, config.baseUrl, config.apiKey, config.model, language, hotwords, ::httpError, onPartial
+            ).also { it.preconnect() }
+        }
+        if (VolcengineSpeechApi.isLive(config.baseUrl)) {
+            return VolcengineSpeechApi.LiveSession(client, config.baseUrl, config.appId, config.apiKey, config.model, ::httpError, onPartial)
+        }
+        return null
     }
 
     /** 发一次识别请求，返回文字。HTTP 失败抛 [HttpFailure]。 */
-    private fun post(url: String, config: Config, wav: ByteArray, language: InputLanguage, hotwords: List<String> = emptyList()): String {
+    private fun post(
+        url: String,
+        config: Config,
+        wav: ByteArray,
+        language: InputLanguage,
+        hotwords: List<String> = emptyList(),
+        polishStyle: VoiceAiPolisher.Style? = null,
+    ): String {
         val chat = url.endsWith("/chat/completions")
         val body = when {
             config.bodyTemplate.isNotBlank() -> {
@@ -312,7 +414,7 @@ object OnlineSpeechApi {
             // 语种不传：中英混说、方言都交给接口自己认。
             isTokenHub(url) -> JSONObject().put("model", config.model).put("data", Base64.getEncoder().encodeToString(wav))
                 .put("voice_encode_format", "wav").toString().toRequestBody("application/json".toMediaType())
-            chat -> chatAudioBody(config.model, wav, language, hotwords).toString().toRequestBody("application/json".toMediaType())
+            chat -> chatAudioBody(config.model, wav, language, hotwords, polishStyle).toString().toRequestBody("application/json".toMediaType())
             // DeepSeek：文档只列 file 一个字段，不多传 model、language、response_format。
             isDeepSeekAsr(url) -> deepSeekBody(wav)
             else -> MultipartBody.Builder().setType(MultipartBody.FORM)
@@ -438,11 +540,13 @@ class OnlineApiAsrBackend(
     /** 接口给的文字自带标点；本地补识别的那段没有。 */
     @Volatile private var keepsPunctuation = false
     override val resultKeepsPunctuation: Boolean get() = keepsPunctuation
+    @Volatile private var alreadyPolished = false
+    override val resultAlreadyPolished: Boolean get() = alreadyPolished
 
     private var onResult: ((String) -> Unit)? = null
     private var onPartial: ((String) -> Unit)? = null
-    /** 这次录音的豆包双向流式连接；为 null 时录完整段上传。 */
-    @Volatile private var live: VolcengineSpeechApi.LiveSession? = null
+    /** 这次录音的双向流式连接（豆包 / 阿里实时）；为 null 时录完整段上传。 */
+    @Volatile private var live: OnlineLiveSession? = null
     private var onState: ((RecognitionState) -> Unit)? = null
     private var onError: ((String) -> Unit)? = null
     private val audio = BoundedFallbackPcmBuffer()
@@ -462,9 +566,10 @@ class OnlineApiAsrBackend(
 
     override fun start(language: InputLanguage): Boolean {
         this.language = language
+        alreadyPolished = false
         audio.reset()
         live?.cancel()
-        live = OnlineSpeechApi.liveSession(context) { text -> onPartial?.invoke(text) }
+        live = OnlineSpeechApi.liveSession(context, language) { text -> onPartial?.invoke(text) }
         onState?.invoke(RecognitionState.LISTENING)
         return true
     }
@@ -482,9 +587,18 @@ class OnlineApiAsrBackend(
         val session = live.also { live = null }
         if (pcm.isEmpty()) { session?.cancel(); onState?.invoke(RecognitionState.IDLE); return }
         onState?.invoke(RecognitionState.PROCESSING)
-        (session?.let { runCatching { it.finish() } } ?: OnlineSpeechApi.transcribe(context, pcm, language))
-            .onSuccess { keepsPunctuation = true; onResult?.invoke(it); onState?.invoke(RecognitionState.IDLE) }
+        val outcome = session?.let {
+            runCatching { OnlineSpeechApi.TranscribeOutcome(it.finish(), alreadyPolished = false) }
+        } ?: OnlineSpeechApi.transcribeDetailed(context, pcm, language, allowCombinedPolish = true)
+        outcome
+            .onSuccess {
+                keepsPunctuation = true
+                alreadyPolished = it.alreadyPolished
+                onResult?.invoke(it.text)
+                onState?.invoke(RecognitionState.IDLE)
+            }
             .onFailure { error ->
+                alreadyPolished = false
                 val localText = recognizeLocally(pcm)
                 val preview = session?.latestTranscript.orEmpty()
                 if (localText != null || preview.isNotBlank()) {

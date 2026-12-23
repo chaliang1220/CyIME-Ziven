@@ -1,21 +1,34 @@
 import 'package:flutter/services.dart';
 
 import '../models/about_settings.dart';
+import '../models/backup_settings.dart';
 import '../models/candidate.dart';
+import '../models/clipboard_groups.dart';
 import '../models/clipboard_sync.dart';
 import '../models/dictionary_settings.dart';
+import '../models/double_pinyin_settings.dart';
 import '../models/gesture_settings.dart';
 import '../models/hardware_keyboard.dart';
 import '../models/key_effect.dart';
+import '../models/language_input_settings.dart';
 import '../models/language_settings.dart';
+import '../models/log_viewer.dart';
+import '../models/model_local_settings.dart';
+import '../models/schema_settings.dart';
 import '../models/settings_overview.dart';
 import '../models/speech_settings.dart';
 import '../models/smart_prediction.dart';
+import '../models/storage_space.dart';
 import '../models/theme_settings.dart';
 import '../models/typing_stats.dart';
+import '../models/webdav_settings.dart';
 
 abstract class SettingsHost {
   Future<SettingsOverview> getSettingsOverview();
+
+  Future<String?> getInitialRoute();
+
+  Future<void> closeSettings();
 
   Future<void> setSttEnabled(bool enabled);
 
@@ -24,6 +37,70 @@ abstract class SettingsHost {
   Future<TypingStatsData> getTypingStats();
 
   Future<AboutSettingsData> getAboutSettings();
+
+  Future<StorageSpaceData> getStorageSpace();
+
+  Future<StorageClearResult> clearStorageCategory(
+    String categoryId,
+    String title,
+  );
+
+  Future<StorageMemorySnapshot?> refreshStorageMemory();
+
+  Future<StorageReleaseVoiceResult> releaseVoiceMemory();
+
+  Future<LogViewerData> getLogFiles();
+
+  Future<LogFileContent> readLogFile(String name);
+
+  Future<void> deleteLogFile(String name);
+
+  Future<void> clearAllLogs();
+
+  Future<void> shareLogFile(String name);
+
+  Future<String> saveLogFile(String name);
+
+  Future<WebDavSettingsData> getWebDavSettings();
+
+  Future<bool> saveWebDavConfig({
+    required String url,
+    required String user,
+    required String password,
+    required String folder,
+    required String passphrase,
+  });
+
+  Future<String> testWebDavConnection();
+
+  Future<void> setWebDavBackupOptions({
+    required bool includePersonal,
+    required bool includeClipboardHistory,
+  });
+
+  Future<String> webdavUploadBackup({
+    required bool includePersonal,
+    required bool includeClipboardHistory,
+  });
+
+  Future<List<WebDavBackupEntry>> webdavListBackups();
+
+  Future<String> webdavUploadPortable({required bool includePersonal});
+
+  Future<WebDavPortablePlan> webdavReadPortable(String name);
+
+  Future<String> webdavMergePortable(
+    String token, {
+    required bool input,
+    required bool display,
+    required bool personal,
+  });
+
+  Future<void> webdavDiscardPortable(String token);
+
+  Future<String> webdavRestoreBackup(String name);
+
+  Future<void> webdavDeleteBackup(String name);
 
   Future<void> checkAppUpdate();
 
@@ -35,6 +112,29 @@ abstract class SettingsHost {
 
   Future<ThemeSettingsData> getThemeSettings();
   Future<ClipboardSyncData> getClipboardSyncSettings();
+
+  Future<ClipboardGroupsData> getClipboardGroups();
+
+  Future<String?> takeClipboardGroupEntry();
+
+  Future<ClipboardGroupsData> setClipboardGroupCategoryHidden(
+    String filter,
+    bool hidden,
+  );
+
+  Future<ClipboardGroupsData> setClipboardGroupOrder(List<String> keys);
+
+  Future<ClipboardGroupMutationResult> addClipboardGroup(
+    String name,
+    String? recordKey,
+  );
+
+  Future<ClipboardGroupMutationResult> renameClipboardGroup(
+    String id,
+    String name,
+  );
+
+  Future<ClipboardGroupsData> deleteClipboardGroup(String id);
 
   Future<void> enterClipboardSyncPage();
 
@@ -49,6 +149,12 @@ abstract class SettingsHost {
   Future<void> setLanHub(bool isHub);
 
   Future<void> syncLanNow();
+
+  Future<void> kickLanFollower(String id);
+
+  Future<void> unkickLanFollower(String id);
+
+  Future<void> clearLanKicked();
 
   Future<void> probeLanConnection();
 
@@ -210,6 +316,113 @@ abstract class SettingsHost {
   void setCandidateListener(ValueChanged<CandidateSettingsData>? listener);
 
   Future<LanguageSettingsData> getLanguageSettings();
+
+  Future<LanguageInputSettingsData> getLanguageInputSettings(String kind);
+
+  Future<LanguageInputSettingsData> setLanguageInputSetting(
+    String kind,
+    String name,
+    Object value,
+  );
+
+  Future<DoublePinyinSettingsData> getDoublePinyinSettings();
+
+  Future<DoublePinyinSettingsData> setDoublePinyinFlag(String name, bool value);
+
+  Future<DoublePinyinSchemeData> copyDoublePinyinScheme(String id);
+
+  Future<DoublePinyinSettingsData> setDoublePinyinEnabled(
+    String id,
+    bool enabled,
+  );
+
+  Future<DoublePinyinSettingsData> saveDoublePinyinScheme(
+    DoublePinyinSchemeData scheme,
+  );
+
+  Future<DoublePinyinSettingsData> deleteDoublePinyinScheme(String id);
+
+  Future<SchemaSettingsData> getSchemaSettings();
+
+  Future<SchemaSettingsData> setSchemaImportWarningDismissed(bool dismissed);
+
+  Future<SchemaSettingsData> importSchemaFiles();
+
+  Future<SchemaSettingsData> toggleSchema(String id);
+
+  Future<SchemaSettingsData> selectSchema(String id);
+
+  Future<SchemaSettingsData> setSchemaLanguage(
+    String schemaId,
+    String? languageId,
+  );
+
+  Future<SchemaSettingsData> reorderSchemas(List<String> ids);
+
+  Future<SchemaSettingsData> deploySchema();
+
+  Future<SchemaSettingsData> clearSchemaDeployReport();
+
+  Future<SchemaSettingsData> clearSchemaImportReport();
+
+  Future<SchemaSettingsData> installSchemaPackage(String packageId);
+
+  Future<SchemaSettingsData> deleteSchemaPackage(String packageId);
+
+  Future<SchemaSettingsData> uninstallSchemaPackage(String packageId);
+
+  Future<SchemaSettingsData> dismissSchemaPunctuationHint(String packageId);
+
+  Future<SchemaSettingsData> confirmSchemaConflict(bool keepUserConfig);
+
+  Future<SchemaSettingsData> cancelSchemaConflict();
+
+  Future<ModelLocalSettingsData> getModelLocalSettings();
+
+  Future<ModelLocalSettingsData> refreshModelLocalSettings();
+
+  Future<ModelLocalSettingsData> setModelAutoUpdate(bool enabled);
+
+  Future<ModelLocalSettingsData> setModelDownloadRegion(String region);
+
+  Future<ModelLocalSettingsData> deleteLocalModel(String modelId);
+
+  Future<ModelLocalSettingsData> deleteModelUnknownFiles(String modelId);
+
+  Future<ModelLocalSettingsData> importModelFiles();
+
+  Future<ModelLocalSettingsData> importModelFolder();
+
+  Future<BackupSettingsData> getBackupSettings();
+
+  Future<BackupSettingsData> setBackupIncludePersonal(bool enabled);
+
+  Future<BackupSettingsData> setBackupIncludeClipboardHistory(bool enabled);
+
+  Future<String?> exportBackupZip();
+
+  Future<BackupImportResult> importBackupFile();
+
+  Future<String> applyBackupZip(String token);
+
+  Future<String?> exportBackupKeys();
+
+  Future<BackupImportResult> readBackupKeys();
+
+  Future<String> applyBackupKeys(String token);
+
+  Future<void> discardBackupPlan(String token);
+
+  Future<String?> exportBackupPortable();
+
+  Future<BackupImportResult> readBackupPortable();
+
+  Future<String> mergeBackupPortable(
+    String token, {
+    required bool input,
+    required bool display,
+    required bool personal,
+  });
 
   Future<LanguageSettingsResult> setLanguageEnabled(
     String languageId,
@@ -463,6 +676,16 @@ class MethodChannelSettingsHost implements SettingsHost {
   }
 
   @override
+  Future<String?> getInitialRoute() {
+    return _channel.invokeMethod<String?>('getInitialRoute');
+  }
+
+  @override
+  Future<void> closeSettings() {
+    return _channel.invokeMethod<void>('closeSettings');
+  }
+
+  @override
   Future<void> setSttEnabled(bool enabled) {
     return _channel.invokeMethod<void>('setSttEnabled', {'enabled': enabled});
   }
@@ -484,6 +707,188 @@ class MethodChannelSettingsHost implements SettingsHost {
   Future<AboutSettingsData> getAboutSettings() async {
     final raw = await _channel.invokeMethod<Object?>('getAboutSettings');
     return AboutSettingsData.fromMap(raw);
+  }
+
+  @override
+  Future<StorageSpaceData> getStorageSpace() async {
+    final raw = await _channel.invokeMethod<Object?>('getStorageSpace');
+    return StorageSpaceData.fromMap(raw);
+  }
+
+  @override
+  Future<StorageClearResult> clearStorageCategory(
+    String categoryId,
+    String title,
+  ) async {
+    final raw = await _channel.invokeMethod<Object?>('storageClear', {
+      'categoryId': categoryId,
+      'title': title,
+    });
+    return StorageClearResult.fromMap(raw);
+  }
+
+  @override
+  Future<StorageMemorySnapshot?> refreshStorageMemory() async {
+    final raw = await _channel.invokeMethod<Object?>('refreshStorageMemory');
+    return StorageMemorySnapshot.fromMap(raw);
+  }
+
+  @override
+  Future<StorageReleaseVoiceResult> releaseVoiceMemory() async {
+    final raw = await _channel.invokeMethod<Object?>('releaseVoiceMemory');
+    return StorageReleaseVoiceResult.fromMap(raw);
+  }
+
+  @override
+  Future<LogViewerData> getLogFiles() async {
+    final raw = await _channel.invokeMethod<Object?>('getLogFiles');
+    return LogViewerData.fromMap(raw);
+  }
+
+  @override
+  Future<LogFileContent> readLogFile(String name) async {
+    final raw = await _channel.invokeMethod<Object?>('readLogFile', {
+      'name': name,
+    });
+    return LogFileContent.fromMap(raw);
+  }
+
+  @override
+  Future<void> deleteLogFile(String name) {
+    return _channel.invokeMethod<void>('deleteLogFile', {'name': name});
+  }
+
+  @override
+  Future<void> clearAllLogs() {
+    return _channel.invokeMethod<void>('clearAllLogs');
+  }
+
+  @override
+  Future<void> shareLogFile(String name) {
+    return _channel.invokeMethod<void>('shareLogFile', {'name': name});
+  }
+
+  @override
+  Future<String> saveLogFile(String name) async {
+    final path = await _channel.invokeMethod<String>('saveLogFile', {
+      'name': name,
+    });
+    return path ?? '';
+  }
+
+  @override
+  Future<WebDavSettingsData> getWebDavSettings() async {
+    final raw = await _channel.invokeMethod<Object?>('getWebDavSettings');
+    return WebDavSettingsData.fromMap(raw);
+  }
+
+  @override
+  Future<bool> saveWebDavConfig({
+    required String url,
+    required String user,
+    required String password,
+    required String folder,
+    required String passphrase,
+  }) async {
+    final raw = await _channel.invokeMethod<Object?>('saveWebDavConfig', {
+      'url': url,
+      'user': user,
+      'password': password,
+      'folder': folder,
+      'passphrase': passphrase,
+    });
+    if (raw is Map) {
+      return raw['configured'] == true;
+    }
+    return raw == true;
+  }
+
+  @override
+  Future<String> testWebDavConnection() async {
+    final message = await _channel.invokeMethod<String>('testWebDavConnection');
+    return message ?? '';
+  }
+
+  @override
+  Future<void> setWebDavBackupOptions({
+    required bool includePersonal,
+    required bool includeClipboardHistory,
+  }) {
+    return _channel.invokeMethod<void>('setWebDavBackupOptions', {
+      'includePersonal': includePersonal,
+      'includeClipboardHistory': includeClipboardHistory,
+    });
+  }
+
+  @override
+  Future<String> webdavUploadBackup({
+    required bool includePersonal,
+    required bool includeClipboardHistory,
+  }) async {
+    final name = await _channel.invokeMethod<String>('webdavUploadBackup', {
+      'includePersonal': includePersonal,
+      'includeClipboardHistory': includeClipboardHistory,
+    });
+    return name ?? '';
+  }
+
+  @override
+  Future<List<WebDavBackupEntry>> webdavListBackups() async {
+    final raw = await _channel.invokeMethod<Object?>('webdavListBackups');
+    return WebDavBackupEntry.listFrom(raw);
+  }
+
+  @override
+  Future<String> webdavUploadPortable({required bool includePersonal}) async {
+    final message = await _channel.invokeMethod<String>(
+      'webdavUploadPortable',
+      {'includePersonal': includePersonal},
+    );
+    return message ?? '';
+  }
+
+  @override
+  Future<WebDavPortablePlan> webdavReadPortable(String name) async {
+    final raw = await _channel.invokeMethod<Object?>('webdavReadPortable', {
+      'name': name,
+    });
+    return WebDavPortablePlan.fromMap(raw);
+  }
+
+  @override
+  Future<String> webdavMergePortable(
+    String token, {
+    required bool input,
+    required bool display,
+    required bool personal,
+  }) async {
+    final message = await _channel.invokeMethod<String>('webdavMergePortable', {
+      'token': token,
+      'input': input,
+      'display': display,
+      'personal': personal,
+    });
+    return message ?? '';
+  }
+
+  @override
+  Future<void> webdavDiscardPortable(String token) {
+    return _channel.invokeMethod<void>('webdavDiscardPortable', {
+      'token': token,
+    });
+  }
+
+  @override
+  Future<String> webdavRestoreBackup(String name) async {
+    final message = await _channel.invokeMethod<String>('webdavRestoreBackup', {
+      'name': name,
+    });
+    return message ?? '';
+  }
+
+  @override
+  Future<void> webdavDeleteBackup(String name) {
+    return _channel.invokeMethod<void>('webdavDeleteBackup', {'name': name});
   }
 
   @override
@@ -528,6 +933,69 @@ class MethodChannelSettingsHost implements SettingsHost {
   }
 
   @override
+  Future<ClipboardGroupsData> getClipboardGroups() async {
+    final raw = await _channel.invokeMethod<Object?>('getClipboardGroups');
+    return ClipboardGroupsData.fromMap(raw);
+  }
+
+  @override
+  Future<String?> takeClipboardGroupEntry() {
+    return _channel.invokeMethod<String?>('takeClipboardGroupEntry');
+  }
+
+  @override
+  Future<ClipboardGroupsData> setClipboardGroupCategoryHidden(
+    String filter,
+    bool hidden,
+  ) async {
+    final raw = await _channel.invokeMethod<Object?>(
+      'setClipboardGroupCategoryHidden',
+      {'filter': filter, 'hidden': hidden},
+    );
+    return ClipboardGroupsData.fromMap(raw);
+  }
+
+  @override
+  Future<ClipboardGroupsData> setClipboardGroupOrder(List<String> keys) async {
+    final raw = await _channel.invokeMethod<Object?>('setClipboardGroupOrder', {
+      'keys': keys,
+    });
+    return ClipboardGroupsData.fromMap(raw);
+  }
+
+  @override
+  Future<ClipboardGroupMutationResult> addClipboardGroup(
+    String name,
+    String? recordKey,
+  ) async {
+    final raw = await _channel.invokeMethod<Object?>('addClipboardGroup', {
+      'name': name,
+      'recordKey': recordKey,
+    });
+    return ClipboardGroupMutationResult.fromMap(raw);
+  }
+
+  @override
+  Future<ClipboardGroupMutationResult> renameClipboardGroup(
+    String id,
+    String name,
+  ) async {
+    final raw = await _channel.invokeMethod<Object?>('renameClipboardGroup', {
+      'id': id,
+      'name': name,
+    });
+    return ClipboardGroupMutationResult.fromMap(raw);
+  }
+
+  @override
+  Future<ClipboardGroupsData> deleteClipboardGroup(String id) async {
+    final raw = await _channel.invokeMethod<Object?>('deleteClipboardGroup', {
+      'id': id,
+    });
+    return ClipboardGroupsData.fromMap(raw);
+  }
+
+  @override
   Future<void> enterClipboardSyncPage() {
     return _channel.invokeMethod<void>('enterClipboardSyncPage');
   }
@@ -568,6 +1036,21 @@ class MethodChannelSettingsHost implements SettingsHost {
 
   @override
   Future<void> syncLanNow() => _channel.invokeMethod<void>('syncLanNow');
+
+  @override
+  Future<void> kickLanFollower(String id) => _channel.invokeMethod<void>(
+    'kickLanFollower',
+    {'id': id},
+  );
+
+  @override
+  Future<void> unkickLanFollower(String id) => _channel.invokeMethod<void>(
+    'unkickLanFollower',
+    {'id': id},
+  );
+
+  @override
+  Future<void> clearLanKicked() => _channel.invokeMethod<void>('clearLanKicked');
 
   @override
   Future<void> probeLanConnection() =>
@@ -1035,6 +1518,300 @@ class MethodChannelSettingsHost implements SettingsHost {
   }
 
   @override
+  Future<LanguageInputSettingsData> getLanguageInputSettings(
+    String kind,
+  ) async {
+    final raw = await _channel.invokeMethod<Object?>(
+      'getLanguageInputSettings',
+      {'kind': kind},
+    );
+    return LanguageInputSettingsData.fromMap(raw);
+  }
+
+  @override
+  Future<LanguageInputSettingsData> setLanguageInputSetting(
+    String kind,
+    String name,
+    Object value,
+  ) async {
+    final raw = await _channel.invokeMethod<Object?>(
+      'setLanguageInputSetting',
+      {'kind': kind, 'name': name, 'value': value},
+    );
+    return LanguageInputSettingsData.fromMap(raw);
+  }
+
+  @override
+  Future<DoublePinyinSettingsData> getDoublePinyinSettings() async {
+    final raw = await _channel.invokeMethod<Object?>('getDoublePinyinSettings');
+    return DoublePinyinSettingsData.fromMap(raw);
+  }
+
+  @override
+  Future<DoublePinyinSettingsData> setDoublePinyinFlag(
+    String name,
+    bool value,
+  ) async {
+    final raw = await _channel.invokeMethod<Object?>('setDoublePinyinFlag', {
+      'name': name,
+      'value': value,
+    });
+    return DoublePinyinSettingsData.fromMap(raw);
+  }
+
+  @override
+  Future<DoublePinyinSchemeData> copyDoublePinyinScheme(String id) async {
+    final raw = await _channel.invokeMethod<Object?>('copyDoublePinyinScheme', {
+      'id': id,
+    });
+    return DoublePinyinSchemeData.fromMap(raw) ??
+        (throw StateError('Invalid copied double pinyin scheme'));
+  }
+
+  @override
+  Future<DoublePinyinSettingsData> setDoublePinyinEnabled(
+    String id,
+    bool enabled,
+  ) async {
+    final raw = await _channel.invokeMethod<Object?>('setDoublePinyinEnabled', {
+      'id': id,
+      'enabled': enabled,
+    });
+    return DoublePinyinSettingsData.fromMap(raw);
+  }
+
+  @override
+  Future<DoublePinyinSettingsData> saveDoublePinyinScheme(
+    DoublePinyinSchemeData scheme,
+  ) async {
+    final raw = await _channel.invokeMethod<Object?>('saveDoublePinyinScheme', {
+      'scheme': scheme.toMap(),
+    });
+    return DoublePinyinSettingsData.fromMap(raw);
+  }
+
+  @override
+  Future<DoublePinyinSettingsData> deleteDoublePinyinScheme(String id) async {
+    final raw = await _channel.invokeMethod<Object?>(
+      'deleteDoublePinyinScheme',
+      {'id': id},
+    );
+    return DoublePinyinSettingsData.fromMap(raw);
+  }
+
+  Future<SchemaSettingsData> _schemaCall(
+    String method, [
+    Map<String, Object?>? arguments,
+  ]) async {
+    final raw = await _channel.invokeMethod<Object?>(method, arguments);
+    return SchemaSettingsData.fromMap(raw);
+  }
+
+  @override
+  Future<SchemaSettingsData> getSchemaSettings() =>
+      _schemaCall('getSchemaSettings');
+
+  @override
+  Future<SchemaSettingsData> setSchemaImportWarningDismissed(bool dismissed) =>
+      _schemaCall('setSchemaImportWarningDismissed', {'dismissed': dismissed});
+
+  @override
+  Future<SchemaSettingsData> importSchemaFiles() =>
+      _schemaCall('importSchemaFiles');
+
+  @override
+  Future<SchemaSettingsData> toggleSchema(String id) =>
+      _schemaCall('toggleSchema', {'id': id});
+
+  @override
+  Future<SchemaSettingsData> selectSchema(String id) =>
+      _schemaCall('selectSchema', {'id': id});
+
+  @override
+  Future<SchemaSettingsData> setSchemaLanguage(
+    String schemaId,
+    String? languageId,
+  ) => _schemaCall('setSchemaLanguage', {
+    'schemaId': schemaId,
+    'languageId': languageId,
+  });
+
+  @override
+  Future<SchemaSettingsData> reorderSchemas(List<String> ids) =>
+      _schemaCall('reorderSchemas', {'ids': ids});
+
+  @override
+  Future<SchemaSettingsData> deploySchema() => _schemaCall('deploySchema');
+
+  @override
+  Future<SchemaSettingsData> clearSchemaDeployReport() =>
+      _schemaCall('clearSchemaDeployReport');
+
+  @override
+  Future<SchemaSettingsData> clearSchemaImportReport() =>
+      _schemaCall('clearSchemaImportReport');
+
+  @override
+  Future<SchemaSettingsData> installSchemaPackage(String packageId) =>
+      _schemaCall('installSchemaPackage', {'id': packageId});
+
+  @override
+  Future<SchemaSettingsData> deleteSchemaPackage(String packageId) =>
+      _schemaCall('deleteSchemaPackage', {'id': packageId});
+
+  @override
+  Future<SchemaSettingsData> uninstallSchemaPackage(String packageId) =>
+      _schemaCall('uninstallSchemaPackage', {'id': packageId});
+
+  @override
+  Future<SchemaSettingsData> dismissSchemaPunctuationHint(String packageId) =>
+      _schemaCall('dismissSchemaPunctuationHint', {'id': packageId});
+
+  @override
+  Future<SchemaSettingsData> confirmSchemaConflict(bool keepUserConfig) =>
+      _schemaCall('confirmSchemaConflict', {'keepUserConfig': keepUserConfig});
+
+  @override
+  Future<SchemaSettingsData> cancelSchemaConflict() =>
+      _schemaCall('cancelSchemaConflict');
+
+  Future<ModelLocalSettingsData> _modelLocalCall(
+    String method, [
+    Map<String, Object?>? arguments,
+  ]) async {
+    final raw = await _channel.invokeMethod<Object?>(method, arguments);
+    return ModelLocalSettingsData.fromMap(raw);
+  }
+
+  @override
+  Future<ModelLocalSettingsData> getModelLocalSettings() =>
+      _modelLocalCall('getModelLocalSettings');
+
+  @override
+  Future<ModelLocalSettingsData> refreshModelLocalSettings() =>
+      _modelLocalCall('refreshModelLocalSettings');
+
+  @override
+  Future<ModelLocalSettingsData> setModelAutoUpdate(bool enabled) =>
+      _modelLocalCall('setModelAutoUpdate', {'enabled': enabled});
+
+  @override
+  Future<ModelLocalSettingsData> setModelDownloadRegion(String region) =>
+      _modelLocalCall('setModelDownloadRegion', {'region': region});
+
+  @override
+  Future<ModelLocalSettingsData> deleteLocalModel(String modelId) =>
+      _modelLocalCall('deleteLocalModel', {'modelId': modelId});
+
+  @override
+  Future<ModelLocalSettingsData> deleteModelUnknownFiles(String modelId) =>
+      _modelLocalCall('deleteModelUnknownFiles', {'modelId': modelId});
+
+  @override
+  Future<ModelLocalSettingsData> importModelFiles() =>
+      _modelLocalCall('importModelFiles');
+
+  @override
+  Future<ModelLocalSettingsData> importModelFolder() =>
+      _modelLocalCall('importModelFolder');
+
+  @override
+  Future<BackupSettingsData> getBackupSettings() async {
+    final raw = await _channel.invokeMethod<Object?>('getBackupSettings');
+    return BackupSettingsData.fromMap(raw);
+  }
+
+  @override
+  Future<BackupSettingsData> setBackupIncludePersonal(bool enabled) async {
+    final raw = await _channel.invokeMethod<Object?>(
+      'setBackupIncludePersonal',
+      {'enabled': enabled},
+    );
+    return BackupSettingsData.fromMap(raw);
+  }
+
+  @override
+  Future<BackupSettingsData> setBackupIncludeClipboardHistory(
+    bool enabled,
+  ) async {
+    final raw = await _channel.invokeMethod<Object?>(
+      'setBackupIncludeClipboardHistory',
+      {'enabled': enabled},
+    );
+    return BackupSettingsData.fromMap(raw);
+  }
+
+  @override
+  Future<String?> exportBackupZip() {
+    return _channel.invokeMethod<String>('exportBackupZip');
+  }
+
+  @override
+  Future<BackupImportResult> importBackupFile() async {
+    final raw = await _channel.invokeMethod<Object?>('importBackupFile');
+    return BackupImportResult.fromMap(raw);
+  }
+
+  @override
+  Future<String> applyBackupZip(String token) async {
+    final message = await _channel.invokeMethod<String>('applyBackupZip', {
+      'token': token,
+    });
+    return message ?? '';
+  }
+
+  @override
+  Future<String?> exportBackupKeys() {
+    return _channel.invokeMethod<String>('exportBackupKeys');
+  }
+
+  @override
+  Future<BackupImportResult> readBackupKeys() async {
+    final raw = await _channel.invokeMethod<Object?>('readBackupKeys');
+    return BackupImportResult.fromMap(raw);
+  }
+
+  @override
+  Future<String> applyBackupKeys(String token) async {
+    final message = await _channel.invokeMethod<String>('applyBackupKeys', {
+      'token': token,
+    });
+    return message ?? '';
+  }
+
+  @override
+  Future<void> discardBackupPlan(String token) {
+    return _channel.invokeMethod<void>('discardBackupPlan', {'token': token});
+  }
+
+  @override
+  Future<String?> exportBackupPortable() {
+    return _channel.invokeMethod<String>('exportBackupPortable');
+  }
+
+  @override
+  Future<BackupImportResult> readBackupPortable() async {
+    final raw = await _channel.invokeMethod<Object?>('readBackupPortable');
+    return BackupImportResult.fromMap(raw);
+  }
+
+  @override
+  Future<String> mergeBackupPortable(
+    String token, {
+    required bool input,
+    required bool display,
+    required bool personal,
+  }) async {
+    final message = await _channel.invokeMethod<String>('mergeBackupPortable', {
+      'token': token,
+      'input': input,
+      'display': display,
+      'personal': personal,
+    });
+    return message ?? '';
+  }
+
+  @override
   Future<LanguageSettingsResult> setLanguageEnabled(
     String languageId,
     bool enabled,
@@ -1113,9 +1890,7 @@ class MethodChannelSettingsHost implements SettingsHost {
 
   @override
   Future<SpeechSettingsData> getSpeechToTextSettings() async {
-    final raw = await _channel.invokeMethod<Object?>(
-      'getSpeechToTextSettings',
-    );
+    final raw = await _channel.invokeMethod<Object?>('getSpeechToTextSettings');
     return SpeechSettingsData.fromMap(raw);
   }
 
@@ -1276,12 +2051,10 @@ class MethodChannelSettingsHost implements SettingsHost {
       });
 
   @override
-  Future<DictionaryPhrasesData> importPhrases() =>
-      _phraseCall('importPhrases');
+  Future<DictionaryPhrasesData> importPhrases() => _phraseCall('importPhrases');
 
   @override
-  Future<DictionaryPhrasesData> exportPhrases() =>
-      _phraseCall('exportPhrases');
+  Future<DictionaryPhrasesData> exportPhrases() => _phraseCall('exportPhrases');
 
   @override
   Future<CellDictionaryData> getCellDictionaries() =>
@@ -1304,9 +2077,7 @@ class MethodChannelSettingsHost implements SettingsHost {
 
   @override
   Future<CellDictionaryData> cellDictionarySelectEnglish(bool enabled) =>
-      _cellDictionaryCall('cellDictionarySelectEnglish', {
-        'enabled': enabled,
-      });
+      _cellDictionaryCall('cellDictionarySelectEnglish', {'enabled': enabled});
 
   @override
   Future<CellDictionaryData> cellDictionaryApply() =>

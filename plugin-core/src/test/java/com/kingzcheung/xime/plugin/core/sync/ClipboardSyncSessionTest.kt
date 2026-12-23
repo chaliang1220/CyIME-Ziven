@@ -112,6 +112,33 @@ class ClipboardSyncSessionTest {
         assertTrue(f.transport.sent.isEmpty())
     }
 
+
+    @Test fun `same text rewritten by system clipboard is not pushed again`() = runBlocking {
+        val f = Fixture()
+        f.copy("共享文字"); f.session.pump { false }
+        assertEquals(listOf("共享文字"), f.transport.sent)
+        repeat(3) {
+            f.port.copy("共享文字")
+            f.session.localChanged(f.port.value)
+        }
+        f.session.pump { false }
+        assertEquals(listOf("共享文字"), f.transport.sent)
+        assertFalse(f.session.hasPendingPush)
+    }
+
+    @Test fun `same text revision refresh while a push is pending still sends once`() = runBlocking {
+        val f = Fixture()
+        f.copy("共享文字")
+        f.port.copy("共享文字")
+        f.session.localChanged(f.port.value)
+        f.session.pump { false }
+        assertEquals(listOf("共享文字"), f.transport.sent)
+        assertFalse(f.session.hasPendingPush)
+        f.port.copy("共享文字"); f.session.localChanged(f.port.value)
+        f.session.pump { false }
+        assertEquals(listOf("共享文字"), f.transport.sent)
+    }
+
     @Test fun `offline retries only latest copy after backoff without requiring another user copy`() = runBlocking {
         val f = Fixture()
         f.transport.pushAction = { false }

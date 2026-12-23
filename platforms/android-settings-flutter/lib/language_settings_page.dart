@@ -5,8 +5,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:zime_hub_ui/zime_hub_ui.dart';
 
 import 'bridge/settings_host.dart';
+import 'double_pinyin_settings_page.dart';
+import 'language_input_pages.dart';
 import 'models/language_settings.dart';
 import 'models/smart_prediction.dart';
+import 'schema_settings_page.dart';
 
 class LanguageSettingsPage extends StatefulWidget {
   const LanguageSettingsPage({super.key, required this.host});
@@ -285,6 +288,49 @@ class _LanguageSettingsPageState extends State<LanguageSettingsPage>
   }
 
   Future<void> _openNativeRoute(String route) async {
+    if (route == 'chinese_input') {
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => ChineseInputSettingsPage(host: widget.host),
+        ),
+      );
+      return;
+    }
+    if (route == 'english_input') {
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => EnglishInputSettingsPage(host: widget.host),
+        ),
+      );
+      return;
+    }
+    if (route == 'japanese_input') {
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => JapaneseInputSettingsPage(host: widget.host),
+        ),
+      );
+      return;
+    }
+    if (route == 'double_pinyin') {
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => DoublePinyinSettingsPage(host: widget.host),
+        ),
+      );
+      return;
+    }
+    if (route == 'schema' || route == 'schema_import') {
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => SchemaSettingsPage(
+            host: widget.host,
+            startImport: route == 'schema_import',
+          ),
+        ),
+      );
+      return;
+    }
     try {
       await widget.host.openNativeRoute(route);
     } catch (_) {

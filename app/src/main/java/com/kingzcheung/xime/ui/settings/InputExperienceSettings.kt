@@ -285,6 +285,8 @@ internal fun InputExperienceSettings(
                 }
                 // 上滑取消只在按住说话时起作用，选了语音开关才显示（别人提的需求，默认关，11-02）。
                 if (spaceHold == SpaceHoldAction.VOICE_TOGGLE) {
+                    Text("按住空格说话，松手上屏。键区左右滑动移动光标，滑行等冲突手势暂时停用。",
+                        style = MaterialTheme.typography.bodySmall)
                     // 和「九键与 14 键 › 空格上滑输入 0」互锁（他 11-22）：被锁时置灰、写明被谁锁，点名字跳过去。
                     val swipeCancelLock = com.kingzcheung.xime.ui.keyboard.InputGestureLocks.lockFor(settings,
                         com.kingzcheung.xime.ui.keyboard.InputGestureLock.Option.VOICE_SWIPE_CANCEL, true)
@@ -332,7 +334,8 @@ internal fun InputExperienceSettings(
                 Switch(checked = settings.bottomLiftCursor, modifier = Modifier.testTag("bottom-lift-cursor-switch"),
                     onCheckedChange = { settings = settings.copy(bottomLiftCursor = it); settings.save(context) })
             }
-            if (settings.cursorGesture != CursorGestureMode.NONE || settings.bottomLiftCursor) {
+            if (settings.cursorGesture != CursorGestureMode.NONE || settings.bottomLiftCursor ||
+                com.kingzcheung.xime.ui.keyboard.CursorChoices.keyboardSwipe(settings)) {
                 // 只在总开关打开时显示：「按键效果」里关了振动或按键音，这里的开关不起作用。
                 @Composable fun cursorStepSwitch(title: String, description: String, checked: Boolean, tag: String,
                     update: (Boolean) -> KeyboardInputPreferences) {
@@ -490,21 +493,21 @@ internal fun InputExperienceSettings(
                 Switch(checked = settings.blindTyping, onCheckedChange = null)
             }
             divider()
-            // 原「字母键显示大写」「中文键盘字母显示大写」两个互锁开关合成三选一（11-01），存的值不变，见 KeyLabelCaseChoice。
             Column(Modifier.settingsSearchAnchor("键帽字母大小写", bleed = 16.dp, bleedVertical = 6.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("键帽字母大小写", style = MaterialTheme.typography.titleSmall)
                 val case = com.kingzcheung.xime.ui.keyboard.KeyLabelCaseChoice.of(settings)
-                Row(Modifier.fillMaxWidth().choiceCardRowHeight(104.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    com.kingzcheung.xime.ui.keyboard.KeyLabelCaseChoice.entries.forEach { choice ->
-                        IllustratedChoiceCard(choice.label, case == choice,
-                            onClick = { settings = choice.applyTo(settings); settings.save(context) },
-                            modifier = Modifier.weight(1f), tag = "key-label-case:${choice.name}") {
-                            KeyLabelCaseIllustration(choice)
+                com.kingzcheung.xime.ui.keyboard.KeyLabelCaseChoice.entries.chunked(2).forEach { choices ->
+                    Row(Modifier.fillMaxWidth().choiceCardRowHeight(104.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        choices.forEach { choice ->
+                            IllustratedChoiceCard(choice.label, case == choice,
+                                onClick = { settings = choice.applyTo(settings); settings.save(context) },
+                                modifier = Modifier.weight(1f), tag = "key-label-case:${choice.name}") {
+                                KeyLabelCaseIllustration(choice)
+                            }
                         }
                     }
                 }
-                if (case != com.kingzcheung.xime.ui.keyboard.KeyLabelCaseChoice.LOWER)
-                    Text("只改键上显示，不改输入", style = MaterialTheme.typography.bodySmall)
+                Text("设置平时的键帽显示。输入大小写仍由 Shift 控制。", style = MaterialTheme.typography.bodySmall)
             }
             }
         }

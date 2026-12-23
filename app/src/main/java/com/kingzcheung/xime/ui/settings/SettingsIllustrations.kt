@@ -508,7 +508,7 @@ internal fun DeleteRecoveryLegend(on: Boolean) {
         })
 }
 
-/** 键帽字母三选一：中文、英文键盘上各显示大写还是小写。 */
+/** 中文和英文键盘的默认字母样式。 */
 @Composable
 internal fun KeyLabelCaseIllustration(choice: com.kingzcheung.xime.ui.keyboard.KeyLabelCaseChoice) {
     @Composable
@@ -521,11 +521,9 @@ internal fun KeyLabelCaseIllustration(choice: com.kingzcheung.xime.ui.keyboard.K
             }
         }
     }
-    val upperZh = choice != com.kingzcheung.xime.ui.keyboard.KeyLabelCaseChoice.LOWER
-    val upperEn = choice == com.kingzcheung.xime.ui.keyboard.KeyLabelCaseChoice.UPPER
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        line("中", if (upperZh) "QWE" else "qwe")
-        line("英", if (upperEn) "QWE" else "qwe")
+        line("中", if (choice.chineseUpper) "QWE" else "qwe")
+        line("英", if (choice.englishUpper) "QWE" else "qwe")
     }
 }
 

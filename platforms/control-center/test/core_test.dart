@@ -918,6 +918,26 @@ void main() {
     expect(decodedNoPass.data, '{"x":1}');
   });
 
+  test('SyncFollowerInfo parses native followers list', () {
+    final list = SyncFollowerInfo.listFrom([
+      {
+        'id': 'android-1',
+        'name': '手机',
+        'platform': 'android',
+        'lastSeen': 1700000000000,
+      },
+      {'id': 'android-2', 'lastSeen': 12},
+      {'name': 'missing-id'},
+    ]);
+    expect(list.length, 2);
+    expect(list.first.id, 'android-1');
+    expect(list.first.name, '手机');
+    expect(list.first.platform, 'android');
+    expect(list.first.lastSeen, 1700000000000);
+    expect(list.last.name, 'android-2');
+    expect(list.last.platform, '');
+  });
+
   test('WebDAV sync end-to-end against local fake DAV server', () async {
     final fake = _FakeWebDav();
     await fake.start();

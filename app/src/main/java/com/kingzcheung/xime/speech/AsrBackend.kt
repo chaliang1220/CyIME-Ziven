@@ -30,6 +30,8 @@ interface AsrBackend {
     /** 最近一次 onResult 的文字是否自带标点（内置在线接口返回服务端原文）。默认 false：本地模型、
      *  插件和在线失败后的本地回退都按原有空格化处理，只有真正产出标点的后端才声明。 */
     val resultKeepsPunctuation: Boolean get() = false
+    /** 最近一次 onResult 的文字是否已由云端多模态模型一次完成 AI 润色/纠错（跳过二次润色往返）。 */
+    val resultAlreadyPolished: Boolean get() = false
     /** 是否为本机离线识别后端（不上传任何音频）。仅本地后端在停止录音产出的定稿允许进入混合模式的在线文本校正。 */
     val isLocalBackend: Boolean get() = false
     fun processAudioChunk(buffer: ByteArray)

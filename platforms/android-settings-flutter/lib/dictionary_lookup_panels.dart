@@ -14,8 +14,7 @@ class DeletedCandidatesPanel extends StatefulWidget {
   final SettingsHost host;
 
   @override
-  State<DeletedCandidatesPanel> createState() =>
-      _DeletedCandidatesPanelState();
+  State<DeletedCandidatesPanel> createState() => _DeletedCandidatesPanelState();
 }
 
 class _DeletedCandidatesPanelState extends State<DeletedCandidatesPanel> {
@@ -315,9 +314,7 @@ class _DictionaryLookupPanelState extends State<DictionaryLookupPanel> {
         : null;
     final japanese = response?.japanese;
     final jaShown =
-        japanese != null &&
-            japanese.query == trimmed &&
-            japanese.hasContent
+        japanese != null && japanese.query == trimmed && japanese.hasContent
         ? japanese
         : null;
     return ListView(
@@ -481,7 +478,10 @@ class _DictionaryLookupPanelState extends State<DictionaryLookupPanel> {
           padding: const EdgeInsets.symmetric(vertical: 6),
           child: Text(
             keyboard.code,
-            style: TextStyle(fontSize: 11.5, color: Theme.of(context).colorScheme.onSurfaceVariant),
+            style: TextStyle(
+              fontSize: 11.5,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
           ),
         ),
       );
@@ -592,10 +592,7 @@ class _WordCard extends StatelessWidget {
                   padding: const EdgeInsets.only(left: 10, bottom: 4),
                   child: Text(
                     result.reading,
-                    style: TextStyle(
-                      fontSize: 15,
-                      color: cs.onSurfaceVariant,
-                    ),
+                    style: TextStyle(fontSize: 15, color: cs.onSurfaceVariant),
                   ),
                 ),
               const SizedBox(width: 8),
@@ -613,8 +610,7 @@ class _WordCard extends StatelessWidget {
           ),
           for (final source in result.sources)
             _CardRow(title: source.name, detail: source.detail),
-          if (result.learned)
-            const _CardRow(title: '学习', detail: '学到的词'),
+          if (result.learned) const _CardRow(title: '学习', detail: '学到的词'),
           if (result.keyboards.isNotEmpty && !result.unlisted)
             _CardRow(
               title: '排第几',
@@ -995,8 +991,7 @@ class _JapaneseDictionaryCard extends StatelessWidget {
               runSpacing: 8,
               children: [
                 OutlinedButton(
-                  onPressed: () =>
-                      onCopyText('日语读音', exact.split('/').first),
+                  onPressed: () => onCopyText('日语读音', exact.split('/').first),
                   child: const Text('复制读音'),
                 ),
                 OutlinedButton(

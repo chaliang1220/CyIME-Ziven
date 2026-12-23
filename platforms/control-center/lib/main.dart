@@ -13,6 +13,7 @@ import 'core/clipboard_sync_server.dart';
 import 'core/console_settings.dart';
 import 'core/desktop_shell.dart';
 import 'core/dictionary_repository.dart';
+import 'core/mac_dictionary_service.dart';
 import 'core/file_picker.dart';
 import 'core/lan_sync_qr.dart';
 import 'core/learned_words.dart';
@@ -28,6 +29,7 @@ import 'core/windows_ocr.dart';
 import 'core/zime_control_client.dart';
 import 'core/zime_paths.dart';
 import 'core/zime_rust_ffi.dart';
+import 'dictionary/dictionary_settings_page.dart';
 import 'widgets/app_switch_picker_dialog.dart';
 import 'widgets/rheinmetall_dropdown.dart';
 import 'widgets/rheinmetall_keyboard_heatmap.dart';
@@ -139,9 +141,14 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
   String _clipboardServerStatus = '';
   late final DesktopShell _desktopShell = DesktopShell();
   bool _startupEnabled = false;
+  bool? _hubMenuBarOnly;
+  bool _hubDisplayChanging = false;
   String _desktopFeedback = '';
 
   late StatsBundle _statsBundle;
+  late final MacDictionaryService _dictionaryService = MacDictionaryService(
+    userDir: _userDir,
+  );
   List<ZimePhrase> _phrases = [];
   late DictionaryCatalog _dicts;
   late SyncOverview _sync;
@@ -231,6 +238,14 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
   final _webdavPassCtrl = TextEditingController();
   final _syncDeviceNameCtrl = TextEditingController();
   String _syncRole = 'hub';
+  bool _syncRoleEdited = false;
+  String _syncLastHubName = '';
+  String _syncAsrCompatibility = '';
+  bool _syncKicked = false;
+  int _syncRoleChangedAt = 0;
+  List<SyncFollowerInfo> _syncFollowers = const [];
+  List<String> _syncKickedDevices = const [];
+  Timer? _syncStatusTimer;
   bool _webdavEnabled = false;
   bool _syncBusy = false;
   String _syncFeedback = '';
@@ -268,6 +283,16 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
       name: '千问 Omni',
       url: 'https://cn-beijing.maas.qianwenaiapi.com/compatible-mode/v1',
       model: 'qwen3.5-omni-flash',
+    ),
+    (
+      name: '阿里实时 (Qwen3流式)',
+      url: 'wss://dashscope.aliyuncs.com/api-ws/v1/realtime',
+      model: 'qwen3-asr-flash-realtime',
+    ),
+    (
+      name: '阿里实时 (Paraformer流式)',
+      url: 'wss://dashscope.aliyuncs.com/api-ws/v1/inference',
+      model: 'paraformer-realtime-v2',
     ),
     (
       name: 'Groq',
@@ -394,7 +419,16 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
     _initLocalSend();
     _refreshLanIP();
     if (!Platform.isMacOS) unawaited(_applyClipboardSyncServer());
+    if (_zimeControl != null &&
+        !Platform.environment.containsKey('FLUTTER_TEST')) {
+      unawaited(_refreshNativeSyncStatus());
+      _syncStatusTimer = Timer.periodic(
+        const Duration(seconds: 4),
+        (_) => unawaited(_refreshNativeSyncStatus()),
+      );
+    }
     unawaited(_loadStartupState());
+    if (Platform.isMacOS) unawaited(_loadHubDisplayMode());
   }
 
   Future<void> _loadStartupState() async {
@@ -402,6 +436,22 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
     if (mounted && enabled != _startupEnabled) {
       setState(() => _startupEnabled = enabled);
     }
+  }
+
+  Future<void> _loadHubDisplayMode() async {
+    final enabled = await _desktopShell.menuBarOnly();
+    if (mounted) setState(() => _hubMenuBarOnly = enabled);
+  }
+
+  Future<void> _setHubDisplayMode(bool value) async {
+    setState(() => _hubDisplayChanging = true);
+    final ok = await _desktopShell.setMenuBarOnly(value);
+    if (!mounted) return;
+    setState(() {
+      _hubDisplayChanging = false;
+      if (ok) _hubMenuBarOnly = value;
+      _desktopFeedback = ok ? '' : 'Hub 显示位置切换失败';
+    });
   }
 
   Future<void> _setStartupEnabled(bool value) async {
@@ -513,6 +563,16 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
     final d = DateTime.fromMillisecondsSinceEpoch(ms);
     String two(int v) => v.toString().padLeft(2, '0');
     return '${two(d.month)}-${two(d.day)} ${two(d.hour)}:${two(d.minute)}';
+  }
+
+  Future<void> _applyNativeSyncConfig() async {
+    if (!Platform.isMacOS) return;
+    await ZimeNativeBridge.notifyPreferencesChanged();
+    final control = _zimeControl;
+    if (control == null) return;
+    try {
+      await control.request('sync.reload', timeout: const Duration(seconds: 6));
+    } catch (_) {}
   }
 
   Future<void> _applyClipboardSyncServer() async {
@@ -827,6 +887,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
 
   @override
   void dispose() {
+    _syncStatusTimer?.cancel();
     final clipboardServer = _clipboardServer;
     _clipboardServer = null;
     if (clipboardServer != null) unawaited(clipboardServer.stop());
@@ -2323,6 +2384,86 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
   // ---------------------------------------------------------------------------
 
   Widget _buildPhrasesTab(ColorScheme cs) {
+    return DictionarySettingsPage(
+      host: _dictionaryService,
+      embedded: true,
+      extraTabs: [
+        (title: '记忆与备份', child: _buildMemoryBackupTab(cs)),
+      ],
+    );
+  }
+
+  Widget _buildMemoryBackupTab(ColorScheme cs) {
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+      children: [
+        RheinmetallCard(
+          title: '跨端便携备份（JSON v1 · 兼容 Android ZIME）',
+          children: [
+            Wrap(
+              spacing: 12,
+              runSpacing: 12,
+              children: [
+                FilledButton.icon(
+                  onPressed: _backupBusy ? null : _importPortableBackup,
+                  icon: const Icon(Icons.file_upload_outlined, size: 15),
+                  label: const Text('导入跨端 JSON…', style: TextStyle(fontSize: 12)),
+                ),
+                OutlinedButton.icon(
+                  onPressed: _backupBusy ? null : _exportPortableBackup,
+                  icon: const Icon(Icons.file_download_outlined, size: 15),
+                  label: const Text('导出跨端 JSON…', style: TextStyle(fontSize: 12)),
+                ),
+              ],
+            ),
+            if (_backupMessage.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  _backupMessage,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: _backupMessageIsError ? cs.error : cs.primary,
+                  ),
+                ),
+              ),
+            const SizedBox(height: 10),
+            Text(
+              '导出会包含当前偏好、打字设置与自定义短语；导入会合并短语与分类词库，并由 Rust 核心写入数据目录。',
+              style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
+            ),
+          ],
+        ),
+        const SizedBox(height: 20),
+        RheinmetallCard(
+          title: '我的输入记忆（已学习个人词 · ${_learnedWords.length} 条）',
+          trailing: OutlinedButton(
+            onPressed: () {
+              setState(() {
+                _learnedWords = loadLearnedWords(_userDir);
+              });
+            },
+            child: const Text('刷新', style: TextStyle(fontSize: 12)),
+          ),
+          children: [
+            TextField(
+              controller: _learnedSearchCtrl,
+              decoration: const InputDecoration(
+                hintText: '搜索已学词条或拼音编码…',
+                prefixIcon: Icon(Icons.search_rounded, size: 16),
+              ),
+              onChanged: (v) => setState(() => _learnedQuery = v),
+            ),
+            const SizedBox(height: 12),
+            ..._buildLearnedWordRows(cs),
+          ],
+        ),
+      ],
+    );
+  }
+
+  // ignore: unused_element
+  Widget _buildLegacyPhrasesTab(ColorScheme cs) {
     final query = _phraseQuery.trim().toLowerCase();
     final filtered = query.isEmpty
         ? _phrases
@@ -2968,7 +3109,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
       }
       if (_native.isSupported) {
         _writeNativePreferences();
-        await ZimeNativeBridge.notifyPreferencesChanged();
+        await _applyNativeSyncConfig();
       }
       _loadData();
       setState(() {
@@ -3569,6 +3710,515 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
   // 跨端同步
   // ---------------------------------------------------------------------------
 
+  Future<void> _refreshNativeSyncStatus() async {
+    final control = _zimeControl;
+    if (control == null) return;
+    try {
+      final resp = await control.request(
+        'webdav.status',
+        timeout: const Duration(seconds: 4),
+      );
+      if (!mounted) return;
+      _applyNativeSyncStatus(resp['status']);
+    } catch (_) {}
+  }
+
+  void _applyNativeSyncStatus(Object? raw) {
+    if (!mounted || raw is! Map) return;
+    final map = Map<String, dynamic>.from(raw);
+    final rawRole = map['deviceRole'];
+    final rawLastHub = map['lastHubName'];
+    final rawChangedAt = map['roleChangedAt'];
+    final kickedDevices = <String>[];
+    final kickedRaw = map['kickedDevices'];
+    if (kickedRaw is List) {
+      for (final item in kickedRaw) {
+        if (item is String && item.isNotEmpty) kickedDevices.add(item);
+      }
+    }
+    final followers = SyncFollowerInfo.listFrom(map['followers']);
+    final role = rawRole == 'hub' || rawRole == 'follower'
+        ? rawRole as String
+        : null;
+    final lastHubName = rawLastHub is String ? rawLastHub : '';
+    final rawAsrCompatibility = map['asrCompatibility'];
+    final asrCompatibility = rawAsrCompatibility is String
+        ? rawAsrCompatibility
+        : '';
+    final changedAt = rawChangedAt is num ? rawChangedAt.toInt() : 0;
+    final kicked = map['kicked'] == true;
+    final roleChanged = role != null && !_syncRoleEdited && _syncRole != role;
+    final changed =
+        roleChanged ||
+        _syncLastHubName != lastHubName ||
+        _syncAsrCompatibility != asrCompatibility ||
+        _syncRoleChangedAt != changedAt ||
+        _syncKicked != kicked ||
+        !_sameFollowers(_syncFollowers, followers) ||
+        _syncKickedDevices.length != kickedDevices.length ||
+        !_syncKickedDevices.every(kickedDevices.contains);
+    if (roleChanged) {
+      widget.settings.syncDeviceRole = role;
+      widget.settings.save(_userDir);
+    }
+    if (!changed) return;
+    setState(() {
+      if (roleChanged) _syncRole = role;
+      _syncLastHubName = lastHubName;
+      _syncAsrCompatibility = asrCompatibility;
+      _syncRoleChangedAt = changedAt;
+      _syncKicked = kicked;
+      _syncFollowers = followers;
+      _syncKickedDevices = kickedDevices;
+    });
+  }
+
+  bool _sameFollowers(List<SyncFollowerInfo> a, List<SyncFollowerInfo> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i].id != b[i].id ||
+          a[i].name != b[i].name ||
+          a[i].platform != b[i].platform ||
+          a[i].lastSeen != b[i].lastSeen) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  Future<bool> _applySyncRoleChange() async {
+    if (!_syncRoleEdited) return true;
+    final control = _zimeControl;
+    if (control != null) {
+      try {
+        final resp = await control.request(
+          'sync.setRole',
+          fields: {'role': _syncRole},
+          timeout: const Duration(seconds: 6),
+        );
+        if (mounted) _applyNativeSyncStatus(resp['status']);
+        _syncRoleEdited = false;
+        return true;
+      } catch (_) {}
+    }
+    if (_native.isSupported) {
+      final roleOk = _native.writeString('zime.sync.deviceRole', _syncRole);
+      final stampOk = _native.writeInt(
+        'zime.sync.roleChangedAt',
+        DateTime.now().millisecondsSinceEpoch,
+      );
+      _native.writeBool('zime.sync.kicked', false);
+      if (roleOk && stampOk) {
+        _syncRoleEdited = false;
+        return true;
+      }
+      return false;
+    }
+    _syncRoleEdited = false;
+    return true;
+  }
+
+  Future<void> _kickSyncFollower(SyncFollowerInfo follower) async {
+    final control = _zimeControl;
+    if (control == null) {
+      setState(() {
+        _syncFeedbackOk = false;
+        _syncFeedback = '当前未连接 ZIME 主进程，无法移出从节点';
+      });
+      return;
+    }
+    try {
+      final resp = await control.request(
+        'sync.kickFollower',
+        fields: {'id': follower.id},
+        timeout: const Duration(seconds: 6),
+      );
+      if (!mounted) return;
+      _applyNativeSyncStatus(resp['status']);
+      setState(() {
+        _syncFeedbackOk = true;
+        _syncFeedback = '已将「${follower.name}」移出同步，下次同步起生效';
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _syncFeedbackOk = false;
+        _syncFeedback = '移出从节点失败：$e';
+      });
+    }
+  }
+
+  Future<void> _unkickSyncFollower(String id) async {
+    final control = _zimeControl;
+    if (control == null) {
+      setState(() {
+        _syncFeedbackOk = false;
+        _syncFeedback = '当前未连接 ZIME 主进程，无法恢复设备';
+      });
+      return;
+    }
+    try {
+      final resp = await control.request(
+        'sync.unkickFollower',
+        fields: {'id': id},
+        timeout: const Duration(seconds: 6),
+      );
+      if (!mounted) return;
+      _applyNativeSyncStatus(resp['status']);
+      setState(() {
+        _syncFeedbackOk = true;
+        _syncFeedback = '已恢复 $id 的同步资格，重新同步后生效';
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _syncFeedbackOk = false;
+        _syncFeedback = '恢复设备失败：$e';
+      });
+    }
+  }
+
+  Future<void> _clearSyncKicked() async {
+    final control = _zimeControl;
+    if (control == null) return;
+    try {
+      final resp = await control.request(
+        'sync.clearKicked',
+        timeout: const Duration(seconds: 6),
+      );
+      if (!mounted) return;
+      _applyNativeSyncStatus(resp['status']);
+    } catch (_) {}
+  }
+
+  Future<void> _recheckSyncNow() async {
+    if (_syncBusy) return;
+    await _persistWebDavSettings(showFeedback: false);
+    if (!mounted) return;
+    final control = _zimeControl;
+    if (control == null) {
+      await _runWebDavSync();
+      return;
+    }
+    setState(() {
+      _syncBusy = true;
+      _syncFeedback = '';
+    });
+    try {
+      final resp = await control.request(
+        'webdav.sync',
+        timeout: const Duration(seconds: 330),
+      );
+      if (!mounted) return;
+      final ok = resp['success'] == true;
+      _applyNativeSyncStatus(resp['status']);
+      setState(() {
+        _syncBusy = false;
+        _syncFeedbackOk = ok;
+        _syncFeedback =
+            (resp['message'] ?? (ok ? 'WebDAV 同步完成' : 'WebDAV 同步失败'))
+                .toString();
+      });
+      _loadData();
+      if (_native.isSupported) {
+        _nativePrefs = _native.readAllSync(_nativePrefKeys);
+      }
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _syncBusy = false;
+        _syncFeedbackOk = false;
+        _syncFeedback = '同步检查失败：$e';
+      });
+    }
+  }
+
+  Widget _buildNodeRoleCard(ColorScheme cs) {
+    final isHub = _syncRole == 'hub';
+    final description = isHub
+        ? '根服务器全局唯一。本机作为根服务器时，短语、固定与屏蔽名单、细胞词库与英文开关以本机为准，同步后整表覆盖所有从节点；若其他设备被设为根服务器，本机同步时会自动降为从节点。'
+        : '根服务器全局唯一。同步时以主节点词库配置整表覆盖本机；若本机被设为根服务器，其他根节点会在同步后自动降为从节点。';
+    return RheinmetallCard(
+      title: '根服务器与从节点',
+      code: 'MODULE // AUTHORITY',
+      trailing: RheinmetallStatusTag(
+        label: _syncKicked
+            ? '被移出同步'
+            : isHub
+            ? '根服务器'
+            : '从节点',
+      ),
+      children: [
+        Text(
+          '${widget.settings.syncDeviceId} · '
+          '${isHub ? '已登记 ${_syncFollowers.length} 个从节点' : (_syncLastHubName.trim().isNotEmpty ? '当前主节点：${_syncLastHubName.trim()}' : '尚未发现主节点')}',
+          style: TextStyle(fontFamily: 'monospace', fontSize: 11.5),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          description,
+          style: TextStyle(
+            fontSize: 11.5,
+            height: 1.4,
+            color: cs.onSurfaceVariant,
+          ),
+        ),
+        if (!_syncKicked && _syncAsrCompatibility.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Text(
+            _syncAsrCompatibility,
+            key: const ValueKey('mac-sync-asr-compatibility'),
+            style: TextStyle(fontSize: 11.5, color: cs.onSurfaceVariant),
+          ),
+        ],
+        if (_syncKicked) ...[
+          const SizedBox(height: 10),
+          Container(
+            key: const ValueKey('mac-sync-kicked-banner'),
+            width: double.infinity,
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: cs.error.withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(2),
+              border: Border.all(
+                color: cs.error.withValues(alpha: 0.45),
+                width: 0.7,
+              ),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.block_rounded, size: 16, color: cs.error),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    _syncLastHubName.trim().isNotEmpty
+                        ? '本机已被主节点「${_syncLastHubName.trim()}」移出同步，自动同步已暂停，词库不会再被覆盖。请让主节点恢复本机后重新检查同步。'
+                        : '本机已被主节点移出同步，自动同步已暂停，词库不会再被覆盖。请让主节点恢复本机后重新检查同步。',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      height: 1.4,
+                      color: cs.error,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              FilledButton.icon(
+                key: const ValueKey('mac-sync-recheck'),
+                onPressed: _syncBusy ? null : _recheckSyncNow,
+                icon: const Icon(Icons.refresh_rounded, size: 15),
+                label: const Text('重新检查同步', style: TextStyle(fontSize: 12)),
+              ),
+              OutlinedButton(
+                key: const ValueKey('mac-sync-clear-kicked'),
+                onPressed: _clearSyncKicked,
+                child: const Text('清除提示', style: TextStyle(fontSize: 12)),
+              ),
+            ],
+          ),
+        ],
+        if (isHub) ...[
+          const SizedBox(height: 12),
+          Text(
+            '从节点（${_syncFollowers.length}）',
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: cs.onSurfaceVariant,
+            ),
+          ),
+          if (_syncFollowers.isEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(
+                '暂无已同步的从节点。其他设备完成一次同步后会出现在这里。',
+                style: TextStyle(fontSize: 11.5, color: cs.onSurfaceVariant),
+              ),
+            )
+          else
+            for (final follower in _syncFollowers)
+              _buildFollowerRow(cs, follower),
+        ],
+        if (_syncKickedDevices.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          Text(
+            '已移出同步的设备（${_syncKickedDevices.length}）',
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: cs.onSurfaceVariant,
+            ),
+          ),
+          for (final id in _syncKickedDevices) _buildKickedDeviceRow(cs, id),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildFollowerRow(ColorScheme cs, SyncFollowerInfo follower) {
+    final known = follower;
+    final platform = _syncPlatformLabel(known.platform);
+    final seen = _formatFollowerSeen(known.lastSeen);
+    final meta = [if (platform.isNotEmpty) platform, '最近同步 $seen'].join(' · ');
+    return Container(
+      key: ValueKey('mac-follower-row-${known.id}'),
+      margin: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: cs.surfaceContainer,
+        borderRadius: BorderRadius.circular(2),
+        border: Border.all(
+          color: cs.outlineVariant.withValues(alpha: 0.65),
+          width: 0.7,
+        ),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.devices_rounded, size: 16, color: cs.onSurfaceVariant),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  known.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  '${known.id} · $meta',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: 'monospace',
+                    fontSize: 10.5,
+                    color: cs.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          OutlinedButton(
+            key: ValueKey('mac-kick-follower-${known.id}'),
+            onPressed: () => _kickSyncFollower(known),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: cs.error,
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              minimumSize: const Size(0, 30),
+              visualDensity: VisualDensity.compact,
+            ),
+            child: const Text('移出', style: TextStyle(fontSize: 11.5)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildKickedDeviceRow(ColorScheme cs, String id) {
+    SyncFollowerInfo? known;
+    for (final follower in _syncFollowers) {
+      if (follower.id == id) {
+        known = follower;
+        break;
+      }
+    }
+    return Container(
+      key: ValueKey('mac-kicked-row-$id'),
+      margin: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: cs.surfaceContainer,
+        borderRadius: BorderRadius.circular(2),
+        border: Border.all(
+          color: cs.outlineVariant.withValues(alpha: 0.65),
+          width: 0.7,
+        ),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.block_rounded, size: 16, color: cs.error),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  known?.name ?? id,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  id,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: 'monospace',
+                    fontSize: 10.5,
+                    color: cs.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          OutlinedButton(
+            key: ValueKey('mac-unkick-follower-$id'),
+            onPressed: () => _unkickSyncFollower(id),
+            style: OutlinedButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              minimumSize: const Size(0, 30),
+              visualDensity: VisualDensity.compact,
+            ),
+            child: const Text('恢复', style: TextStyle(fontSize: 11.5)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _syncPlatformLabel(String platform) {
+    switch (platform.toLowerCase()) {
+      case 'macos':
+      case 'mac':
+        return 'macOS';
+      case 'windows':
+        return 'Windows';
+      case 'android':
+        return 'Android';
+      case 'ios':
+        return 'iOS';
+      case 'linux':
+        return 'Linux';
+      default:
+        return platform;
+    }
+  }
+
+  String _formatFollowerSeen(int milliseconds) {
+    if (milliseconds <= 0) return '尚未上报';
+    final time = DateTime.fromMillisecondsSinceEpoch(milliseconds);
+    String two(int value) => value.toString().padLeft(2, '0');
+    return '${two(time.month)}-${two(time.day)} ${two(time.hour)}:${two(time.minute)}';
+  }
+
   Widget _buildSyncTab(ColorScheme cs) {
     final overview = _sync;
     final roleDropdown = RheinmetallDropdown<String>(
@@ -3581,7 +4231,10 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
           label: '跟随节点（follower：遵循主节点）',
         ),
       ],
-      onChanged: (v) => setState(() => _syncRole = v),
+      onChanged: (v) => setState(() {
+        _syncRole = v;
+        _syncRoleEdited = true;
+      }),
     );
     return ListView(
       padding: const EdgeInsets.fromLTRB(30, 28, 30, 40),
@@ -3643,6 +4296,8 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
             ),
           ],
         ),
+        const SizedBox(height: 20),
+        _buildNodeRoleCard(cs),
         const SizedBox(height: 20),
         RheinmetallCard(
           title: '扫码同步（手机 ZIME → 跨端同步 → 扫码连接）',
@@ -4043,7 +4698,11 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 OutlinedButton(
-                  onPressed: _syncBusy ? null : _saveWebDavSettings,
+                  onPressed: _syncBusy
+                      ? null
+                      : () {
+                          _saveWebDavSettings();
+                        },
                   child: const Text('保存配置', style: TextStyle(fontSize: 12)),
                 ),
                 OutlinedButton(
@@ -4162,7 +4821,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
             ),
             const SizedBox(height: 12),
             Text(
-              '同步前会先保存配置到控制台 JSON 与${Platform.isMacOS ? ' macOS 原生偏好（com.ziven.inputmethod.ZIME）' : '本机配置文件（${_native.storagePath}）'}。动作：主节点上传 hub_config + 本机快照并合并其他设备词库/短语/统计；跟随节点拉取 hub_config 应用词库与 AI/语音配置。${Platform.isMacOS ? '原生偏好需重启 ZIME 生效。' : '本机配置由 Hub 与本机后端共享读取。'}',
+              '同步前会先保存配置到控制台 JSON 与${Platform.isMacOS ? ' macOS 原生偏好（com.ziven.inputmethod.ZIME）' : '本机配置文件（${_native.storagePath}）'}。根服务器唯一：主节点上传 hub_config（含完整词库配置、从节点与移出名单）并覆盖从节点；从节点拉取 hub_config 整表覆盖本机词库与 AI/语音配置。若其他设备被设为根服务器，本机同步时会自动降为从节点。${Platform.isMacOS ? '原生偏好需重启 ZIME 生效。' : '本机配置由 Hub 与本机后端共享读取。'}',
               style: TextStyle(fontSize: 11.5, color: cs.onSurfaceVariant),
             ),
             if (_syncFeedback.isNotEmpty)
@@ -4224,13 +4883,41 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
-                              node.name,
-                              style: const TextStyle(
-                                fontFamily: 'monospace',
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                              ),
+                            Row(
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    node.name,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontFamily: 'monospace',
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                                if (node.isLocal) ...[
+                                  const SizedBox(width: 6),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 5,
+                                      vertical: 1,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: cs.primary.withValues(alpha: 0.12),
+                                      borderRadius: BorderRadius.circular(2),
+                                    ),
+                                    child: Text(
+                                      '本机',
+                                      style: TextStyle(
+                                        fontSize: 10,
+                                        color: cs.primary,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ],
                             ),
                             const SizedBox(height: 2),
                             Text(
@@ -4254,6 +4941,56 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                           ],
                         ),
                       ),
+                      if (!node.isLocal) ...[
+                        const SizedBox(width: 8),
+                        IconButton(
+                          tooltip: '删除此历史节点目录',
+                          icon: Icon(
+                            Icons.delete_outline_rounded,
+                            size: 17,
+                            color: cs.onSurfaceVariant,
+                          ),
+                          visualDensity: VisualDensity.compact,
+                          onPressed: () async {
+                            final confirmed = await showDialog<bool>(
+                              context: context,
+                              builder: (ctx) => AlertDialog(
+                                title: const Text('删除同步节点目录'),
+                                content: Text(
+                                  '确定删除历史节点「${node.name}」吗？\n\n将同时删除此节点快照目录及其在「输入统计」中的对端统计文件（已合并进本机词库的词频不会丢失）。',
+                                ),
+                                actions: [
+                                  TextButton(
+                                    onPressed: () => Navigator.of(ctx).pop(false),
+                                    child: const Text('取消'),
+                                  ),
+                                  FilledButton(
+                                    onPressed: () => Navigator.of(ctx).pop(true),
+                                    child: const Text('删除'),
+                                  ),
+                                ],
+                              ),
+                            );
+                            if (confirmed != true || !mounted) return;
+                            final err = deleteSyncNodeDirectory(
+                              _userDir,
+                              node.name,
+                            );
+                            if (err != null) {
+                              setState(() {
+                                _syncFeedback = err;
+                                _syncFeedbackOk = false;
+                              });
+                            } else {
+                              _reloadData();
+                              setState(() {
+                                _syncFeedback = '已删除旧节点目录及对应统计：${node.name}';
+                                _syncFeedbackOk = true;
+                              });
+                            }
+                          },
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -4277,7 +5014,9 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
     configRevision: _syncConfigRevision,
   );
 
-  void _persistWebDavSettings({bool showFeedback = true}) {
+  Future<void> _persistWebDavSettings({bool showFeedback = true}) async {
+    final roleApplied = await _applySyncRoleChange();
+    if (!mounted) return;
     final name = _syncDeviceNameCtrl.text.trim();
     widget.settings
       ..webdavUrl = _webdavUrlCtrl.text.trim()
@@ -4291,9 +5030,10 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
       ..syncDeviceName = name.isEmpty ? widget.settings.syncDeviceName : name
       ..syncDeviceRole = _syncRole;
     final jsonOk = widget.settings.save(_userDir);
-    var nativeOk = true;
+    var nativeOk = roleApplied;
     if (_native.isSupported) {
       nativeOk =
+          roleApplied &&
           _native.writeBool('zime.webdav.enabled', _webdavEnabled) &&
           _native.writeString('zime.webdav.url', widget.settings.webdavUrl) &&
           _native.writeString('zime.webdav.user', widget.settings.webdavUser) &&
@@ -4324,7 +5064,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
           );
     }
     if (jsonOk && nativeOk && _native.isSupported) {
-      unawaited(ZimeNativeBridge.notifyPreferencesChanged());
+      unawaited(_applyNativeSyncConfig());
     }
     if (showFeedback) {
       setState(() {
@@ -4333,15 +5073,17 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
             ? (_native.isSupported
                   ? (nativeOk
                         ? '配置已保存到控制台 JSON 并写回$_prefsTargetDesc（zime.webdav.* / zime.sync.*）'
-                        : '配置已保存到控制台 JSON，但部分本机配置写入失败')
+                        : roleApplied
+                        ? '配置已保存到控制台 JSON，但部分本机配置写入失败'
+                        : '节点角色切换失败，请确认 ZIME 主进程已运行后重试')
                   : '配置已保存到控制台 JSON（当前平台不支持写回本机配置）')
             : '配置保存失败：无法写入控制台设置文件';
       });
     }
   }
 
-  void _saveWebDavSettings() {
-    _persistWebDavSettings();
+  Future<void> _saveWebDavSettings() async {
+    await _persistWebDavSettings();
   }
 
   void _saveClipboardSyncSettings() {
@@ -4374,7 +5116,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
     ];
     final ok = results.every((e) => e);
     if (ok) {
-      unawaited(ZimeNativeBridge.notifyPreferencesChanged());
+      unawaited(_applyNativeSyncConfig());
       _nativePrefs = _native.readAllSync(_nativePrefKeys);
     }
     unawaited(_applyClipboardSyncServer());
@@ -4394,7 +5136,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
         !_native.isSupported ||
         _native.writeString('zime.sync.pairingCode', code);
     if (nativeOk && _native.isSupported) {
-      unawaited(ZimeNativeBridge.notifyPreferencesChanged());
+      unawaited(_applyNativeSyncConfig());
     }
     unawaited(_applyClipboardSyncServer());
     setState(() {
@@ -4406,7 +5148,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
   }
 
   Future<void> _testWebDav() async {
-    _persistWebDavSettings(showFeedback: false);
+    await _persistWebDavSettings(showFeedback: false);
     setState(() {
       _syncBusy = true;
       _syncFeedback = '';
@@ -4453,7 +5195,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
   }
 
   Future<void> _runWebDavSync() async {
-    _persistWebDavSettings(showFeedback: false);
+    await _persistWebDavSettings(showFeedback: false);
     setState(() {
       _syncBusy = true;
       _syncFeedback = '';
@@ -4466,6 +5208,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
         );
         if (!mounted) return;
         final ok = resp['success'] == true;
+        _applyNativeSyncStatus(resp['status']);
         setState(() {
           _syncBusy = false;
           _syncFeedbackOk = ok;
@@ -4527,6 +5270,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
       );
     }
     return ListView(
+      key: const ValueKey('hub-settings-list'),
       padding: const EdgeInsets.fromLTRB(30, 28, 30, 40),
       children: [
         RheinmetallCard(
@@ -4606,6 +5350,18 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
         RheinmetallCard(
           title: '桌面与启动',
           children: [
+            if (_hubMenuBarOnly case final enabled?)
+              Material(
+                type: MaterialType.transparency,
+                child: RheinmetallSwitchTile(
+                  key: const ValueKey('hub-menu-bar-only-switch'),
+                  contentPadding: const EdgeInsets.symmetric(vertical: 10),
+                  title: const Text('显示在菜单栏'),
+                  subtitle: const Text('开启时从菜单栏打开 Hub。关闭后图标移到程序坞。'),
+                  value: enabled,
+                  onChanged: _hubDisplayChanging ? null : _setHubDisplayMode,
+                ),
+              ),
             Material(
               type: MaterialType.transparency,
               child: RheinmetallSwitchTile(
@@ -4631,7 +5387,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
             ),
             _actionNote(
               Platform.isMacOS
-                  ? '菜单栏常驻 · 快捷键 ${_desktopShell.shortcutLabel} 打开 Hub · 关闭窗口后隐藏到菜单栏'
+                  ? '关闭窗口后继续运行，可按 ${_desktopShell.shortcutLabel} 重新打开'
                   : '${_desktopShell.trayDescription} · 快捷键 ${_desktopShell.shortcutLabel}',
             ),
             const SizedBox(height: 12),
@@ -5208,7 +5964,15 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                 ),
               ],
             ),
-            if (!Platform.isMacOS)
+            if (Platform.isMacOS)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(
+                  '在输入框里单独按住选中的按键说话，松手结束录音。开启自动上屏后，识别结果会直接插入输入框。',
+                  style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
+                ),
+              )
+            else
               Padding(
                 padding: const EdgeInsets.only(top: 6),
                 child: Text(
@@ -6133,7 +6897,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
     final results = _writeNativePreferences();
     final ok = results.every((e) => e);
     if (ok) {
-      unawaited(ZimeNativeBridge.notifyPreferencesChanged());
+      unawaited(_applyNativeSyncConfig());
     }
     setState(() {
       _nativePrefs = _native.readAllSync(_nativePrefKeys);

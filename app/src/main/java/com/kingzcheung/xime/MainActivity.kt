@@ -69,8 +69,19 @@ class MainActivity : ComponentActivity() {
         val stylusSettingsRoute = if (intent.action == ACTION_STYLUS_HANDWRITING_SETTINGS) {
             com.kingzcheung.xime.ui.settings.SettingsRoutes.Handwriting
         } else null
-        (intent.getStringExtra("open_plugin_id")?.let { pluginLaunchRoute(it, intent.getBooleanExtra(EXTRA_OPEN_PLUGIN_SETTINGS, false)) }
-            ?: intent.getStringExtra("open_fragment")
+        val openFragment = intent.getStringExtra("open_fragment")
+        val openPluginId = intent.getStringExtra("open_plugin_id")
+        if (shouldOpenFlutterSettingsRoute(
+                openFragment,
+                openPluginId,
+                SettingsPreferences.isSetupCompleted(this),
+            )
+        ) {
+            openFlutterSettingsRoute(openFragment!!)
+            return
+        }
+        (openPluginId?.let { pluginLaunchRoute(it, intent.getBooleanExtra(EXTRA_OPEN_PLUGIN_SETTINGS, false)) }
+            ?: openFragment
             ?: stylusSettingsRoute)?.let { route ->
             settingsNavigationRequest = SettingsNavigationRequest(
                 route, (settingsNavigationRequest?.id ?: 0) + 1,
@@ -88,6 +99,15 @@ class MainActivity : ComponentActivity() {
         const val EXTRA_OPEN_PLUGIN_SETTINGS = "open_plugin_settings"
         /** 从 Flutter 设置首页跳来的原生子页，返回时直接回到 Flutter，不再经过旧原生首页。 */
         const val EXTRA_FROM_FLUTTER_SETTINGS = "from_flutter_settings"
+        /** 直接以指定页面作为根页面打开 Flutter 设置（比如键盘剪贴板面板进分组页）。 */
+        const val EXTRA_FLUTTER_INITIAL_ROUTE = "flutter_initial_route"
+
+        internal fun shouldOpenFlutterSettingsRoute(
+            openFragment: String?,
+            openPluginId: String?,
+            setupCompleted: Boolean,
+        ): Boolean = setupCompleted && openPluginId == null &&
+            openFragment == com.kingzcheung.xime.ui.settings.SettingsRoutes.ClipboardGroups
 
         internal fun shouldOpenFlutterSettingsHome(
             intent: Intent?,
@@ -239,6 +259,15 @@ class MainActivity : ComponentActivity() {
         com.kingzcheung.xime.model.DefaultModelInstaller.start(applicationContext)
 
         standaloneRoute = intent?.getBooleanExtra(EXTRA_FROM_FLUTTER_SETTINGS, false) == true
+        if (shouldOpenFlutterSettingsRoute(
+                openFragment,
+                openPluginId,
+                SettingsPreferences.isSetupCompleted(this),
+            )
+        ) {
+            openFlutterSettingsRoute(openFragment!!)
+            return
+        }
         if (shouldOpenFlutterSettingsHome(
                 intent,
                 openFragment,
@@ -377,6 +406,14 @@ class MainActivity : ComponentActivity() {
     
     private fun openFlutterSettingsHome() {
         startActivity(Intent(this, com.kingzcheung.xime.ui.settings.FlutterSettingsActivity::class.java))
+        finish()
+    }
+
+    private fun openFlutterSettingsRoute(route: String) {
+        startActivity(
+            Intent(this, com.kingzcheung.xime.ui.settings.FlutterSettingsActivity::class.java)
+                .putExtra(EXTRA_FLUTTER_INITIAL_ROUTE, route),
+        )
         finish()
     }
 

@@ -79,8 +79,7 @@ class _CellDictionaryPanelState extends State<CellDictionaryPanel> {
     try {
       final data = await action();
       if (!mounted) return;
-      final cancelled =
-          preserveOnCancel && data.message == null && !data.error;
+      final cancelled = preserveOnCancel && data.message == null && !data.error;
       setState(() {
         _data = data;
         _busy = false;
@@ -115,10 +114,7 @@ class _CellDictionaryPanelState extends State<CellDictionaryPanel> {
     final pending =
         !_sameSet(nextSelected, state.applied) ||
         state.selectedEnglish != state.appliedEnglish;
-    final optimistic = state.copyWith(
-      selected: nextSelected,
-      pending: pending,
-    );
+    final optimistic = state.copyWith(selected: nextSelected, pending: pending);
     final previous = current;
     setState(() {
       _data = _withDictionaries(current, optimistic);
@@ -263,7 +259,10 @@ class _CellDictionaryPanelState extends State<CellDictionaryPanel> {
     if (data == null || _busy) return;
     final picked = await showDialog<_ExportPick>(
       context: context,
-      builder: (_) => _ExportDialog(installed: data.dictionaries.installed, formats: data.exportFormats),
+      builder: (_) => _ExportDialog(
+        installed: data.dictionaries.installed,
+        formats: data.exportFormats,
+      ),
     );
     if (picked == null || !mounted) return;
     await _work(
@@ -387,12 +386,11 @@ class _CellDictionaryPanelState extends State<CellDictionaryPanel> {
 
   Widget _buildList(BuildContext context, CellDictionaryData data) {
     final cs = Theme.of(context).colorScheme;
-    final installed = {for (final pack in data.dictionaries.installed) pack.id: pack};
-    final builtinIds = data.builtins.map((item) => item.id).toSet();
-    final catalogIds = {
-      ...data.offers.map((item) => item.id),
-      ...builtinIds,
+    final installed = {
+      for (final pack in data.dictionaries.installed) pack.id: pack,
     };
+    final builtinIds = data.builtins.map((item) => item.id).toSet();
+    final catalogIds = {...data.offers.map((item) => item.id), ...builtinIds};
     final query = _query.trim();
     bool matches(String name, String category, String aliases) {
       return query.isEmpty ||
@@ -451,8 +449,7 @@ class _CellDictionaryPanelState extends State<CellDictionaryPanel> {
 
     final selectedEntries = _selectedEntriesInt(data);
     final pending = data.dictionaries.pending;
-    final hasBottom =
-        pending || data.dictionaries.selected.isNotEmpty;
+    final hasBottom = pending || data.dictionaries.selected.isNotEmpty;
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
@@ -578,14 +575,9 @@ class _CellDictionaryPanelState extends State<CellDictionaryPanel> {
             child: Row(
               children: [
                 const Expanded(
-                  child: DictionaryInfoText(
-                    '支持搜狗、QQ、百度、Gboard、微软拼音、Rime 等格式',
-                  ),
+                  child: DictionaryInfoText('支持搜狗、QQ、百度、Gboard、微软拼音、Rime 等格式'),
                 ),
-                TextButton(
-                  onPressed: _showGuide,
-                  child: const Text('格式与示例'),
-                ),
+                TextButton(onPressed: _showGuide, child: const Text('格式与示例')),
               ],
             ),
           ),
@@ -690,7 +682,8 @@ class _DictionaryRow extends StatelessWidget {
   final bool applied;
   final bool busy;
   final double cost;
-  final Color Function(BuildContext context, DictionaryCostLevel level) costColor;
+  final Color Function(BuildContext context, DictionaryCostLevel level)
+  costColor;
   final ValueChanged<bool> onSelect;
   final VoidCallback? onDownload;
   final VoidCallback? onSource;
@@ -721,19 +714,14 @@ class _DictionaryRow extends StatelessWidget {
         : '删除词库';
     final menuItems = <PopupMenuEntry<String>>[
       if (onSource != null)
-        const PopupMenuItem<String>(
-          value: 'source',
-          child: Text('查看来源'),
-        ),
+        const PopupMenuItem<String>(value: 'source', child: Text('查看来源')),
       if (installed != null)
         PopupMenuItem<String>(
           value: 'remove',
           enabled: removable,
           child: Text(
             removeLabel,
-            style: TextStyle(
-              color: removable ? cs.error : cs.onSurfaceVariant,
-            ),
+            style: TextStyle(color: removable ? cs.error : cs.onSurfaceVariant),
           ),
         ),
     ];
@@ -892,9 +880,8 @@ class _ExportDialogState extends State<_ExportDialog> {
                                 .firstOrNull
                                 ?.name ??
                             '词库';
-                  Navigator.of(
-                    context,
-                  ).pop(_ExportPick(_source, name, _format!));
+                  Navigator.of(context)
+                      .pop(_ExportPick(_source, name, _format!));
                 },
           child: const Text('导出'),
         ),
@@ -950,7 +937,8 @@ class _ImportGuideSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    Widget heading(String text) => DictionaryGroupTitle(text, top: 8, bottom: 2);
+    Widget heading(String text) =>
+        DictionaryGroupTitle(text, top: 8, bottom: 2);
     Widget body(String text) => DictionaryInfoText(text);
     Widget format(String name, String detail) => Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1005,11 +993,10 @@ class _ImportGuideSheet extends StatelessWidget {
           body('3. 导入后自动打开，点底部「应用更改」生效。'),
           heading('支持的格式'),
           format('搜狗细胞词库(.scel)', '搜狗词库网站下载的文件，直接导入。'),
-          format(
-            '文本词库(.txt)',
-            '每行一个词，词和拼音用空格、Tab 或逗号隔开。各输入法导出的文本一般可以直接导入。',
+          format('文本词库(.txt)', '每行一个词，词和拼音用空格、Tab 或逗号隔开。各输入法导出的文本一般可以直接导入。'),
+          example(
+            "你好 ni hao\nnihao 你好\n'shang'hai 上海\n计算机\tji suan ji\t100\nTeam Spirit",
           ),
-          example("你好 ni hao\nnihao 你好\n'shang'hai 上海\n计算机\tji suan ji\t100\nTeam Spirit"),
           body('没有汉字的行当作英文词，# 开头的行跳过。'),
           format(
             '笔画词库(.txt)',
@@ -1028,7 +1015,9 @@ class _ImportGuideSheet extends StatelessWidget {
             ' "entries": [{"word": "你好", "code": "ni hao"}]}',
           ),
           heading('限制'),
-          body('文本和 Rime 词典最多 200 万个词，搜狗词库和 JSON 最多 25 万个词。单字会跳过；形码只认笔画，五笔等形码词库不能从这里导入。'),
+          body(
+            '文本和 Rime 词典最多 200 万个词，搜狗词库和 JSON 最多 25 万个词。单字会跳过；形码只认笔画，五笔等形码词库不能从这里导入。',
+          ),
           const SizedBox(height: 12),
           SizedBox(
             height: 48,

@@ -539,9 +539,16 @@ fun KeyboardInputPreferences.toggleKeySlide(keyboard: SlideKeyboard, slide: KeyS
 
 /** 这个键盘现在实际用的角标方式：上下滑被占着时临时是「仅长按」（[KeySwipeRoute]），否则是存着的。设置页卡片标「现在临时用」。 */
 fun KeyboardInputPreferences.effectiveCornerMode(keyboard: SlideKeyboard): CornerMode {
-    val set = keySlides[keyboard]
+    val set = activeKeySlides(keyboard)
     val occupied = KeySlide.GLIDE in set || KeySlide.HANDWRITING in set || keyboard == SlideKeyboard.T9 && KeySlide.KEY_LETTERS in set
     return if (occupied) CornerMode.LONG_ONLY else cornerModes[keyboard]
+}
+
+/** 按住空格说话时，键区横滑用于移光标。只临时让出拖动手势，切回后恢复各布局的选择。 */
+internal fun KeyboardInputPreferences.activeKeySlides(keyboard: SlideKeyboard): SlideSet {
+    val stored = keySlides[keyboard]
+    if (effectiveSpaceHold != SpaceHoldAction.VOICE_TOGGLE) return stored
+    return if (KeySlide.CORNER in stored) setOf(KeySlide.CORNER, KeySlide.CURSOR) else setOf(KeySlide.CURSOR)
 }
 
 /** 存盘时恢复存着的那几项（键盘上用的那份把它们按当前键盘改过，[forSlideKeyboard]）。 */
@@ -575,12 +582,12 @@ data class CornerSettings(
  * - 滑动 / 滑动＋气泡 / 滑动＋长按：照旧的 SWIPE_UP、字母气泡、LONG_PRESS 那几条路走；
  * - 仅长按：[KeyboardInputPreferences.cornersOnLongPress]，长按弹两格，上下滑不出角标、滑出键松手按那个键。
  * 开着角标又开着笔画时，打拼音那一笔由外层笔画手势先接走，长按另给上下两格（KeyButton 的 strokeKeepsCorners）；
- * 开着角标又开着光标时上下滑归角标、左右横扫归光标。null（数字、符号页、注音、假名……）时所有键上滑动功能都关，
- * 角标照 [KeyboardInputPreferences.otherPagesCorners] 和存着的方式。按键代码只读这一份，换键盘自动换规则。
+ * 开着角标又开着光标时上下滑归角标、左右横扫归光标。null（数字、符号页、注音、假名……）时，
+ * 角标照 [KeyboardInputPreferences.otherPagesCorners] 和存着的方式，只有按住空格说话时键区横滑移光标。
  */
 fun KeyboardInputPreferences.forSlideKeyboard(keyboard: SlideKeyboard?): KeyboardInputPreferences {
-    val slides = keyboard?.let { keySlides[it] }
-    fun on(slide: KeySlide) = slides != null && slide in slides
+    val slides = keyboard?.let { activeKeySlides(it) }.orEmpty()
+    fun on(slide: KeySlide) = slide in slides
     val keepCursorSpace = if (cursorGesture == CursorGestureMode.KEYBOARD)
         (if (spaceHold == SpaceHoldAction.CURSOR) CursorGestureMode.SPACE else CursorGestureMode.NONE) else cursorGesture
     val stored = slideStored ?: StoredCornerFields(cornerSymbolInput, symbolInputMode, letterLongPressMenu)
@@ -594,7 +601,8 @@ fun KeyboardInputPreferences.forSlideKeyboard(keyboard: SlideKeyboard?): Keyboar
         fourteenLetterSwipe = on(KeySlide.KEY_LETTERS) && keyboard == SlideKeyboard.MERGED,
         strokeAssistSlide = on(KeySlide.STROKE),
         keyboardHandwriting = on(KeySlide.HANDWRITING),
-        cursorGesture = if (on(KeySlide.CURSOR)) CursorGestureMode.KEYBOARD else keepCursorSpace,
+        cursorGesture = if (on(KeySlide.CURSOR) || effectiveSpaceHold == SpaceHoldAction.VOICE_TOGGLE)
+            CursorGestureMode.KEYBOARD else keepCursorSpace,
         cornerSymbolInput = corner,
         symbolInputMode = when (mode) {
             null -> stored.symbolInputMode

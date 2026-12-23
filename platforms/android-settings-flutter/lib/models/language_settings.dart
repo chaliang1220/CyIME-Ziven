@@ -153,7 +153,8 @@ class LanguageRowData {
       selectedLabel: map['selectedLabel'] is String
           ? map['selectedLabel'] as String
           : '',
-      selectedSchemaId: selectedSchemaId is String && selectedSchemaId.isNotEmpty
+      selectedSchemaId:
+          selectedSchemaId is String && selectedSchemaId.isNotEmpty
           ? selectedSchemaId
           : null,
       layouts: LanguageLayoutChoice.listFrom(map['layouts']),
@@ -304,7 +305,9 @@ class LanguageSwitchData {
       cycleMode: map['cycleMode'] == true,
       summary: map['summary'] is String ? map['summary'] as String : '',
       hint: map['hint'] is String ? map['hint'] as String : '',
-      pairFirstId: pairFirst is String && pairFirst.isNotEmpty ? pairFirst : null,
+      pairFirstId: pairFirst is String && pairFirst.isNotEmpty
+          ? pairFirst
+          : null,
       pairPartnerId: partner is String && partner.isNotEmpty ? partner : 'en',
       firstChoices: LanguageSwitchChoice.listFrom(map['firstChoices']),
       partnerChoices: LanguageSwitchChoice.listFrom(map['partnerChoices']),
