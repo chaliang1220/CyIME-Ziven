@@ -9,6 +9,7 @@ import 'package:zime_control_center/core/console_settings.dart';
 import 'package:zime_control_center/core/desktop_shell.dart';
 import 'package:zime_control_center/core/dictionary_repository.dart';
 import 'package:zime_control_center/core/learned_words.dart';
+import 'package:zime_control_center/core/lan_sync_qr.dart';
 import 'package:zime_control_center/core/localsend_client.dart';
 import 'package:zime_control_center/core/native_preferences.dart';
 import 'package:zime_control_center/core/schema_repository.dart';
@@ -410,6 +411,24 @@ void main() {
     } finally {
       dir.deleteSync(recursive: true);
     }
+  });
+
+  test('LAN sync QR payload matches Android ZIME scanner format', () {
+    final payload = buildLanSyncQrPayload(
+      url: 'http://192.168.1.20:18740/',
+      code: 'ABCDEFGHIJKLMNOPQRSTUVWX',
+    );
+    expect(payload, isNotNull);
+    final uri = Uri.parse(payload!);
+    expect(uri.scheme, 'zime');
+    expect(uri.host, 'lan-sync');
+    expect(uri.queryParameters['v'], '1');
+    expect(uri.queryParameters['url'], 'http://192.168.1.20:18740');
+    expect(uri.queryParameters['code'], 'ABCDEFGHIJKLMNOPQRSTUVWX');
+
+    expect(buildLanSyncQrPayload(url: 'ftp://192.168.1.2:18740', code: 'ABCDEFGHIJKLMNOPQRSTUVWX'), isNull);
+    expect(buildLanSyncQrPayload(url: 'http://192.168.1.2:18740', code: 'too-short'), isNull);
+    expect(buildLanSyncQrPayload(url: 'http://192.168.1.2:18740', code: 'ABCDEFGHIJKLMNO PQRSTUVWX'), isNull);
   });
 
   test(

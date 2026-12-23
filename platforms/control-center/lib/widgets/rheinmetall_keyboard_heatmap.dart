@@ -3,7 +3,9 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../core/typing_stats_model.dart';
+
 import 'package:zime_hub_ui/zime_hub_ui.dart';
+
 import 'rheinmetall_dropdown.dart';
 
 @immutable
@@ -14,12 +16,8 @@ class KeyboardKeySpec {
   final double width;
   final bool spacer;
 
-  const KeyboardKeySpec.key(
-    this.id,
-    this.label, {
-    this.shifted,
-    this.width = 1,
-  }) : spacer = false;
+  const KeyboardKeySpec.key(this.id, this.label, {this.shifted, this.width = 1})
+    : spacer = false;
 
   const KeyboardKeySpec.gap([this.width = 1])
     : id = '',
@@ -166,11 +164,7 @@ List<KeyboardKeySpec> _navRow2() => [
   _k('pagedown', 'PGDN'),
 ];
 
-List<KeyboardKeySpec> _navRow3() => [
-  _g(1),
-  _k('up', '↑'),
-  _g(1),
-];
+List<KeyboardKeySpec> _navRow3() => [_g(1), _k('up', '↑'), _g(1)];
 
 List<KeyboardKeySpec> _navRow4() => [
   _k('left', '←'),
@@ -227,7 +221,13 @@ final List<KeyboardLayoutPreset> kKeyboardLayoutPresets = [
     keyCount: 108,
     widthUnits: 22.5,
     rows: [
-      [..._functionRowMain(), _g(0.25), ..._navTopRow(), _g(0.25), ..._mediaRow()],
+      [
+        ..._functionRowMain(),
+        _g(0.25),
+        ..._navTopRow(),
+        _g(0.25),
+        ..._mediaRow(),
+      ],
       [..._mainNumberRow(), _g(0.25), ..._navRow1(), _g(0.25), ..._numRow1()],
       [..._mainQRow(), _g(0.25), ..._navRow2(), _g(0.25), ..._numRow2()],
       [..._mainARow(), _g(0.25), ..._navRow3(), _g(0.25), ..._numRow3()],
@@ -276,18 +276,8 @@ final List<KeyboardLayoutPreset> kKeyboardLayoutPresets = [
         _k('numplus', '+'),
         _k('pageup', 'PGUP'),
       ],
-      [
-        ..._mainARow(),
-        _g(0.25),
-        ..._numRow3(),
-        _k('up', '↑'),
-      ],
-      [
-        ..._mainZRow(),
-        _g(0.25),
-        ..._numRow4(),
-        _g(1),
-      ],
+      [..._mainARow(), _g(0.25), ..._numRow3(), _k('up', '↑')],
+      [..._mainZRow(), _g(0.25), ..._numRow4(), _g(1)],
       [
         ..._mainBottomRow(),
         _g(0.25),
@@ -339,18 +329,9 @@ final List<KeyboardLayoutPreset> kKeyboardLayoutPresets = [
         _k('insert', 'INS'),
         _k('del', 'DEL'),
       ],
-      [
-        ..._mainNumberRow(),
-        _k('home', 'HOME'),
-      ],
-      [
-        ..._mainQRow(),
-        _k('pageup', 'PGUP'),
-      ],
-      [
-        ..._mainARow(),
-        _k('pagedown', 'PGDN'),
-      ],
+      [..._mainNumberRow(), _k('home', 'HOME')],
+      [..._mainQRow(), _k('pageup', 'PGUP')],
+      [..._mainARow(), _k('pagedown', 'PGDN')],
       [
         _k('shift_l', 'SHIFT', width: 2.25),
         _k('z', 'Z'),
@@ -603,10 +584,11 @@ class KeyboardPeriodRange {
   });
 }
 
-int _dayIndexForDate(DateTime date) =>
-    DateTime.utc(date.year, date.month, date.day)
-        .difference(DateTime.utc(1970, 1, 1))
-        .inDays;
+int _dayIndexForDate(DateTime date) => DateTime.utc(
+  date.year,
+  date.month,
+  date.day,
+).difference(DateTime.utc(1970, 1, 1)).inDays;
 
 String _monthDayLabel(int dayIndex) {
   final d = dayIndexToDate(dayIndex);
@@ -641,8 +623,7 @@ KeyboardPeriodRange resolveKeyboardPeriod(
         label: '${_monthDayLabel(start)} → ${_monthDayLabel(end)}',
       );
     case KeyboardHeatPeriod.month:
-      final totalMonths =
-          todayDate.year * 12 + (todayDate.month - 1) + offset;
+      final totalMonths = todayDate.year * 12 + (todayDate.month - 1) + offset;
       final year = (totalMonths / 12).floor();
       final month = totalMonths - year * 12 + 1;
       final start = _dayIndexForDate(DateTime.utc(year, month, 1));
@@ -720,11 +701,7 @@ class RheinmetallKeyboardHeatmap extends StatefulWidget {
   final TypingStatsRecord stats;
   final DateTime? now;
 
-  const RheinmetallKeyboardHeatmap({
-    super.key,
-    required this.stats,
-    this.now,
-  });
+  const RheinmetallKeyboardHeatmap({super.key, required this.stats, this.now});
 
   @override
   State<RheinmetallKeyboardHeatmap> createState() =>
@@ -748,15 +725,8 @@ class _RheinmetallKeyboardHeatmapState
     final tokens = RheinmetallTokens.of(context);
     final dark = Theme.of(context).brightness == Brightness.dark;
     final period = _period;
-    final range = resolveKeyboardPeriod(
-      period,
-      _offset,
-      now: widget.now,
-    );
-    final counts = widget.stats.keyCountsInRange(
-      range.startDay,
-      range.endDay,
-    );
+    final range = resolveKeyboardPeriod(period, _offset, now: widget.now);
+    final counts = widget.stats.keyCountsInRange(range.startDay, range.endDay);
     final totalEvents = counts.values.fold<int>(0, (a, b) => a + b);
     final uniqueKeys = counts.values.where((v) => v > 0).length;
     final maxCount = counts.values.fold<int>(0, (a, b) => math.max(a, b));
@@ -786,9 +756,9 @@ class _RheinmetallKeyboardHeatmapState
           totalDayKeys,
           coverage,
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 14),
         Container(
-          padding: const EdgeInsets.fromLTRB(10, 9, 10, 11),
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
           decoration: BoxDecoration(
             color: tokens.panelWell.withValues(alpha: 0.72),
             borderRadius: BorderRadius.circular(2),
@@ -839,7 +809,7 @@ class _RheinmetallKeyboardHeatmapState
                   ),
                 ],
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 12),
               _buildKeyboardBoard(
                 layout,
                 counts,
@@ -849,32 +819,22 @@ class _RheinmetallKeyboardHeatmapState
                 tokens,
                 dark,
               ),
-              const SizedBox(height: 9),
+              const SizedBox(height: 12),
               _buildLegend(cs, tokens, dark, maxCount),
               if (totalEvents == 0 || totalEvents < totalDayKeys) ...[
-                const SizedBox(height: 7),
+                const SizedBox(height: 10),
                 Text(
                   totalEvents == 0 && totalDayKeys == 0
                       ? '该时段暂无输入记录。'
                       : totalEvents == 0
                       ? '该时段已有 ${_groupInt(totalDayKeys)} 次历史按键，但还没有逐键记录；逐键热力从现在开始累计。'
                       : '逐键热力覆盖 ${_groupInt(totalEvents)} / ${_groupInt(totalDayKeys)} 次按键（旧统计只保留总数，新按键已逐键记录）。',
-                  style: TextStyle(
-                    fontSize: 10.5,
-                    color: cs.onSurfaceVariant,
-                  ),
+                  style: TextStyle(fontSize: 10.5, color: cs.onSurfaceVariant),
                 ),
               ],
               if (maxCount > 0) ...[
-                const SizedBox(height: 9),
-                _buildTopKeys(
-                  counts,
-                  totalEvents,
-                  maxCount,
-                  cs,
-                  tokens,
-                  dark,
-                ),
+                const SizedBox(height: 12),
+                _buildTopKeys(counts, totalEvents, maxCount, cs, tokens, dark),
               ],
             ],
           ),
@@ -896,14 +856,8 @@ class _RheinmetallKeyboardHeatmapState
     int totalDayKeys,
     double coverage,
   ) {
-    final periodBar = Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        _periodGroup(cs, tokens, dark),
-        const SizedBox(width: 8),
-        _rangeNavigator(period, range, cs, tokens, dark),
-      ],
-    );
+    final periodGroup = _periodGroup(cs, tokens, dark);
+    final rangeNavigator = _rangeNavigator(period, range, cs, tokens, dark);
     final picker = SizedBox(
       width: 252,
       child: RheinmetallDropdown<String>(
@@ -921,8 +875,8 @@ class _RheinmetallKeyboardHeatmapState
       ),
     );
     final summary = Wrap(
-      spacing: 8,
-      runSpacing: 6,
+      spacing: 12,
+      runSpacing: 10,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         _summaryPill(cs, tokens, dark, '本期按键', _groupInt(totalEvents)),
@@ -952,7 +906,9 @@ class _RheinmetallKeyboardHeatmapState
             children: [
               Row(
                 children: [
-                  periodBar,
+                  periodGroup,
+                  const SizedBox(width: 8),
+                  rangeNavigator,
                   const Spacer(),
                   picker,
                 ],
@@ -965,10 +921,15 @@ class _RheinmetallKeyboardHeatmapState
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            periodBar,
-            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 10,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [periodGroup, rangeNavigator],
+            ),
+            const SizedBox(height: 12),
             picker,
-            const SizedBox(height: 8),
+            const SizedBox(height: 12),
             summary,
           ],
         );
@@ -976,11 +937,7 @@ class _RheinmetallKeyboardHeatmapState
     );
   }
 
-  Widget _periodGroup(
-    ColorScheme cs,
-    RheinmetallTokens tokens,
-    bool dark,
-  ) {
+  Widget _periodGroup(ColorScheme cs, RheinmetallTokens tokens, bool dark) {
     final periods = KeyboardHeatPeriod.values;
     return Container(
       height: 32,
@@ -1274,9 +1231,7 @@ class _RheinmetallKeyboardHeatmapState
   ) {
     final count = counts[spec.id] ?? 0;
     final ratio = maxCount > 0 ? count / maxCount : 0.0;
-    final intensity = ratio <= 0
-        ? 0.0
-        : math.pow(ratio, 0.6).toDouble();
+    final intensity = ratio <= 0 ? 0.0 : math.pow(ratio, 0.6).toDouble();
     final color = keyboardHeatColor(
       intensity: intensity,
       cs: cs,
@@ -1284,8 +1239,11 @@ class _RheinmetallKeyboardHeatmapState
       dark: dark,
     );
     final borderColor = count > 0
-        ? Color.lerp(color, Colors.white, dark ? 0.22 : 0.08)!
-            .withValues(alpha: dark ? 0.7 : 0.5)
+        ? Color.lerp(
+            color,
+            Colors.white,
+            dark ? 0.22 : 0.08,
+          )!.withValues(alpha: dark ? 0.7 : 0.5)
         : cs.outlineVariant.withValues(alpha: dark ? 0.55 : 0.72);
     final textColor = count > 0
         ? (ThemeData.estimateBrightnessForColor(color) == Brightness.dark
@@ -1461,10 +1419,10 @@ class _RheinmetallKeyboardHeatmapState
             ),
           ],
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 10),
         Wrap(
-          spacing: 6,
-          runSpacing: 6,
+          spacing: 10,
+          runSpacing: 10,
           children: [
             for (final entry in topKeys)
               _topKeyChip(
@@ -1501,7 +1459,7 @@ class _RheinmetallKeyboardHeatmapState
     );
     final share = totalEvents > 0 ? count / totalEvents * 100 : 0.0;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
       decoration: BoxDecoration(
         color: tokens.panelWell.withValues(alpha: dark ? 0.85 : 0.72),
         borderRadius: BorderRadius.circular(2),
@@ -1525,7 +1483,7 @@ class _RheinmetallKeyboardHeatmapState
               ),
             ),
           ),
-          const SizedBox(width: 6),
+          const SizedBox(width: 8),
           Text(
             keyboardKeyDisplayName(keyId),
             style: TextStyle(

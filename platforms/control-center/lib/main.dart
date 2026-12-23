@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 import 'package:zime_hub_ui/zime_hub_ui.dart';
 
 import 'core/app_auto_switch.dart';
@@ -13,6 +14,7 @@ import 'core/console_settings.dart';
 import 'core/desktop_shell.dart';
 import 'core/dictionary_repository.dart';
 import 'core/file_picker.dart';
+import 'core/lan_sync_qr.dart';
 import 'core/learned_words.dart';
 import 'core/localsend_client.dart';
 import 'core/native_bridge.dart';
@@ -197,6 +199,11 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
   bool _clipboardAllowSend = true;
   bool _clipboardAllowReceive = true;
   String _clipboardLanIP = '127.0.0.1';
+  String get _activePairingCode {
+    final saved = widget.settings.syncPairingCode.trim();
+    return saved.isEmpty ? _generatedPairingCode : saved;
+  }
+
   ClipboardHistoryStore? _clipboardHistory;
   ClipboardHistoryMonitor? _clipboardHistoryMonitor;
   bool _clipboardHistoryEnabled = false;
@@ -580,15 +587,13 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
     }
   }
 
-  String get _prefsStoreName =>
-      Platform.isMacOS ? 'macOS 原生偏好' : '本机配置文件';
+  String get _prefsStoreName => Platform.isMacOS ? 'macOS 原生偏好' : '本机配置文件';
 
   String get _prefsTargetDesc => Platform.isMacOS
       ? 'macOS 原生偏好（${_native.domain}）'
       : '本机配置文件（${_native.storagePath}）';
 
-  String get _notifyNativeSuffix =>
-      Platform.isMacOS ? '，并通知 ZIME 即时应用' : '';
+  String get _notifyNativeSuffix => Platform.isMacOS ? '，并通知 ZIME 即时应用' : '';
 
   String _readNativeString(String key, String fallback) {
     final v = _nativePrefs[key];
@@ -650,9 +655,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
       'inline',
     );
     _appSwitchEnabled = _readNativeBool(appSwitchEnabledKey, false);
-    _appSwitchRules = decodeAppSwitchRules(
-      _nativePrefs[appSwitchRulesKey],
-    );
+    _appSwitchRules = decodeAppSwitchRules(_nativePrefs[appSwitchRulesKey]);
     _appSwitchFeedback = '';
     _clipboardSyncEnabled = _readNativeBool('zime.sync.enabled', false);
     final port = _readNativeInt('zime.sync.port', 18740);
@@ -668,7 +671,8 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
       clipboardHistoryMaxCountKey,
       clipboardHistoryDefaultMaxCount,
     );
-    _clipboardHistoryMaxCount = clipboardHistoryCountOptions.contains(historyLimit)
+    _clipboardHistoryMaxCount =
+        clipboardHistoryCountOptions.contains(historyLimit)
         ? historyLimit
         : clipboardHistoryDefaultMaxCount;
     final historyDays = _readNativeInt(
@@ -678,7 +682,8 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
     _clipboardHistoryKeepDays = clipboardHistoryDayOptions.contains(historyDays)
         ? historyDays
         : clipboardHistoryDefaultKeepDays;
-    _clipboardHistory?..maxEntries = _clipboardHistoryMaxCount
+    _clipboardHistory
+      ?..maxEntries = _clipboardHistoryMaxCount
       ..keepDays = _clipboardHistoryKeepDays
       ..applyLimits();
     _refreshClipboardHistoryMonitor();
@@ -997,7 +1002,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
               color: tokens.chassisInk,
             ),
           ),
-          const SizedBox(width: 6),
+          const SizedBox(width: 8),
         ],
       ),
       body: RheinmetallBackdrop(child: body),
@@ -1113,7 +1118,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                           color: tokens.chassisInk,
                         ),
                       ),
-                      const SizedBox(height: 5),
+                      const SizedBox(height: 8),
                       Row(
                         children: [
                           Container(
@@ -1276,7 +1281,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
           Row(
             children: [
               Container(width: 3, height: 10, color: tokens.amber),
-              const SizedBox(width: 6),
+              const SizedBox(width: 8),
               Text(
                 'SYSTEM LINK',
                 style: TextStyle(
@@ -1396,7 +1401,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                     Row(
                       children: [
                         Container(width: 14, height: 1.5, color: tokens.amber),
-                        const SizedBox(width: 6),
+                        const SizedBox(width: 8),
                         Flexible(
                           child: Text(
                             'MODULE ${current.code} // ${current.tag}',
@@ -1412,7 +1417,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 5),
+                    const SizedBox(height: 8),
                     Row(
                       children: [
                         Text(
@@ -1455,10 +1460,10 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                   online: _rust.isLoaded,
                   amber: !_rust.isLoaded,
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 10),
                 const RheinmetallStatusPill(label: 'STORE', value: 'LOCAL'),
               ],
-              const SizedBox(width: 8),
+              const SizedBox(width: 10),
               Tooltip(
                 message: '刷新当前数据',
                 child: IconButton(
@@ -1610,7 +1615,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
     final localCount = _statsBundle.snapshots.where((s) => s.isLocal).length;
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(26, 22, 26, 28),
+      padding: const EdgeInsets.fromLTRB(30, 28, 30, 40),
       children: [
         RheinmetallCard(
           title: viewingNode
@@ -1628,8 +1633,8 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
               )
             else ...[
               Wrap(
-                spacing: 6,
-                runSpacing: 6,
+                spacing: 10,
+                runSpacing: 10,
                 children: [
                   ChoiceChip(
                     label: Text(
@@ -1666,9 +1671,9 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                     ),
                   ),
                 ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 16),
               Wrap(
-                spacing: 10,
+                spacing: 14,
                 runSpacing: 10,
                 children: [
                   _metricTile(cs, '累计字数', _fmtInt(stats.chars)),
@@ -1724,7 +1729,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                   ),
                 ],
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 12),
               RheinmetallKeyboardHeatmap(stats: stats),
               const SizedBox(height: 16),
               Row(
@@ -1742,7 +1747,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                   ),
                 ],
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 12),
               Container(
                 padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
                 decoration: BoxDecoration(
@@ -1842,7 +1847,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                         ],
                       ),
                     ),
-                    const SizedBox(height: 5),
+                    const SizedBox(height: 8),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
@@ -1861,7 +1866,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                   ],
                 ),
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 20),
               Row(
                 children: [
                   Container(width: 2, height: 11, color: cs.primary),
@@ -1877,13 +1882,13 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                   ),
                 ],
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 12),
               _sourceDistribution(cs, stats),
             ],
           ],
         ),
         if (recentDays.isNotEmpty) ...[
-          const SizedBox(height: 14),
+          const SizedBox(height: 20),
           RheinmetallCard(
             title: '近期每日输入趋势（最近 ${recentDays.length} 天）',
             children: [
@@ -1998,7 +2003,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                   ),
                 ),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 12),
               Text(
                 'MAX // ${dayIndexToDateString(stats.bestDay)} · ${_fmtInt(stats.bestDayChars)} 字',
                 style: TextStyle(
@@ -2012,7 +2017,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
           ),
         ],
         if (combos.isNotEmpty) ...[
-          const SizedBox(height: 14),
+          const SizedBox(height: 20),
           RheinmetallCard(
             title: '输入方式 / 键盘方案对比',
             children: [
@@ -2023,13 +2028,13 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
         ],
         if (stats.topWrongPairs().isNotEmpty ||
             stats.fixes.any((v) => v > 0)) ...[
-          const SizedBox(height: 14),
+          const SizedBox(height: 20),
           RheinmetallCard(
             title: '纠错与错键分析',
             children: [
               Wrap(
-                spacing: 10,
-                runSpacing: 8,
+                spacing: 14,
+                runSpacing: 12,
                 children: [
                   for (int i = 0; i < kFixLabels.length; i++)
                     _metricTile(
@@ -2039,7 +2044,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                     ),
                 ],
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 14),
               for (final wp in stats.topWrongPairs())
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 2),
@@ -2067,7 +2072,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
           ),
         ],
         if (_statsBundle.snapshots.isNotEmpty) ...[
-          const SizedBox(height: 14),
+          const SizedBox(height: 20),
           RheinmetallCard(
             title: '统计快照来源（点击某行可单独筛选该节点）',
             children: [
@@ -2105,7 +2110,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                             size: 15,
                             color: s.isLocal ? cs.primary : cs.onSurfaceVariant,
                           ),
-                          const SizedBox(width: 8),
+                          const SizedBox(width: 10),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -2260,8 +2265,8 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
       fontWeight: FontWeight.w500,
     );
     return Container(
-      margin: const EdgeInsets.only(top: 4),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      margin: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
       decoration: BoxDecoration(
         color: cs.surfaceContainer.withValues(alpha: 0.72),
         borderRadius: BorderRadius.circular(2),
@@ -2329,7 +2334,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
               )
               .toList();
     return ListView(
-      padding: const EdgeInsets.fromLTRB(26, 22, 26, 28),
+      padding: const EdgeInsets.fromLTRB(30, 28, 30, 40),
       children: [
         RheinmetallCard(
           title: '自定义短语（Rust zime-core 直连读写 · 共 ${_phrases.length} 条）',
@@ -2347,7 +2352,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                     decoration: const InputDecoration(hintText: '编码如 dz'),
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 10),
                 Expanded(
                   child: TextField(
                     controller: _textCtrl,
@@ -2355,8 +2360,15 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                     onSubmitted: (_) => _addPhrase(),
                   ),
                 ),
-                const SizedBox(width: 8),
-                FilledButton(onPressed: _addPhrase, child: const Text('添加')),
+                const SizedBox(width: 10),
+                FilledButton(
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(0, 46),
+                    padding: const EdgeInsets.symmetric(horizontal: 18),
+                  ),
+                  onPressed: _addPhrase,
+                  child: const Text('添加'),
+                ),
               ],
             ),
             if (_phraseMessage.isNotEmpty)
@@ -2370,7 +2382,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                   ),
                 ),
               ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 14),
             TextField(
               controller: _phraseSearchCtrl,
               decoration: InputDecoration(
@@ -2388,7 +2400,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
               ),
               onChanged: (v) => setState(() => _phraseQuery = v),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 14),
             if (_phrases.isEmpty)
               Text(
                 '暂无自定义短语（数据目录：$_userDir）',
@@ -2402,12 +2414,9 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
             else
               for (final p in filtered.take(200))
                 Padding(
-                  padding: const EdgeInsets.only(bottom: 4),
+                  padding: const EdgeInsets.only(bottom: 10),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 6,
-                    ),
+                    padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
                     decoration: BoxDecoration(
                       color: cs.surfaceContainer,
                       borderRadius: BorderRadius.circular(2),
@@ -2415,7 +2424,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                     child: Row(
                       children: [
                         SizedBox(
-                          width: 76,
+                          width: 82,
                           child: Text(
                             p.code,
                             style: TextStyle(
@@ -2426,15 +2435,17 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                             ),
                           ),
                         ),
+                        const SizedBox(width: 10),
                         Expanded(
                           child: Text(
                             p.text,
                             style: const TextStyle(fontSize: 13),
                           ),
                         ),
+                        const SizedBox(width: 8),
                         if (p.weight != null)
                           Padding(
-                            padding: const EdgeInsets.only(right: 4),
+                            padding: const EdgeInsets.only(right: 10),
                             child: Text(
                               'w${p.weight}',
                               style: TextStyle(
@@ -2476,13 +2487,13 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
               ),
           ],
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 20),
         RheinmetallCard(
           title: '跨端便携备份（JSON v1 · 兼容 Android ZIME）',
           children: [
             Wrap(
-              spacing: 8,
-              runSpacing: 8,
+              spacing: 12,
+              runSpacing: 12,
               children: [
                 FilledButton.icon(
                   onPressed: _backupBusy ? null : _importPortableBackup,
@@ -2513,14 +2524,14 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                   ),
                 ),
               ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 10),
             Text(
               '导出会包含当前偏好、打字设置与自定义短语；导入会合并短语与分类词库，并由 Rust 核心写入数据目录。',
               style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
             ),
           ],
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 20),
         RheinmetallCard(
           title:
               '细胞词库（内置 ${_dicts.builtins.length} 个 · 自定义 ${_dicts.customs.length} 个 · 已启用 ${_dicts.enabledCount} 个 · 共 ${_fmtInt(_dicts.totalEntries)} 条目）',
@@ -2547,14 +2558,22 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                     ),
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 10),
                 OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(0, 46),
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                  ),
                   onPressed: _pickDictImportPath,
                   icon: const Icon(Icons.folder_open_rounded, size: 15),
                   label: const Text('选择文件', style: TextStyle(fontSize: 12)),
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(width: 10),
                 FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(0, 46),
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                  ),
                   onPressed: _importDictionary,
                   icon: const Icon(Icons.file_download_rounded, size: 15),
                   label: const Text('导入词库', style: TextStyle(fontSize: 12)),
@@ -2583,7 +2602,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
             else ...[
               for (final category in _dicts.categories) ...[
                 Padding(
-                  padding: const EdgeInsets.only(top: 8, bottom: 5),
+                  padding: const EdgeInsets.only(top: 16, bottom: 8),
                   child: Text(
                     '$category · ${_dicts.items.where((d) => d.category == category).length} 个',
                     style: TextStyle(
@@ -2597,11 +2616,8 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                   (d) => d.category == category,
                 ))
                   Container(
-                    margin: const EdgeInsets.only(bottom: 4),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 5,
-                    ),
+                    margin: const EdgeInsets.only(bottom: 10),
+                    padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
                     decoration: BoxDecoration(
                       color: cs.surfaceContainer,
                       borderRadius: BorderRadius.circular(2),
@@ -2615,7 +2631,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                           size: 15,
                           color: d.isBuiltin ? cs.onSurfaceVariant : cs.primary,
                         ),
-                        const SizedBox(width: 8),
+                        const SizedBox(width: 12),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -2627,8 +2643,10 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),
+                              const SizedBox(height: 2),
                               Text(
                                 d.id,
+                                maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                   fontFamily: 'monospace',
@@ -2639,23 +2657,35 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                             ],
                           ),
                         ),
-                        Text(
-                          '${_fmtInt(d.entryCount)} 条',
-                          style: TextStyle(
-                            fontFamily: 'monospace',
-                            fontSize: 11,
-                            color: cs.onSurfaceVariant,
+                        const SizedBox(width: 16),
+                        SizedBox(
+                          width: 82,
+                          child: Text(
+                            '${_fmtInt(d.entryCount)} 条',
+                            textAlign: TextAlign.right,
+                            style: TextStyle(
+                              fontFamily: 'monospace',
+                              fontSize: 11,
+                              color: cs.onSurfaceVariant,
+                            ),
                           ),
                         ),
-                        const SizedBox(width: 8),
-                        Text(
-                          d.enabled ? '已启用' : '未启用',
-                          style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w600,
-                            color: d.enabled ? cs.primary : cs.onSurfaceVariant,
+                        const SizedBox(width: 16),
+                        SizedBox(
+                          width: 36,
+                          child: Text(
+                            d.enabled ? '已启用' : '未启用',
+                            textAlign: TextAlign.right,
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w600,
+                              color: d.enabled
+                                  ? cs.primary
+                                  : cs.onSurfaceVariant,
+                            ),
                           ),
                         ),
+                        const SizedBox(width: 12),
                         Material(
                           type: MaterialType.transparency,
                           child: RheinmetallSwitch(
@@ -2667,19 +2697,20 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                     ),
                   ),
               ],
-              const SizedBox(height: 6),
+              const SizedBox(height: 14),
               Text(
                 'Manifest: ${_dicts.manifestPath ?? '未找到（使用空清单）'}\nSharedSupport: ${_dicts.sharedDataDir}',
                 style: TextStyle(
                   fontFamily: 'monospace',
                   fontSize: 10.5,
+                  height: 1.55,
                   color: cs.onSurfaceVariant,
                 ),
               ),
             ],
           ],
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 20),
         RheinmetallCard(
           title: '我的输入记忆（已学习个人词 · ${_learnedWords.length} 条）',
           trailing: OutlinedButton(
@@ -2699,7 +2730,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
               ),
               onChanged: (v) => setState(() => _learnedQuery = v),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 12),
             ..._buildLearnedWordRows(cs),
           ],
         ),
@@ -2731,8 +2762,8 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
     return [
       for (final entry in filtered.take(40))
         Container(
-          margin: const EdgeInsets.only(bottom: 4),
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          margin: const EdgeInsets.only(bottom: 10),
+          padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
           decoration: BoxDecoration(
             color: cs.surfaceContainer,
             borderRadius: BorderRadius.circular(2),
@@ -2746,7 +2777,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                   fontWeight: FontWeight.w500,
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 12),
               Expanded(
                 child: Text(
                   entry.code,
@@ -2758,6 +2789,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                   ),
                 ),
               ),
+              const SizedBox(width: 10),
               Text(
                 '×${entry.commits}',
                 style: TextStyle(
@@ -2766,7 +2798,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                   color: cs.primary,
                 ),
               ),
-              const SizedBox(width: 4),
+              const SizedBox(width: 10),
               TextButton(
                 onPressed: () => _pinLearnedWord(entry),
                 child: const Text('置顶', style: TextStyle(fontSize: 11.5)),
@@ -3028,12 +3060,12 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                       labelText: '编码（1-32 位小写字母）',
                     ),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 12),
                   TextField(
                     controller: textCtrl,
                     decoration: const InputDecoration(labelText: '短语内容'),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 12),
                   TextField(
                     controller: weightCtrl,
                     keyboardType: TextInputType.number,
@@ -3224,7 +3256,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
   Widget _buildLocalSendTab(ColorScheme cs) {
     final logs = _localSend.logs;
     return ListView(
-      padding: const EdgeInsets.fromLTRB(26, 22, 26, 28),
+      padding: const EdgeInsets.fromLTRB(30, 28, 30, 40),
       children: [
         RheinmetallCard(
           title: 'LocalSend v2.1 局域网快传服务',
@@ -3238,7 +3270,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                 icon: const Icon(Icons.radar_rounded, size: 15),
                 label: const Text('扫描', style: TextStyle(fontSize: 12)),
               ),
-              const SizedBox(width: 6),
+              const SizedBox(width: 8),
               FilledButton.icon(
                 onPressed: () async {
                   await _localSend.start();
@@ -3267,7 +3299,9 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
             _kvRow(
               cs,
               '本机别名',
-              _zimeControl != null ? widget.settings.syncDeviceName : widget.settings.localSendAlias,
+              _zimeControl != null
+                  ? widget.settings.syncDeviceName
+                  : widget.settings.localSendAlias,
             ),
             _kvRow(
               cs,
@@ -3293,7 +3327,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
           ],
         ),
         if (_receivedText.isNotEmpty) ...[
-          const SizedBox(height: 14),
+          const SizedBox(height: 20),
           RheinmetallCard(
             title: '最近收到的文本',
             trailing: Row(
@@ -3306,7 +3340,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                   },
                   child: const Text('写入剪贴板', style: TextStyle(fontSize: 12)),
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(width: 8),
                 OutlinedButton(
                   onPressed: () => setState(() => _receivedText = ''),
                   child: const Text('清空', style: TextStyle(fontSize: 12)),
@@ -3316,7 +3350,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
             children: [
               Container(
                 width: double.infinity,
-                padding: const EdgeInsets.all(10),
+                padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
                   color: cs.surfaceContainer,
                   borderRadius: BorderRadius.circular(2),
@@ -3329,7 +3363,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
             ],
           ),
         ],
-        const SizedBox(height: 14),
+        const SizedBox(height: 20),
         RheinmetallCard(
           title: '发送文本 / 文件（已发现 ${_peers.length} 台设备）',
           children: [
@@ -3340,7 +3374,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                 hintText: '输入要发送的文本，然后点击右侧设备的「发文本」；「发剪贴板」直接发送系统剪贴板。',
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 12),
             Row(
               children: [
                 Expanded(
@@ -3351,15 +3385,19 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                     ),
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 10),
                 OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(0, 46),
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                  ),
                   onPressed: _pickSendFilePath,
                   icon: const Icon(Icons.folder_open_rounded, size: 15),
                   label: const Text('选择文件', style: TextStyle(fontSize: 12)),
                 ),
               ],
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 14),
             if (_peers.isEmpty)
               Text(
                 '暂未发现附近设备。请确认局域网内其他设备已打开 ZIME 或官方 LocalSend（同一 Wi-Fi，放行 UDP 53317）。',
@@ -3368,8 +3406,8 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
             else
               for (final p in _peers)
                 Container(
-                  margin: const EdgeInsets.only(bottom: 8),
-                  padding: const EdgeInsets.all(10),
+                  margin: const EdgeInsets.only(bottom: 12),
+                  padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
                     color: cs.surfaceContainer,
                     borderRadius: BorderRadius.circular(2),
@@ -3401,6 +3439,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                                     fontWeight: FontWeight.w600,
                                   ),
                                 ),
+                                const SizedBox(height: 2),
                                 Text(
                                   '${p.ip}:${p.port} · ${p.protocol.toUpperCase()} · ${p.deviceModel}',
                                   style: TextStyle(
@@ -3414,10 +3453,10 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                           ),
                         ],
                       ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 12),
                       Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
+                        spacing: 10,
+                        runSpacing: 10,
                         children: [
                           OutlinedButton(
                             onPressed: () => _sendClipboardTo(p),
@@ -3448,18 +3487,19 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
           ],
         ),
         if (logs.isNotEmpty) ...[
-          const SizedBox(height: 14),
+          const SizedBox(height: 20),
           RheinmetallCard(
             title: '传输日志（最近 ${logs.length} 条）',
             children: [
               for (final entry in logs.take(12))
                 Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 2),
+                  padding: const EdgeInsets.symmetric(vertical: 5),
                   child: Text(
                     entry.message,
                     style: TextStyle(
                       fontFamily: 'monospace',
                       fontSize: 11,
+                      height: 1.45,
                       color: cs.onSurfaceVariant,
                     ),
                   ),
@@ -3544,7 +3584,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
       onChanged: (v) => setState(() => _syncRole = v),
     );
     return ListView(
-      padding: const EdgeInsets.fromLTRB(26, 22, 26, 28),
+      padding: const EdgeInsets.fromLTRB(30, 28, 30, 40),
       children: [
         RheinmetallCard(
           title: '多端同步协议 v2（根服务器 / 跟随节点 + WebDAV E2EE）',
@@ -3572,7 +3612,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
               '同步工作区',
               overview.exists ? overview.syncDir : '${overview.syncDir}（尚未创建）',
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 14),
             Row(
               children: [
                 Expanded(
@@ -3586,7 +3626,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                       borderRadius: BorderRadius.circular(2),
                     ),
                     child: Text(
-                      '安全配对码（Rust 生成）：$_generatedPairingCode',
+                      '安全配对码（Rust 生成）：$_activePairingCode',
                       style: const TextStyle(
                         fontFamily: 'monospace',
                         fontSize: 11.5,
@@ -3594,7 +3634,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                     ),
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 10),
                 OutlinedButton(
                   onPressed: _regeneratePairingCode,
                   child: const Text('重新生成'),
@@ -3603,7 +3643,207 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
             ),
           ],
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 20),
+        RheinmetallCard(
+          title: '扫码同步（手机 ZIME → 跨端同步 → 扫码连接）',
+          code: 'MODULE // QR PAIRING',
+          children: [
+            Builder(
+              builder: (context) {
+                final serverUrl = 'http://$_clipboardLanIP:$_clipboardSyncPort';
+                final pairingCode = _activePairingCode;
+                final payload = buildLanSyncQrPayload(
+                  url: serverUrl,
+                  code: pairingCode,
+                );
+                final qr = payload == null
+                    ? Container(
+                        width: 164,
+                        height: 164,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: cs.surfaceContainer,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          '配对码未就绪',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: cs.onSurfaceVariant,
+                          ),
+                        ),
+                      )
+                    : Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: QrImageView(
+                          data: payload,
+                          key: const ValueKey('lan-sync-qr'),
+                          size: 160,
+                          padding: EdgeInsets.zero,
+                          backgroundColor: Colors.white,
+                          errorCorrectionLevel: QrErrorCorrectLevel.M,
+                          eyeStyle: const QrEyeStyle(
+                            eyeShape: QrEyeShape.square,
+                            color: Colors.black,
+                          ),
+                          dataModuleStyle: const QrDataModuleStyle(
+                            dataModuleShape: QrDataModuleShape.square,
+                            color: Colors.black,
+                          ),
+                          semanticsLabel: '扫码同步二维码',
+                        ),
+                      );
+                Future<void> copyValue(String value, String label) async {
+                  await Clipboard.setData(ClipboardData(text: value));
+                  if (!mounted) return;
+                  setState(() {
+                    _syncFeedbackOk = true;
+                    _syncFeedback = '已复制$label到剪贴板';
+                  });
+                }
+
+                final details = Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '手机端打开 ZIME → 跨端同步 → 扫码连接，对准此二维码即可自动填入地址、配对码并开启同步。',
+                      style: TextStyle(
+                        fontSize: 12,
+                        height: 1.45,
+                        color: cs.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Row(
+                      children: [
+                        SizedBox(
+                          width: 60,
+                          child: Text(
+                            '电脑地址',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: cs.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                        Expanded(
+                          child: SelectableText(
+                            serverUrl,
+                            maxLines: 1,
+                            style: const TextStyle(
+                              fontFamily: 'monospace',
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () => copyValue(serverUrl, '电脑地址'),
+                          child: const Text(
+                            '复制',
+                            style: TextStyle(fontSize: 12),
+                          ),
+                        ),
+                      ],
+                    ),
+                    Row(
+                      children: [
+                        SizedBox(
+                          width: 60,
+                          child: Text(
+                            '配对码',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: cs.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                        Expanded(
+                          child: SelectableText(
+                            pairingCode,
+                            maxLines: 1,
+                            style: const TextStyle(
+                              fontFamily: 'monospace',
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () => copyValue(pairingCode, '配对码'),
+                          child: const Text(
+                            '复制',
+                            style: TextStyle(fontSize: 12),
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: _regeneratePairingCode,
+                          child: const Text(
+                            '重置',
+                            style: TextStyle(fontSize: 12),
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (!_clipboardSyncEnabled)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: Text(
+                          '同步服务当前未启用：请在下方开启「局域网剪贴板同步」并点击「保存并应用」。',
+                          style: TextStyle(fontSize: 11, color: cs.error),
+                        ),
+                      ),
+                    if (_clipboardLanIP == '127.0.0.1')
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Text(
+                          '未检测到局域网 IP：请确认已连接 Wi-Fi，并点击下方「刷新本机 IP」后重新扫码。',
+                          style: TextStyle(fontSize: 11, color: cs.error),
+                        ),
+                      ),
+                  ],
+                );
+
+                return LayoutBuilder(
+                  builder: (context, constraints) {
+                    final horizontal = constraints.maxWidth >= 540;
+                    if (horizontal) {
+                      return Row(
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          qr,
+                          const SizedBox(width: 18),
+                          Expanded(child: details),
+                        ],
+                      );
+                    }
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Center(child: qr),
+                        const SizedBox(height: 20),
+                        details,
+                      ],
+                    );
+                  },
+                );
+              },
+            ),
+            const SizedBox(height: 14),
+            Text(
+              '说明：两台设备需连接同一 Wi-Fi；HTTP 明文协议仅用于可信局域网，手机端自动使用用户名 zime 与上方配对码。',
+              style: TextStyle(
+                fontSize: 11,
+                color: cs.onSurfaceVariant.withValues(alpha: 0.8),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 20),
         RheinmetallCard(
           title: '局域网剪贴板同步（兼容 Android ZIME）',
           trailing: Material(
@@ -3614,34 +3854,71 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
             ),
           ),
           children: [
-            Text(
-              '服务状态：${_clipboardSyncEnabled ? (Platform.isMacOS ? '已启用（保存后由原生 ZIME 启动/刷新）' : '已启用${_clipboardServerStatus.isEmpty ? '' : '（$_clipboardServerStatus）'}') : '未启用'}',
-              style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 8,
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              decoration: BoxDecoration(
+                color: cs.surfaceContainerLow,
+                borderRadius: BorderRadius.circular(2),
+                border: Border.all(
+                  color: cs.outlineVariant.withValues(alpha: 0.65),
+                  width: 0.8,
+                ),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 7,
+                    height: 7,
+                    decoration: BoxDecoration(
+                      color: _clipboardSyncEnabled
+                          ? cs.primary
+                          : cs.onSurfaceVariant.withValues(alpha: 0.55),
+                      shape: BoxShape.circle,
+                    ),
                   ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      '服务状态：${_clipboardSyncEnabled ? (Platform.isMacOS ? '已启用（保存后由原生 ZIME 启动/刷新）' : '已启用${_clipboardServerStatus.isEmpty ? '' : '（$_clipboardServerStatus）'}') : '未启用'}',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        height: 1.4,
+                        color: cs.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final addressBox = Container(
+                  width: double.infinity,
+                  height: 46,
+                  alignment: Alignment.centerLeft,
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
                   decoration: BoxDecoration(
                     color: cs.surfaceContainer,
                     borderRadius: BorderRadius.circular(2),
                   ),
                   child: Text(
                     '电脑地址：http://$_clipboardLanIP:$_clipboardSyncPort',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       fontFamily: 'monospace',
                       fontSize: 11.5,
                     ),
                   ),
-                ),
-                OutlinedButton(
+                );
+                final buttonStyle = OutlinedButton.styleFrom(
+                  minimumSize: const Size(0, 46),
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                );
+                final copyButton = OutlinedButton(
+                  style: buttonStyle,
                   onPressed: () async {
                     await Clipboard.setData(
                       ClipboardData(
@@ -3656,30 +3933,64 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                     }
                   },
                   child: const Text('复制地址', style: TextStyle(fontSize: 12)),
-                ),
-                OutlinedButton(
+                );
+                final refreshButton = OutlinedButton(
+                  style: buttonStyle,
                   onPressed: _refreshLanIP,
                   child: const Text('刷新本机 IP', style: TextStyle(fontSize: 12)),
-                ),
-                SizedBox(
-                  width: 130,
+                );
+                final portField = SizedBox(
+                  width: 128,
                   child: TextField(
                     controller: _clipboardPortCtrl,
                     keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                      labelText: '端口',
+                    style: const TextStyle(
+                      fontFamily: 'monospace',
+                      fontSize: 12.5,
+                    ),
+                    decoration: InputDecoration(
+                      prefixText: '端口 ',
+                      prefixStyle: TextStyle(
+                        fontSize: 11.5,
+                        color: cs.onSurfaceVariant,
+                      ),
                       hintText: '18740',
                     ),
                   ),
-                ),
-              ],
+                );
+                if (constraints.maxWidth >= 660) {
+                  return Row(
+                    children: [
+                      Expanded(child: addressBox),
+                      const SizedBox(width: 10),
+                      copyButton,
+                      const SizedBox(width: 10),
+                      refreshButton,
+                      const SizedBox(width: 10),
+                      portField,
+                    ],
+                  );
+                }
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    addressBox,
+                    const SizedBox(height: 12),
+                    Wrap(
+                      spacing: 10,
+                      runSpacing: 10,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [copyButton, refreshButton, portField],
+                    ),
+                  ],
+                );
+              },
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 8),
             Material(
               type: MaterialType.transparency,
               child: RheinmetallSwitchTile(
-                contentPadding: EdgeInsets.zero,
-                dense: true,
+                contentPadding: const EdgeInsets.symmetric(vertical: 12),
                 title: const Text(
                   '允许手机拉取电脑剪贴板（电脑 → 手机）',
                   style: TextStyle(fontSize: 12.5),
@@ -3688,11 +3999,15 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                 onChanged: (v) => setState(() => _clipboardAllowSend = v),
               ),
             ),
+            Divider(
+              height: 1,
+              thickness: 0.6,
+              color: cs.outlineVariant.withValues(alpha: 0.45),
+            ),
             Material(
               type: MaterialType.transparency,
               child: RheinmetallSwitchTile(
-                contentPadding: EdgeInsets.zero,
-                dense: true,
+                contentPadding: const EdgeInsets.symmetric(vertical: 12),
                 title: const Text(
                   '允许手机推送到电脑剪贴板（手机 → 电脑）',
                   style: TextStyle(fontSize: 12.5),
@@ -3701,29 +4016,17 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                 onChanged: (v) => setState(() => _clipboardAllowReceive = v),
               ),
             ),
-            Wrap(
-              spacing: 8,
-              runSpacing: 6,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                FilledButton(
-                  onPressed: _saveClipboardSyncSettings,
-                  child: const Text(
-                    '保存并应用',
-                    style: TextStyle(fontSize: 12),
-                  ),
-                ),
-                Text(
-                  'HTTP 明文协议仅用于可信局域网；手机端自动使用用户名 zime 与上方配对码。',
-                  style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
-                ),
-              ],
+            const SizedBox(height: 14),
+            FilledButton(
+              onPressed: _saveClipboardSyncSettings,
+              child: const Text('保存并应用', style: TextStyle(fontSize: 12)),
             ),
+            _actionNote(cs, 'HTTP 明文协议仅用于可信局域网；手机端自动使用用户名 zime 与上方配对码。'),
           ],
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 20),
         _buildClipboardHistoryCard(cs),
-        const SizedBox(height: 14),
+        const SizedBox(height: 20),
         RheinmetallCard(
           title: 'WebDAV 云端同步配置',
           trailing: Material(
@@ -3735,8 +4038,8 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
           ),
           children: [
             Wrap(
-              spacing: 6,
-              runSpacing: 6,
+              spacing: 10,
+              runSpacing: 10,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 OutlinedButton(
@@ -3763,7 +4066,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                 ),
               ],
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 14),
             Row(
               children: [
                 Expanded(
@@ -3776,7 +4079,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                     ),
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 10),
                 Expanded(
                   child: TextField(
                     controller: _webdavFolderCtrl,
@@ -3788,7 +4091,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                 ),
               ],
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 12),
             Row(
               children: [
                 Expanded(
@@ -3797,7 +4100,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                     decoration: const InputDecoration(labelText: '账号 / 邮箱'),
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 10),
                 Expanded(
                   child: TextField(
                     controller: _webdavPasswordCtrl,
@@ -3810,7 +4113,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                 ),
               ],
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 12),
             Row(
               children: [
                 Expanded(
@@ -3822,7 +4125,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                     ),
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 10),
                 Expanded(
                   child: TextField(
                     controller: _syncDeviceNameCtrl,
@@ -3831,11 +4134,11 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                 ),
               ],
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 12),
             Row(
               children: [
                 Expanded(child: roleDropdown),
-                const SizedBox(width: 8),
+                const SizedBox(width: 10),
                 Expanded(
                   child: Container(
                     padding: const EdgeInsets.symmetric(
@@ -3857,7 +4160,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                 ),
               ],
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 12),
             Text(
               '同步前会先保存配置到控制台 JSON 与${Platform.isMacOS ? ' macOS 原生偏好（com.ziven.inputmethod.ZIME）' : '本机配置文件（${_native.storagePath}）'}。动作：主节点上传 hub_config + 本机快照并合并其他设备词库/短语/统计；跟随节点拉取 hub_config 应用词库与 AI/语音配置。${Platform.isMacOS ? '原生偏好需重启 ZIME 生效。' : '本机配置由 Hub 与本机后端共享读取。'}',
               style: TextStyle(fontSize: 11.5, color: cs.onSurfaceVariant),
@@ -3875,7 +4178,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
               ),
           ],
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 20),
         RheinmetallCard(
           title: '同步节点目录（${overview.nodes.length} 个节点）',
           children: [
@@ -3897,8 +4200,8 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
             else
               for (final node in overview.nodes)
                 Container(
-                  margin: const EdgeInsets.only(bottom: 8),
-                  padding: const EdgeInsets.all(10),
+                  margin: const EdgeInsets.only(bottom: 12),
+                  padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
                     color: cs.surfaceContainer,
                     borderRadius: BorderRadius.circular(2),
@@ -4119,7 +4422,8 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
           _syncBusy = false;
           _syncFeedbackOk = resp['success'] == true;
           _syncFeedback =
-              (resp['message'] ?? (resp['success'] == true ? 'WebDAV 连接成功' : 'WebDAV 连接失败'))
+              (resp['message'] ??
+                      (resp['success'] == true ? 'WebDAV 连接成功' : 'WebDAV 连接失败'))
                   .toString();
         });
       } catch (e) {
@@ -4223,7 +4527,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
       );
     }
     return ListView(
-      padding: const EdgeInsets.fromLTRB(26, 22, 26, 28),
+      padding: const EdgeInsets.fromLTRB(30, 28, 30, 40),
       children: [
         RheinmetallCard(
           title: '控制台设置（持久化至 control_center_settings.json）',
@@ -4236,30 +4540,30 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
               'LocalSend 本机别名',
               style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
             ),
-            const SizedBox(height: 5),
+            const SizedBox(height: 8),
             TextField(
               controller: _aliasCtrl,
               decoration: const InputDecoration(
                 hintText: '如 ZIME Hub / 办公室 Mac',
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 16),
             Text(
               '文件接收目录',
               style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
             ),
-            const SizedBox(height: 5),
+            const SizedBox(height: 8),
             TextField(
               controller: _downloadDirCtrl,
               decoration: const InputDecoration(
                 hintText: '~/Downloads/ZIME-LocalSend',
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 12),
             Material(
               type: MaterialType.transparency,
               child: RheinmetallSwitchTile(
-                contentPadding: EdgeInsets.zero,
+                contentPadding: const EdgeInsets.symmetric(vertical: 10),
                 title: const Text(
                   '自动接收 LocalSend 文本',
                   style: TextStyle(fontSize: 13),
@@ -4275,7 +4579,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
             Material(
               type: MaterialType.transparency,
               child: RheinmetallSwitchTile(
-                contentPadding: EdgeInsets.zero,
+                contentPadding: const EdgeInsets.symmetric(vertical: 10),
                 title: const Text(
                   '收到 LocalSend 文本时自动写入系统剪贴板',
                   style: TextStyle(fontSize: 13),
@@ -4288,20 +4592,6 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                 onChanged: (v) => setState(() => _autoCopyReceivedText = v),
               ),
             ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                OutlinedButton.icon(
-                  onPressed: widget.onCycleTheme,
-                  icon: const Icon(Icons.contrast_rounded, size: 15),
-                  label: Text(switch (widget.themeMode) {
-                    ThemeMode.system => '外观：跟随系统',
-                    ThemeMode.dark => '外观：暗色枪灰',
-                    ThemeMode.light => '外观：亮色钛银',
-                  }, style: const TextStyle(fontSize: 12)),
-                ),
-              ],
-            ),
             if (_settingsFeedback.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 10),
@@ -4312,7 +4602,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
               ),
           ],
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 20),
         RheinmetallCard(
           title: '桌面与启动',
           children: [
@@ -4320,7 +4610,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
               type: MaterialType.transparency,
               child: RheinmetallSwitchTile(
                 key: const ValueKey('desktop-startup-switch'),
-                contentPadding: EdgeInsets.zero,
+                contentPadding: const EdgeInsets.symmetric(vertical: 10),
                 title: const Text(
                   '开机自动启动 ZIME Hub',
                   style: TextStyle(fontSize: 13),
@@ -4333,26 +4623,19 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                 onChanged: (v) => unawaited(_setStartupEnabled(v)),
               ),
             ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 6,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                OutlinedButton.icon(
-                  onPressed: () => unawaited(_showHubWindow()),
-                  icon: const Icon(Icons.open_in_new_rounded, size: 15),
-                  label: const Text('显示 Hub 窗口', style: TextStyle(fontSize: 12)),
-                ),
-                Text(
-                  Platform.isMacOS
-                      ? '菜单栏常驻 · 快捷键 ${_desktopShell.shortcutLabel} 打开 Hub · 关闭窗口后隐藏到菜单栏'
-                      : '${_desktopShell.trayDescription} · 快捷键 ${_desktopShell.shortcutLabel}',
-                  style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
-                ),
-              ],
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              onPressed: () => unawaited(_showHubWindow()),
+              icon: const Icon(Icons.open_in_new_rounded, size: 15),
+              label: const Text('显示 Hub 窗口', style: TextStyle(fontSize: 12)),
             ),
-            const SizedBox(height: 8),
+            _actionNote(
+              cs,
+              Platform.isMacOS
+                  ? '菜单栏常驻 · 快捷键 ${_desktopShell.shortcutLabel} 打开 Hub · 关闭窗口后隐藏到菜单栏'
+                  : '${_desktopShell.trayDescription} · 快捷键 ${_desktopShell.shortcutLabel}',
+            ),
+            const SizedBox(height: 12),
             Text(
               '统一接收目录：${ZimePaths.downloadsDir}（可在上方控制台设置中修改）',
               style: TextStyle(
@@ -4371,13 +4654,15 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
               ),
           ],
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 20),
         RheinmetallCard(
-          title: Platform.isMacOS ? 'macOS 原生 ZIME 偏好（写回 com.ziven.inputmethod.ZIME）' : '本机 ZIME 偏好（写回原生配置文件）',
+          title: Platform.isMacOS
+              ? 'macOS 原生 ZIME 偏好（写回 com.ziven.inputmethod.ZIME）'
+              : '本机 ZIME 偏好（写回原生配置文件）',
           children: [
             Wrap(
-              spacing: 6,
-              runSpacing: 6,
+              spacing: 10,
+              runSpacing: 10,
               children: [
                 OutlinedButton(
                   onPressed: _reloadNativePrefs,
@@ -4385,11 +4670,14 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                 ),
                 FilledButton(
                   onPressed: _saveNativePreferences,
-                  child: Text('写回${Platform.isMacOS ? '原生偏好' : '本机配置'}', style: const TextStyle(fontSize: 12)),
+                  child: Text(
+                    '写回${Platform.isMacOS ? '原生偏好' : '本机配置'}',
+                    style: const TextStyle(fontSize: 12),
+                  ),
                 ),
               ],
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 12),
             Text(
               !_native.isSupported
                   ? '当前平台不支持读取或写入本机配置，仅保存在控制台设置。'
@@ -4398,7 +4686,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                   : '读写本机配置文件 ${_native.storagePath}，供 Windows/Linux 后端读取；写入后需重启 ZIME 或本机输入法后端生效。',
               style: TextStyle(fontSize: 11.5, color: cs.onSurfaceVariant),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 14),
             Text(
               '输入方案与 Rime 维护',
               style: TextStyle(
@@ -4407,7 +4695,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                 color: cs.primary,
               ),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 10),
             Row(
               children: [
                 Expanded(
@@ -4427,7 +4715,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                     onChanged: (v) => setState(() => _activeSchemaId = v),
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 10),
                 OutlinedButton.icon(
                   onPressed: () {
                     setState(() {
@@ -4443,11 +4731,10 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                 ),
               ],
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 12),
             Wrap(
-              spacing: 8,
-              runSpacing: 6,
-              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 12,
+              runSpacing: 10,
               children: [
                 FilledButton.icon(
                   onPressed: _redeployRime,
@@ -4462,17 +4749,17 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                   icon: const Icon(Icons.folder_open_rounded, size: 15),
                   label: const Text('打开配置目录', style: TextStyle(fontSize: 12)),
                 ),
-                if (_deployMessage.isNotEmpty)
-                  Text(
-                    _deployMessage,
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      color: cs.onSurfaceVariant,
-                    ),
-                  ),
               ],
             ),
-            const SizedBox(height: 12),
+            if (_deployMessage.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: Text(
+                  _deployMessage,
+                  style: TextStyle(fontSize: 12, color: cs.primary),
+                ),
+              ),
+            const SizedBox(height: 16),
             Text(
               '候选窗与输入行为',
               style: TextStyle(
@@ -4481,7 +4768,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                 color: cs.primary,
               ),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 10),
             Row(
               children: [
                 Expanded(
@@ -4496,7 +4783,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                     onChanged: (v) => setState(() => _nativeOrientation = v),
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 10),
                 Expanded(
                   child: RheinmetallDropdown<String>(
                     value: _nativeTheme,
@@ -4510,7 +4797,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                     onChanged: (v) => setState(() => _nativeTheme = v),
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 10),
                 Expanded(
                   child: RheinmetallDropdown<String>(
                     value: _nativeCommentMode,
@@ -4523,7 +4810,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                     onChanged: (v) => setState(() => _nativeCommentMode = v),
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 10),
                 Expanded(
                   child: RheinmetallDropdown<String>(
                     value: _nativePreeditPosition,
@@ -4541,7 +4828,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                 ),
               ],
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 12),
             Row(
               children: [
                 Text(
@@ -4561,15 +4848,15 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
               ],
             ),
             Wrap(
-              spacing: 10,
-              runSpacing: 6,
+              spacing: 14,
+              runSpacing: 10,
               children: [
                 SizedBox(
                   width: 250,
                   child: Material(
                     type: MaterialType.transparency,
                     child: RheinmetallSwitchTile(
-                      contentPadding: EdgeInsets.zero,
+                      contentPadding: const EdgeInsets.symmetric(vertical: 10),
                       dense: true,
                       title: const Text(
                         '候选窗显示预编辑串',
@@ -4585,7 +4872,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                   child: Material(
                     type: MaterialType.transparency,
                     child: RheinmetallSwitchTile(
-                      contentPadding: EdgeInsets.zero,
+                      contentPadding: const EdgeInsets.symmetric(vertical: 10),
                       dense: true,
                       title: const Text(
                         '中文标点',
@@ -4602,7 +4889,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                   child: Material(
                     type: MaterialType.transparency,
                     child: RheinmetallSwitchTile(
-                      contentPadding: EdgeInsets.zero,
+                      contentPadding: const EdgeInsets.symmetric(vertical: 10),
                       dense: true,
                       title: const Text(
                         '繁体输出',
@@ -4618,7 +4905,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                   child: Material(
                     type: MaterialType.transparency,
                     child: RheinmetallSwitchTile(
-                      contentPadding: EdgeInsets.zero,
+                      contentPadding: const EdgeInsets.symmetric(vertical: 10),
                       dense: true,
                       title: const Text(
                         '邻近键纠错',
@@ -4634,7 +4921,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                   child: Material(
                     type: MaterialType.transparency,
                     child: RheinmetallSwitchTile(
-                      contentPadding: EdgeInsets.zero,
+                      contentPadding: const EdgeInsets.symmetric(vertical: 10),
                       dense: true,
                       title: const Text(
                         'Shift 切换中英文',
@@ -4651,7 +4938,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                     type: MaterialType.transparency,
                     child: RheinmetallSwitchTile(
                       key: const ValueKey('native-cn-en-auto-space'),
-                      contentPadding: EdgeInsets.zero,
+                      contentPadding: const EdgeInsets.symmetric(vertical: 10),
                       dense: true,
                       title: const Text(
                         '中英自动加空格',
@@ -4669,7 +4956,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                     type: MaterialType.transparency,
                     child: RheinmetallSwitchTile(
                       key: const ValueKey('native-datetime-candidates'),
-                      contentPadding: EdgeInsets.zero,
+                      contentPadding: const EdgeInsets.symmetric(vertical: 10),
                       dense: true,
                       title: const Text(
                         '时间日期候选',
@@ -4687,7 +4974,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                     type: MaterialType.transparency,
                     child: RheinmetallSwitchTile(
                       key: const ValueKey('native-calculator'),
-                      contentPadding: EdgeInsets.zero,
+                      contentPadding: const EdgeInsets.symmetric(vertical: 10),
                       dense: true,
                       title: const Text(
                         '行内计算器（cC）',
@@ -4704,7 +4991,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                     type: MaterialType.transparency,
                     child: RheinmetallSwitchTile(
                       key: const ValueKey('native-paired-symbols'),
-                      contentPadding: EdgeInsets.zero,
+                      contentPadding: const EdgeInsets.symmetric(vertical: 10),
                       dense: true,
                       title: const Text(
                         '括号自动配对',
@@ -4718,7 +5005,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                 ),
               ],
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 16),
             Text(
               '模糊音（写入方案补丁，保存后自动重新部署）',
               style: TextStyle(
@@ -4727,10 +5014,10 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                 color: cs.primary,
               ),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 10),
             Wrap(
-              spacing: 8,
-              runSpacing: 6,
+              spacing: 12,
+              runSpacing: 10,
               children: [
                 for (final group in fuzzyPinyinGroups)
                   Tooltip(
@@ -4747,10 +5034,10 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                   ),
               ],
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 10),
             Wrap(
-              spacing: 10,
-              runSpacing: 6,
+              spacing: 14,
+              runSpacing: 10,
               children: [
                 SizedBox(
                   width: 280,
@@ -4758,7 +5045,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                     type: MaterialType.transparency,
                     child: RheinmetallSwitchTile(
                       key: const ValueKey('native-fuzzy-double-pinyin'),
-                      contentPadding: EdgeInsets.zero,
+                      contentPadding: const EdgeInsets.symmetric(vertical: 10),
                       dense: true,
                       title: const Text(
                         '模糊音也用于双拼',
@@ -4779,7 +5066,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                 ),
               ],
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 12),
             Text(
               '${Platform.isMacOS ? '偏好域' : '配置路径'}：${Platform.isMacOS ? _native.domain : _native.storagePath} · 当前已读取 ${_nativePrefs.length} 项配置键',
               style: TextStyle(
@@ -4798,22 +5085,22 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
               ),
           ],
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 20),
         _buildAppSwitchCard(cs),
-        const SizedBox(height: 14),
+        const SizedBox(height: 20),
         RheinmetallCard(
           title: '局域网快传原生服务（zime.localsend.*）',
           children: [
             Wrap(
-              spacing: 10,
-              runSpacing: 6,
+              spacing: 14,
+              runSpacing: 10,
               children: [
                 SizedBox(
                   width: 280,
                   child: Material(
                     type: MaterialType.transparency,
                     child: RheinmetallSwitchTile(
-                      contentPadding: EdgeInsets.zero,
+                      contentPadding: const EdgeInsets.symmetric(vertical: 10),
                       dense: true,
                       title: const Text(
                         '启用原生 ZIME 局域网快传服务',
@@ -4830,7 +5117,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                   child: Material(
                     type: MaterialType.transparency,
                     child: RheinmetallSwitchTile(
-                      contentPadding: EdgeInsets.zero,
+                      contentPadding: const EdgeInsets.symmetric(vertical: 10),
                       dense: true,
                       title: const Text(
                         '原生 ZIME 自动接受快传请求',
@@ -4844,6 +5131,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                 ),
               ],
             ),
+            const SizedBox(height: 12),
             Align(
               alignment: Alignment.centerLeft,
               child: OutlinedButton(
@@ -4853,7 +5141,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
             ),
           ],
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 20),
         RheinmetallCard(
           title: Platform.isMacOS
               ? '多模态、在线语音与 AI 润色（写回原生 ZIME）'
@@ -4867,10 +5155,10 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                 color: cs.primary,
               ),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 10),
             Wrap(
-              spacing: 8,
-              runSpacing: 8,
+              spacing: 18,
+              runSpacing: 12,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 if (Platform.isMacOS)
@@ -4907,7 +5195,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                   child: Material(
                     type: MaterialType.transparency,
                     child: RheinmetallSwitchTile(
-                      contentPadding: EdgeInsets.zero,
+                      contentPadding: const EdgeInsets.symmetric(vertical: 10),
                       dense: true,
                       title: const Text(
                         '松开后自动识别并直接上屏',
@@ -4929,11 +5217,11 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                   style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
                 ),
               ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 12),
             if (Platform.isMacOS)
               Wrap(
-                spacing: 8,
-                runSpacing: 6,
+                spacing: 12,
+                runSpacing: 10,
                 children: [
                   FilledButton.icon(
                     onPressed: _triggerNativeAction(
@@ -4941,10 +5229,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                       '已请求原生 ZIME 打开语音输入',
                     ),
                     icon: const Icon(Icons.mic_rounded, size: 15),
-                    label: const Text(
-                      '打开语音输入',
-                      style: TextStyle(fontSize: 12),
-                    ),
+                    label: const Text('打开语音输入', style: TextStyle(fontSize: 12)),
                   ),
                   OutlinedButton.icon(
                     onPressed: _triggerNativeAction(
@@ -4970,45 +5255,29 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                   ),
                 ],
               )
-            else if (Platform.isWindows)
-              Wrap(
-                spacing: 8,
-                runSpacing: 6,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  FilledButton.icon(
-                    onPressed: _ocrRunning ? null : _runWindowsOcr,
-                    icon: _ocrRunning
-                        ? const SizedBox(
-                            width: 14,
-                            height: 14,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(
-                            Icons.document_scanner_rounded,
-                            size: 15,
-                          ),
-                    label: Text(
-                      _ocrRunning ? '正在识别…' : '截屏识字 (OCR)',
-                      style: const TextStyle(fontSize: 12),
-                    ),
-                  ),
-                  Text(
-                    '截屏时 Hub 会暂时隐藏；识别结果可在弹窗复制，直接上屏与语音动作由输入法后端提供。',
-                    style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
-                  ),
-                ],
-              )
-            else
-              Text(
-                '截屏识字与语音输入等系统动作暂未在 Linux 提供；当前平台保存同一套接口与识别偏好。',
-                style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
+            else if (Platform.isWindows) ...[
+              FilledButton.icon(
+                onPressed: _ocrRunning ? null : _runWindowsOcr,
+                icon: _ocrRunning
+                    ? const SizedBox(
+                        width: 14,
+                        height: 14,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.document_scanner_rounded, size: 15),
+                label: Text(
+                  _ocrRunning ? '正在识别…' : '截屏识字 (OCR)',
+                  style: const TextStyle(fontSize: 12),
+                ),
               ),
-            const Divider(height: 22),
+              _actionNote(cs, '截屏时 Hub 会暂时隐藏；识别结果可在弹窗复制，直接上屏与语音动作由输入法后端提供。'),
+            ] else
+              _actionNote(cs, '截屏识字与语音输入等系统动作暂未在 Linux 提供；当前平台保存同一套接口与识别偏好。'),
+            const Divider(height: 32),
             Material(
               type: MaterialType.transparency,
               child: RheinmetallSwitchTile(
-                contentPadding: EdgeInsets.zero,
+                contentPadding: const EdgeInsets.symmetric(vertical: 10),
                 dense: true,
                 title: const Text(
                   '优先使用在线语音大模型（Online ASR）',
@@ -5019,8 +5288,8 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
               ),
             ),
             Wrap(
-              spacing: 6,
-              runSpacing: 6,
+              spacing: 10,
+              runSpacing: 10,
               children: [
                 for (final preset in _asrPresets)
                   ChoiceChip(
@@ -5038,7 +5307,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                   ),
               ],
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 12),
             Row(
               children: [
                 Expanded(
@@ -5052,7 +5321,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                     ),
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 10),
                 Expanded(
                   child: TextField(
                     controller: _asrModelCtrl,
@@ -5061,17 +5330,17 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                 ),
               ],
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 12),
             TextField(
               controller: _asrKeyCtrl,
               obscureText: true,
               decoration: const InputDecoration(labelText: 'ASR API Key'),
             ),
-            const Divider(height: 22),
+            const Divider(height: 32),
             Material(
               type: MaterialType.transparency,
               child: RheinmetallSwitchTile(
-                contentPadding: EdgeInsets.zero,
+                contentPadding: const EdgeInsets.symmetric(vertical: 10),
                 dense: true,
                 title: const Text(
                   '语音识别后自动 AI 去口水词、加标点并润色',
@@ -5082,8 +5351,8 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
               ),
             ),
             Wrap(
-              spacing: 8,
-              runSpacing: 8,
+              spacing: 12,
+              runSpacing: 12,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 SizedBox(
@@ -5121,7 +5390,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                   ),
               ],
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 12),
             Row(
               children: [
                 Expanded(
@@ -5135,7 +5404,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                     ),
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 10),
                 Expanded(
                   child: TextField(
                     controller: _aiModelCtrl,
@@ -5144,13 +5413,13 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                 ),
               ],
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 12),
             TextField(
               controller: _aiKeyCtrl,
               obscureText: true,
               decoration: const InputDecoration(labelText: 'AI API Key'),
             ),
-            const Divider(height: 22),
+            const Divider(height: 32),
             Text(
               Platform.isMacOS
                   ? '本地离线语音兜底与截屏识字（Apple Speech / Vision）'
@@ -5161,10 +5430,10 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                 color: cs.primary,
               ),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 10),
             Wrap(
-              spacing: 8,
-              runSpacing: 8,
+              spacing: 12,
+              runSpacing: 12,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 SizedBox(
@@ -5199,7 +5468,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                   child: Material(
                     type: MaterialType.transparency,
                     child: RheinmetallSwitchTile(
-                      contentPadding: EdgeInsets.zero,
+                      contentPadding: const EdgeInsets.symmetric(vertical: 10),
                       dense: true,
                       title: const Text(
                         '强制本地离线识别',
@@ -5212,16 +5481,17 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                 ),
               ],
             ),
+            const SizedBox(height: 20),
             Wrap(
-              spacing: 10,
-              runSpacing: 4,
+              spacing: 14,
+              runSpacing: 10,
               children: [
                 SizedBox(
                   width: 240,
                   child: Material(
                     type: MaterialType.transparency,
                     child: RheinmetallSwitchTile(
-                      contentPadding: EdgeInsets.zero,
+                      contentPadding: const EdgeInsets.symmetric(vertical: 10),
                       dense: true,
                       title: const Text(
                         'OCR 完成后自动写入剪贴板',
@@ -5237,7 +5507,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                   child: Material(
                     type: MaterialType.transparency,
                     child: RheinmetallSwitchTile(
-                      contentPadding: EdgeInsets.zero,
+                      contentPadding: const EdgeInsets.symmetric(vertical: 10),
                       dense: true,
                       title: const Text(
                         'OCR 完成后尝试直接上屏',
@@ -5250,29 +5520,20 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                 ),
               ],
             ),
-            Wrap(
-              spacing: 8,
-              runSpacing: 6,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                FilledButton(
-                  onPressed: _saveMultimodalNativePrefs,
-                  child: const Text(
-                    '保存多模态与 AI 设置',
-                    style: TextStyle(fontSize: 12),
-                  ),
-                ),
-                Text(
-                  Platform.isMacOS
-                      ? '写入后立即通知原生 ZIME 重新加载偏好。'
-                      : '写入 ${_native.storagePath}，由本机输入法后端读取。',
-                  style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
-                ),
-              ],
+            const SizedBox(height: 18),
+            FilledButton(
+              onPressed: _saveMultimodalNativePrefs,
+              child: const Text('保存多模态与 AI 设置', style: TextStyle(fontSize: 12)),
+            ),
+            _actionNote(
+              cs,
+              Platform.isMacOS
+                  ? '写入后立即通知原生 ZIME 重新加载偏好。'
+                  : '写入 ${_native.storagePath}，由本机输入法后端读取。',
             ),
           ],
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 20),
         RheinmetallCard(
           title: '运行时路径与核心状态',
           children: [
@@ -5287,7 +5548,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
               'Rust 版本',
               _rust.isLoaded ? 'v${_rust.coreVersion()}' : '未加载',
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 12),
             OutlinedButton.icon(
               onPressed: () {
                 _rust.reload();
@@ -5323,17 +5584,14 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
           'Hub 在后台记录复制过的文本，仅保存在本机 ${ZimePaths.clipboardHistoryFile}；固定项不参与条数/天数清理。',
           style: TextStyle(fontSize: 11.5, color: cs.onSurfaceVariant),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 12),
         Material(
           type: MaterialType.transparency,
           child: RheinmetallSwitchTile(
             key: const ValueKey('clipboard-history-enabled'),
-            contentPadding: EdgeInsets.zero,
+            contentPadding: const EdgeInsets.symmetric(vertical: 10),
             dense: true,
-            title: const Text(
-              '记录复制的文本到本机历史',
-              style: TextStyle(fontSize: 12.5),
-            ),
+            title: const Text('记录复制的文本到本机历史', style: TextStyle(fontSize: 12.5)),
             subtitle: Text(
               _clipboardHistoryEnabled
                   ? '后台轮询中，复制新文本后自动记入'
@@ -5347,16 +5605,18 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
             },
           ),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 12),
         Wrap(
-          spacing: 8,
-          runSpacing: 8,
+          spacing: 12,
+          runSpacing: 12,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             SizedBox(
               width: 170,
               child: RheinmetallDropdown<int>(
-                key: ValueKey('clipboard-history-count-$_clipboardHistoryMaxCount'),
+                key: ValueKey(
+                  'clipboard-history-count-$_clipboardHistoryMaxCount',
+                ),
                 value: _clipboardHistoryMaxCount,
                 label: '保留条数',
                 menuMaxHeight: 180,
@@ -5376,7 +5636,9 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
             SizedBox(
               width: 160,
               child: RheinmetallDropdown<int>(
-                key: ValueKey('clipboard-history-days-$_clipboardHistoryKeepDays'),
+                key: ValueKey(
+                  'clipboard-history-days-$_clipboardHistoryKeepDays',
+                ),
                 value: _clipboardHistoryKeepDays,
                 label: '保留天数',
                 menuMaxHeight: 180,
@@ -5407,10 +5669,10 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
               style: TextStyle(fontSize: 12, color: cs.primary),
             ),
           ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 14),
         if (entries.isEmpty)
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
             decoration: BoxDecoration(
               color: cs.surfaceContainer,
               borderRadius: BorderRadius.circular(2),
@@ -5428,13 +5690,18 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
               shrinkWrap: true,
               padding: EdgeInsets.zero,
               itemCount: entries.length,
-              separatorBuilder: (_, _) => const SizedBox(height: 6),
+              separatorBuilder: (_, _) => const SizedBox(height: 10),
               itemBuilder: (context, index) {
                 final entry = entries[index];
-                final preview = entry.text.replaceAll('\r', '').replaceAll('\n', ' ');
+                final preview = entry.text
+                    .replaceAll('\r', '')
+                    .replaceAll('\n', ' ');
                 return Container(
                   key: ValueKey('clipboard-history-entry-${entry.id}'),
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 9,
+                  ),
                   decoration: BoxDecoration(
                     color: cs.surfaceContainer,
                     borderRadius: BorderRadius.circular(2),
@@ -5451,7 +5718,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                         size: 16,
                         color: entry.pinned ? cs.primary : cs.onSurfaceVariant,
                       ),
-                      const SizedBox(width: 8),
+                      const SizedBox(width: 10),
                       Expanded(
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
@@ -5486,7 +5753,10 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                         ),
                         visualDensity: VisualDensity.compact,
                         padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+                        constraints: const BoxConstraints(
+                          minWidth: 30,
+                          minHeight: 30,
+                        ),
                       ),
                       IconButton(
                         key: ValueKey('clipboard-history-copy-${entry.id}'),
@@ -5495,16 +5765,25 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                         icon: const Icon(Icons.content_copy_rounded, size: 15),
                         visualDensity: VisualDensity.compact,
                         padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+                        constraints: const BoxConstraints(
+                          minWidth: 30,
+                          minHeight: 30,
+                        ),
                       ),
                       IconButton(
                         key: ValueKey('clipboard-history-remove-${entry.id}'),
                         tooltip: '删除',
                         onPressed: () => _removeClipboardHistoryEntry(entry.id),
-                        icon: const Icon(Icons.delete_outline_rounded, size: 16),
+                        icon: const Icon(
+                          Icons.delete_outline_rounded,
+                          size: 16,
+                        ),
                         visualDensity: VisualDensity.compact,
                         padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+                        constraints: const BoxConstraints(
+                          minWidth: 30,
+                          minHeight: 30,
+                        ),
                       ),
                     ],
                   ),
@@ -5524,11 +5803,8 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
         Material(
           type: MaterialType.transparency,
           child: RheinmetallSwitchTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text(
-              '启用按应用自动切换中英文',
-              style: TextStyle(fontSize: 13),
-            ),
+            contentPadding: const EdgeInsets.symmetric(vertical: 10),
+            title: const Text('启用按应用自动切换中英文', style: TextStyle(fontSize: 13)),
             subtitle: Text(
               '切换到配置的应用时自动切到指定中英文模式；未配置的应用保持当前模式，应用内手动 Shift 切换不会被覆盖',
               style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
@@ -5542,7 +5818,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                 : null,
           ),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 12),
         Row(
           children: [
             Text(
@@ -5562,11 +5838,11 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
             ),
           ],
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 10),
         if (_appSwitchRules.isEmpty)
           Container(
             width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
             decoration: BoxDecoration(
               color: cs.surfaceContainerLow,
               borderRadius: BorderRadius.circular(2),
@@ -5584,28 +5860,18 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
           )
         else
           for (final rule in _appSwitchRules) _buildAppSwitchRuleRow(cs, rule),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 6,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            FilledButton.icon(
-              key: const ValueKey('appswitch-save'),
-              onPressed: supported ? _saveAppSwitchPrefs : null,
-              icon: const Icon(Icons.save_rounded, size: 15),
-              label: const Text(
-                '保存自动切换设置',
-                style: TextStyle(fontSize: 12),
-              ),
-            ),
-            Text(
-              Platform.isMacOS
-                  ? '写入后立即通知原生 ZIME 生效'
-                  : '写入本机配置；macOS 原生 ZIME 即时生效，Windows/Linux 由输入法后端读取同一规则',
-              style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
-            ),
-          ],
+        const SizedBox(height: 12),
+        FilledButton.icon(
+          key: const ValueKey('appswitch-save'),
+          onPressed: supported ? _saveAppSwitchPrefs : null,
+          icon: const Icon(Icons.save_rounded, size: 15),
+          label: const Text('保存自动切换设置', style: TextStyle(fontSize: 12)),
+        ),
+        _actionNote(
+          cs,
+          Platform.isMacOS
+              ? '写入后立即通知原生 ZIME 生效'
+              : '写入本机配置；macOS 原生 ZIME 即时生效，Windows/Linux 由输入法后端读取同一规则',
         ),
         if (_appSwitchFeedback.isNotEmpty)
           Padding(
@@ -5623,8 +5889,8 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
     final supported = _native.isSupported;
     return Container(
       key: ValueKey('appswitch-rule-${rule.bundleId}'),
-      margin: const EdgeInsets.only(bottom: 6),
-      padding: const EdgeInsets.fromLTRB(10, 6, 4, 6),
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.fromLTRB(12, 9, 6, 9),
       decoration: BoxDecoration(
         color: cs.surfaceContainerLow,
         borderRadius: BorderRadius.circular(2),
@@ -5664,7 +5930,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
               ],
             ),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: 10),
           SizedBox(
             width: 128,
             child: RheinmetallDropdown<String>(
@@ -5708,9 +5974,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
       );
       return decodeAppSwitchApps(response);
     }
-    final apps = await loadRunningAppsForPlatform(
-      os: Platform.operatingSystem,
-    );
+    final apps = await loadRunningAppsForPlatform(os: Platform.operatingSystem);
     if (apps.isEmpty) {
       throw Exception('未读取到正在运行的应用，可在下方手动输入标识');
     }
@@ -5781,9 +6045,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
           appSwitchEnabledKey,
           _appSwitchEnabled,
         );
-        _appSwitchRules = decodeAppSwitchRules(
-          refreshed[appSwitchRulesKey],
-        );
+        _appSwitchRules = decodeAppSwitchRules(refreshed[appSwitchRulesKey]);
       }
       _appSwitchFeedback = ok
           ? '已写回按应用切换设置（${_appSwitchRules.length} 条规则）至 ${Platform.isMacOS ? _native.domain : _native.storagePath}$_notifyNativeSuffix'
@@ -5903,7 +6165,9 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
     if (ok) unawaited(ZimeNativeBridge.notifyPreferencesChanged());
     setState(() {
       _nativePrefs = _native.readAllSync(_nativePrefKeys);
-      _nativeFeedback = ok ? '局域网快传设置已写回$_prefsStoreName$_notifyNativeSuffix' : '局域网快传设置写入失败';
+      _nativeFeedback = ok
+          ? '局域网快传设置已写回$_prefsStoreName$_notifyNativeSuffix'
+          : '局域网快传设置写入失败';
     });
   }
 
@@ -6101,7 +6365,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
       'LocalSend',
     ]);
     return ListView(
-      padding: const EdgeInsets.fromLTRB(26, 22, 26, 28),
+      padding: const EdgeInsets.fromLTRB(30, 28, 30, 40),
       children: [
         RheinmetallCard(
           title: 'ZIME 跨端架构诊断（薄原生输入壳 + Flutter 控制中心 + Rust 核心）',
@@ -6138,7 +6402,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                   ),
                 ),
               ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 16),
             Text(
               'Rust 统一 AI 润色 Prompt 实时验证',
               style: TextStyle(
@@ -6147,9 +6411,9 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                 color: cs.onSurface,
               ),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 10),
             Wrap(
-              spacing: 6,
+              spacing: 10,
               children: [
                 for (final s in const [
                   'smooth',
@@ -6165,7 +6429,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                   ),
               ],
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 12),
             Container(
               width: double.infinity,
               padding: const EdgeInsets.all(10),
@@ -6191,8 +6455,8 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
   Widget _metricTile(ColorScheme cs, String label, String value) {
     final tokens = RheinmetallTokens.of(context);
     return Container(
-      width: 158,
-      padding: const EdgeInsets.fromLTRB(12, 10, 12, 11),
+      width: 168,
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
       decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topLeft,
@@ -6219,7 +6483,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
               ),
             ],
           ),
-          const SizedBox(height: 9),
+          const SizedBox(height: 11),
           Text(
             label,
             style: TextStyle(
@@ -6230,7 +6494,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
               color: cs.onSurfaceVariant,
             ),
           ),
-          const SizedBox(height: 5),
+          const SizedBox(height: 8),
           Text(
             value,
             style: TextStyle(
@@ -6246,9 +6510,39 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
     );
   }
 
+  Widget _actionNote(ColorScheme cs, String text) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Icon(
+              Icons.info_outline_rounded,
+              size: 14,
+              color: cs.onSurfaceVariant.withValues(alpha: 0.85),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              text,
+              style: TextStyle(
+                fontSize: 11,
+                height: 1.45,
+                color: cs.onSurfaceVariant,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _kvRow(ColorScheme cs, String k, String v) {
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 6),
+      padding: const EdgeInsets.symmetric(vertical: 9),
       decoration: BoxDecoration(
         border: Border(
           bottom: BorderSide(
@@ -6309,7 +6603,6 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
 }
 
 const String multicastAddress = LocalSendHubClient.multicastAddr;
-
 
 class _HubClipboardStore extends ClipboardTextStore {
   @override

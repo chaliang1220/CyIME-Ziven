@@ -248,7 +248,7 @@ ThemeData buildRheinmetallTheme(Brightness brightness) {
     colorScheme: cs,
     extensions: [tokens],
     scaffoldBackgroundColor: cs.surface,
-    visualDensity: VisualDensity.compact,
+    visualDensity: VisualDensity.comfortable,
     splashFactory: InkRipple.splashFactory,
     cardTheme: CardThemeData(
       color: cs.surfaceContainerLow,
@@ -264,9 +264,9 @@ ThemeData buildRheinmetallTheme(Brightness brightness) {
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: ButtonStyle(
-        minimumSize: const WidgetStatePropertyAll(Size(0, 34)),
+        minimumSize: const WidgetStatePropertyAll(Size(0, 40)),
         padding: const WidgetStatePropertyAll(
-          EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+          EdgeInsets.symmetric(horizontal: 16, vertical: 11),
         ),
         shape: const WidgetStatePropertyAll(buttonShape),
         elevation: const WidgetStatePropertyAll(0),
@@ -306,9 +306,9 @@ ThemeData buildRheinmetallTheme(Brightness brightness) {
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: ButtonStyle(
-        minimumSize: const WidgetStatePropertyAll(Size(0, 34)),
+        minimumSize: const WidgetStatePropertyAll(Size(0, 40)),
         padding: const WidgetStatePropertyAll(
-          EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         ),
         shape: const WidgetStatePropertyAll(buttonShape),
         textStyle: const WidgetStatePropertyAll(monoLabel),
@@ -366,7 +366,7 @@ ThemeData buildRheinmetallTheme(Brightness brightness) {
     ),
     iconButtonTheme: IconButtonThemeData(
       style: ButtonStyle(
-        minimumSize: const WidgetStatePropertyAll(Size(32, 32)),
+        minimumSize: const WidgetStatePropertyAll(Size(36, 36)),
         padding: const WidgetStatePropertyAll(EdgeInsets.zero),
         iconSize: const WidgetStatePropertyAll(17),
         shape: const WidgetStatePropertyAll(buttonShape),
@@ -393,7 +393,7 @@ ThemeData buildRheinmetallTheme(Brightness brightness) {
       fillColor: dark
           ? cs.surfaceContainerLowest.withValues(alpha: 0.75)
           : cs.surfaceContainerLowest,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
       hintStyle: TextStyle(
         fontSize: 12.5,
         color: cs.onSurfaceVariant.withValues(alpha: 0.72),
@@ -473,7 +473,7 @@ ThemeData buildRheinmetallTheme(Brightness brightness) {
         width: 0.85,
       ),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(2)),
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       showCheckmark: false,
     ),
     dialogTheme: DialogThemeData(
@@ -544,7 +544,7 @@ ThemeData buildRheinmetallTheme(Brightness brightness) {
     ),
     listTileTheme: ListTileThemeData(
       dense: true,
-      visualDensity: VisualDensity.compact,
+      visualDensity: VisualDensity.comfortable,
       titleTextStyle: TextStyle(
         fontSize: 12.5,
         fontWeight: FontWeight.w500,
@@ -657,7 +657,7 @@ class RheinmetallCard extends StatelessWidget {
         cut: 9,
       ),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
+        padding: const EdgeInsets.fromLTRB(24, 20, 24, 24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -686,7 +686,7 @@ class RheinmetallCard extends StatelessWidget {
                     children: [
                       if (code != null)
                         Padding(
-                          padding: const EdgeInsets.only(bottom: 3),
+                          padding: const EdgeInsets.only(bottom: 6),
                           child: Text(
                             code!,
                             style: TextStyle(
@@ -702,16 +702,16 @@ class RheinmetallCard extends StatelessWidget {
                         title,
                         style: TextStyle(
                           fontFamily: 'monospace',
-                          fontSize: 12.5,
+                          fontSize: 13,
                           fontWeight: FontWeight.w700,
                           letterSpacing: 0.35,
-                          height: 1.25,
+                          height: 1.3,
                           color: cs.onSurface,
                         ),
                       ),
                       if (subtitle != null)
                         Padding(
-                          padding: const EdgeInsets.only(top: 3),
+                          padding: const EdgeInsets.only(top: 6),
                           child: Text(
                             subtitle!,
                             style: TextStyle(
@@ -727,7 +727,7 @@ class RheinmetallCard extends StatelessWidget {
                 if (trailing != null) ...[const SizedBox(width: 10), trailing!],
               ],
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 14),
             Row(
               children: [
                 Expanded(
@@ -740,7 +740,7 @@ class RheinmetallCard extends StatelessWidget {
                 Container(width: 34, height: 1, color: accent),
               ],
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 18),
             ...children,
           ],
         ),

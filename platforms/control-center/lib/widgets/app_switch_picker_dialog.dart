@@ -1,10 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../core/app_auto_switch.dart';
+
 import 'package:zime_hub_ui/zime_hub_ui.dart';
 
-typedef AppSwitchAppsLoader =
-    Future<List<AppSwitchApp>> Function(bool forceRefresh);
+typedef AppSwitchAppsLoader = Future<List<AppSwitchApp>> Function(
+  bool forceRefresh,
+);
 
 class AppSwitchPickerDialog extends StatefulWidget {
   final AppSwitchAppsLoader loadApps;
@@ -77,9 +79,8 @@ class _AppSwitchPickerDialogState extends State<AppSwitchPickerDialog> {
     }
     final known = _apps.where((app) => app.bundleId == id);
     final name = known.isNotEmpty ? known.first.name : id;
-    Navigator.of(
-      context,
-    ).pop(AppSwitchRule(bundleId: id, name: name, mode: _mode));
+    Navigator.of(context)
+        .pop(AppSwitchRule(bundleId: id, name: name, mode: _mode));
   }
 
   @override
@@ -108,7 +109,7 @@ class _AppSwitchPickerDialogState extends State<AppSwitchPickerDialog> {
             _buildHeader(context, cs, tokens),
             Expanded(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -127,7 +128,7 @@ class _AppSwitchPickerDialogState extends State<AppSwitchPickerDialog> {
                                   color: cs.onSurface,
                                 ),
                               ),
-                              const SizedBox(height: 1),
+                              const SizedBox(height: 4),
                               Text(
                                 '点击应用即添加为「${_mode == 'english' ? '英文' : '中文'}」模式',
                                 style: TextStyle(
@@ -142,7 +143,7 @@ class _AppSwitchPickerDialogState extends State<AppSwitchPickerDialog> {
                         _buildModeSelector(cs),
                       ],
                     ),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 14),
                     TextField(
                       key: const ValueKey('appswitch-search'),
                       controller: _searchCtrl,
@@ -163,10 +164,7 @@ class _AppSwitchPickerDialogState extends State<AppSwitchPickerDialog> {
                             ? null
                             : IconButton(
                                 tooltip: '清空搜索',
-                                icon: const Icon(
-                                  Icons.close_rounded,
-                                  size: 15,
-                                ),
+                                icon: const Icon(Icons.close_rounded, size: 15),
                                 onPressed: () {
                                   _searchCtrl.clear();
                                   setState(() => _query = '');
@@ -174,11 +172,9 @@ class _AppSwitchPickerDialogState extends State<AppSwitchPickerDialog> {
                               ),
                       ),
                     ),
-                    const SizedBox(height: 8),
-                    Expanded(
-                      child: _buildListArea(cs, tokens, filtered),
-                    ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 12),
+                    Expanded(child: _buildListArea(cs, tokens, filtered)),
+                    const SizedBox(height: 12),
                     _buildManualEntry(cs),
                   ],
                 ),
@@ -196,8 +192,8 @@ class _AppSwitchPickerDialogState extends State<AppSwitchPickerDialog> {
     RheinmetallTokens tokens,
   ) {
     return Container(
-      height: 36,
-      padding: const EdgeInsets.only(left: 12, right: 4),
+      height: 40,
+      padding: const EdgeInsets.only(left: 14, right: 6),
       decoration: BoxDecoration(
         color: tokens.chassis,
         border: Border(
@@ -228,11 +224,7 @@ class _AppSwitchPickerDialogState extends State<AppSwitchPickerDialog> {
             padding: EdgeInsets.zero,
             constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
             visualDensity: VisualDensity.compact,
-            icon: Icon(
-              Icons.close_rounded,
-              size: 16,
-              color: tokens.chassisInk,
-            ),
+            icon: Icon(Icons.close_rounded, size: 16, color: tokens.chassisInk),
           ),
         ],
       ),
@@ -355,9 +347,7 @@ class _AppSwitchPickerDialogState extends State<AppSwitchPickerDialog> {
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 18),
           child: Text(
-            _apps.isEmpty
-                ? '未发现可配置的应用，可在下方手动输入标识'
-                : '没有匹配的应用，可调整搜索词或在下方手动输入标识',
+            _apps.isEmpty ? '未发现可配置的应用，可在下方手动输入标识' : '没有匹配的应用，可调整搜索词或在下方手动输入标识',
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 11.5, color: cs.onSurfaceVariant),
           ),
@@ -393,8 +383,8 @@ class _AppSwitchPickerDialogState extends State<AppSwitchPickerDialog> {
               hoverColor: cs.primary.withValues(alpha: 0.08),
               child: Padding(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 7,
+                  horizontal: 12,
+                  vertical: 10,
                 ),
                 child: Row(
                   children: [
@@ -435,7 +425,7 @@ class _AppSwitchPickerDialogState extends State<AppSwitchPickerDialog> {
                               color: cs.onSurface,
                             ),
                           ),
-                          const SizedBox(height: 1),
+                          const SizedBox(height: 4),
                           Text(
                             app.bundleId,
                             maxLines: 1,
@@ -503,10 +493,7 @@ class _AppSwitchPickerDialogState extends State<AppSwitchPickerDialog> {
                     setState(() => _manualError = '');
                   }
                 },
-                style: const TextStyle(
-                  fontFamily: 'monospace',
-                  fontSize: 11.5,
-                ),
+                style: const TextStyle(fontFamily: 'monospace', fontSize: 11.5),
                 decoration: const InputDecoration(
                   isDense: true,
                   hintText: '手动输入标识，如 com.apple.Terminal / Code.exe',
@@ -521,7 +508,7 @@ class _AppSwitchPickerDialogState extends State<AppSwitchPickerDialog> {
                 ),
               ),
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: 10),
             OutlinedButton(
               key: const ValueKey('appswitch-manual-add'),
               onPressed: _submitManual,
@@ -531,7 +518,7 @@ class _AppSwitchPickerDialogState extends State<AppSwitchPickerDialog> {
         ),
         if (_manualError.isNotEmpty)
           Padding(
-            padding: const EdgeInsets.only(top: 5),
+            padding: const EdgeInsets.only(top: 8),
             child: Text(
               _manualError,
               style: TextStyle(fontSize: 11, color: cs.error),

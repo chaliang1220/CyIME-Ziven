@@ -129,11 +129,11 @@ class _RheinmetallDropdownState<T> extends State<RheinmetallDropdown<T>> {
                     labelText: widget.label,
                     enabled: enabled,
                     suffixIconConstraints: const BoxConstraints(
-                      minWidth: 34,
-                      minHeight: 30,
+                      minWidth: 38,
+                      minHeight: 36,
                     ),
                     suffixIcon: Padding(
-                      padding: const EdgeInsets.only(right: 9),
+                      padding: const EdgeInsets.only(right: 11),
                       child: AnimatedRotation(
                         turns: focused ? 0.5 : 0,
                         duration: const Duration(milliseconds: 130),
@@ -202,8 +202,8 @@ class _RheinmetallDropdownState<T> extends State<RheinmetallDropdown<T>> {
   ) {
     return Container(
       width: width,
-      height: 28,
-      padding: const EdgeInsets.symmetric(horizontal: 10),
+      height: 34,
+      padding: const EdgeInsets.symmetric(horizontal: 12),
       decoration: BoxDecoration(
         color: tokens.chassis,
         border: Border(
@@ -261,7 +261,7 @@ class _RheinmetallDropdownState<T> extends State<RheinmetallDropdown<T>> {
       },
       style: ButtonStyle(
         padding: const WidgetStatePropertyAll(EdgeInsets.zero),
-        minimumSize: const WidgetStatePropertyAll(Size(0, 34)),
+        minimumSize: const WidgetStatePropertyAll(Size(0, 40)),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         visualDensity: VisualDensity.standard,
         shape: const WidgetStatePropertyAll(
@@ -278,8 +278,8 @@ class _RheinmetallDropdownState<T> extends State<RheinmetallDropdown<T>> {
       ),
       child: Container(
         width: width,
-        constraints: const BoxConstraints(minHeight: 34),
-        padding: const EdgeInsets.fromLTRB(11, 5, 10, 5),
+        constraints: const BoxConstraints(minHeight: 40),
+        padding: const EdgeInsets.fromLTRB(12, 9, 12, 9),
         decoration: BoxDecoration(
           color: selected
               ? cs.primary.withValues(alpha: dark ? 0.18 : 0.09)

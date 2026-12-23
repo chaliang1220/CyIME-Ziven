@@ -22,7 +22,11 @@ class RheinmetallSwitch extends StatelessWidget {
     final enabled = onChanged != null;
     final trackColor = value
         ? cs.primary
-        : Color.lerp(tokens.panelWell, cs.surfaceContainerHigh, dark ? 0.3 : 0.5)!;
+        : Color.lerp(
+            tokens.panelWell,
+            cs.surfaceContainerHigh,
+            dark ? 0.3 : 0.5,
+          )!;
     final borderColor = value
         ? Color.lerp(cs.primary, Colors.white, dark ? 0.16 : 0.06)!
         : cs.outlineVariant.withValues(alpha: dark ? 0.85 : 0.95);
@@ -52,7 +56,9 @@ class RheinmetallSwitch extends StatelessWidget {
                 boxShadow: value
                     ? [
                         BoxShadow(
-                          color: cs.primary.withValues(alpha: dark ? 0.24 : 0.16),
+                          color: cs.primary.withValues(
+                            alpha: dark ? 0.24 : 0.16,
+                          ),
                           blurRadius: 7,
                         ),
                       ]
@@ -135,7 +141,10 @@ class RheinmetallSwitchTile extends StatelessWidget {
     final enabled = onChanged != null;
     final padding =
         contentPadding ??
-        EdgeInsets.symmetric(horizontal: dense ? 4 : 8, vertical: dense ? 2 : 5);
+        EdgeInsets.symmetric(
+          horizontal: dense ? 6 : 10,
+          vertical: dense ? 6 : 10,
+        );
 
     return MouseRegion(
       cursor: enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
@@ -151,7 +160,7 @@ class RheinmetallSwitchTile extends StatelessWidget {
             children: [
               if (secondary != null) ...[
                 Padding(
-                  padding: const EdgeInsets.only(right: 10),
+                  padding: const EdgeInsets.only(right: 14),
                   child: secondary,
                 ),
               ],
@@ -170,7 +179,7 @@ class RheinmetallSwitchTile extends StatelessWidget {
                     ),
                     if (subtitle != null)
                       Padding(
-                        padding: const EdgeInsets.only(top: 2),
+                        padding: const EdgeInsets.only(top: 4),
                         child: DefaultTextStyle.merge(
                           style: TextStyle(
                             color: cs.onSurfaceVariant,
@@ -182,9 +191,9 @@ class RheinmetallSwitchTile extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 14),
               Padding(
-                padding: EdgeInsets.only(top: subtitle == null ? 0 : 2),
+                padding: EdgeInsets.only(top: subtitle == null ? 0 : 4),
                 child: RheinmetallSwitch(
                   value: value,
                   onChanged: onChanged,
