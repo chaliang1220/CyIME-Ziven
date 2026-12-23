@@ -57,15 +57,26 @@ internal object TypingStatsShare {
         context.startActivity(Intent.createChooser(send, "分享打字速度").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
-    /** 1080 宽的卡片：标题、每种输入方式一行（名字、速度、小字、字数比例条）、页脚。 */
+    private const val PAD = 64f
+    private const val ROW_HEIGHT = 168f
+    private const val HEADER_HEIGHT = 200f
+    private const val FOOTER_HEIGHT = 110f
+    private const val MIN_CARD_HEIGHT = 1521
+
+    /** 系统分享面板的图片预览框是 9:13 竖版并居中裁切；按同一比例出图，标题和页脚才不会被切掉。 */
+    internal fun cardSize(rowCount: Int): Pair<Int, Int> {
+        val rows = rowCount.coerceAtLeast(1)
+        val naturalHeight = (PAD * 2 + HEADER_HEIGHT + ROW_HEIGHT * rows + FOOTER_HEIGHT).toInt()
+        val height = maxOf(MIN_CARD_HEIGHT, naturalHeight)
+        val width = height * 9 / 13
+        return width to height
+    }
+
+    /** 卡片：标题、每种输入方式一行（名字、速度、小字、字数比例条）、页脚。 */
     private fun render(stats: TypingStatsData, device: String, version: String, colors: CardColors): Bitmap {
         val rows = TypingStatsText.shareRows(stats)
-        val width = 1080
-        val pad = 64f
-        val rowHeight = 168f
-        val headerHeight = 200f
-        val footerHeight = 110f
-        val height = (pad * 2 + headerHeight + rowHeight * rows.size.coerceAtLeast(1) + footerHeight).toInt()
+        val rowCount = rows.size.coerceAtLeast(1)
+        val (width, height) = cardSize(rowCount)
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         // 玻璃、图片主题的 surface 可能是半透明的；分享出去的图必须是实底，按文字深浅补一个底色。
@@ -81,30 +92,32 @@ internal object TypingStatsShare {
         val bar = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = colors.accent }
         val track = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = colors.muted; alpha = 40 }
 
-        var y = pad + 64f
-        canvas.drawText("我的 ZIME 打字速度", pad, y, title)
+        var y = PAD + 64f
+        canvas.drawText("我的 ZIME 打字速度", PAD, y, title)
         y += 64f
-        canvas.drawText("$device · 各输入方式累计", pad, y, sub)
-        y = pad + headerHeight
+        canvas.drawText("$device · 各输入方式累计", PAD, y, sub)
+        val rowsHeight = height - PAD * 2 - HEADER_HEIGHT - FOOTER_HEIGHT
+        val rowsBlock = ROW_HEIGHT * rowCount
+        y = PAD + HEADER_HEIGHT + (rowsHeight - rowsBlock) / 2f
 
         val maxChars = rows.maxOfOrNull { it.chars }?.coerceAtLeast(1) ?: 1
-        val right = width - pad
+        val right = width - PAD
         if (rows.isEmpty()) {
-            canvas.drawText("暂无数据", pad, y + 60f, detail)
+            canvas.drawText("暂无数据", PAD, y + 60f, detail)
         }
         for (c in rows) {
             val speedText = TypingStatsText.speedText(c) ?: "—"
             val speedWidth = speed.measureText(speedText)
             canvas.drawText(speedText, right - speedWidth, y + 52f, speed)
-            canvas.drawText(ellipsize(c.label, label, right - pad - speedWidth - 32f), pad, y + 50f, label)
-            canvas.drawText(ellipsize(TypingStatsText.comboDetail(c), detail, right - pad), pad, y + 100f, detail)
+            canvas.drawText(ellipsize(c.label, label, right - PAD - speedWidth - 32f), PAD, y + 50f, label)
+            canvas.drawText(ellipsize(TypingStatsText.comboDetail(c), detail, right - PAD), PAD, y + 100f, detail)
             val barTop = y + 124f
-            canvas.drawRoundRect(RectF(pad, barTop, right, barTop + 12f), 6f, 6f, track)
-            val w = ((right - pad) * c.chars / maxChars).coerceAtLeast(12f)
-            canvas.drawRoundRect(RectF(pad, barTop, pad + w, barTop + 12f), 6f, 6f, bar)
-            y += rowHeight
+            canvas.drawRoundRect(RectF(PAD, barTop, right, barTop + 12f), 6f, 6f, track)
+            val w = ((right - PAD) * c.chars / maxChars).coerceAtLeast(12f)
+            canvas.drawRoundRect(RectF(PAD, barTop, PAD + w, barTop + 12f), 6f, 6f, bar)
+            y += ROW_HEIGHT
         }
-        canvas.drawText("仅含统计数字，不含输入内容 · ZIME $version", pad, height - pad - 10f, sub)
+        canvas.drawText("仅含统计数字，不含输入内容 · ZIME $version", PAD, height - PAD - 10f, sub)
         return bitmap
     }
 
