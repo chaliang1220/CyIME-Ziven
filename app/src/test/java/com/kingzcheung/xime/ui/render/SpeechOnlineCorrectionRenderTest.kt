@@ -13,13 +13,13 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.kingzcheung.xime.settings.SettingsPreferences
-import com.kingzcheung.xime.speech.VoiceTextCorrectionApi
-import com.kingzcheung.xime.ui.settings.OnlineTextCorrectionSection
+import com.kingzcheung.xime.speech.VoiceAiPolisher
+import com.kingzcheung.xime.ui.settings.VoiceAiTextProcessingSection
 import com.kingzcheung.xime.ui.settings.searchSettings
 import com.kingzcheung.xime.ui.theme.XimeTheme
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -36,39 +36,52 @@ class SpeechOnlineCorrectionRenderTest {
     val rule = createAndroidComposeRule<ComponentActivity>()
 
     @Test
-    fun onlineTextCorrectionSectionRendersFullRowSwitchTimeoutTiersAndConfig() {
+    fun unifiedVoiceAiTextProcessingSectionRendersAllModesOneConfigAndTimeoutOnlyInCorrection() {
         val ctx = rule.activity
         SettingsPreferences.setSttUseLocal(ctx, true)
-        VoiceTextCorrectionApi.save(
+        VoiceAiPolisher.save(
             ctx,
-            VoiceTextCorrectionApi.Config("https://api.deepseek.com/v1", "sk-render-key-919", "deepseek-chat"),
+            VoiceAiPolisher.Config(
+                enabled = true,
+                baseUrl = "https://api.deepseek.com/v1",
+                apiKey = "sk-render-key-919",
+                model = "deepseek-chat",
+                style = VoiceAiPolisher.Style.CORRECT,
+            ),
         )
-        SettingsPreferences.setSttOnlineCorrection(ctx, true)
         SettingsPreferences.setSttOnlineCorrectionTimeoutMs(ctx, 600)
 
         rule.setContent {
             XimeTheme {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
-                    OnlineTextCorrectionSection(useLocal = true)
+                    VoiceAiTextProcessingSection()
                 }
             }
         }
 
-        rule.onNodeWithText("在线文本校正").assertIsDisplayed()
-        rule.onNodeWithText("本地识别后在线校正").assertIsDisplayed()
-        rule.onNodeWithText("校正等待上限").assertIsDisplayed()
-        rule.onNodeWithTag("speech-correction-timeout:200").assertIsDisplayed().assertIsEnabled()
-        rule.onNodeWithTag("speech-correction-timeout:600").assertIsDisplayed().assertIsEnabled()
-        rule.onNodeWithTag("speech-correction-timeout:1000").assertIsDisplayed().assertIsEnabled()
-        rule.onNodeWithText("DeepSeek").assertIsDisplayed()
-        rule.onNodeWithTag("speech-correction-api-test").assertIsDisplayed().assertIsEnabled()
+        rule.onNodeWithText("AI 文本处理").assertIsDisplayed()
+        rule.onNodeWithText("语音识别后自动 AI 文本处理").assertIsDisplayed()
+        VoiceAiPolisher.Style.entries.forEach { mode ->
+            rule.onNodeWithTag("speech-ai-mode-${mode.id}").performScrollTo().assertIsDisplayed()
+            rule.onNodeWithText(mode.label).assertIsDisplayed()
+        }
+        rule.onNodeWithTag("speech-ai-mode-correct").performScrollTo().performClick()
+        rule.onNodeWithText("校正等待上限").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithTag("speech-ai-timeout:200").performScrollTo().assertIsDisplayed().assertIsEnabled()
+        rule.onNodeWithTag("speech-ai-timeout:600").performScrollTo().assertIsDisplayed().assertIsEnabled()
+        rule.onNodeWithTag("speech-ai-timeout:1000").performScrollTo().assertIsDisplayed().assertIsEnabled()
 
-        // Expand endpoint details so screenshot verifies URL + Key + Model layout as well
-        rule.onNodeWithText("修改校正接口配置").performClick()
-        rule.onNodeWithTag("speech-correction-api-url").assertIsDisplayed()
-        rule.onNodeWithTag("speech-correction-api-model").assertIsDisplayed()
+        rule.onNodeWithTag("speech-ai-mode-smooth").performScrollTo().performClick()
+        rule.onNodeWithTag("speech-ai-timeout:600").assertDoesNotExist()
 
-        // Verify settings search finds the voice & AI polish entry
+        rule.onNodeWithText("快捷厂商预设").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithTag("speech-ai-preset-DeepSeek").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithTag("speech-ai-url").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithTag("speech-ai-key").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithTag("speech-ai-model").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithTag("speech-ai-status").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithTag("speech-ai-test").performScrollTo().assertIsDisplayed().assertIsEnabled()
+
         assertTrue(searchSettings("润色").any { it.title == "语音与 AI 润色" })
 
         System.getenv("ZIME_RENDER_OUT")?.let { outDir ->

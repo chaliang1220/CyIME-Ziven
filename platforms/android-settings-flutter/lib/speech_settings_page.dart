@@ -27,30 +27,23 @@ class _SpeechSettingsPageState extends State<SpeechSettingsPage>
   Timer? _pollTimer;
   int _warmPolls = 0;
   bool _busy = false;
-  bool _testingCorrection = false;
+  bool _testingAi = false;
   bool _testingOnline = false;
-  bool _testingPolish = false;
-  String? _correctionStatusOverride;
+  String? _aiStatusOverride;
   String? _onlineStatusOverride;
-  String? _polishResult;
-  bool? _correctionExpanded;
   bool? _onlineExpanded;
-  bool? _correctionCustom;
   bool? _onlineCustom;
 
   final _correctionsController = TextEditingController();
-  final _correctionUrlController = TextEditingController();
-  final _correctionKeyController = TextEditingController();
-  final _correctionModelController = TextEditingController();
+  final _aiUrlController = TextEditingController();
+  final _aiKeyController = TextEditingController();
+  final _aiModelController = TextEditingController();
   final _onlineUrlController = TextEditingController();
   final _onlineKeyController = TextEditingController();
   final _onlineModelController = TextEditingController();
   final _onlineAppIdController = TextEditingController();
   final _onlineBodyController = TextEditingController();
   final _onlinePathController = TextEditingController();
-  final _polishUrlController = TextEditingController();
-  final _polishKeyController = TextEditingController();
-  final _polishModelController = TextEditingController();
 
   @override
   void initState() {
@@ -65,18 +58,15 @@ class _SpeechSettingsPageState extends State<SpeechSettingsPage>
     _pollTimer?.cancel();
     for (final controller in [
       _correctionsController,
-      _correctionUrlController,
-      _correctionKeyController,
-      _correctionModelController,
+      _aiUrlController,
+      _aiKeyController,
+      _aiModelController,
       _onlineUrlController,
       _onlineKeyController,
       _onlineModelController,
       _onlineAppIdController,
       _onlineBodyController,
       _onlinePathController,
-      _polishUrlController,
-      _polishKeyController,
-      _polishModelController,
     ]) {
       controller.dispose();
     }
@@ -100,34 +90,24 @@ class _SpeechSettingsPageState extends State<SpeechSettingsPage>
 
   void _syncControllers(SpeechSettingsData data) {
     _setText(_correctionsController, data.corrections.text);
-    _setText(_correctionUrlController, data.onlineCorrection.baseUrl);
-    _setText(_correctionKeyController, data.onlineCorrection.apiKey);
-    _setText(_correctionModelController, data.onlineCorrection.model);
+    _setText(_aiUrlController, data.voiceAi.baseUrl);
+    _setText(_aiKeyController, data.voiceAi.apiKey);
+    _setText(_aiModelController, data.voiceAi.model);
     _setText(_onlineUrlController, data.onlineSpeech.baseUrl);
     _setText(_onlineKeyController, data.onlineSpeech.apiKey);
     _setText(_onlineModelController, data.onlineSpeech.model);
     _setText(_onlineAppIdController, data.onlineSpeech.appId);
     _setText(_onlineBodyController, data.onlineSpeech.bodyTemplate);
     _setText(_onlinePathController, data.onlineSpeech.textPath);
-    _setText(_polishUrlController, data.voicePolish.baseUrl);
-    _setText(_polishKeyController, data.voicePolish.apiKey);
-    _setText(_polishModelController, data.voicePolish.model);
   }
 
   void _initExpansion(SpeechSettingsData data) {
-    final correction = data.onlineCorrection;
-    _correctionExpanded ??= correction.presets.every(
-      (preset) =>
-          preset.url != correction.baseUrl || preset.model != correction.model,
-    );
-    _correctionCustom ??= correction.presets.every(
-      (preset) => preset.url != correction.baseUrl,
-    );
     final online = data.onlineSpeech;
     _onlineExpanded ??=
         online.bodyTemplate.trim().isNotEmpty ||
         online.presets.every(
-          (preset) => preset.url != online.baseUrl || preset.model != online.model,
+          (preset) =>
+              preset.url != online.baseUrl || preset.model != online.model,
         );
     _onlineCustom ??= online.presets.every(
       (preset) => preset.url != online.baseUrl,
@@ -168,7 +148,7 @@ class _SpeechSettingsPageState extends State<SpeechSettingsPage>
       if (clearBusy) _busy = false;
       if (initial) {
         _initExpansion(data);
-        _correctionStatusOverride = null;
+        _aiStatusOverride = null;
         _onlineStatusOverride = null;
       } else {
         _initExpansion(data);
@@ -357,103 +337,45 @@ class _SpeechSettingsPageState extends State<SpeechSettingsPage>
     );
   }
 
-  Future<void> _saveCorrectionConfig() async {
-    if (_data == null) return;
-    setState(() => _correctionStatusOverride = null);
+  Future<void> _saveVoiceAi({
+    bool? enabled,
+    String? modeId,
+  }) async {
+    final ai = _data?.voiceAi;
+    if (ai == null) return;
     await _mutate(
-      () => widget.host.setSpeechOnlineCorrectionConfig(
-        baseUrl: _correctionUrlController.text,
-        apiKey: _correctionKeyController.text,
-        model: _correctionModelController.text,
+      () => widget.host.setSpeechVoiceAiConfig(
+        enabled: enabled ?? ai.enabled,
+        baseUrl: _aiUrlController.text,
+        apiKey: _aiKeyController.text,
+        model: _aiModelController.text,
+        modeId: modeId ?? ai.mode,
       ),
       guard: false,
       fallback: '保存失败，请重试',
     );
   }
 
-  Future<void> _pickCorrectionPreset() async {
-    final correction = _data?.onlineCorrection;
-    if (correction == null) return;
-    final picked = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) {
-        return AlertDialog(
-          title: const Text('校正接口'),
-          content: SizedBox(
-            width: 320,
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (var i = 0; i < correction.presets.length; i++)
-                    _dialogChoice(
-                      dialogContext,
-                      key: ValueKey('speech-correction-preset-$i'),
-                      label: correction.presets[i].name,
-                      onTap: () => Navigator.of(dialogContext).pop('preset:$i'),
-                    ),
-                  _dialogChoice(
-                    dialogContext,
-                    key: const ValueKey('speech-correction-preset-custom'),
-                    label: '自定义接口',
-                    onTap: () => Navigator.of(dialogContext).pop('custom'),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child: const Text('关闭'),
-            ),
-          ],
-        );
-      },
-    );
-    if (picked == null) return;
-    if (picked == 'custom') {
-      setState(() {
-        _correctionCustom = true;
-        _correctionExpanded = true;
-      });
-      return;
-    }
-    final index = int.tryParse(picked.split(':').last);
-    if (index == null || index < 0 || index >= correction.presets.length) return;
-    final preset = correction.presets[index];
-    final baseChanged = correction.baseUrl != preset.url;
-    setState(() {
-      _correctionCustom = false;
-      _correctionExpanded = false;
-    });
-    _setText(_correctionUrlController, preset.url);
-    _setText(_correctionModelController, preset.model);
-    if (baseChanged) _setText(_correctionKeyController, '');
-    await _saveCorrectionConfig();
-  }
-
-  Future<void> _testCorrectionConnection() async {
-    if (_testingCorrection) return;
-    await _saveCorrectionConfig();
+  Future<void> _testVoiceAi() async {
+    if (_testingAi) return;
+    await _saveVoiceAi();
     if (!mounted) return;
     setState(() {
-      _testingCorrection = true;
-      _correctionStatusOverride = '测试中…';
+      _testingAi = true;
+      _aiStatusOverride = '测试中…';
     });
     try {
-      final status = await widget.host.testSpeechOnlineCorrection();
+      final status = await widget.host.testSpeechVoiceAi();
       if (!mounted) return;
       setState(() {
-        _testingCorrection = false;
-        _correctionStatusOverride = status;
+        _testingAi = false;
+        _aiStatusOverride = status;
       });
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        _testingCorrection = false;
-        _correctionStatusOverride = null;
+        _testingAi = false;
+        _aiStatusOverride = null;
       });
       _showFailure(error, '检测失败');
     }
@@ -583,47 +505,6 @@ class _SpeechSettingsPageState extends State<SpeechSettingsPage>
     );
   }
 
-  Future<void> _savePolishConfig({
-    bool? enabled,
-    String? styleId,
-  }) async {
-    final polish = _data?.voicePolish;
-    if (polish == null) return;
-    await _mutate(
-      () => widget.host.setSpeechVoicePolishConfig(
-        enabled: enabled ?? polish.enabled,
-        baseUrl: _polishUrlController.text,
-        apiKey: _polishKeyController.text,
-        model: _polishModelController.text,
-        styleId: styleId ?? polish.style,
-      ),
-      guard: false,
-      fallback: '保存失败，请重试',
-    );
-  }
-
-  Future<void> _testPolish() async {
-    if (_testingPolish) return;
-    setState(() {
-      _testingPolish = true;
-      _polishResult = null;
-    });
-    try {
-      final message = await widget.host.testSpeechVoicePolish();
-      if (!mounted) return;
-      setState(() {
-        _testingPolish = false;
-        _polishResult = message;
-      });
-    } catch (error) {
-      if (!mounted) return;
-      setState(() {
-        _testingPolish = false;
-        _polishResult = '测试失败：$error';
-      });
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final data = _data;
@@ -659,14 +540,12 @@ class _SpeechSettingsPageState extends State<SpeechSettingsPage>
         _debugCard(context, data),
       ],
       ..._modelCards(context, data.models),
-      if (data.onlineCorrection.supported) ...[
+      if (data.voiceAi.supported) ...[
         const SizedBox(height: 14),
-        _onlineCorrectionCard(context, data),
+        _voiceAiCard(context, data),
         const SizedBox(height: 14),
         _onlineSpeechCard(context, data),
       ],
-      const SizedBox(height: 14),
-      _polishCard(context, data),
     ];
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
@@ -711,13 +590,9 @@ class _SpeechSettingsPageState extends State<SpeechSettingsPage>
           context,
           icon: Icons.graphic_eq,
           title: '语音转文本',
-          subtitle: data.sttEnabled
-              ? '点工具栏麦克风说话，转成文字'
-              : '关着时不显示麦克风，也不下载语音模型',
+          subtitle: data.sttEnabled ? '点工具栏麦克风说话，转成文字' : '关着时不显示麦克风，也不下载语音模型',
           value: data.sttEnabled,
-          onChanged: _busy
-              ? null
-              : (value) => _setToggle('sttEnabled', value),
+          onChanged: _busy ? null : (value) => _setToggle('sttEnabled', value),
         ),
         if (data.sttEnabled) ...[
           const RheinmetallRuleDivider(),
@@ -839,9 +714,7 @@ class _SpeechSettingsPageState extends State<SpeechSettingsPage>
             context,
             icon: Icons.radio_button_unchecked,
             title: '句号',
-            subtitle: (punctuation['period'] ?? false)
-                ? '保留模型打的句号。'
-                : '不带句号。',
+            subtitle: (punctuation['period'] ?? false) ? '保留模型打的句号。' : '不带句号。',
             value: punctuation['period'] ?? false,
             onChanged: _busy
                 ? null
@@ -883,9 +756,7 @@ class _SpeechSettingsPageState extends State<SpeechSettingsPage>
               ? '说话停顿、没加标点的地方空一格。'
               : '中文里不加空格；英文单词之间照常空一格。',
           value: data.pauseSpace,
-          onChanged: _busy
-              ? null
-              : (value) => _setToggle('pauseSpace', value),
+          onChanged: _busy ? null : (value) => _setToggle('pauseSpace', value),
         ),
       ],
     );
@@ -921,9 +792,7 @@ class _SpeechSettingsPageState extends State<SpeechSettingsPage>
           title: '语音纠错',
           subtitle: '每行一条：错词 空格 正词。',
           value: data.corrections.enabled,
-          onChanged: _busy
-              ? null
-              : (value) => _setToggle('corrections', value),
+          onChanged: _busy ? null : (value) => _setToggle('corrections', value),
         ),
         if (data.corrections.enabled) ...[
           const RheinmetallRuleDivider(),
@@ -958,9 +827,7 @@ class _SpeechSettingsPageState extends State<SpeechSettingsPage>
           title: '保存语音调优录音',
           subtitle: '录音只存在本机，用来改进断句和模型；最多留 300 段或 500 MB，不会上传。',
           value: data.debugRecord,
-          onChanged: _busy
-              ? null
-              : (value) => _setToggle('debugRecord', value),
+          onChanged: _busy ? null : (value) => _setToggle('debugRecord', value),
         ),
       ],
     );
@@ -1034,8 +901,7 @@ class _SpeechSettingsPageState extends State<SpeechSettingsPage>
           for (final choice in language.choices)
             _radioChoice(
               key: ValueKey('speech-choice-${language.id}-${choice.id}'),
-              title:
-                  choice.label + (choice.downloaded ? '' : '（未下载）'),
+              title: choice.label + (choice.downloaded ? '' : '（未下载）'),
               detail: choice.numbers,
               selected: language.manualChoice == choice.id,
               onTap: _busy || language.manualChoice == choice.id
@@ -1179,11 +1045,7 @@ class _SpeechSettingsPageState extends State<SpeechSettingsPage>
             minimumSize: Size.zero,
             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           ),
-          child: Text(
-            failed
-                ? '重试下载「$name」语音包'
-                : '下载「$name」语音包 ($sizeLabel)',
-          ),
+          child: Text(failed ? '重试下载「$name」语音包' : '下载「$name」语音包 ($sizeLabel)'),
         ),
         if (failed && download!.message.isNotEmpty)
           Padding(
@@ -1197,78 +1059,25 @@ class _SpeechSettingsPageState extends State<SpeechSettingsPage>
     );
   }
 
-  Widget _onlineCorrectionCard(
-    BuildContext context,
-    SpeechSettingsData data,
-  ) {
+  Widget _voiceAiCard(BuildContext context, SpeechSettingsData data) {
     final cs = Theme.of(context).colorScheme;
-    final correction = data.onlineCorrection;
-    final lockReason = !correction.useLocal
-        ? '已被『优先使用在线语音』锁定：仅在本地识别启用时生效'
-        : !correction.configured
-        ? '请先在下方填写 API 密钥'
-        : null;
-    final checked =
-        correction.enabled && correction.useLocal && correction.configured;
-    final expanded = _correctionExpanded ?? false;
-    final custom = _correctionCustom ?? false;
-    final presetName = correction.presets
-        .where((preset) => preset.url == correction.baseUrl)
-        .map((preset) => preset.name)
-        .firstOrNull;
-    final status = _correctionStatusOverride ?? correction.status;
+    final ai = data.voiceAi;
+    final keyBlank = _aiKeyController.text.trim().isEmpty;
+    final status = _aiStatusOverride ?? ai.status;
     final statusOk = status.startsWith('可用');
+    final isCorrection = ai.mode == 'correct';
     return RheinmetallCard(
-      title: '在线文本校正',
-      code: 'MODULE // ONLINE CORRECTION',
+      title: 'AI 文本处理',
+      code: 'MODULE // AI TEXT',
       children: [
         _switchRow(
           context,
-          icon: Icons.tune,
-          title: '本地识别后在线校正',
+          icon: Icons.graphic_eq,
+          title: '语音识别后自动 AI 文本处理',
           subtitle:
-              '本地边说边出字，松手后将识别文字发给在线模型校正同音字（服务商：${correction.providerLabel}）；不上传录音，无痕模式、密码框及超时自动用本地结果',
-          note: lockReason,
-          value: checked,
-          onChanged: _busy || lockReason != null
-              ? null
-              : (value) => _mutate(
-                  () => widget.host.setSpeechOnlineCorrectionEnabled(value),
-                  fallback: '保存失败，请重试',
-                ),
-        ),
-        const RheinmetallRuleDivider(),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(10, 10, 10, 10),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Text(
-                '校正等待上限',
-                style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                '超过 ${_formatTimeout(correction.timeoutMs)} 仍未返回时立即上屏本地结果，不阻塞打字',
-                style: TextStyle(
-                  fontSize: 11.5,
-                  height: 1.35,
-                  color: cs.onSurfaceVariant,
-                ),
-              ),
-              const SizedBox(height: 8),
-              RheinmetallSegmented<int>(
-                values: correction.timeouts,
-                selected: correction.timeoutMs,
-                labelOf: _formatTimeout,
-                enabled: correction.useLocal && !_busy,
-                onSelected: (next) => _mutate(
-                  () => widget.host.setSpeechOnlineCorrectionTimeout(next),
-                  fallback: '保存失败，请重试',
-                ),
-              ),
-            ],
-          ),
+              '每次最终识别只处理一次，可选择仅纠错或改写风格（服务商：${ai.providerLabel}）；只发送当次识别文本，无痕模式、超时或失败自动使用本地原文',
+          value: ai.enabled,
+          onChanged: _busy ? null : (value) => _saveVoiceAi(enabled: value),
         ),
         const RheinmetallRuleDivider(),
         Padding(
@@ -1276,58 +1085,120 @@ class _SpeechSettingsPageState extends State<SpeechSettingsPage>
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Align(
-                alignment: Alignment.centerLeft,
-                child: OutlinedButton(
-                  key: const ValueKey('speech-correction-preset'),
-                  onPressed: _testingCorrection
-                      ? null
-                      : _pickCorrectionPreset,
-                  child: Text(
-                    custom
-                        ? '自定义接口'
-                        : (presetName ?? '自定义接口'),
+              Text(
+                '处理方式',
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                  color: cs.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final mode in ai.modes)
+                    _choiceChip(
+                      context,
+                      key: ValueKey('speech-ai-mode-${mode.id}'),
+                      label: mode.label,
+                      selected: ai.mode == mode.id,
+                      onTap: _busy ? null : () => _saveVoiceAi(modeId: mode.id),
+                    ),
+                ],
+              ),
+              if (isCorrection) ...[
+                const SizedBox(height: 12),
+                const Text(
+                  '校正等待上限',
+                  style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  '超过 ${_formatTimeout(ai.timeoutMs)} 仍未返回时立即上屏本地结果，不阻塞打字',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    height: 1.35,
+                    color: cs.onSurfaceVariant,
                   ),
                 ),
-              ),
-              TextButton(
-                onPressed: () => setState(() {
-                  _correctionExpanded = !expanded;
-                }),
-                child: Text(expanded ? '收起校正接口配置' : '修改校正接口配置'),
-              ),
-              if (expanded) ...[
-                TextField(
-                  key: const ValueKey('speech-correction-api-url'),
-                  controller: _correctionUrlController,
-                  decoration: const InputDecoration(labelText: '接口地址'),
-                  onChanged: (_) => _saveCorrectionConfig(),
-                ),
                 const SizedBox(height: 8),
+                RheinmetallSegmented<int>(
+                  values: ai.timeouts,
+                  selected: ai.timeoutMs,
+                  labelOf: _formatTimeout,
+                  enabled: !_busy,
+                  onSelected: (next) => _mutate(
+                    () => widget.host.setSpeechVoiceAiTimeout(next),
+                    fallback: '保存失败，请重试',
+                  ),
+                ),
               ],
+              const SizedBox(height: 12),
+              Text(
+                '快捷厂商预设',
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                  color: cs.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final preset in ai.presets)
+                    _choiceChip(
+                      context,
+                      key: ValueKey('speech-ai-preset-${preset.name}'),
+                      label: preset.name,
+                      selected: ai.baseUrl == preset.baseUrl,
+                      onTap: _busy
+                          ? null
+                          : () async {
+                              final changed = _aiUrlController.text.trim() !=
+                                  preset.baseUrl;
+                              _setText(_aiUrlController, preset.baseUrl);
+                              _setText(_aiModelController, preset.model);
+                              if (changed) _setText(_aiKeyController, '');
+                              await _saveVoiceAi();
+                            },
+                    ),
+                ],
+              ),
+              const SizedBox(height: 10),
               TextField(
-                key: const ValueKey('speech-correction-api-key'),
-                controller: _correctionKeyController,
-                obscureText: true,
-                decoration: const InputDecoration(labelText: 'API 密钥'),
-                onChanged: (_) => _saveCorrectionConfig(),
-              ),
-              if (expanded) ...[
-                const SizedBox(height: 8),
-                TextField(
-                  key: const ValueKey('speech-correction-api-model'),
-                  controller: _correctionModelController,
-                  decoration: const InputDecoration(labelText: '校正模型'),
-                  onChanged: (_) => _saveCorrectionConfig(),
+                key: const ValueKey('speech-ai-url'),
+                controller: _aiUrlController,
+                decoration: const InputDecoration(
+                  labelText: '接口地址 (OpenAI 兼容，须 HTTPS)',
                 ),
-              ],
+                onChanged: (_) => _saveVoiceAi(),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                key: const ValueKey('speech-ai-key'),
+                controller: _aiKeyController,
+                obscureText: true,
+                decoration: const InputDecoration(labelText: 'API Key'),
+                onChanged: (_) => _saveVoiceAi(),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                key: const ValueKey('speech-ai-model'),
+                controller: _aiModelController,
+                decoration: const InputDecoration(labelText: '模型名称'),
+                onChanged: (_) => _saveVoiceAi(),
+              ),
               const SizedBox(height: 10),
               Row(
                 children: [
                   Expanded(
                     child: Text(
                       '状态：$status',
-                      key: const ValueKey('speech-correction-api-status'),
+                      key: const ValueKey('speech-ai-status'),
                       style: TextStyle(
                         fontSize: 13.5,
                         color: statusOk ? cs.primary : cs.onSurfaceVariant,
@@ -1335,11 +1206,11 @@ class _SpeechSettingsPageState extends State<SpeechSettingsPage>
                     ),
                   ),
                   OutlinedButton(
-                    key: const ValueKey('speech-correction-api-test'),
-                    onPressed: !_testingCorrection && correction.configured
-                        ? _testCorrectionConnection
+                    key: const ValueKey('speech-ai-test'),
+                    onPressed: !_testingAi && !keyBlank && ai.configured
+                        ? _testVoiceAi
                         : null,
-                    child: const Text('检测连接'),
+                    child: Text(_testingAi ? '测试中…' : '检测连接'),
                   ),
                 ],
               ),
@@ -1393,9 +1264,7 @@ class _SpeechSettingsPageState extends State<SpeechSettingsPage>
                 child: OutlinedButton(
                   key: const ValueKey('speech-online-preset'),
                   onPressed: _testingOnline ? null : _pickOnlinePreset,
-                  child: Text(
-                    custom ? '自定义接口' : (presetName ?? '自定义接口'),
-                  ),
+                  child: Text(custom ? '自定义接口' : (presetName ?? '自定义接口')),
                 ),
               ),
               TextButton(
@@ -1446,8 +1315,7 @@ class _SpeechSettingsPageState extends State<SpeechSettingsPage>
                   controller: _onlineBodyController,
                   decoration: const InputDecoration(
                     labelText: '自定义 POST 请求体（可选）',
-                    helperText:
-                        '留空沿用服务商格式。自定义时填完整地址，JSON 可用 {{audio}}、{{model}} 和 {{language}} 作为字符串值。',
+                    helperText: '留空沿用服务商格式。自定义时填完整地址，JSON 可用 {{audio}}、{{model}} 和 {{language}} 作为字符串值。',
                     helperMaxLines: 3,
                   ),
                   onChanged: (_) => _saveOnlineConfig(),
@@ -1537,133 +1405,9 @@ class _SpeechSettingsPageState extends State<SpeechSettingsPage>
     );
   }
 
-  Widget _polishCard(BuildContext context, SpeechSettingsData data) {
-    final cs = Theme.of(context).colorScheme;
-    final polish = data.voicePolish;
-    final keyBlank = _polishKeyController.text.trim().isEmpty;
-    final result = _polishResult;
-    final resultOk = result?.startsWith('润色成功') ?? false;
-    return RheinmetallCard(
-      title: 'AI 自动调整表述与润色',
-      code: 'MODULE // AI POLISH',
-      children: [
-        _switchRow(
-          context,
-          icon: Icons.graphic_eq,
-          title: '语音识别后自动 AI 润色',
-          subtitle: '自动去除口水词（嗯/呃/就是说）、补全标点并按选定风格优化表述',
-          value: polish.enabled,
-          onChanged: _busy
-              ? null
-              : (value) => _savePolishConfig(enabled: value),
-        ),
-        const RheinmetallRuleDivider(),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(10, 10, 10, 12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                '润色风格',
-                style: TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w700,
-                  color: cs.onSurfaceVariant,
-                ),
-              ),
-              const SizedBox(height: 6),
-              if (polish.styles.isNotEmpty)
-                RheinmetallSegmented<String>(
-                  values: polish.styles.map((style) => style.id).toList(),
-                  selected: polish.style,
-                  labelOf: (id) => polish.styles
-                      .where((style) => style.id == id)
-                      .map((style) => style.label)
-                      .firstOrNull ?? id,
-                  enabled: !_busy,
-                  onSelected: (id) => _savePolishConfig(styleId: id),
-                ),
-              const SizedBox(height: 12),
-              Text(
-                '快捷厂商预设',
-                style: TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w700,
-                  color: cs.onSurfaceVariant,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: [
-                  for (final preset in polish.presets)
-                    _choiceChip(
-                      context,
-                      label: preset.name,
-                      selected: polish.baseUrl == preset.baseUrl,
-                      onTap: _busy
-                          ? null
-                          : () {
-                              _setText(_polishUrlController, preset.baseUrl);
-                              _setText(_polishModelController, preset.model);
-                              _savePolishConfig();
-                            },
-                    ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: _polishUrlController,
-                decoration: const InputDecoration(
-                  labelText: '接口地址 (OpenAI 兼容)',
-                ),
-                onChanged: (_) => _savePolishConfig(),
-              ),
-              const SizedBox(height: 8),
-              TextField(
-                controller: _polishKeyController,
-                obscureText: true,
-                decoration: const InputDecoration(labelText: 'API Key'),
-                onChanged: (_) => _savePolishConfig(),
-              ),
-              const SizedBox(height: 8),
-              TextField(
-                controller: _polishModelController,
-                decoration: const InputDecoration(labelText: '模型名称'),
-                onChanged: (_) => _savePolishConfig(),
-              ),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  FilledButton(
-                    onPressed: !_testingPolish && !keyBlank
-                        ? _testPolish
-                        : null,
-                    child: Text(_testingPolish ? '测试中…' : '测试 AI 润色'),
-                  ),
-                ],
-              ),
-              if (result != null) ...[
-                const SizedBox(height: 8),
-                Text(
-                  result,
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    height: 1.4,
-                    color: resultOk ? cs.primary : cs.error,
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
   Widget _choiceChip(
     BuildContext context, {
+    Key? key,
     required String label,
     required bool selected,
     required VoidCallback? onTap,
@@ -1671,6 +1415,7 @@ class _SpeechSettingsPageState extends State<SpeechSettingsPage>
     final cs = Theme.of(context).colorScheme;
     final tokens = RheinmetallTokens.of(context);
     return InkWell(
+      key: key,
       onTap: onTap,
       borderRadius: BorderRadius.circular(2),
       child: Container(
@@ -1729,8 +1474,7 @@ class _SpeechSettingsPageState extends State<SpeechSettingsPage>
                 color: cs.onSurfaceVariant,
               ),
             ),
-          if (statusLabel != null)
-            RheinmetallStatusTag(label: statusLabel),
+          if (statusLabel != null) RheinmetallStatusTag(label: statusLabel),
           const SizedBox(width: 2),
           Icon(Icons.chevron_right, size: 18, color: cs.onSurfaceVariant),
         ],

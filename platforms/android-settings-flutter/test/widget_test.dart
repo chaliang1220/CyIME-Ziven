@@ -77,22 +77,16 @@ class _FakeSettingsHost implements SettingsHost {
   final List<(String, String?)> speechQwenChoiceWrites = [];
   final List<String> speechDownloads = [];
   int transcribeOpens = 0;
-  final List<bool> speechOnlineCorrectionEnabledWrites = [];
-  final List<int> speechOnlineCorrectionTimeoutWrites = [];
-  final List<(String, String, String)> speechOnlineCorrectionConfigWrites =
-      [];
-  int speechOnlineCorrectionTests = 0;
-  String speechOnlineCorrectionTestStatus = '可用，连接正常';
+  final List<(bool, String, String, String, String)> speechVoiceAiWrites = [];
+  final List<int> speechVoiceAiTimeoutWrites = [];
+  int speechVoiceAiTests = 0;
+  String speechVoiceAiTestResult = '可用（12-23 10:00 测试）';
   final List<(String, String, String, String, String, String)>
   speechOnlineConfigWrites = [];
   int speechOnlineTests = 0;
   String speechOnlineTestStatus = '可用，连接正常';
   final List<String> speechOnlineRouteWrites = [];
   final List<bool> speechPreferOnlineWrites = [];
-  final List<(bool, String, String, String, String?)> speechVoicePolishWrites =
-      [];
-  int speechVoicePolishTests = 0;
-  String speechVoicePolishTestResult = '润色成功：我觉得咱们明天下午三点开个会吧，把方案再过一遍。';
   Object? languageLoadError;
   int languageSettingsCalls = 0;
   final List<(String, bool)> languageEnabledWrites = [];
@@ -968,68 +962,56 @@ class _FakeSettingsHost implements SettingsHost {
   }
 
   @override
-  Future<SpeechSettingsData> setSpeechOnlineCorrectionEnabled(
-    bool enabled,
-  ) async {
-    speechOnlineCorrectionEnabledWrites.add(enabled);
-    final c = speechData.onlineCorrection;
-    if (c.configured && c.useLocal) {
-      speechData = speechData.copyWith(
-        onlineCorrection: c.copyWith(enabled: enabled),
-      );
-    }
-    return speechData;
-  }
-
-  @override
-  Future<SpeechSettingsData> setSpeechOnlineCorrectionTimeout(
-    int timeoutMs,
-  ) async {
-    speechOnlineCorrectionTimeoutWrites.add(timeoutMs);
-    speechData = speechData.copyWith(
-      onlineCorrection: speechData.onlineCorrection.copyWith(
-        timeoutMs: timeoutMs,
-      ),
-    );
-    return speechData;
-  }
-
-  @override
-  Future<SpeechSettingsData> setSpeechOnlineCorrectionConfig({
+  Future<SpeechSettingsData> setSpeechVoiceAiConfig({
+    required bool enabled,
     required String baseUrl,
     required String apiKey,
     required String model,
+    required String modeId,
   }) async {
-    speechOnlineCorrectionConfigWrites.add((baseUrl, apiKey, model));
-    final c = speechData.onlineCorrection;
+    speechVoiceAiWrites.add((enabled, baseUrl, apiKey, model, modeId));
+    final ai = speechData.voiceAi;
     final configured =
         baseUrl.trim().isNotEmpty &&
         apiKey.trim().isNotEmpty &&
         model.trim().isNotEmpty;
-    final provider = c.presets
-        .where((preset) => preset.url == baseUrl)
+    final provider = ai.presets
+        .where((preset) => preset.baseUrl == baseUrl)
         .map((preset) => preset.name)
         .firstOrNull;
+    final mode = ai.modes.any((item) => item.id == modeId)
+        ? modeId
+        : ai.mode;
     speechData = speechData.copyWith(
-      onlineCorrection: c.copyWith(
+      voiceAi: ai.copyWith(
+        enabled: enabled,
         configured: configured,
-        enabled: configured ? c.enabled : false,
         providerLabel: provider ?? '自定义接口',
-        status: configured ? '可用' : '未配置',
+        status: configured ? '未测试' : '未配置',
         baseUrl: baseUrl,
         apiKey: apiKey,
         model: model,
+        mode: mode,
       ),
     );
     return speechData;
   }
 
   @override
-  Future<String> testSpeechOnlineCorrection() async {
-    speechOnlineCorrectionTests++;
-    final status = speechOnlineCorrectionTestStatus;
+  Future<SpeechSettingsData> setSpeechVoiceAiTimeout(int timeoutMs) async {
+    speechVoiceAiTimeoutWrites.add(timeoutMs);
     speechData = speechData.copyWith(
-      onlineCorrection: speechData.onlineCorrection.copyWith(status: status),
+      voiceAi: speechData.voiceAi.copyWith(timeoutMs: timeoutMs),
+    );
+    return speechData;
+  }
+
+  @override
+  Future<String> testSpeechVoiceAi() async {
+    speechVoiceAiTests++;
+    final status = speechVoiceAiTestResult;
+    speechData = speechData.copyWith(
+      voiceAi: speechData.voiceAi.copyWith(status: status),
     );
     return status;
   }
@@ -1077,9 +1059,6 @@ class _FakeSettingsHost implements SettingsHost {
         bodyTemplate: bodyTemplate,
         textPath: textPath,
       ),
-      onlineCorrection: speechData.onlineCorrection.copyWith(
-        useLocal: useLocal,
-      ),
     );
     return speechData;
   }
@@ -1124,9 +1103,6 @@ class _FakeSettingsHost implements SettingsHost {
         preferOnline: prefer,
         useLocal: useLocal,
       ),
-      onlineCorrection: speechData.onlineCorrection.copyWith(
-        useLocal: useLocal,
-      ),
     );
     final updated = speechData.onlineSpeech;
     speechData = speechData.copyWith(
@@ -1159,39 +1135,8 @@ class _FakeSettingsHost implements SettingsHost {
         preferOnline: enabled,
         useLocal: !enabled,
       ),
-      onlineCorrection: speechData.onlineCorrection.copyWith(
-        useLocal: !enabled,
-      ),
     );
     return speechData;
-  }
-
-  @override
-  Future<SpeechSettingsData> setSpeechVoicePolishConfig({
-    required bool enabled,
-    required String baseUrl,
-    required String apiKey,
-    required String model,
-    String? styleId,
-  }) async {
-    speechVoicePolishWrites.add((enabled, baseUrl, apiKey, model, styleId));
-    final p = speechData.voicePolish;
-    speechData = speechData.copyWith(
-      voicePolish: p.copyWith(
-        enabled: enabled,
-        baseUrl: baseUrl,
-        apiKey: apiKey,
-        model: model,
-        style: styleId,
-      ),
-    );
-    return speechData;
-  }
-
-  @override
-  Future<String> testSpeechVoicePolish() async {
-    speechVoicePolishTests++;
-    return speechVoicePolishTestResult;
   }
 
   @override
@@ -2189,16 +2134,16 @@ SpeechSettingsData _speechData({
   SpeechDownloadState? refineDownload,
   String? manualChoice,
   String? qwenValue,
-  bool correctionSupported = true,
-  bool correctionEnabled = false,
-  bool correctionConfigured = true,
-  bool correctionUseLocal = true,
-  String correctionProvider = 'OpenAI',
-  String correctionStatus = '可用',
-  int correctionTimeoutMs = 600,
-  String correctionBaseUrl = 'https://api.openai.com/v1',
-  String correctionApiKey = 'sk-correction',
-  String correctionModel = 'gpt-4o-mini',
+  bool voiceAiSupported = true,
+  bool voiceAiEnabled = false,
+  bool voiceAiConfigured = true,
+  String voiceAiProvider = 'DeepSeek',
+  String voiceAiStatus = '可用',
+  int voiceAiTimeoutMs = 600,
+  String voiceAiBaseUrl = 'https://api.deepseek.com/v1',
+  String voiceAiApiKey = 'sk-ai',
+  String voiceAiModel = 'deepseek-chat',
+  String voiceAiMode = 'correct',
   bool onlineConfigured = true,
   bool onlinePrefer = false,
   bool onlineUseLocal = true,
@@ -2213,11 +2158,6 @@ SpeechSettingsData _speechData({
   String onlineAppId = '',
   String onlineBodyTemplate = '',
   String onlineTextPath = '',
-  bool polishEnabled = false,
-  String polishBaseUrl = 'https://api.openai.com/v1',
-  String polishApiKey = 'sk-polish',
-  String polishModel = 'gpt-4o-mini',
-  String polishStyle = 'smooth',
 }) {
   final correctionsCount = correctionsText
       .split('\n')
@@ -2307,31 +2247,6 @@ SpeechSettingsData _speechData({
       ],
       needsPolling: needsPolling,
     ),
-    onlineCorrection: SpeechOnlineCorrectionData(
-      supported: correctionSupported,
-      enabled: correctionEnabled,
-      configured: correctionConfigured,
-      useLocal: correctionUseLocal,
-      providerLabel: correctionProvider,
-      status: correctionConfigured ? correctionStatus : '未配置',
-      timeoutMs: correctionTimeoutMs,
-      timeouts: const [200, 600, 1000],
-      presets: const [
-        SpeechApiPreset(
-          name: 'OpenAI',
-          url: 'https://api.openai.com/v1',
-          model: 'gpt-4o-mini',
-        ),
-        SpeechApiPreset(
-          name: 'DeepSeek',
-          url: 'https://api.deepseek.com/v1',
-          model: 'deepseek-chat',
-        ),
-      ],
-      baseUrl: correctionBaseUrl,
-      apiKey: correctionApiKey,
-      model: correctionModel,
-    ),
     onlineSpeech: SpeechOnlineSpeechData(
       configured: onlineConfigured,
       volcengine: onlineVolcengine,
@@ -2381,38 +2296,41 @@ SpeechSettingsData _speechData({
       bodyTemplate: onlineBodyTemplate,
       textPath: onlineTextPath,
     ),
-    voicePolish: SpeechVoicePolishData(
-      enabled: polishEnabled,
-      baseUrl: polishBaseUrl,
-      apiKey: polishApiKey,
-      model: polishModel,
-      style: polishStyle,
-      styles: const [
-        SpeechPolishStyle(id: 'smooth', label: '自然'),
-        SpeechPolishStyle(id: 'formal', label: '正式'),
-        SpeechPolishStyle(id: 'concise', label: '精简'),
-        SpeechPolishStyle(id: 'colloquial', label: '口语'),
+    voiceAi: SpeechVoiceAiData(
+      supported: voiceAiSupported,
+      enabled: voiceAiEnabled,
+      configured: voiceAiConfigured,
+      providerLabel: voiceAiProvider,
+      status: voiceAiConfigured ? voiceAiStatus : '未配置',
+      timeoutMs: voiceAiTimeoutMs,
+      timeouts: const [200, 600, 1000],
+      baseUrl: voiceAiBaseUrl,
+      apiKey: voiceAiApiKey,
+      model: voiceAiModel,
+      mode: voiceAiMode,
+      modes: const [
+        SpeechPolishStyle(id: 'correct', label: '仅纠错'),
+        SpeechPolishStyle(id: 'smooth', label: '口语润色'),
+        SpeechPolishStyle(id: 'formal', label: '职场正式'),
+        SpeechPolishStyle(id: 'concise', label: '精简要点'),
+        SpeechPolishStyle(id: 'casual', label: '轻松聊天'),
+        SpeechPolishStyle(id: 'translate', label: '中英互译'),
       ],
       presets: const [
-        SpeechPolishPreset(
-          name: 'OpenAI',
-          baseUrl: 'https://api.openai.com/v1',
-          model: 'gpt-4o-mini',
-        ),
         SpeechPolishPreset(
           name: 'DeepSeek',
           baseUrl: 'https://api.deepseek.com/v1',
           model: 'deepseek-chat',
         ),
         SpeechPolishPreset(
-          name: '通义千问',
-          baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1',
-          model: 'qwen-plus',
+          name: 'OpenAI',
+          baseUrl: 'https://api.openai.com/v1',
+          model: 'gpt-4o-mini',
         ),
         SpeechPolishPreset(
-          name: '智谱',
-          baseUrl: 'https://open.bigmodel.cn/api/paas/v4',
-          model: 'glm-4-flash',
+          name: '阿里百炼',
+          baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1',
+          model: 'qwen-turbo',
         ),
       ],
     ),
@@ -4586,7 +4504,7 @@ void main() {
     expect(find.text('数字'), findsOneWidget);
     expect(find.text('纠错'), findsOneWidget);
     expect(find.text('本地识别'), findsNothing);
-    expect(find.text('在线文本校正'), findsOneWidget);
+    expect(find.text('AI 文本处理'), findsOneWidget);
 
     await tester.tap(_speechSwitch('连续语音'));
     await tester.pumpAndSettle();
@@ -4749,92 +4667,109 @@ void main() {
     expect(find.text('千问再听一遍'), findsOneWidget);
   });
 
-  testWidgets('speech page configures online text correction and tests connection', (
-    tester,
-  ) async {
-    useTallPhoneViewport(tester);
-    final host = _FakeSettingsHost(_overview());
-    await _openSpeechPage(tester, host);
+  testWidgets(
+    'speech page configures unified AI text processing modes timeout preset and connection',
+    (tester) async {
+      useTallPhoneViewport(tester);
+      final host = _FakeSettingsHost(_overview());
+      await _openSpeechPage(tester, host);
 
-    await _scrollPageTo(tester, _speechSwitch('本地识别后在线校正'));
-    await tester.tap(_speechSwitch('本地识别后在线校正'));
-    await tester.pumpAndSettle();
-    expect(host.speechOnlineCorrectionEnabledWrites, [true]);
-    expect(
-      tester
-          .widget<RheinmetallSwitch>(_speechSwitch('本地识别后在线校正'))
-          .value,
-      isTrue,
-    );
+      expect(find.text('在线文本校正'), findsNothing);
+      expect(find.text('AI 自动调整表述与润色'), findsNothing);
+      await _scrollPageTo(tester, find.text('AI 文本处理'));
+      expect(find.text('AI 文本处理'), findsOneWidget);
+      for (final label in ['仅纠错', '口语润色', '职场正式', '精简要点', '轻松聊天', '中英互译']) {
+        await _scrollPageTo(tester, find.text(label));
+        expect(find.text(label), findsOneWidget);
+      }
 
-    await _scrollPageTo(tester, find.text('1 秒'));
-    await tester.tap(find.text('1 秒'));
-    await tester.pumpAndSettle();
-    expect(host.speechOnlineCorrectionTimeoutWrites, [1000]);
-    expect(find.text('超过 1 秒 仍未返回时立即上屏本地结果，不阻塞打字'), findsOneWidget);
+      await _scrollPageTo(tester, _speechSwitch('语音识别后自动 AI 文本处理'));
+      await tester.tap(_speechSwitch('语音识别后自动 AI 文本处理'));
+      await tester.pumpAndSettle();
+      expect(host.speechVoiceAiWrites.last, (
+        true,
+        'https://api.deepseek.com/v1',
+        'sk-ai',
+        'deepseek-chat',
+        'correct',
+      ));
 
-    await tester.tap(find.byKey(const ValueKey('speech-correction-preset')));
-    await tester.pumpAndSettle();
-    await tester.tap(
-      find.byKey(const ValueKey('speech-correction-preset-1')),
-    );
-    await tester.pumpAndSettle();
-    expect(
-      host.speechOnlineCorrectionConfigWrites.last,
-      ('https://api.deepseek.com/v1', '', 'deepseek-chat'),
-    );
-    expect(
-      find.descendant(
-        of: find.byKey(const ValueKey('speech-correction-preset')),
-        matching: find.text('DeepSeek'),
-      ),
-      findsOneWidget,
-    );
-    expect(_keyText(tester, 'speech-correction-api-status'), '状态：未配置');
+      await _scrollPageTo(tester, find.text('1 秒'));
+      expect(find.text('校正等待上限'), findsOneWidget);
+      await tester.tap(find.text('1 秒'));
+      await tester.pumpAndSettle();
+      expect(host.speechVoiceAiTimeoutWrites, [1000]);
+      expect(find.text('超过 1 秒 仍未返回时立即上屏本地结果，不阻塞打字'), findsOneWidget);
 
-    await tester.enterText(
-      find.byKey(const ValueKey('speech-correction-api-key')),
-      'sk-deepseek',
-    );
-    await tester.pumpAndSettle();
-    expect(
-      host.speechOnlineCorrectionConfigWrites.last,
-      ('https://api.deepseek.com/v1', 'sk-deepseek', 'deepseek-chat'),
-    );
-    expect(_keyText(tester, 'speech-correction-api-status'), '状态：可用');
+      await _scrollPageTo(
+        tester,
+        find.byKey(const ValueKey('speech-ai-mode-smooth')),
+      );
+      await tester.tap(find.byKey(const ValueKey('speech-ai-mode-smooth')));
+      await tester.pumpAndSettle();
+      expect(host.speechVoiceAiWrites.last.$5, 'smooth');
+      expect(find.text('校正等待上限'), findsNothing);
 
-    await tester.tap(find.text('修改校正接口配置'));
-    await tester.pumpAndSettle();
-    expect(
-      find.byKey(const ValueKey('speech-correction-api-url')),
-      findsOneWidget,
-    );
-    expect(
-      find.byKey(const ValueKey('speech-correction-api-model')),
-      findsOneWidget,
-    );
-    await tester.tap(find.text('收起校正接口配置'));
-    await tester.pumpAndSettle();
-    expect(
-      find.byKey(const ValueKey('speech-correction-api-url')),
-      findsNothing,
-    );
+      await _scrollPageTo(
+        tester,
+        find.byKey(const ValueKey('speech-ai-mode-correct')),
+      );
+      await tester.tap(find.byKey(const ValueKey('speech-ai-mode-correct')));
+      await tester.pumpAndSettle();
+      expect(host.speechVoiceAiWrites.last.$5, 'correct');
+      expect(find.text('校正等待上限'), findsOneWidget);
 
-    await tester.tap(find.byKey(const ValueKey('speech-correction-api-test')));
-    await tester.pumpAndSettle();
-    expect(host.speechOnlineCorrectionTests, 1);
-    expect(
-      _keyText(tester, 'speech-correction-api-status'),
-      '状态：可用，连接正常',
-    );
-  });
+      await _scrollPageTo(
+        tester,
+        find.byKey(const ValueKey('speech-ai-preset-OpenAI')),
+      );
+      await tester.tap(find.byKey(const ValueKey('speech-ai-preset-OpenAI')));
+      await tester.pumpAndSettle();
+      expect(host.speechVoiceAiWrites.last, (
+        true,
+        'https://api.openai.com/v1',
+        '',
+        'gpt-4o-mini',
+        'correct',
+      ));
+      expect(_keyText(tester, 'speech-ai-status'), '状态：未配置');
+
+      await _scrollPageTo(tester, find.byKey(const ValueKey('speech-ai-key')));
+      await tester.enterText(
+        find.byKey(const ValueKey('speech-ai-key')),
+        'sk-openai',
+      );
+      await tester.pumpAndSettle();
+      expect(host.speechVoiceAiWrites.last.$3, 'sk-openai');
+      expect(host.speechVoiceAiWrites.last.$2, 'https://api.openai.com/v1');
+      expect(host.speechVoiceAiWrites.last.$4, 'gpt-4o-mini');
+      expect(_keyText(tester, 'speech-ai-status'), '状态：未测试');
+      expect(find.byKey(const ValueKey('speech-ai-url')), findsOneWidget);
+      expect(find.byKey(const ValueKey('speech-ai-model')), findsOneWidget);
+
+      await _scrollPageTo(tester, find.byKey(const ValueKey('speech-ai-test')));
+      await tester.tap(find.byKey(const ValueKey('speech-ai-test')));
+      await tester.pumpAndSettle();
+      expect(host.speechVoiceAiTests, 1);
+      expect(_keyText(tester, 'speech-ai-status'), '状态：可用（12-23 10:00 测试）');
+
+      host.speechVoiceAiTestResult = '不可用：接口返回 401';
+      await tester.tap(find.byKey(const ValueKey('speech-ai-test')));
+      await tester.pumpAndSettle();
+      expect(host.speechVoiceAiTests, 2);
+      expect(_keyText(tester, 'speech-ai-status'), '状态：不可用：接口返回 401');
+    },
+  );
 
   testWidgets('speech page configures online speech routes and priority', (
     tester,
   ) async {
     useTallPhoneViewport(tester);
     final host = _FakeSettingsHost(_overview());
-    host.speechData = _speechData(onlineHasPlugins: true, onlinePluginReady: true);
+    host.speechData = _speechData(
+      onlineHasPlugins: true,
+      onlinePluginReady: true,
+    );
     await _openSpeechPage(tester, host);
 
     await _scrollPageTo(
@@ -4846,7 +4781,10 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('speech-online-preset-1')));
     await tester.pumpAndSettle();
     final presetWrite = host.speechOnlineConfigWrites.last;
-    expect(presetWrite.$1, 'https://openspeech.bytedance.com/api/v3/auc/bigmodel');
+    expect(
+      presetWrite.$1,
+      'https://openspeech.bytedance.com/api/v3/auc/bigmodel',
+    );
     expect(presetWrite.$2, '');
     expect(presetWrite.$3, 'volc.bigasr.auc');
     expect(find.text('火山引擎'), findsOneWidget);
@@ -4902,80 +4840,83 @@ void main() {
     expect(host.speechOnlineTests, 1);
     expect(_keyText(tester, 'speech-api-status'), '状态：可用，连接正常');
 
-    await _scrollPageTo(
-      tester,
-      _speechSwitch('本地识别后在线校正'),
-      delta: -200,
-    );
-    expect(find.text('已被『优先使用在线语音』锁定：仅在本地识别启用时生效'), findsOneWidget);
-    expect(
-      tester
-          .widget<RheinmetallSwitch>(_speechSwitch('本地识别后在线校正'))
-          .onChanged,
-      isNull,
-    );
+    expect(find.text('本地识别后在线校正'), findsNothing);
+    expect(find.text('已被『优先使用在线语音』锁定：仅在本地识别启用时生效'), findsNothing);
   });
 
-  testWidgets('speech page edits AI polish style, preset and tests connection', (
+  testWidgets(
+    'speech page switches AI polish styles without a second config',
+    (tester) async {
+      useTallPhoneViewport(tester);
+      final host = _FakeSettingsHost(_overview());
+      host.speechData = _speechData(
+        voiceAiEnabled: false,
+        voiceAiMode: 'smooth',
+        voiceAiProvider: 'OpenAI',
+        voiceAiBaseUrl: 'https://api.openai.com/v1',
+        voiceAiApiKey: 'sk-openai',
+        voiceAiModel: 'gpt-4o-mini',
+      );
+      await _openSpeechPage(tester, host);
+
+      expect(find.text('AI 自动调整表述与润色'), findsNothing);
+      expect(find.text('校正等待上限'), findsNothing);
+      await _scrollPageTo(tester, find.text('口语润色'));
+      expect(find.text('口语润色'), findsOneWidget);
+
+      await _scrollPageTo(
+        tester,
+        find.byKey(const ValueKey('speech-ai-mode-formal')),
+      );
+      await tester.tap(find.byKey(const ValueKey('speech-ai-mode-formal')));
+      await tester.pumpAndSettle();
+      expect(host.speechVoiceAiWrites.last, (
+        false,
+        'https://api.openai.com/v1',
+        'sk-openai',
+        'gpt-4o-mini',
+        'formal',
+      ));
+      expect(find.text('校正等待上限'), findsNothing);
+
+      await _scrollPageTo(
+        tester,
+        _speechSwitch('语音识别后自动 AI 文本处理'),
+      );
+      await tester.tap(_speechSwitch('语音识别后自动 AI 文本处理'));
+      await tester.pumpAndSettle();
+      expect(host.speechVoiceAiWrites.last.$1, isTrue);
+      expect(host.speechVoiceAiWrites.last.$5, 'formal');
+    },
+  );
+
+  testWidgets('speech page hides AI processing when unsupported', (
     tester,
   ) async {
     useTallPhoneViewport(tester);
     final host = _FakeSettingsHost(_overview());
+    host.speechData = _speechData(voiceAiSupported: false);
     await _openSpeechPage(tester, host);
 
-    await _scrollPageTo(tester, _speechSwitch('语音识别后自动 AI 润色'));
-    await tester.tap(_speechSwitch('语音识别后自动 AI 润色'));
-    await tester.pumpAndSettle();
-    expect(
-      host.speechVoicePolishWrites.last,
-      (true, 'https://api.openai.com/v1', 'sk-polish', 'gpt-4o-mini', 'smooth'),
-    );
-
-    await _scrollPageTo(tester, find.text('正式'));
-    await tester.tap(find.text('正式'));
-    await tester.pumpAndSettle();
-    expect(host.speechVoicePolishWrites.last.$5, 'formal');
-
-    await _scrollPageTo(tester, find.text('DeepSeek'));
-    await tester.tap(find.text('DeepSeek'));
-    await tester.pumpAndSettle();
-    expect(
-      host.speechVoicePolishWrites.last.$2,
-      'https://api.deepseek.com/v1',
-    );
-    expect(host.speechVoicePolishWrites.last.$4, 'deepseek-chat');
-
-    await _scrollPageTo(tester, find.text('测试 AI 润色'));
-    await tester.tap(find.text('测试 AI 润色'));
-    await tester.pumpAndSettle();
-    expect(host.speechVoicePolishTests, 1);
-    expect(
-      find.text('润色成功：我觉得咱们明天下午三点开个会吧，把方案再过一遍。'),
-      findsOneWidget,
-    );
-
-    host.speechVoicePolishTestResult = '润色失败：接口返回 401';
-    await tester.tap(find.text('测试 AI 润色'));
-    await tester.pumpAndSettle();
-    expect(host.speechVoicePolishTests, 2);
-    expect(find.text('润色失败：接口返回 401'), findsOneWidget);
-  });
-
-  testWidgets('speech page hides unavailable sections and disables polish test without key', (
-    tester,
-  ) async {
-    useTallPhoneViewport(tester);
-    final host = _FakeSettingsHost(_overview());
-    host.speechData = _speechData(correctionSupported: false, polishApiKey: '');
-    await _openSpeechPage(tester, host);
-
-    expect(find.text('在线文本校正'), findsNothing);
+    expect(find.text('AI 文本处理'), findsNothing);
     expect(find.text('在线语音'), findsNothing);
-    expect(find.text('AI 自动调整表述与润色'), findsOneWidget);
+  });
 
-    await _scrollPageTo(tester, find.widgetWithText(FilledButton, '测试 AI 润色'));
-    final testButton = tester.widget<FilledButton>(
-      find.widgetWithText(FilledButton, '测试 AI 润色'),
+  testWidgets('speech page disables AI connection test without key', (
+    tester,
+  ) async {
+    useTallPhoneViewport(tester);
+    final host = _FakeSettingsHost(_overview());
+    host.speechData = _speechData(
+      voiceAiConfigured: false,
+      voiceAiApiKey: '',
+    );
+    await _openSpeechPage(tester, host);
+
+    expect(find.text('AI 文本处理'), findsOneWidget);
+    await _scrollPageTo(tester, find.byKey(const ValueKey('speech-ai-test')));
+    final testButton = tester.widget<OutlinedButton>(
+      find.byKey(const ValueKey('speech-ai-test')),
     );
     expect(testButton.onPressed, isNull);
   });

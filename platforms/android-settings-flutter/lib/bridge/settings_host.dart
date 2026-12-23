@@ -266,17 +266,17 @@ abstract class SettingsHost {
 
   Future<void> openTranscribe();
 
-  Future<SpeechSettingsData> setSpeechOnlineCorrectionEnabled(bool enabled);
-
-  Future<SpeechSettingsData> setSpeechOnlineCorrectionTimeout(int timeoutMs);
-
-  Future<SpeechSettingsData> setSpeechOnlineCorrectionConfig({
+  Future<SpeechSettingsData> setSpeechVoiceAiConfig({
+    required bool enabled,
     required String baseUrl,
     required String apiKey,
     required String model,
+    required String modeId,
   });
 
-  Future<String> testSpeechOnlineCorrection();
+  Future<SpeechSettingsData> setSpeechVoiceAiTimeout(int timeoutMs);
+
+  Future<String> testSpeechVoiceAi();
 
   Future<SpeechSettingsData> setSpeechOnlineConfig({
     required String baseUrl,
@@ -292,16 +292,6 @@ abstract class SettingsHost {
   Future<SpeechSettingsData> selectSpeechOnlineRoute(String routeId);
 
   Future<SpeechSettingsData> setSpeechPreferOnline(bool enabled);
-
-  Future<SpeechSettingsData> setSpeechVoicePolishConfig({
-    required bool enabled,
-    required String baseUrl,
-    required String apiKey,
-    required String model,
-    String? styleId,
-  });
-
-  Future<String> testSpeechVoicePolish();
 
   Future<DictionaryPhrasesData> getDictionaryPhrases();
 
@@ -1172,31 +1162,27 @@ class MethodChannelSettingsHost implements SettingsHost {
   }
 
   @override
-  Future<SpeechSettingsData> setSpeechOnlineCorrectionEnabled(bool enabled) =>
-      _speechMutation('setSpeechOnlineCorrectionEnabled', {'enabled': enabled});
-
-  @override
-  Future<SpeechSettingsData> setSpeechOnlineCorrectionTimeout(int timeoutMs) =>
-      _speechMutation('setSpeechOnlineCorrectionTimeout', {
-        'timeoutMs': timeoutMs,
-      });
-
-  @override
-  Future<SpeechSettingsData> setSpeechOnlineCorrectionConfig({
+  Future<SpeechSettingsData> setSpeechVoiceAiConfig({
+    required bool enabled,
     required String baseUrl,
     required String apiKey,
     required String model,
-  }) => _speechMutation('setSpeechOnlineCorrectionConfig', {
+    required String modeId,
+  }) => _speechMutation('setSpeechVoiceAiConfig', {
+    'enabled': enabled,
     'baseUrl': baseUrl,
     'apiKey': apiKey,
     'model': model,
+    'modeId': modeId,
   });
 
   @override
-  Future<String> testSpeechOnlineCorrection() async {
-    final raw = await _channel.invokeMethod<Object?>(
-      'testSpeechOnlineCorrection',
-    );
+  Future<SpeechSettingsData> setSpeechVoiceAiTimeout(int timeoutMs) =>
+      _speechMutation('setSpeechVoiceAiTimeout', {'timeoutMs': timeoutMs});
+
+  @override
+  Future<String> testSpeechVoiceAi() async {
+    final raw = await _channel.invokeMethod<Object?>('testSpeechVoiceAi');
     return raw is String ? raw : '';
   }
 
@@ -1230,27 +1216,6 @@ class MethodChannelSettingsHost implements SettingsHost {
   @override
   Future<SpeechSettingsData> setSpeechPreferOnline(bool enabled) =>
       _speechMutation('setSpeechPreferOnline', {'enabled': enabled});
-
-  @override
-  Future<SpeechSettingsData> setSpeechVoicePolishConfig({
-    required bool enabled,
-    required String baseUrl,
-    required String apiKey,
-    required String model,
-    String? styleId,
-  }) => _speechMutation('setSpeechVoicePolishConfig', {
-    'enabled': enabled,
-    'baseUrl': baseUrl,
-    'apiKey': apiKey,
-    'model': model,
-    'styleId': styleId,
-  });
-
-  @override
-  Future<String> testSpeechVoicePolish() async {
-    final raw = await _channel.invokeMethod<Object?>('testSpeechVoicePolish');
-    return raw is String ? raw : '';
-  }
 
   Future<DictionaryPhrasesData> _phraseCall(
     String method, [

@@ -233,11 +233,10 @@ fun SpeechToTextSettingsContent(
             }
 
             var useLocalSpeech by remember { mutableStateOf(SettingsPreferences.isSttUseLocal(context)) }
-            if (com.kingzcheung.xime.speech.VoiceTextCorrectionApi.isSupported()) {
-                OnlineTextCorrectionSection(useLocal = useLocalSpeech)
+            if (com.kingzcheung.xime.speech.VoiceAiPolisher.isSupported()) {
+                VoiceAiTextProcessingSection()
                 OnlineSpeechApiSection(onUseLocalChanged = { useLocalSpeech = it })
             }
-            VoiceAiPolishSection()
             Spacer(modifier = Modifier.height(8.dp))
         }
     }
@@ -249,164 +248,141 @@ private fun formatCorrectionTimeout(ms: Int): String = when (ms) {
 }
 
 /**
- * 混合语音「本地识别 + 在线文本校正」（#919）：
- * 与 [OnlineSpeechApiSection] 的音频识别地址、密钥、模型完全独立，不上传任何原始录音；
- * 密钥单独保存在 `voice_text_correction`，不进备份，离线版不显示。
+ * 语音最终识别结果的统一 AI 文本处理：仅纠错与润色共用一套接口配置、一次请求。
+ * 密钥只存本机、不进备份，离线版不显示。
  */
 @Composable
-internal fun OnlineTextCorrectionSection(
-    useLocal: Boolean = SettingsPreferences.isSttUseLocal(LocalContext.current),
-) {
+internal fun VoiceAiTextProcessingSection() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val api = com.kingzcheung.xime.speech.VoiceTextCorrectionApi
-    val saved = remember { api.config(context) }
-    var baseUrl by remember { mutableStateOf(saved.baseUrl) }
-    var apiKey by remember { mutableStateOf(saved.apiKey) }
-    var model by remember { mutableStateOf(saved.model) }
-    var enabled by remember { mutableStateOf(SettingsPreferences.isSttOnlineCorrection(context)) }
+    val api = com.kingzcheung.xime.speech.VoiceAiPolisher
+    var cfg by remember { mutableStateOf(api.config(context)) }
     var timeoutMs by remember { mutableStateOf(SettingsPreferences.getSttOnlineCorrectionTimeoutMs(context)) }
-    var expanded by remember {
-        mutableStateOf(api.presets.none { it.url == saved.baseUrl && it.model == saved.model })
-    }
-    var menu by remember { mutableStateOf(false) }
-    var custom by remember { mutableStateOf(api.presets.none { it.url == saved.baseUrl }) }
     var status by remember { mutableStateOf(api.status(context)) }
     var testing by remember { mutableStateOf(false) }
-    var configured by remember { mutableStateOf(api.isConfigured(context)) }
-    var providerLabel by remember { mutableStateOf(api.providerLabel(context)) }
+    val configured = api.isConfigured(context)
 
-    fun save() {
-        api.save(context, com.kingzcheung.xime.speech.VoiceTextCorrectionApi.Config(baseUrl, apiKey, model))
+    fun save(next: com.kingzcheung.xime.speech.VoiceAiPolisher.Config) {
+        cfg = next
+        api.save(context, next)
         status = api.status(context)
-        configured = api.isConfigured(context)
-        providerLabel = api.providerLabel(context)
-        if (!configured && enabled) {
-            enabled = false
-            SettingsPreferences.setSttOnlineCorrection(context, false)
-        }
     }
 
-    val lockReason = when {
-        !useLocal -> "已被『优先使用在线语音』锁定：仅在本地识别启用时生效"
-        !configured -> "请先在下方填写 API 密钥"
-        else -> null
-    }
-
-    SettingsSection(title = "在线文本校正") {
-        SettingsToggleItem(
-            icon = Icons.TwoTone.Tune,
-            title = "本地识别后在线校正",
-            subtitle = "本地边说边出字，松手后将识别文字发给在线模型校正同音字（服务商：$providerLabel）；不上传录音，无痕模式、密码框及超时自动用本地结果",
-            checked = enabled && useLocal && configured,
-            lockMessage = lockReason,
-            onCheckedChange = { next ->
-                if (configured && useLocal) {
-                    enabled = next
-                    SettingsPreferences.setSttOnlineCorrection(context, next)
-                }
-            },
-        )
-        SettingsChoiceRow(
-            title = "校正等待上限",
-            detail = "超过 ${formatCorrectionTimeout(timeoutMs)} 仍未返回时立即上屏本地结果，不阻塞打字",
-        ) {
-            SettingsSegmented(
-                options = api.TIMEOUT_OPTIONS_MS,
-                selected = timeoutMs,
-                label = ::formatCorrectionTimeout,
-                tag = "speech-correction-timeout",
-                enabled = useLocal,
-                onSelect = { next ->
-                    timeoutMs = next
-                    SettingsPreferences.setSttOnlineCorrectionTimeoutMs(context, next)
-                },
-            )
-        }
-        Column(
-            Modifier.fillMaxWidth().padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Box {
-                androidx.compose.material3.OutlinedButton(
-                    onClick = { menu = true },
-                    enabled = !testing,
-                    modifier = Modifier.testTag("speech-correction-preset"),
-                ) {
-                    Text(
-                        if (custom) "自定义接口"
-                        else api.presets.firstOrNull { it.url == baseUrl }?.name ?: "自定义接口"
+    @Composable
+    fun presetRow(presets: List<com.kingzcheung.xime.speech.VoiceAiPolisher.Preset>, prefix: String) {
+        presets.chunked(3).forEach { row ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                row.forEach { preset ->
+                    androidx.compose.material3.FilterChip(
+                        selected = cfg.baseUrl == preset.baseUrl,
+                        onClick = {
+                            val changedBase = cfg.baseUrl != preset.baseUrl
+                            save(
+                                cfg.copy(
+                                    baseUrl = preset.baseUrl,
+                                    model = preset.model,
+                                    apiKey = if (changedBase) "" else cfg.apiKey,
+                                )
+                            )
+                        },
+                        label = { Text(preset.name, maxLines = 1) },
+                        modifier = Modifier.weight(1f).testTag("$prefix-${preset.name}"),
                     )
                 }
-                androidx.compose.material3.DropdownMenu(
-                    expanded = menu,
-                    onDismissRequest = { menu = false },
+                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
+
+    SettingsSection(title = "AI 文本处理") {
+        SettingsToggleItem(
+            icon = Icons.TwoTone.GraphicEq,
+            title = "语音识别后自动 AI 文本处理",
+            subtitle = "每次最终识别只处理一次，可选择仅纠错或改写风格；无痕模式、超时或失败自动使用本地原文",
+            checked = cfg.enabled,
+            onCheckedChange = { checked -> save(cfg.copy(enabled = checked)) },
+        )
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text("处理方式", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            com.kingzcheung.xime.speech.VoiceAiPolisher.Style.entries.chunked(3).forEach { row ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    api.presets.forEach { preset ->
-                        androidx.compose.material3.DropdownMenuItem(
-                            text = { Text(preset.name) },
-                            onClick = {
-                                if (baseUrl != preset.url) apiKey = ""
-                                baseUrl = preset.url
-                                model = preset.model
-                                custom = false
-                                expanded = false
-                                menu = false
-                                save()
-                            },
+                    row.forEach { mode ->
+                        androidx.compose.material3.FilterChip(
+                            selected = cfg.style == mode,
+                            onClick = { save(cfg.copy(style = mode)) },
+                            label = { Text(mode.label, maxLines = 1) },
+                            modifier = Modifier.weight(1f).testTag("speech-ai-mode-${mode.id}"),
                         )
                     }
-                    androidx.compose.material3.DropdownMenuItem(
-                        text = { Text("自定义接口") },
-                        onClick = {
-                            custom = true
-                            expanded = true
-                            menu = false
-                        },
-                    )
+                    repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
-            TextButton(onClick = { expanded = !expanded }) {
-                Text(if (expanded) "收起校正接口配置" else "修改校正接口配置")
-            }
-            if (expanded) {
-                androidx.compose.material3.OutlinedTextField(
-                    value = baseUrl,
-                    onValueChange = { baseUrl = it; save() },
-                    label = { Text("接口地址") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth().testTag("speech-correction-api-url"),
+
+            if (cfg.style == com.kingzcheung.xime.speech.VoiceAiPolisher.Style.CORRECT) {
+                Text("校正等待上限", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                SettingsSegmented(
+                    options = api.TIMEOUT_OPTIONS_MS,
+                    selected = timeoutMs,
+                    label = ::formatCorrectionTimeout,
+                    tag = "speech-ai-timeout",
+                    onSelect = { next ->
+                        timeoutMs = next
+                        SettingsPreferences.setSttOnlineCorrectionTimeoutMs(context, next)
+                    },
                 )
             }
+
+            Text("快捷厂商预设", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            presetRow(api.presets, "speech-ai-preset")
+
             androidx.compose.material3.OutlinedTextField(
-                value = apiKey,
-                onValueChange = { apiKey = it; save() },
-                label = { Text("API 密钥") },
+                value = cfg.baseUrl,
+                onValueChange = { save(cfg.copy(baseUrl = it)) },
+                label = { Text("接口地址 (OpenAI 兼容，须 HTTPS)") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth().testTag("speech-ai-url"),
+            )
+            androidx.compose.material3.OutlinedTextField(
+                value = cfg.apiKey,
+                onValueChange = { save(cfg.copy(apiKey = it)) },
+                label = { Text("API Key") },
                 singleLine = true,
                 visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
-                modifier = Modifier.fillMaxWidth().testTag("speech-correction-api-key"),
+                modifier = Modifier.fillMaxWidth().testTag("speech-ai-key"),
             )
-            if (expanded) {
-                androidx.compose.material3.OutlinedTextField(
-                    value = model,
-                    onValueChange = { model = it; save() },
-                    label = { Text("校正模型") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth().testTag("speech-correction-api-model"),
-                )
-            }
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            androidx.compose.material3.OutlinedTextField(
+                value = cfg.model,
+                onValueChange = { save(cfg.copy(model = it)) },
+                label = { Text("模型名称") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth().testTag("speech-ai-model"),
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
                 Text(
                     "状态：$status",
                     style = MaterialTheme.typography.bodyMedium,
                     color = if (status.startsWith("可用")) MaterialTheme.colorScheme.primary
                     else MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.weight(1f).testTag("speech-correction-api-status"),
+                    modifier = Modifier.weight(1f).testTag("speech-ai-status"),
                 )
                 androidx.compose.material3.OutlinedButton(
                     enabled = !testing && configured,
                     onClick = {
-                        save()
+                        save(cfg)
                         testing = true
                         status = "测试中…"
                         scope.launch {
@@ -414,9 +390,9 @@ internal fun OnlineTextCorrectionSection(
                             testing = false
                         }
                     },
-                    modifier = Modifier.testTag("speech-correction-api-test"),
+                    modifier = Modifier.testTag("speech-ai-test"),
                 ) {
-                    Text("检测连接")
+                    Text(if (testing) "测试中…" else "检测连接")
                 }
             }
             Text(
@@ -566,125 +542,5 @@ internal fun OnlineSpeechApiSection(onUseLocalChanged: (Boolean) -> Unit = {}) {
                 SettingsPreferences.setSttUseLocal(context, !it)
                 onUseLocalChanged(!it)
             })
-    }
-}
-
-/**
- * 语音识别后自动 AI 调整表述方式与润色（去口水词、补标点、切换正式/精简/口语风格）。
- * 与 macOS 端共用同一套配置结构，支持局域网自动同步。
- */
-@Composable
-internal fun VoiceAiPolishSection() {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val api = com.kingzcheung.xime.speech.VoiceAiPolisher
-    var cfg by remember { mutableStateOf(api.config(context)) }
-    var testing by remember { mutableStateOf(false) }
-    var testResult by remember { mutableStateOf<String?>(null) }
-
-    fun update(next: com.kingzcheung.xime.speech.VoiceAiPolisher.Config) {
-        cfg = next
-        api.save(context, next)
-    }
-
-    SettingsSection(title = "AI 自动调整表述与润色") {
-        SettingsToggleItem(
-            icon = Icons.TwoTone.GraphicEq,
-            title = "语音识别后自动 AI 润色",
-            subtitle = "自动去除口水词（嗯/呃/就是说）、补全标点并按选定风格优化表述",
-            checked = cfg.enabled,
-            onCheckedChange = { checked -> update(cfg.copy(enabled = checked)) },
-        )
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Text("润色风格", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                com.kingzcheung.xime.speech.VoiceAiPolisher.Style.entries.forEach { style ->
-                    val selected = cfg.style == style
-                    androidx.compose.material3.FilterChip(
-                        selected = selected,
-                        onClick = { update(cfg.copy(style = style)) },
-                        label = { Text(style.label, maxLines = 1) },
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-            }
-
-            Text("快捷厂商预设", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                api.presets.take(4).forEach { preset ->
-                    val active = cfg.baseUrl == preset.baseUrl
-                    androidx.compose.material3.FilterChip(
-                        selected = active,
-                        onClick = { update(cfg.copy(baseUrl = preset.baseUrl, model = preset.model)) },
-                        label = { Text(preset.name, maxLines = 1) },
-                    )
-                }
-            }
-
-            androidx.compose.material3.OutlinedTextField(
-                value = cfg.baseUrl,
-                onValueChange = { update(cfg.copy(baseUrl = it)) },
-                label = { Text("接口地址 (OpenAI 兼容)") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            androidx.compose.material3.OutlinedTextField(
-                value = cfg.apiKey,
-                onValueChange = { update(cfg.copy(apiKey = it)) },
-                label = { Text("API Key") },
-                singleLine = true,
-                visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            androidx.compose.material3.OutlinedTextField(
-                value = cfg.model,
-                onValueChange = { update(cfg.copy(model = it)) },
-                label = { Text("模型名称") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                androidx.compose.material3.Button(
-                    onClick = {
-                        testing = true
-                        testResult = null
-                        scope.launch(kotlinx.coroutines.Dispatchers.IO) {
-                            val res = api.polish(
-                                context,
-                                "嗯那个就是说我觉得咱们明天下午三点开个会吧，呃把那个方案再过一遍"
-                            )
-                            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
-                                testing = false
-                                testResult = res.fold(
-                                    onSuccess = { "润色成功：$it" },
-                                    onFailure = { "测试失败：${it.message}" },
-                                )
-                            }
-                        }
-                    },
-                    enabled = !testing && cfg.apiKey.isNotBlank(),
-                ) {
-                    Text(if (testing) "测试中…" else "测试 AI 润色")
-                }
-            }
-            testResult?.let { msg ->
-                Text(
-                    text = msg,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (msg.startsWith("润色成功")) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
-                )
-            }
-        }
     }
 }

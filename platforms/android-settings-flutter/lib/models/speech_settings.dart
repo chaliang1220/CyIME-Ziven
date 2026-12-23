@@ -99,7 +99,10 @@ class SpeechLanguageModelRow {
   final List<SpeechModelChoice> choices;
   final List<SpeechPackRow> missingPacks;
 
-  SpeechLanguageModelRow copyWith({String? manualChoice, bool clearManual = false}) {
+  SpeechLanguageModelRow copyWith({
+    String? manualChoice,
+    bool clearManual = false,
+  }) {
     return SpeechLanguageModelRow(
       id: id,
       name: name,
@@ -139,7 +142,9 @@ class SpeechLanguageModelRow {
       planSummary: map['planSummary'] is String
           ? map['planSummary'] as String
           : '',
-      autoDetail: map['autoDetail'] is String ? map['autoDetail'] as String : '',
+      autoDetail: map['autoDetail'] is String
+          ? map['autoDetail'] as String
+          : '',
       manualChoice: manual is String && manual.isNotEmpty ? manual : null,
       choices: choices,
       missingPacks: packs,
@@ -338,94 +343,6 @@ class SpeechApiPreset {
   }
 }
 
-class SpeechOnlineCorrectionData {
-  const SpeechOnlineCorrectionData({
-    required this.supported,
-    required this.enabled,
-    required this.configured,
-    required this.useLocal,
-    required this.providerLabel,
-    required this.status,
-    required this.timeoutMs,
-    required this.timeouts,
-    required this.presets,
-    required this.baseUrl,
-    required this.apiKey,
-    required this.model,
-  });
-
-  final bool supported;
-  final bool enabled;
-  final bool configured;
-  final bool useLocal;
-  final String providerLabel;
-  final String status;
-  final int timeoutMs;
-  final List<int> timeouts;
-  final List<SpeechApiPreset> presets;
-  final String baseUrl;
-  final String apiKey;
-  final String model;
-
-  SpeechOnlineCorrectionData copyWith({
-    bool? enabled,
-    bool? configured,
-    bool? useLocal,
-    String? providerLabel,
-    String? status,
-    int? timeoutMs,
-    String? baseUrl,
-    String? apiKey,
-    String? model,
-  }) {
-    return SpeechOnlineCorrectionData(
-      supported: supported,
-      enabled: enabled ?? this.enabled,
-      configured: configured ?? this.configured,
-      useLocal: useLocal ?? this.useLocal,
-      providerLabel: providerLabel ?? this.providerLabel,
-      status: status ?? this.status,
-      timeoutMs: timeoutMs ?? this.timeoutMs,
-      timeouts: timeouts,
-      presets: presets,
-      baseUrl: baseUrl ?? this.baseUrl,
-      apiKey: apiKey ?? this.apiKey,
-      model: model ?? this.model,
-    );
-  }
-
-  static SpeechOnlineCorrectionData fromMap(Object? raw) {
-    final map = raw is Map ? Map<Object?, Object?>.from(raw) : const {};
-    final config = map['config'] is Map
-        ? Map<Object?, Object?>.from(map['config'] as Map)
-        : const <Object?, Object?>{};
-    final timeouts = <int>[];
-    final rawTimeouts = map['timeouts'];
-    if (rawTimeouts is List) {
-      for (final item in rawTimeouts) {
-        if (item is num) timeouts.add(item.toInt());
-      }
-    }
-    final timeout = map['timeoutMs'];
-    return SpeechOnlineCorrectionData(
-      supported: map['supported'] == true,
-      enabled: map['enabled'] == true,
-      configured: map['configured'] == true,
-      useLocal: map['useLocal'] == true,
-      providerLabel: map['providerLabel'] is String
-          ? map['providerLabel'] as String
-          : '',
-      status: map['status'] is String ? map['status'] as String : '',
-      timeoutMs: timeout is num ? timeout.toInt() : 600,
-      timeouts: timeouts.isEmpty ? const [200, 600, 1000] : timeouts,
-      presets: SpeechApiPreset.listFrom(map['presets']),
-      baseUrl: config['baseUrl'] is String ? config['baseUrl'] as String : '',
-      apiKey: config['apiKey'] is String ? config['apiKey'] as String : '',
-      model: config['model'] is String ? config['model'] as String : '',
-    );
-  }
-}
-
 class SpeechOnlineRoute {
   const SpeechOnlineRoute({
     required this.id,
@@ -554,7 +471,9 @@ class SpeechOnlineSpeechData {
       bodyTemplate: config['bodyTemplate'] is String
           ? config['bodyTemplate'] as String
           : '',
-      textPath: config['textPath'] is String ? config['textPath'] as String : '',
+      textPath: config['textPath'] is String
+          ? config['textPath'] as String
+          : '',
     );
   }
 }
@@ -601,51 +520,73 @@ class SpeechPolishPreset {
   }
 }
 
-class SpeechVoicePolishData {
-  const SpeechVoicePolishData({
+class SpeechVoiceAiData {
+  const SpeechVoiceAiData({
+    required this.supported,
     required this.enabled,
+    required this.configured,
+    required this.providerLabel,
+    required this.status,
+    required this.timeoutMs,
+    required this.timeouts,
     required this.baseUrl,
     required this.apiKey,
     required this.model,
-    required this.style,
-    required this.styles,
+    required this.mode,
+    required this.modes,
     required this.presets,
   });
 
+  final bool supported;
   final bool enabled;
+  final bool configured;
+  final String providerLabel;
+  final String status;
+  final int timeoutMs;
+  final List<int> timeouts;
   final String baseUrl;
   final String apiKey;
   final String model;
-  final String style;
-  final List<SpeechPolishStyle> styles;
+  final String mode;
+  final List<SpeechPolishStyle> modes;
   final List<SpeechPolishPreset> presets;
 
-  SpeechVoicePolishData copyWith({
+  SpeechVoiceAiData copyWith({
     bool? enabled,
+    bool? configured,
+    String? providerLabel,
+    String? status,
+    int? timeoutMs,
     String? baseUrl,
     String? apiKey,
     String? model,
-    String? style,
+    String? mode,
   }) {
-    return SpeechVoicePolishData(
+    return SpeechVoiceAiData(
+      supported: supported,
       enabled: enabled ?? this.enabled,
+      configured: configured ?? this.configured,
+      providerLabel: providerLabel ?? this.providerLabel,
+      status: status ?? this.status,
+      timeoutMs: timeoutMs ?? this.timeoutMs,
+      timeouts: timeouts,
       baseUrl: baseUrl ?? this.baseUrl,
       apiKey: apiKey ?? this.apiKey,
       model: model ?? this.model,
-      style: style ?? this.style,
-      styles: styles,
+      mode: mode ?? this.mode,
+      modes: modes,
       presets: presets,
     );
   }
 
-  static SpeechVoicePolishData fromMap(Object? raw) {
+  static SpeechVoiceAiData fromMap(Object? raw) {
     final map = raw is Map ? Map<Object?, Object?>.from(raw) : const {};
-    final styles = <SpeechPolishStyle>[];
-    final rawStyles = map['styles'];
-    if (rawStyles is List) {
-      for (final item in rawStyles) {
-        final style = SpeechPolishStyle.fromMap(item);
-        if (style != null) styles.add(style);
+    final modes = <SpeechPolishStyle>[];
+    final rawModes = map['modes'];
+    if (rawModes is List) {
+      for (final item in rawModes) {
+        final mode = SpeechPolishStyle.fromMap(item);
+        if (mode != null) modes.add(mode);
       }
     }
     final presets = <SpeechPolishPreset>[];
@@ -656,13 +597,29 @@ class SpeechVoicePolishData {
         if (preset != null) presets.add(preset);
       }
     }
-    return SpeechVoicePolishData(
+    final timeouts = <int>[];
+    final rawTimeouts = map['timeouts'];
+    if (rawTimeouts is List) {
+      for (final item in rawTimeouts) {
+        if (item is num) timeouts.add(item.toInt());
+      }
+    }
+    final timeout = map['timeoutMs'];
+    return SpeechVoiceAiData(
+      supported: map['supported'] == true,
       enabled: map['enabled'] == true,
+      configured: map['configured'] == true,
+      providerLabel: map['providerLabel'] is String
+          ? map['providerLabel'] as String
+          : '',
+      status: map['status'] is String ? map['status'] as String : '',
+      timeoutMs: timeout is num ? timeout.toInt() : 600,
+      timeouts: timeouts.isEmpty ? const [200, 600, 1000] : timeouts,
       baseUrl: map['baseUrl'] is String ? map['baseUrl'] as String : '',
       apiKey: map['apiKey'] is String ? map['apiKey'] as String : '',
       model: map['model'] is String ? map['model'] as String : '',
-      style: map['style'] is String ? map['style'] as String : 'smooth',
-      styles: styles,
+      mode: map['mode'] is String ? map['mode'] as String : 'smooth',
+      modes: modes,
       presets: presets,
     );
   }
@@ -686,9 +643,8 @@ class SpeechSettingsData {
     required this.debugTools,
     required this.debugRecord,
     required this.models,
-    required this.onlineCorrection,
     required this.onlineSpeech,
-    required this.voicePolish,
+    required this.voiceAi,
   });
 
   final bool sttEnabled;
@@ -707,9 +663,8 @@ class SpeechSettingsData {
   final bool debugTools;
   final bool debugRecord;
   final SpeechModelsData models;
-  final SpeechOnlineCorrectionData onlineCorrection;
   final SpeechOnlineSpeechData onlineSpeech;
-  final SpeechVoicePolishData voicePolish;
+  final SpeechVoiceAiData voiceAi;
 
   bool get needsPolling => models.needsPolling;
 
@@ -728,9 +683,8 @@ class SpeechSettingsData {
     SpeechCorrectionsData? corrections,
     bool? debugRecord,
     SpeechModelsData? models,
-    SpeechOnlineCorrectionData? onlineCorrection,
     SpeechOnlineSpeechData? onlineSpeech,
-    SpeechVoicePolishData? voicePolish,
+    SpeechVoiceAiData? voiceAi,
   }) {
     return SpeechSettingsData(
       sttEnabled: sttEnabled ?? this.sttEnabled,
@@ -749,9 +703,8 @@ class SpeechSettingsData {
       debugTools: debugTools,
       debugRecord: debugRecord ?? this.debugRecord,
       models: models ?? this.models,
-      onlineCorrection: onlineCorrection ?? this.onlineCorrection,
       onlineSpeech: onlineSpeech ?? this.onlineSpeech,
-      voicePolish: voicePolish ?? this.voicePolish,
+      voiceAi: voiceAi ?? this.voiceAi,
     );
   }
 
@@ -778,7 +731,9 @@ class SpeechSettingsData {
       bluetoothMic: map['bluetoothMic'] == true,
       remoteTyping: map['remoteTyping'] == true,
       hasComputers: map['hasComputers'] == true,
-      otherAudio: map['otherAudio'] is String ? map['otherAudio'] as String : 'off',
+      otherAudio: map['otherAudio'] is String
+          ? map['otherAudio'] as String
+          : 'off',
       otherAudioModes: modes,
       transcribeActive: map['transcribeActive'] == true,
       autoPunctuation: map['autoPunctuation'] == true,
@@ -789,11 +744,8 @@ class SpeechSettingsData {
       debugTools: map['debugTools'] == true,
       debugRecord: map['debugRecord'] == true,
       models: SpeechModelsData.fromMap(map['models']),
-      onlineCorrection: SpeechOnlineCorrectionData.fromMap(
-        map['onlineCorrection'],
-      ),
       onlineSpeech: SpeechOnlineSpeechData.fromMap(map['onlineSpeech']),
-      voicePolish: SpeechVoicePolishData.fromMap(map['voicePolish']),
+      voiceAi: SpeechVoiceAiData.fromMap(map['voiceAi']),
     );
   }
 }

@@ -66,6 +66,18 @@ class SpeechRecognitionManager(
     private val audioFocus by lazy { VoiceAudioFocus(context) }
     @Volatile private var released = false
     @Volatile private var recognitionLanguage = InputLanguage.CHINESE
+    @Volatile private var aiProcessingAllowed = true
+
+    /** 宿主按会话判定是否允许在线 AI 文本处理（无痕、终端等场景关闭）。 */
+    fun setAiProcessingAllowed(allowed: Boolean) {
+        aiProcessingAllowed = allowed
+    }
+
+    /** 立即停止本会话的在线 AI 文本处理并中止在途请求，最终结果回退本地原文。 */
+    fun suppressAiProcessing() {
+        aiProcessingAllowed = false
+        VoiceAiPolisher.cancelInFlight()
+    }
 
     // 会话序号：用于区分连续语音会话，防止旧会话的回收线程误释放新会话的后端
     @Volatile private var sessionId = 0
@@ -634,9 +646,10 @@ class SpeechRecognitionManager(
             fun receive(text: String, partial: Boolean) {
                 if (!active) return
                 val rawTrimmed = text.trim()
-                val shouldPolish = !partial && rawTrimmed.length >= 3 && VoiceAiPolisher.isActive(context)
+                val shouldPolish = !partial && rawTrimmed.length >= 3 &&
+                    aiProcessingAllowed && VoiceAiPolisher.isActive(context)
                 if (shouldPolish && !switching) {
-                    // 先把实时转写出来的原文即时展示给用户，再集中做 AI 润色替换
+                    // 先把实时转写出来的原文即时展示给用户，再统一做一次 AI 文本处理替换
                     val draftSeg = SpeechSegment(
                         text = rawTrimmed,
                         language = language,
@@ -652,7 +665,9 @@ class SpeechRecognitionManager(
                     }
                 }
                 val aiPolished = if (shouldPolish) {
-                    VoiceAiPolisher.polish(context, rawTrimmed).getOrNull()?.takeIf { it.isNotBlank() }
+                    VoiceAiPolisher.polish(context, rawTrimmed, language = language)
+                        .getOrNull()
+                        ?.takeIf { it.isNotBlank() }
                 } else null
                 val finalText = aiPolished ?: rawTrimmed
                 val segment = SpeechSegment(

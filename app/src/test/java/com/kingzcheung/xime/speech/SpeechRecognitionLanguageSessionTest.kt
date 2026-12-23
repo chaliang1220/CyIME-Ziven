@@ -175,6 +175,13 @@ class SpeechRecognitionLanguageSessionTest {
             whenever(prefs.getBoolean(eq(SettingsPreferences.KEY_STT_KEEP_ENGINE_ALIVE), any())).thenAnswer { keepAlive }
             // Residency is now read as idle minutes (0 = keep), defaulting from the old switch; an unstubbed getInt was 0 = always resident.
             whenever(prefs.getInt(any(), any())).thenAnswer { it.getArgument(1) }
+            val editor = mock<SharedPreferences.Editor>()
+            whenever(prefs.edit()).thenReturn(editor)
+            whenever(editor.putBoolean(any(), any())).thenReturn(editor)
+            whenever(editor.putString(any(), any())).thenReturn(editor)
+            whenever(editor.putInt(any(), any())).thenReturn(editor)
+            whenever(editor.remove(any())).thenReturn(editor)
+            whenever(editor.clear()).thenReturn(editor)
             if (duckMedia) {
                 val audio = mock<AudioManager>()
                 whenever(context.getSystemService(Context.AUDIO_SERVICE)).thenReturn(audio)
@@ -183,9 +190,6 @@ class SpeechRecognitionLanguageSessionTest {
                 doAnswer { mediaVolumes += it.getArgument<Int>(1); null }.whenever(audio)
                     .setStreamVolume(eq(AudioManager.STREAM_MUSIC), any(), eq(0))
                 whenever(prefs.getString(eq(SettingsPreferences.KEY_STT_OTHER_AUDIO), isNull())).thenReturn("duck")
-                val editor = mock<SharedPreferences.Editor>()
-                whenever(prefs.edit()).thenReturn(editor)
-                whenever(editor.putInt(any(), any())).thenReturn(editor)
             }
             val handler = mock<Handler>()
             whenever(handler.post(any())).thenAnswer { queue.put(it.getArgument(0)); true }

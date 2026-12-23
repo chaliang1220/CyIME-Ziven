@@ -93,7 +93,6 @@ import com.kingzcheung.xime.speech.SpeechPlanner
 import com.kingzcheung.xime.speech.SpeechScenario
 import com.kingzcheung.xime.speech.VoiceAiPolisher
 import com.kingzcheung.xime.speech.VoiceOtherAudio
-import com.kingzcheung.xime.speech.VoiceTextCorrectionApi
 import com.kingzcheung.xime.speech.VolcengineSpeechApi
 import com.kingzcheung.xime.service.VoiceCorrections
 import com.kingzcheung.xime.transcribe.TranscribeActivity
@@ -1159,19 +1158,30 @@ internal class FlutterSettingsBridge(
                     }
                 }
             }
-            "setSpeechOnlineCorrectionEnabled" -> {
+            "setSpeechVoiceAiConfig" -> {
                 val enabled = call.argument<Boolean>("enabled")
-                if (enabled == null) {
-                    result.error("INVALID_ARGUMENT", "enabled is required", null)
+                val baseUrl = call.argument<String>("baseUrl")
+                val apiKey = call.argument<String>("apiKey")
+                val model = call.argument<String>("model")
+                val modeId = call.argument<String?>("modeId")
+                if (enabled == null || baseUrl == null || apiKey == null || model == null) {
+                    result.error("INVALID_ARGUMENT", "enabled, baseUrl, apiKey and model are required", null)
                     return
                 }
                 runSpeechMutation(result) {
-                    if (VoiceTextCorrectionApi.isConfigured(activity) && SettingsPreferences.isSttUseLocal(activity)) {
-                        SettingsPreferences.setSttOnlineCorrection(activity, enabled)
-                    }
+                    VoiceAiPolisher.save(
+                        activity,
+                        VoiceAiPolisher.Config(
+                            enabled = enabled,
+                            baseUrl = baseUrl,
+                            apiKey = apiKey,
+                            model = model,
+                            style = VoiceAiPolisher.Style.fromId(modeId),
+                        ),
+                    )
                 }
             }
-            "setSpeechOnlineCorrectionTimeout" -> {
+            "setSpeechVoiceAiTimeout" -> {
                 val timeoutMs = call.argument<Number>("timeoutMs")?.toInt()
                 if (timeoutMs == null) {
                     result.error("INVALID_ARGUMENT", "timeoutMs is required", null)
@@ -1179,30 +1189,15 @@ internal class FlutterSettingsBridge(
                 }
                 runSpeechMutation(result) { SettingsPreferences.setSttOnlineCorrectionTimeoutMs(activity, timeoutMs) }
             }
-            "setSpeechOnlineCorrectionConfig" -> {
-                val baseUrl = call.argument<String>("baseUrl")
-                val apiKey = call.argument<String>("apiKey")
-                val model = call.argument<String>("model")
-                if (baseUrl == null || apiKey == null || model == null) {
-                    result.error("INVALID_ARGUMENT", "baseUrl, apiKey and model are required", null)
-                    return
-                }
-                runSpeechMutation(result) {
-                    VoiceTextCorrectionApi.save(activity, VoiceTextCorrectionApi.Config(baseUrl, apiKey, model))
-                    if (!VoiceTextCorrectionApi.isConfigured(activity) && SettingsPreferences.isSttOnlineCorrection(activity)) {
-                        SettingsPreferences.setSttOnlineCorrection(activity, false)
-                    }
-                }
-            }
-            "testSpeechOnlineCorrection" -> {
+            "testSpeechVoiceAi" -> {
                 scope.launch {
                     try {
-                        val status = withContext(Dispatchers.IO) { VoiceTextCorrectionApi.test(activity) }
+                        val status = withContext(Dispatchers.IO) { VoiceAiPolisher.test(activity) }
                         result.success(status)
                     } catch (cancelled: CancellationException) {
                         throw cancelled
                     } catch (error: Exception) {
-                        result.error("SPEECH_ERROR", error.message ?: "检测失败", null)
+                        result.success("不可用：${error.message ?: "检测失败"}")
                     }
                 }
             }
@@ -1263,49 +1258,6 @@ internal class FlutterSettingsBridge(
                     val route = speechOnlineRoute(activity)
                     if (enabled) SettingsPreferences.setSttOnlinePluginId(activity, route)
                     SettingsPreferences.setSttUseLocal(activity, !enabled)
-                }
-            }
-            "setSpeechVoicePolishConfig" -> {
-                val enabled = call.argument<Boolean>("enabled")
-                val baseUrl = call.argument<String>("baseUrl")
-                val apiKey = call.argument<String>("apiKey")
-                val model = call.argument<String>("model")
-                val styleId = call.argument<String?>("styleId")
-                if (enabled == null || baseUrl == null || apiKey == null || model == null) {
-                    result.error("INVALID_ARGUMENT", "enabled, baseUrl, apiKey and model are required", null)
-                    return
-                }
-                runSpeechMutation(result) {
-                    VoiceAiPolisher.save(
-                        activity,
-                        VoiceAiPolisher.Config(
-                            enabled = enabled,
-                            baseUrl = baseUrl,
-                            apiKey = apiKey,
-                            model = model,
-                            style = VoiceAiPolisher.Style.fromId(styleId),
-                        ),
-                    )
-                }
-            }
-            "testSpeechVoicePolish" -> {
-                scope.launch {
-                    try {
-                        val message = withContext(Dispatchers.IO) {
-                            VoiceAiPolisher.polish(
-                                activity,
-                                "嗯那个就是说我觉得咱们明天下午三点开个会吧，呃把那个方案再过一遍",
-                            ).fold(
-                                onSuccess = { "润色成功：$it" },
-                                onFailure = { "测试失败：${it.message}" },
-                            )
-                        }
-                        result.success(message)
-                    } catch (cancelled: CancellationException) {
-                        throw cancelled
-                    } catch (error: Exception) {
-                        result.success("测试失败：${error.message}")
-                    }
                 }
             }
             "getThemeSettings" -> result.success(buildThemeSettings())
@@ -3409,9 +3361,9 @@ internal class FlutterSettingsBridge(
         val otherAudio = SettingsPreferences.getSttOtherAudio(activity)
         val debugTools = BuildConfig.DEV_TOOLS || BuildConfig.DEBUG
 
-        val correctionConfig = VoiceTextCorrectionApi.config(activity)
-        val correctionSupported = VoiceTextCorrectionApi.isSupported()
-        val correctionConfigured = VoiceTextCorrectionApi.isConfigured(activity)
+        val voiceAiConfig = VoiceAiPolisher.config(activity)
+        val voiceAiSupported = VoiceAiPolisher.isSupported()
+        val voiceAiConfigured = VoiceAiPolisher.isConfigured(activity)
         val timeoutMs = SettingsPreferences.getSttOnlineCorrectionTimeoutMs(activity)
 
         val onlineConfig = OnlineSpeechApi.config(activity)
@@ -3452,8 +3404,6 @@ internal class FlutterSettingsBridge(
             }
         }
 
-        val polishConfig = VoiceAiPolisher.config(activity)
-
         return mapOf(
             "sttEnabled" to sttEnabled,
             "pillResume" to SettingsPreferences.isSttPillResume(activity),
@@ -3488,23 +3438,24 @@ internal class FlutterSettingsBridge(
                 "qwenRows" to qwenRows,
                 "needsPolling" to needsPolling,
             ),
-            "onlineCorrection" to mapOf(
-                "supported" to correctionSupported,
-                "enabled" to SettingsPreferences.isSttOnlineCorrection(activity),
-                "configured" to correctionConfigured,
-                "useLocal" to useLocal,
-                "providerLabel" to VoiceTextCorrectionApi.providerLabel(activity),
-                "status" to VoiceTextCorrectionApi.status(activity),
+            "voiceAi" to mapOf(
+                "supported" to voiceAiSupported,
+                "enabled" to voiceAiConfig.enabled,
+                "configured" to voiceAiConfigured,
+                "providerLabel" to VoiceAiPolisher.providerLabel(activity),
+                "status" to VoiceAiPolisher.status(activity),
                 "timeoutMs" to timeoutMs,
-                "timeouts" to VoiceTextCorrectionApi.TIMEOUT_OPTIONS_MS,
-                "presets" to VoiceTextCorrectionApi.presets.map {
-                    mapOf("name" to it.name, "url" to it.url, "model" to it.model)
+                "timeouts" to VoiceAiPolisher.TIMEOUT_OPTIONS_MS,
+                "baseUrl" to voiceAiConfig.baseUrl,
+                "apiKey" to voiceAiConfig.apiKey,
+                "model" to voiceAiConfig.model,
+                "mode" to voiceAiConfig.style.id,
+                "modes" to VoiceAiPolisher.Style.entries.map {
+                    mapOf("id" to it.id, "label" to it.label)
                 },
-                "config" to mapOf(
-                    "baseUrl" to correctionConfig.baseUrl,
-                    "apiKey" to correctionConfig.apiKey,
-                    "model" to correctionConfig.model,
-                ),
+                "presets" to VoiceAiPolisher.presets.map {
+                    mapOf("name" to it.name, "baseUrl" to it.baseUrl, "model" to it.model)
+                },
             ),
             "onlineSpeech" to mapOf(
                 "configured" to onlineConfigured,
@@ -3526,19 +3477,6 @@ internal class FlutterSettingsBridge(
                     "bodyTemplate" to onlineConfig.bodyTemplate,
                     "textPath" to onlineConfig.textPath,
                 ),
-            ),
-            "voicePolish" to mapOf(
-                "enabled" to polishConfig.enabled,
-                "baseUrl" to polishConfig.baseUrl,
-                "apiKey" to polishConfig.apiKey,
-                "model" to polishConfig.model,
-                "style" to polishConfig.style.id,
-                "styles" to VoiceAiPolisher.Style.entries.map {
-                    mapOf("id" to it.id, "label" to it.label)
-                },
-                "presets" to VoiceAiPolisher.presets.take(4).map {
-                    mapOf("name" to it.name, "baseUrl" to it.baseUrl, "model" to it.model)
-                },
             ),
         )
     }

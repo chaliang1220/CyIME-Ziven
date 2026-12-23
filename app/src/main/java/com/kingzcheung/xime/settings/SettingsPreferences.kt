@@ -1300,18 +1300,18 @@ object SettingsPreferences {
         getPrefs(context).edit().putBoolean(KEY_STT_ONLINE_CORRECTION, enabled).apply()
     }
 
-    /** 在线文本校正等待预算（毫秒）：默认 600ms，可选 200 / 600 / 1000ms。 */
+    /** AI 文本处理（仅纠错模式）等待预算（毫秒）：默认 600ms，可选 200 / 600 / 1000ms。 */
     fun getSttOnlineCorrectionTimeoutMs(context: Context): Int {
         val raw = getPrefs(context).getInt(
             KEY_STT_ONLINE_CORRECTION_TIMEOUT_MS,
-            com.kingzcheung.xime.speech.VoiceTextCorrectionApi.DEFAULT_TIMEOUT_MS,
+            com.kingzcheung.xime.speech.VoiceAiPolisher.DEFAULT_TIMEOUT_MS,
         )
-        return if (raw <= 0) com.kingzcheung.xime.speech.VoiceTextCorrectionApi.DEFAULT_TIMEOUT_MS
-        else com.kingzcheung.xime.speech.VoiceTextCorrectionApi.clampTimeoutMs(raw)
+        return if (raw <= 0) com.kingzcheung.xime.speech.VoiceAiPolisher.DEFAULT_TIMEOUT_MS
+        else com.kingzcheung.xime.speech.VoiceAiPolisher.clampTimeoutMs(raw)
     }
 
     fun setSttOnlineCorrectionTimeoutMs(context: Context, timeoutMs: Int) {
-        val clamped = com.kingzcheung.xime.speech.VoiceTextCorrectionApi.clampTimeoutMs(timeoutMs)
+        val clamped = com.kingzcheung.xime.speech.VoiceAiPolisher.clampTimeoutMs(timeoutMs)
         getPrefs(context).edit().putInt(KEY_STT_ONLINE_CORRECTION_TIMEOUT_MS, clamped).apply()
     }
 
