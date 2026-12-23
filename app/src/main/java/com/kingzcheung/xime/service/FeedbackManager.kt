@@ -237,8 +237,7 @@ class FeedbackManager(private val context: Context) {
     private var keySoundStyle: String? = null
     private var soundCapturable = false
 
-    private fun readKeySoundStyle(): String? =
-        SettingsPreferences.getPrefsPublic(context).getString(KEY_SOUND_STYLE, null)
+    private fun readKeySoundStyle(): String? = null
 
     private var prefsListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
 
@@ -252,7 +251,7 @@ class FeedbackManager(private val context: Context) {
                     "effectTick=${vibrator.areAllEffectsSupported(VibrationEffect.EFFECT_TICK)} amp=$hasAmplitudeControl"
             )
         }
-        soundCapturable = SettingsPreferences.getPrefsPublic(context).getBoolean(KEY_SOUND_CAPTURABLE, false)
+        soundCapturable = false
         initSoundPool()
         loadSettings()
         com.kingzcheung.xime.util.FileLogger.i("FeedbackManager") {
@@ -340,19 +339,7 @@ class FeedbackManager(private val context: Context) {
                 "sound_enabled" -> soundEnabled = SettingsPreferences.isSoundEnabled(context)
                 "sound_volume" -> soundVolume = SettingsPreferences.getSoundVolume(context)
                 KEY_SOUND_STYLE -> keySoundStyle = readKeySoundStyle()
-                KEY_SOUND_CAPTURABLE -> {
-                    val capturable = SettingsPreferences.getPrefsPublic(context).getBoolean(KEY_SOUND_CAPTURABLE, false)
-                    if (capturable != soundCapturable) {
-                        // 音频用途在 SoundPool 建立时固定，切换时重建（十几个小文件，重新加载很快）。
-                        // 在声音线程上换，免得正在放的那一下用到已释放的 SoundPool。
-                        soundCapturable = capturable
-                        soundHandler().post {
-                            soundPool?.release()
-                            soundIds.clear()
-                            initSoundPool()
-                        }
-                    }
-                }
+                KEY_SOUND_CAPTURABLE -> soundCapturable = false
                 "haptic_mode" -> hapticMode = HapticMode.fromValue(SettingsPreferences.getHapticMode(context))
                 KEY_CURSOR_STEP_HAPTIC, KEY_CURSOR_STEP_SOUND -> readCursorStepSettings()
                 com.kingzcheung.xime.keyboard.DeleteRepeatSpeed.KEY -> readDeleteRepeatSpeed()

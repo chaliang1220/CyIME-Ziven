@@ -16,15 +16,13 @@ object SettingsPreferences {
     }
     private const val PREFS_NAME = "kime_settings"
     const val KEY_ROUNDED_KEYBOARD_BOTTOM = "rounded_keyboard_bottom"
-    fun roundedKeyboardBottom(context: Context): Boolean =
-        getPrefs(context).getBoolean(KEY_ROUNDED_KEYBOARD_BOTTOM, false)
+    fun roundedKeyboardBottom(context: Context): Boolean = false
     fun setRoundedKeyboardBottom(context: Context, enabled: Boolean) {
         getPrefs(context).edit().putBoolean(KEY_ROUNDED_KEYBOARD_BOTTOM, enabled).apply()
     }
     /** 固定键盘顶部两角是否圆角；默认关（顶部直角平齐，与输入框无缝衔接）。悬浮键盘是卡片，四角始终圆。 */
     const val KEY_ROUNDED_KEYBOARD_TOP = "rounded_keyboard_top"
-    fun roundedKeyboardTop(context: Context): Boolean =
-        getPrefs(context).getBoolean(KEY_ROUNDED_KEYBOARD_TOP, false)
+    fun roundedKeyboardTop(context: Context): Boolean = false
     fun setRoundedKeyboardTop(context: Context, enabled: Boolean) {
         getPrefs(context).edit().putBoolean(KEY_ROUNDED_KEYBOARD_TOP, enabled).apply()
     }
@@ -33,15 +31,13 @@ object SettingsPreferences {
      * 和顶部圆角互斥（圆角缺口里没法渐变），两个开关在设置页互锁。
      */
     const val KEY_GLASS_SOFT_TOP_EDGE = "glass_soft_top_edge"
-    fun glassSoftTopEdge(context: Context): Boolean =
-        getPrefs(context).getBoolean(KEY_GLASS_SOFT_TOP_EDGE, false)
+    fun glassSoftTopEdge(context: Context): Boolean = false
     fun setGlassSoftTopEdge(context: Context, enabled: Boolean) {
         getPrefs(context).edit().putBoolean(KEY_GLASS_SOFT_TOP_EDGE, enabled).apply()
     }
     /** 玻璃「液态玻璃」：按键边缘一道细亮线，按住变亮；默认关（原样）。见 ui/theme/LiquidGlass.kt。 */
     const val KEY_GLASS_LIQUID = "glass_liquid"
-    fun glassLiquid(context: Context): Boolean =
-        getPrefs(context).getBoolean(KEY_GLASS_LIQUID, false)
+    fun glassLiquid(context: Context): Boolean = false
     fun setGlassLiquid(context: Context, enabled: Boolean) {
         getPrefs(context).edit().putBoolean(KEY_GLASS_LIQUID, enabled).apply()
     }
@@ -51,8 +47,7 @@ object SettingsPreferences {
      */
     const val KEY_GLASS_LIQUID_STRENGTH = "glass_liquid_strength"
     const val GLASS_LIQUID_STRENGTH_DEFAULT = "standard"
-    fun glassLiquidStrength(context: Context): String =
-        getPrefs(context).getString(KEY_GLASS_LIQUID_STRENGTH, null) ?: GLASS_LIQUID_STRENGTH_DEFAULT
+    fun glassLiquidStrength(context: Context): String = GLASS_LIQUID_STRENGTH_DEFAULT
     fun setGlassLiquidStrength(context: Context, id: String) {
         getPrefs(context).edit().putString(KEY_GLASS_LIQUID_STRENGTH, id).apply()
     }
@@ -65,15 +60,14 @@ object SettingsPreferences {
 
     /** 输入成对符号：点开头的引号、括号、书名号时连结尾一起上屏，光标停在中间；默认关（用户 10-30：不成对是有意的设计）。 */
     const val KEY_PAIRED_SYMBOLS = "paired_symbols"
-    fun isPairedSymbolsEnabled(context: Context): Boolean = getPrefs(context).getBoolean(KEY_PAIRED_SYMBOLS, false)
+    fun isPairedSymbolsEnabled(context: Context): Boolean = false
     fun setPairedSymbolsEnabled(context: Context, enabled: Boolean) {
         getPrefs(context).edit().putBoolean(KEY_PAIRED_SYMBOLS, enabled).apply()
     }
 
     /** 数字后输入「。」「，」「：」（日语含「、」）先上半角 . , :，后续非数字再改回全角；默认开，关掉时原样上屏且按一次退格仍可转半角。 */
     const val KEY_DIGIT_SMART_PUNCTUATION = "digit_smart_punctuation"
-    fun isDigitSmartPunctuationEnabled(context: Context): Boolean =
-        getPrefs(context).getBoolean(KEY_DIGIT_SMART_PUNCTUATION, true)
+    fun isDigitSmartPunctuationEnabled(context: Context): Boolean = true
     fun setDigitSmartPunctuationEnabled(context: Context, enabled: Boolean) {
         getPrefs(context).edit().putBoolean(KEY_DIGIT_SMART_PUNCTUATION, enabled).apply()
     }
@@ -83,15 +77,13 @@ object SettingsPreferences {
      * 只管符号页的符号格子；删除、分类、数字键照旧（群友 11-24：选完要点「中文」才回去）。
      */
     const val KEY_SYMBOL_RETURN_AFTER_PICK = "symbol_return_after_pick"
-    fun isSymbolReturnAfterPickEnabled(context: Context): Boolean =
-        getPrefs(context).getBoolean(KEY_SYMBOL_RETURN_AFTER_PICK, false)
+    fun isSymbolReturnAfterPickEnabled(context: Context): Boolean = false
     fun setSymbolReturnAfterPickEnabled(context: Context, enabled: Boolean) {
         getPrefs(context).edit().putBoolean(KEY_SYMBOL_RETURN_AFTER_PICK, enabled).apply()
     }
 
     const val KEY_EMOJI_RETURN_AFTER_PICK = "emoji_return_after_pick"
-    fun isEmojiReturnAfterPickEnabled(context: Context): Boolean =
-        getPrefs(context).getBoolean(KEY_EMOJI_RETURN_AFTER_PICK, false)
+    fun isEmojiReturnAfterPickEnabled(context: Context): Boolean = false
     fun setEmojiReturnAfterPickEnabled(context: Context, enabled: Boolean) {
         getPrefs(context).edit().putBoolean(KEY_EMOJI_RETURN_AFTER_PICK, enabled).apply()
     }
@@ -101,7 +93,7 @@ object SettingsPreferences {
      * 默认关 = 回车换行、Ctrl+回车发送（用户 11-05）。见 EnterKeyAction。
      */
     const val KEY_ENTER_SENDS = "enter_sends"
-    fun isEnterSendsEnabled(context: Context): Boolean = getPrefs(context).getBoolean(KEY_ENTER_SENDS, false)
+    fun isEnterSendsEnabled(context: Context): Boolean = false
     fun setEnterSendsEnabled(context: Context, enabled: Boolean) {
         getPrefs(context).edit().putBoolean(KEY_ENTER_SENDS, enabled).apply()
     }
@@ -111,8 +103,7 @@ object SettingsPreferences {
      * 默认关：关着时照旧先上屏打的字母（Gboard 规则，用户 10-24），这是别的用户要的选项（11-02）。
      */
     const val KEY_PUNCTUATION_COMMITS_CANDIDATE = "punctuation_commits_candidate"
-    fun isPunctuationCommitsCandidateEnabled(context: Context): Boolean =
-        getPrefs(context).getBoolean(KEY_PUNCTUATION_COMMITS_CANDIDATE, false)
+    fun isPunctuationCommitsCandidateEnabled(context: Context): Boolean = false
     fun setPunctuationCommitsCandidateEnabled(context: Context, enabled: Boolean) {
         getPrefs(context).edit().putBoolean(KEY_PUNCTUATION_COMMITS_CANDIDATE, enabled).apply()
     }
@@ -179,7 +170,7 @@ object SettingsPreferences {
     
     /** 默认主题 ID，可从 xime.yaml 的 style.color_scheme 初始化。 */
     @JvmStatic
-    var defaultKeyboardTheme: String = com.kingzcheung.xime.ui.theme.PureBlackTheme.ID
+    var defaultKeyboardTheme: String = com.kingzcheung.xime.ui.theme.RheinmetallTheme.ID
 
     /** 默认显示模式，可从 xime.yaml 的 style.dark_mode 初始化。 */
     @JvmStatic
@@ -193,9 +184,7 @@ object SettingsPreferences {
     private const val KEY_AUTO_NUMBER_KEYBOARD = "auto_number_keyboard_for_number_fields"
 
     /** 进入纯数字输入框（号码/验证码等）时自动弹出数字键盘，默认开启。 */
-    fun isAutoNumberKeyboardEnabled(context: Context): Boolean {
-        return getPrefs(context).getBoolean(KEY_AUTO_NUMBER_KEYBOARD, true)
-    }
+    fun isAutoNumberKeyboardEnabled(context: Context): Boolean = true
 
     fun setAutoNumberKeyboardEnabled(context: Context, enabled: Boolean) {
         getPrefs(context).edit().putBoolean(KEY_AUTO_NUMBER_KEYBOARD, enabled).apply()
@@ -207,8 +196,7 @@ object SettingsPreferences {
      * 「记住上次停在的数字/符号页」（群友 12-13）：收起时停在数字键盘或符号页，下次在同一个应用里打开还在那页。
      * 默认关：#334 有人要的正相反（手动切的数字页收起就复位），关着时照 #334。
      */
-    fun isKeyboardPageMemoryEnabled(context: Context): Boolean =
-        getPrefs(context).getBoolean(KEY_KEYBOARD_PAGE_MEMORY, false)
+    fun isKeyboardPageMemoryEnabled(context: Context): Boolean = false
 
     fun setKeyboardPageMemoryEnabled(context: Context, enabled: Boolean) {
         getPrefs(context).edit().putBoolean(KEY_KEYBOARD_PAGE_MEMORY, enabled).apply()
@@ -217,7 +205,7 @@ object SettingsPreferences {
     const val KEY_SPLIT_KEYBOARD = "split_keyboard_enabled"
 
     /** 完整键盘为默认；仅用户在调节界面选择后启用26键分体。 */
-    fun isSplitKeyboardEnabled(context: Context): Boolean = getPrefs(context).getBoolean(KEY_SPLIT_KEYBOARD, false)
+    fun isSplitKeyboardEnabled(context: Context): Boolean = false
 
     fun setSplitKeyboardEnabled(context: Context, enabled: Boolean) {
         getPrefs(context).edit().putBoolean(KEY_SPLIT_KEYBOARD, enabled).apply()
@@ -232,13 +220,12 @@ object SettingsPreferences {
         screenWidthDp: Int = context.resources.configuration.screenWidthDp,
         screenHeightDp: Int = context.resources.configuration.screenHeightDp,
         smallestWidthDp: Int = context.resources.configuration.smallestScreenWidthDp,
-    ): Boolean = isSplitKeyboardEnabled(context) && com.kingzcheung.xime.ui.keyboard.SplitKeyboardGeometry.fitsScreen(
-        screenWidthDp, screenHeightDp, smallestWidthDp, com.kingzcheung.xime.ui.keyboard.KeyboardFoldState.fold)
+    ): Boolean = false
 
     const val KEY_SPLIT_RIGHT_G = "split_keyboard_right_g"
 
     /** 分体 26 键右半中排开头再放一个 G（别人提的需求，默认关）；只影响分体键盘。 */
-    fun isSplitRightGEnabled(context: Context): Boolean = getPrefs(context).getBoolean(KEY_SPLIT_RIGHT_G, false)
+    fun isSplitRightGEnabled(context: Context): Boolean = false
 
     fun setSplitRightGEnabled(context: Context, enabled: Boolean) {
         getPrefs(context).edit().putBoolean(KEY_SPLIT_RIGHT_G, enabled).apply()
@@ -250,7 +237,7 @@ object SettingsPreferences {
      * 开分体时九键拆成两半：默认左半数字、右半九宫格字母（他 12-04 选）；中缝的对调按钮点一下换边并记住。
      * true = 数字在右边。只影响分体九键，不进设置页。
      */
-    fun isT9SplitNumbersRight(context: Context): Boolean = getPrefs(context).getBoolean(KEY_T9_SPLIT_NUMBERS_RIGHT, false)
+    fun isT9SplitNumbersRight(context: Context): Boolean = false
 
     fun setT9SplitNumbersRight(context: Context, right: Boolean) {
         getPrefs(context).edit().putBoolean(KEY_T9_SPLIT_NUMBERS_RIGHT, right).apply()
@@ -262,7 +249,7 @@ object SettingsPreferences {
      * 分体中缝、固定键盘两侧的留空默认镂空，透出后面的应用（用户的设计）；
      * 打开后用键盘底色填满，遮住后面的内容，也不再把点按让给后面的应用。
      */
-    fun isKeyboardBlankFilled(context: Context): Boolean = getPrefs(context).getBoolean(KEY_FILL_KEYBOARD_BLANK, false)
+    fun isKeyboardBlankFilled(context: Context): Boolean = false
 
     fun setKeyboardBlankFilled(context: Context, filled: Boolean) {
         getPrefs(context).edit().putBoolean(KEY_FILL_KEYBOARD_BLANK, filled).apply()
@@ -274,7 +261,7 @@ object SettingsPreferences {
      * 「加宽按键」默认关：打开后键盘两侧留白从 8dp 收到 3dp、横向键缝减三分之一，
      * 手机上每个键更宽，触摸键距也更大（10-31 用户反馈手机上按键窄、容易误触）。
      */
-    fun isWideKeysEnabled(context: Context): Boolean = getPrefs(context).getBoolean(KEY_WIDE_KEYS, false)
+    fun isWideKeysEnabled(context: Context): Boolean = false
 
     fun setWideKeysEnabled(context: Context, enabled: Boolean) {
         getPrefs(context).edit().putBoolean(KEY_WIDE_KEYS, enabled).apply()
@@ -286,7 +273,7 @@ object SettingsPreferences {
      * 「合并键均匀排布」默认关：打开后 14 键和自建的合并键布局（17、18、20 键等）里合并键只比单字母键宽三分之一，
      * 单字母键相应变宽，每行排得更匀，小屏上好按（10-31 别人的需求）。关闭时严格对齐 26 键键缝。
      */
-    fun isEvenMergedKeysEnabled(context: Context): Boolean = getPrefs(context).getBoolean(KEY_EVEN_MERGED_KEYS, false)
+    fun isEvenMergedKeysEnabled(context: Context): Boolean = false
 
     fun setEvenMergedKeysEnabled(context: Context, enabled: Boolean) {
         getPrefs(context).edit().putBoolean(KEY_EVEN_MERGED_KEYS, enabled).apply()
@@ -308,7 +295,7 @@ object SettingsPreferences {
     /** 「数字行和字母一样高」（#444，默认关）：数字行和字母行一样高，键盘总高不变，每排一样分。 */
     const val KEY_NUMBER_ROW_FULL_HEIGHT = "number_row_full_height"
 
-    fun isNumberRowFullHeight(context: Context): Boolean = getPrefs(context).getBoolean(KEY_NUMBER_ROW_FULL_HEIGHT, false)
+    fun isNumberRowFullHeight(context: Context): Boolean = false
 
     fun setNumberRowFullHeight(context: Context, enabled: Boolean) {
         getPrefs(context).edit().putBoolean(KEY_NUMBER_ROW_FULL_HEIGHT, enabled).apply()
@@ -320,7 +307,7 @@ object SettingsPreferences {
      * 「数字位置」：数字键盘最上面一排是 1 2 3（默认，和以前一样）还是 7 8 9（同电脑键盘右边的小键盘）。
      * 新键（11-22，群里有人要），读不到就是 1 2 3 在上。管 123 页数字键盘和假名九键的数字页，见 numberPadRows。
      */
-    fun isNumberPadTop789(context: Context): Boolean = getPrefs(context).getBoolean(KEY_NUMBER_PAD_TOP_789, false)
+    fun isNumberPadTop789(context: Context): Boolean = false
 
     fun setNumberPadTop789(context: Context, top789: Boolean) {
         getPrefs(context).edit().putBoolean(KEY_NUMBER_PAD_TOP_789, top789).apply()
@@ -330,9 +317,7 @@ object SettingsPreferences {
     const val KEY_SPLIT_GAP_LANDSCAPE = "split_gap_fraction_landscape"
 
     /** 分体中缝占整张键盘宽度的比例；未调整过返回 null，由屏宽和键距自动给出。 */
-    fun getSplitGapFraction(context: Context, landscape: Boolean): Float? =
-        getPrefs(context).getFloat(if (landscape) KEY_SPLIT_GAP_LANDSCAPE else KEY_SPLIT_GAP_PORTRAIT, -1f)
-            .takeIf { it.isFinite() && it > 0f }
+    fun getSplitGapFraction(context: Context, landscape: Boolean): Float? = null
 
     fun setSplitGapFraction(context: Context, landscape: Boolean, fraction: Float?) {
         val key = if (landscape) KEY_SPLIT_GAP_LANDSCAPE else KEY_SPLIT_GAP_PORTRAIT
@@ -348,9 +333,7 @@ object SettingsPreferences {
      * 分体两半外侧边离键盘边多远（dp，两边一样，横竖屏各一份；12-07 群友：外侧留白怎么调都去不掉）。
      * 没调过返回 null：平常贴边，折叠屏内屏两半居中在折痕两边。调成 0 也要记住（就是贴边），所以 0 不当作没调过。
      */
-    fun getSplitOuterDp(context: Context, landscape: Boolean): Float? =
-        getPrefs(context).getFloat(if (landscape) KEY_SPLIT_OUTER_LANDSCAPE else KEY_SPLIT_OUTER_PORTRAIT, -1f)
-            .takeIf { it.isFinite() && it >= 0f }
+    fun getSplitOuterDp(context: Context, landscape: Boolean): Float? = null
 
     fun setSplitOuterDp(context: Context, landscape: Boolean, dp: Float?) {
         val key = if (landscape) KEY_SPLIT_OUTER_LANDSCAPE else KEY_SPLIT_OUTER_PORTRAIT
@@ -370,8 +353,8 @@ object SettingsPreferences {
     private val DEFAULT_TOOLBAR_BUTTONS = com.kingzcheung.xime.keyboard.ToolbarButton.DEFAULT_VISIBLE.joinToString(",") { it.id }
 
     fun getToolbarButtons(context: Context): List<String> {
-        val raw = getPrefs(context).getString(KEY_TOOLBAR_BUTTONS, DEFAULT_TOOLBAR_BUTTONS) ?: DEFAULT_TOOLBAR_BUTTONS
-        return com.kingzcheung.xime.keyboard.ToolbarButton.normalizeIds(raw.split(",").filter { it.isNotEmpty() })
+        return com.kingzcheung.xime.keyboard.ToolbarButton.normalizeIds(
+            DEFAULT_TOOLBAR_BUTTONS.split(",").filter { it.isNotEmpty() })
     }
 
     fun setToolbarButtons(context: Context, buttons: List<String>) {
@@ -384,28 +367,8 @@ object SettingsPreferences {
     /** 菜单与工具栏共用一组入口；读出时去掉已在工具栏上的项，并保证“设置”可达。 */
     fun getMenuButtons(context: Context): List<String> {
         val toolbar = getToolbarButtons(context)
-        restoreFullShapeMenuItemOnce(context, toolbar)
-        // 悬浮、简繁：放在全角/半角后面（不在菜单里就放在“排列”前），与新装默认菜单同一位置。
-        var after = com.kingzcheung.xime.keyboard.ToolbarButton.FULL_SHAPE.id
-        com.kingzcheung.xime.keyboard.QuickActionLayout.MENU_TOGGLES_1031.forEach {
-            insertMenuItemOnce(context, toolbar, it.id, "quick_actions_${it.id}_inserted", after)
-            after = it.id
-        }
-        com.kingzcheung.xime.keyboard.ToolbarButton.LAYOUT_GESTURES.forEach {
-            insertMenuItemOnce(context, toolbar, it.id, "quick_actions_${it.id}_inserted")
-        }
-        // 深色模式（12-08）：已保存过的菜单也放进去一次，紧跟玻璃；之后拿掉就不再放回。
-        insertMenuItemOnce(context, toolbar, com.kingzcheung.xime.keyboard.ToolbarButton.DAY_NIGHT.id,
-            "quick_actions_day_night_inserted", com.kingzcheung.xime.keyboard.ToolbarButton.GLASS.id)
-        // 单手模式（12-12 加回）：12-11 版拿掉过这一项，已保存过的菜单再放回一次，紧跟悬浮；之后拿掉就不再放回。
-        insertMenuItemOnce(context, toolbar, com.kingzcheung.xime.keyboard.ToolbarButton.ONE_HANDED.id,
-            "quick_actions_one_handed_restored_1212", com.kingzcheung.xime.keyboard.ToolbarButton.FLOATING.id)
-        val raw = getPrefs(context).getString(KEY_MENU_BUTTONS, null)
-        val menu = raw?.split(",")?.filter { it.isNotEmpty() }
-            ?: com.kingzcheung.xime.keyboard.QuickActionLayout.defaultMenu(toolbar)
-        // 已放进底部按钮栏的不在菜单里重复出现（插件按钮、新开关「插进菜单一次」时可能撞上）。
-        return com.kingzcheung.xime.keyboard.QuickActionLayout.normalize(toolbar, menu,
-            if (isBottomRowEnabled(context)) savedBottomButtons(context) else emptyList()).menu
+        return com.kingzcheung.xime.keyboard.QuickActionLayout.normalize(toolbar,
+            com.kingzcheung.xime.keyboard.QuickActionLayout.defaultMenu(toolbar), emptyList()).menu
     }
 
     /**
@@ -416,17 +379,13 @@ object SettingsPreferences {
     /** 底部那排放哪些按钮、什么顺序；和工具栏、菜单共用一组入口，同一个只在一处（QuickActionLayout）。 */
     const val KEY_BOTTOM_ROW_BUTTONS = "keyboard_bottom_row_buttons"
 
-    fun isBottomRowEnabled(context: Context): Boolean = getPrefs(context).getBoolean(KEY_BOTTOM_ROW_ENABLED, false)
+    fun isBottomRowEnabled(context: Context): Boolean = false
 
     private fun savedBottomButtons(context: Context): List<String> =
         getPrefs(context).getString(KEY_BOTTOM_ROW_BUTTONS, null)?.split(",")?.filter { it.isNotEmpty() }.orEmpty()
 
     /** 底部那排的按钮；开关关着时是空的。 */
-    fun getBottomButtons(context: Context): List<String> {
-        if (!isBottomRowEnabled(context)) return emptyList()
-        val toolbar = getToolbarButtons(context)
-        return com.kingzcheung.xime.keyboard.QuickActionLayout.normalize(toolbar, emptyList(), savedBottomButtons(context)).bottom
-    }
+    fun getBottomButtons(context: Context): List<String> = emptyList()
 
     /**
      * 打开：先恢复上次记住的底部按钮（自动与当前工具栏/菜单去重）；从未排过且为空时再放默认几个（[QuickActionLayout.seedBottom]，
@@ -598,6 +557,16 @@ object SettingsPreferences {
         getPrefs(context).edit().putBoolean(KEY_CLIPBOARD_SENSITIVE_CAPTURE, enabled).apply()
     }
 
+    const val KEY_CLIPBOARD_HISTORY_ENABLED = "clipboard_history_enabled"
+
+    /** 剪贴板历史总开关，默认开。关掉后不再记录新复制的文字/图片，已有历史保留。 */
+    fun isClipboardHistoryEnabled(context: Context): Boolean =
+        getPrefs(context).getBoolean(KEY_CLIPBOARD_HISTORY_ENABLED, true)
+
+    fun setClipboardHistoryEnabled(context: Context, enabled: Boolean) {
+        getPrefs(context).edit().putBoolean(KEY_CLIPBOARD_HISTORY_ENABLED, enabled).apply()
+    }
+
     /** 剪贴板历史最多保存几条（0 = 不限）；没存过时由剪贴板按已有条数定一次，见 ClipboardRetention.initialCount。 */
     private const val KEY_CLIPBOARD_MAX_COUNT = "clipboard_max_count"
     /** 剪贴板历史保存几天后自动删除（0 = 不过期，默认）。 */
@@ -650,7 +619,7 @@ object SettingsPreferences {
     const val KEY_PREEDIT_BUBBLE_OPACITY = "preedit_bubble_opacity"
     /** 「拼音显示声调」（用户 11-20）：气泡／小签里的拼音按首选的读音标调，只改显示。新键，默认关（拼音显示默认照原样）。 */
     const val KEY_PREEDIT_TONES = "preedit_tones"
-    fun preeditTones(context: Context) = getPrefs(context).getBoolean(KEY_PREEDIT_TONES, false)
+    fun preeditTones(context: Context) = false
     fun setPreeditTones(context: Context, enabled: Boolean) =
         getPrefs(context).edit().putBoolean(KEY_PREEDIT_TONES, enabled).apply()
     /**
@@ -658,11 +627,11 @@ object SettingsPreferences {
      * 关掉时照打的字母显示，和气泡一样。不管候选旁边的纠错标记（那个是「显示纠错标记」）。
      */
     const val KEY_PREEDIT_LINE_CORRECTED = "preedit_line_corrected"
-    fun preeditLineCorrected(context: Context) = getPrefs(context).getBoolean(KEY_PREEDIT_LINE_CORRECTED, true)
+    fun preeditLineCorrected(context: Context) = true
     fun setPreeditLineCorrected(context: Context, enabled: Boolean) =
         getPrefs(context).edit().putBoolean(KEY_PREEDIT_LINE_CORRECTED, enabled).apply()
 
-    fun showPreeditPreview(context: Context) = getPrefs(context).getBoolean(KEY_SHOW_PREEDIT_PREVIEW, true)
+    fun showPreeditPreview(context: Context) = true
     fun setShowPreeditPreview(context: Context, show: Boolean) =
         getPrefs(context).edit().putBoolean(KEY_SHOW_PREEDIT_PREVIEW, show).apply()
     /**
@@ -687,11 +656,7 @@ object SettingsPreferences {
         legacyInline == true -> PREEDIT_STYLE_LINE
         else -> PREEDIT_STYLE_BUBBLE
     }
-    fun preeditStyle(context: Context): String {
-        val prefs = getPrefs(context)
-        return resolvePreeditStyle(prefs.getString(KEY_PREEDIT_STYLE, null),
-            if (prefs.contains(KEY_INLINE_PREEDIT_PREVIEW)) prefs.getBoolean(KEY_INLINE_PREEDIT_PREVIEW, false) else null)
-    }
+    fun preeditStyle(context: Context): String = PREEDIT_STYLE_BUBBLE
     fun setPreeditStyle(context: Context, style: String) {
         if (style in PREEDIT_STYLES) getPrefs(context).edit().putString(KEY_PREEDIT_STYLE, style).apply()
     }
@@ -704,8 +669,7 @@ object SettingsPreferences {
     const val PREEDIT_ALIGN_CENTER = "center"
     const val PREEDIT_ALIGN_RIGHT = "right"
     val PREEDIT_ALIGNS = listOf(PREEDIT_ALIGN_LEFT, PREEDIT_ALIGN_CENTER, PREEDIT_ALIGN_RIGHT)
-    fun preeditAlign(context: Context): String =
-        getPrefs(context).getString(KEY_PREEDIT_ALIGN, null)?.takeIf { it in PREEDIT_ALIGNS } ?: PREEDIT_ALIGN_LEFT
+    fun preeditAlign(context: Context): String = PREEDIT_ALIGN_LEFT
     fun setPreeditAlign(context: Context, align: String) {
         if (align in PREEDIT_ALIGNS) getPrefs(context).edit().putString(KEY_PREEDIT_ALIGN, align).apply()
     }
@@ -717,8 +681,7 @@ object SettingsPreferences {
     const val DEFAULT_PREEDIT_BUBBLE_OPACITY = 0.8f
     fun normalizePreeditBubbleOpacity(value: Float): Float =
         if (!value.isFinite()) DEFAULT_PREEDIT_BUBBLE_OPACITY else kotlin.math.round(value.coerceIn(0.2f, 1f) * 20f) / 20f
-    fun preeditBubbleOpacity(context: Context) =
-        normalizePreeditBubbleOpacity(getPrefs(context).getFloat(KEY_PREEDIT_BUBBLE_OPACITY, DEFAULT_PREEDIT_BUBBLE_OPACITY))
+    fun preeditBubbleOpacity(context: Context) = DEFAULT_PREEDIT_BUBBLE_OPACITY
     fun setPreeditBubbleOpacity(context: Context, opacity: Float) =
         getPrefs(context).edit().putFloat(KEY_PREEDIT_BUBBLE_OPACITY, normalizePreeditBubbleOpacity(opacity)).apply()
     private const val KEY_PAGE_SIZE = "page_size"
@@ -733,14 +696,14 @@ object SettingsPreferences {
      * 候选旁的纠错读音默认不显示（用户 11-19：「纠错也别显示了他屏幕就这么窄」）；纠错照常，拼音在候选上方一行时读音照样在那一行。
      * 只改没存过时的默认，亲手开过或关过的照旧。11-19 拼音默认改回气泡时（e8e3dc48）把它一起改回了显示，那句只说拼音。
      */
-    fun showCorrectionMarks(context: Context): Boolean = getPrefs(context).getBoolean(KEY_SHOW_CORRECTION_MARKS, false)
+    fun showCorrectionMarks(context: Context): Boolean = false
 
     fun setShowCorrectionMarks(context: Context, show: Boolean) {
         getPrefs(context).edit().putBoolean(KEY_SHOW_CORRECTION_MARKS, show).apply()
     }
 
     /** 学到的词在候选右上角画小圆点（原来是小铅笔），默认显示（用户 11-19 要一个开关）；关掉只是不画，照常学习。 */
-    fun showLearnedMark(context: Context): Boolean = getPrefs(context).getBoolean(KEY_SHOW_LEARNED_MARK, true)
+    fun showLearnedMark(context: Context): Boolean = true
 
     fun setShowLearnedMark(context: Context, show: Boolean) {
         getPrefs(context).edit().putBoolean(KEY_SHOW_LEARNED_MARK, show).apply()
@@ -750,11 +713,7 @@ object SettingsPreferences {
      * 「学习标记」画成什么（用户 11-27：笔／点／关自己选）：点是默认（11-25 起的样子），关就是 [KEY_SHOW_LEARNED_MARK] 关着，
      * 所以以前关掉的人还是关；笔另记一个值，关了再开回到上次选的样子。
      */
-    fun learnedMarkStyle(context: Context): LearnedMarkStyle = when {
-        !showLearnedMark(context) -> LearnedMarkStyle.OFF
-        getPrefs(context).getString(KEY_LEARNED_MARK_STYLE, null) == LearnedMarkStyle.PEN.id -> LearnedMarkStyle.PEN
-        else -> LearnedMarkStyle.DOT
-    }
+    fun learnedMarkStyle(context: Context): LearnedMarkStyle = LearnedMarkStyle.DOT
 
     fun setLearnedMarkStyle(context: Context, style: LearnedMarkStyle) {
         val edit = getPrefs(context).edit().putBoolean(KEY_SHOW_LEARNED_MARK, style != LearnedMarkStyle.OFF)
@@ -762,25 +721,14 @@ object SettingsPreferences {
         edit.apply()
     }
 
-    fun candidateCommentMode(context: Context): CandidateCommentMode {
-        val prefs = getPrefs(context)
-        val stored = prefs.getString(KEY_CANDIDATE_COMMENT_MODE, null)
-        CandidateCommentMode.entries.firstOrNull { it.name == stored }?.let { return it }
-        // Existing explicit ON means ON, never silently reinterpret it as AUTO.
-        return if (prefs.contains(KEY_SHOW_CANDIDATE_COMMENTS)) {
-            if (prefs.getBoolean(KEY_SHOW_CANDIDATE_COMMENTS, true)) CandidateCommentMode.SHOW else CandidateCommentMode.HIDE
-        } else CandidateCommentMode.AUTO
-    }
+    fun candidateCommentMode(context: Context): CandidateCommentMode = CandidateCommentMode.AUTO
 
     fun setCandidateCommentMode(context: Context, mode: CandidateCommentMode) {
         getPrefs(context).edit().putString(KEY_CANDIDATE_COMMENT_MODE, mode.name)
             .putBoolean(KEY_SHOW_CANDIDATE_COMMENTS, mode != CandidateCommentMode.HIDE).apply()
     }
 
-    fun candidateCommentContent(context: Context): CandidateCommentContent {
-        val stored = getPrefs(context).getString(KEY_CANDIDATE_COMMENT_CONTENT, null)
-        return CandidateCommentContent.entries.firstOrNull { it.name == stored } ?: CandidateCommentContent.PINYIN
-    }
+    fun candidateCommentContent(context: Context): CandidateCommentContent = CandidateCommentContent.PINYIN
 
     fun setCandidateCommentContent(context: Context, content: CandidateCommentContent) {
         getPrefs(context).edit().putString(KEY_CANDIDATE_COMMENT_CONTENT, content.name).apply()
@@ -795,9 +743,7 @@ object SettingsPreferences {
     }
 
     /** 默认打开（用户 10-31）：打字时候选栏最左边有「<」一键取消编码。手动关过的仍按存下的值。 */
-    fun shouldShowCandidateCancelButton(context: Context): Boolean {
-        return getPrefs(context).getBoolean(KEY_SHOW_CANDIDATE_CANCEL_BUTTON, true)
-    }
+    fun shouldShowCandidateCancelButton(context: Context): Boolean = true
 
     fun setShowCandidateCancelButton(context: Context, show: Boolean) {
         getPrefs(context).edit().putBoolean(KEY_SHOW_CANDIDATE_CANCEL_BUTTON, show).apply()
@@ -807,15 +753,13 @@ object SettingsPreferences {
      * 候选滑到头回弹展开（11-21 他：「谁让你直接生效了」，默认关）：打开后候选行滑到最后再往左拉、松手展开，
      * 展开后往右拉收回，展开页里左右划也收回；右边 ▾/▴ 照常。关着时候选栏和 1.15.101 一样，只有 ▾/▴。
      */
-    fun isCandidateSwipeExpand(context: Context): Boolean =
-        getPrefs(context).getBoolean(KEY_CANDIDATE_SWIPE_EXPAND, false)
+    fun isCandidateSwipeExpand(context: Context): Boolean = false
 
     /**
      * 首选上按住拖选一段改局部。默认开（11-24 他先说默认关，当晚改成「局部修改开开默认打开 你只能在6个字以上生效」），
      * 只在首选满 5 个字时接拖选（11-26 从超过 6 个字放宽），按住不拖照旧出调词频、固定、删除的卡片；关着时长按首选和别的候选一样。
      */
-    fun isSentenceDragEdit(context: Context): Boolean =
-        getPrefs(context).getBoolean(KEY_SENTENCE_DRAG_EDIT, true)
+    fun isSentenceDragEdit(context: Context): Boolean = true
 
     fun setSentenceDragEdit(context: Context, enabled: Boolean) {
         getPrefs(context).edit().putBoolean(KEY_SENTENCE_DRAG_EDIT, enabled).apply()
@@ -829,8 +773,7 @@ object SettingsPreferences {
         if (!value.isFinite()) DEFAULT_CANDIDATE_PULL_THRESHOLD_DP
         else kotlin.math.round(value.coerceIn(MIN_CANDIDATE_PULL_THRESHOLD_DP, MAX_CANDIDATE_PULL_THRESHOLD_DP) / 4f) * 4f
 
-    fun candidatePullThresholdDp(context: Context): Float =
-        normalizeCandidatePullThresholdDp(getPrefs(context).getFloat(KEY_CANDIDATE_PULL_THRESHOLD_DP, DEFAULT_CANDIDATE_PULL_THRESHOLD_DP))
+    fun candidatePullThresholdDp(context: Context): Float = DEFAULT_CANDIDATE_PULL_THRESHOLD_DP
 
     fun setCandidatePullThresholdDp(context: Context, dp: Float) {
         getPrefs(context).edit().putFloat(KEY_CANDIDATE_PULL_THRESHOLD_DP, normalizeCandidatePullThresholdDp(dp)).apply()
@@ -841,8 +784,7 @@ object SettingsPreferences {
      * [isCandidateSwipeExpand] 打开时起作用。打开后打字时右边是「×」取消输入、出联想时是「×」关联想、空闲时是收起键盘，
      * 上屏后同一个位置点两下就收起；左边不放按钮。默认关（左边「<」，右边永远收起键盘，同 1.15.104）。
      */
-    fun isCandidateCloseOnRight(context: Context): Boolean =
-        getPrefs(context).getBoolean(KEY_CANDIDATE_CLOSE_ON_RIGHT, false)
+    fun isCandidateCloseOnRight(context: Context): Boolean = false
 
     fun setCandidateCloseOnRight(context: Context, right: Boolean) {
         getPrefs(context).edit().putBoolean(KEY_CANDIDATE_CLOSE_ON_RIGHT, right).apply()
@@ -856,15 +798,7 @@ object SettingsPreferences {
         setCandidateRightKey(context, if (closes) CandidateRightKey.CLOSE else CandidateRightKey.EXPAND)
 
     /** 候选栏三种用法，见 [CandidateRightKey]。 */
-    fun candidateRightKey(context: Context): CandidateRightKey {
-        val prefs = getPrefs(context)
-        if (!prefs.getBoolean(KEY_CANDIDATE_SWIPE_EXPAND, false)) return CandidateRightKey.EXPAND
-        return when {
-            prefs.getBoolean(KEY_CANDIDATE_CLOSE_ON_RIGHT, false) -> CandidateRightKey.CLOSE
-            prefs.getBoolean(KEY_CANDIDATE_RIGHT_HIDES, false) -> CandidateRightKey.HIDE
-            else -> CandidateRightKey.EXPAND
-        }
-    }
+    fun candidateRightKey(context: Context): CandidateRightKey = CandidateRightKey.EXPAND
 
     /**
      * 选候选栏用法：「收键盘」「经典」右边不放 ▾/▴，只能靠滑展开，所以把「左右滑展开候选」打开，
@@ -891,8 +825,7 @@ object SettingsPreferences {
      * 联想关闭键用叉号（用户 11-03，默认关）：默认上屏后的联想和打字时一样，最左边是「<」；
      * 打开后联想时换成 ⊗。只在取消按钮开着时有用，动作不变。
      */
-    fun isAssociationCancelCross(context: Context): Boolean =
-        getPrefs(context).getBoolean(KEY_ASSOCIATION_CANCEL_CROSS, false)
+    fun isAssociationCancelCross(context: Context): Boolean = false
 
     fun setAssociationCancelCross(context: Context, cross: Boolean) {
         getPrefs(context).edit().putBoolean(KEY_ASSOCIATION_CANCEL_CROSS, cross).apply()
@@ -902,11 +835,9 @@ object SettingsPreferences {
      * 候选词间距加宽（B站反馈 10-31，别人的需求，默认关）：候选栏里两个候选之间约空出一个字，
      * 单字候选不挤在一起。关着时间距不变。
      */
-    fun isWideCandidateSpacing(context: Context): Boolean =
-        getPrefs(context).getBoolean(KEY_WIDE_CANDIDATE_SPACING, false)
+    fun isWideCandidateSpacing(context: Context): Boolean = false
 
-    fun emphasizeSelectedCandidate(context: Context): Boolean =
-        getPrefs(context).getBoolean(KEY_EMPHASIZE_SELECTED_CANDIDATE, true)
+    fun emphasizeSelectedCandidate(context: Context): Boolean = true
 
     fun setEmphasizeSelectedCandidate(context: Context, enabled: Boolean) {
         getPrefs(context).edit().putBoolean(KEY_EMPHASIZE_SELECTED_CANDIDATE, enabled).apply()
@@ -916,9 +847,7 @@ object SettingsPreferences {
         getPrefs(context).edit().putBoolean(KEY_WIDE_CANDIDATE_SPACING, wide).apply()
     }
 
-    fun getInputTextLocation(context: Context): String {
-        return getPrefs(context).getString(KEY_INPUT_TEXT_LOCATION, INPUT_TEXT_CANDIDATE_BAR) ?: INPUT_TEXT_CANDIDATE_BAR
-    }
+    fun getInputTextLocation(context: Context): String = INPUT_TEXT_CANDIDATE_BAR
 
     fun setInputTextLocation(context: Context, location: String) {
         getPrefs(context).edit().putString(KEY_INPUT_TEXT_LOCATION, location).apply()
@@ -1058,9 +987,7 @@ object SettingsPreferences {
         getPrefs(context).edit().putBoolean(KEY_SOUND_ENABLED, enabled).apply()
     }
     
-    fun getSoundVolume(context: Context): Int {
-        return getPrefs(context).getInt(KEY_SOUND_VOLUME, 20)
-    }
+    fun getSoundVolume(context: Context): Int = getPrefs(context).getInt(KEY_SOUND_VOLUME, 20)
     
     fun setSoundVolume(context: Context, volume: Int) {
         getPrefs(context).edit().putInt(KEY_SOUND_VOLUME, volume).apply()
@@ -1124,44 +1051,38 @@ object SettingsPreferences {
         getPrefs(context).edit().putString(KEY_HAPTIC_MODE, mode).apply()
     }
 
-    fun isHapticOnKeyUp(context: Context): Boolean {
-        return getPrefs(context).getBoolean(KEY_HAPTIC_ON_KEYUP, false)
-    }
+    fun isHapticOnKeyUp(context: Context): Boolean = false
 
     fun setHapticOnKeyUp(context: Context, enabled: Boolean) {
         getPrefs(context).edit().putBoolean(KEY_HAPTIC_ON_KEYUP, enabled).apply()
     }
 
-    fun getVibrationPressDuration(context: Context): Int {
-        return VibrationStrength.safeDuration(getPrefs(context).getInt(KEY_VIBRATION_PRESS_DURATION, 0))
-    }
+    fun getVibrationPressDuration(context: Context): Int =
+        VibrationStrength.safeDuration(getPrefs(context).getInt(KEY_VIBRATION_PRESS_DURATION, 0))
 
     fun setVibrationPressDuration(context: Context, duration: Int) {
-        getPrefs(context).edit().putInt(KEY_VIBRATION_PRESS_DURATION, duration).apply()
+        getPrefs(context).edit().putInt(KEY_VIBRATION_PRESS_DURATION, VibrationStrength.safeDuration(duration)).apply()
     }
 
-    fun getVibrationLongPressDuration(context: Context): Int {
-        return VibrationStrength.safeDuration(getPrefs(context).getInt(KEY_VIBRATION_LONG_PRESS_DURATION, 0))
-    }
+    fun getVibrationLongPressDuration(context: Context): Int =
+        VibrationStrength.safeDuration(getPrefs(context).getInt(KEY_VIBRATION_LONG_PRESS_DURATION, 0))
 
     fun setVibrationLongPressDuration(context: Context, duration: Int) {
-        getPrefs(context).edit().putInt(KEY_VIBRATION_LONG_PRESS_DURATION, duration).apply()
+        getPrefs(context).edit().putInt(KEY_VIBRATION_LONG_PRESS_DURATION, VibrationStrength.safeDuration(duration)).apply()
     }
 
-    fun getVibrationPressAmplitude(context: Context): Int {
-        return VibrationStrength.safeAmplitude(getPrefs(context).getInt(KEY_VIBRATION_PRESS_AMPLITUDE, 0))
-    }
+    fun getVibrationPressAmplitude(context: Context): Int =
+        VibrationStrength.safeAmplitude(getPrefs(context).getInt(KEY_VIBRATION_PRESS_AMPLITUDE, 0))
 
     fun setVibrationPressAmplitude(context: Context, amplitude: Int) {
-        getPrefs(context).edit().putInt(KEY_VIBRATION_PRESS_AMPLITUDE, amplitude).apply()
+        getPrefs(context).edit().putInt(KEY_VIBRATION_PRESS_AMPLITUDE, VibrationStrength.safeAmplitude(amplitude)).apply()
     }
 
-    fun getVibrationLongPressAmplitude(context: Context): Int {
-        return VibrationStrength.safeAmplitude(getPrefs(context).getInt(KEY_VIBRATION_LONG_PRESS_AMPLITUDE, 0))
-    }
+    fun getVibrationLongPressAmplitude(context: Context): Int =
+        VibrationStrength.safeAmplitude(getPrefs(context).getInt(KEY_VIBRATION_LONG_PRESS_AMPLITUDE, 0))
 
     fun setVibrationLongPressAmplitude(context: Context, amplitude: Int) {
-        getPrefs(context).edit().putInt(KEY_VIBRATION_LONG_PRESS_AMPLITUDE, amplitude).apply()
+        getPrefs(context).edit().putInt(KEY_VIBRATION_LONG_PRESS_AMPLITUDE, VibrationStrength.safeAmplitude(amplitude)).apply()
     }
 
     /** 新安装使用配置中的默认配色；保留已有主题选择及原迁移标记。 */
@@ -1190,14 +1111,18 @@ object SettingsPreferences {
             prefs.edit().putString(KEY_KEYBOARD_THEME, com.kingzcheung.xime.ui.theme.SoftBlueTheme.ID).apply()
             return com.kingzcheung.xime.ui.theme.SoftBlueTheme.ID
         }
+        if (stored == com.kingzcheung.xime.ui.theme.CustomImageTheme.ID) {
+            val base = com.kingzcheung.xime.ui.theme.CustomImageTheme.baseFor(context, stored)
+            if (base != com.kingzcheung.xime.ui.theme.CustomImageTheme.ID &&
+                base != com.kingzcheung.xime.ui.theme.TransparentGlassTheme.ID) return base
+            return com.kingzcheung.xime.ui.theme.SoftBlueTheme.ID
+        }
         return stored
     }
 
     const val KEY_VISUAL_STYLE = "zime_visual_style"
 
-    /** 选过「流光玻璃」「毛玻璃」的按「原有外观」读（[com.kingzcheung.xime.ui.theme.VisualStyle.offered]）；存的值不改。 */
-    fun getVisualStyle(context: Context) = com.kingzcheung.xime.ui.theme.VisualStyle.forKeyboard(
-        com.kingzcheung.xime.ui.theme.VisualStyle.fromId(getPrefs(context).getString(KEY_VISUAL_STYLE, null)))
+    fun getVisualStyle(context: Context) = com.kingzcheung.xime.ui.theme.VisualStyle.ORIGINAL
 
     fun setVisualStyle(context: Context, style: com.kingzcheung.xime.ui.theme.VisualStyle) {
         com.kingzcheung.xime.ui.theme.IconAppearance.setKeyboardStyle(context, style)
@@ -1205,8 +1130,7 @@ object SettingsPreferences {
 
     const val KEY_KEY_SHAPE = "zime_key_shape"
 
-    fun getKeyShape(context: Context) = com.kingzcheung.xime.ui.theme.KeyShape.fromId(
-        getPrefs(context).getString(KEY_KEY_SHAPE, null))
+    fun getKeyShape(context: Context) = com.kingzcheung.xime.ui.theme.KeyShape.ROUNDED
 
     fun setKeyShape(context: Context, shape: com.kingzcheung.xime.ui.theme.KeyShape) {
         getPrefs(context).edit().putString(KEY_KEY_SHAPE, shape.id).apply()
@@ -1874,13 +1798,13 @@ object SettingsPreferences {
     private const val KEY_FLOATING_MODE = "floating_mode"
     /** 展开菜单里直接编辑快捷入口（PR #232）；默认关，关着时菜单和以前一样，排列在「排列」面板里改。 */
     internal const val KEY_INLINE_QUICK_ACTION_EDITING = "inline_quick_action_editing"
-    fun inlineQuickActionEditing(context: Context): Boolean = getPrefs(context).getBoolean(KEY_INLINE_QUICK_ACTION_EDITING, false)
+    fun inlineQuickActionEditing(context: Context): Boolean = false
     fun setInlineQuickActionEditing(context: Context, enabled: Boolean) {
         getPrefs(context).edit().putBoolean(KEY_INLINE_QUICK_ACTION_EDITING, enabled).apply()
     }
 
     internal const val KEY_FLOATING_GEOMETRY_LOCKED = "floating_geometry_locked"
-    fun floatingGeometryLocked(context: Context): Boolean = getPrefs(context).getBoolean(KEY_FLOATING_GEOMETRY_LOCKED, false)
+    fun floatingGeometryLocked(context: Context): Boolean = false
     fun setFloatingGeometryLocked(context: Context, locked: Boolean) {
         getPrefs(context).edit().putBoolean(KEY_FLOATING_GEOMETRY_LOCKED, locked).apply()
     }
@@ -1905,13 +1829,7 @@ object SettingsPreferences {
      * 以前两种模式共用一份，切回固定时把它写回 100%（连悬浮的设定也丢了）；老数据只有一份时，
      * 它属于当时存着的模式，另一种按以前切过去的效果算 100%，第一次读写时分开存，之后互不影响。
      */
-    fun getKeyboardOpacity(context: Context, floating: Boolean, isLandscape: Boolean): Float {
-        // 横屏新装和竖屏一样固定、不透明（用户 10-31）。早先版本第一次横屏时写入了半透明悬浮（landscape_layout_v2），
-        // 写过的人保留原值；没写过的按这里的默认。
-        val prefs = getPrefs(context)
-        splitLegacyKeyboardOpacity(prefs, isLandscape)
-        return prefs.getFloat(keyboardOpacityKey(floating, isLandscape), 1f).coerceIn(0.3f, 1f)
-    }
+    fun getKeyboardOpacity(context: Context, floating: Boolean, isLandscape: Boolean): Float = 1f
 
     fun setKeyboardOpacity(context: Context, floating: Boolean, isLandscape: Boolean, opacity: Float) {
         val prefs = getPrefs(context)
@@ -1943,20 +1861,14 @@ object SettingsPreferences {
             .apply()
     }
 
-    fun isFloatingMode(context: Context, isLandscape: Boolean = false): Boolean {
-        val key = if (isLandscape) KEY_FLOATING_MODE_LANDSCAPE else KEY_FLOATING_MODE
-        return getPrefs(context).getBoolean(key, false)
-    }
+    fun isFloatingMode(context: Context, isLandscape: Boolean = false): Boolean = false
 
     fun setFloatingMode(context: Context, enabled: Boolean, isLandscape: Boolean = false) {
         val key = if (isLandscape) KEY_FLOATING_MODE_LANDSCAPE else KEY_FLOATING_MODE
         getPrefs(context).edit().putBoolean(key, enabled).apply()
     }
 
-    fun getFloatingOffsetX(context: Context, isLandscape: Boolean = false): Int {
-        val key = if (isLandscape) KEY_FLOATING_OFFSET_X_LANDSCAPE else KEY_FLOATING_OFFSET_X
-        return getPrefs(context).getInt(key, 0)
-    }
+    fun getFloatingOffsetX(context: Context, isLandscape: Boolean = false): Int = 0
 
     fun setFloatingOffsetX(context: Context, offset: Int, isLandscape: Boolean = false) {
         val key = if (isLandscape) KEY_FLOATING_OFFSET_X_LANDSCAPE else KEY_FLOATING_OFFSET_X
@@ -1966,10 +1878,7 @@ object SettingsPreferences {
     fun getFloatingOffsetY(context: Context, isLandscape: Boolean = false): Int =
         getFloatingOffsetY(context, isLandscape, 0)
 
-    internal fun getFloatingOffsetY(context: Context, isLandscape: Boolean = false, defaultDp: Int): Int {
-        val key = if (isLandscape) KEY_FLOATING_OFFSET_Y_LANDSCAPE else KEY_FLOATING_OFFSET_Y
-        return getPrefs(context).getInt(key, defaultDp)
-    }
+    internal fun getFloatingOffsetY(context: Context, isLandscape: Boolean = false, defaultDp: Int): Int = 0
 
     fun setFloatingOffsetY(context: Context, offset: Int, isLandscape: Boolean = false) {
         val key = if (isLandscape) KEY_FLOATING_OFFSET_Y_LANDSCAPE else KEY_FLOATING_OFFSET_Y
@@ -1977,10 +1886,7 @@ object SettingsPreferences {
     }
 
     /** 悬浮键盘旋转角（度，顺时针为正，-90..90），和位置一样横竖屏各存一份。 */
-    fun getFloatingRotation(context: Context, isLandscape: Boolean = false): Float {
-        val key = if (isLandscape) KEY_FLOATING_ROTATION_LANDSCAPE else KEY_FLOATING_ROTATION
-        return getPrefs(context).getFloat(key, 0f).coerceIn(-90f, 90f)
-    }
+    fun getFloatingRotation(context: Context, isLandscape: Boolean = false): Float = 0f
 
     fun setFloatingRotation(context: Context, degrees: Float, isLandscape: Boolean = false) {
         val key = if (isLandscape) KEY_FLOATING_ROTATION_LANDSCAPE else KEY_FLOATING_ROTATION
@@ -1992,10 +1898,7 @@ object SettingsPreferences {
      * 用户在键盘调节里拖左右边或四角后写入具体值，之后宽度与高度各自独立，
      * 「点哪个边只调哪个方向」才有意义。
      */
-    fun getFloatingWidthDp(context: Context, isLandscape: Boolean = false): Int {
-        val key = if (isLandscape) KEY_FLOATING_WIDTH_DP_LANDSCAPE else KEY_FLOATING_WIDTH_DP
-        return getPrefs(context).getInt(key, 0)
-    }
+    fun getFloatingWidthDp(context: Context, isLandscape: Boolean = false): Int = 0
 
     fun setFloatingWidthDp(context: Context, widthDp: Int, isLandscape: Boolean = false) {
         val key = if (isLandscape) KEY_FLOATING_WIDTH_DP_LANDSCAPE else KEY_FLOATING_WIDTH_DP
@@ -2126,9 +2029,7 @@ object SettingsPreferences {
         getPrefs(context).edit().putInt("last_one_handed_width_dp" + if (landscape) "_landscape" else "", widthDp).apply()
     }
 
-    fun getPageSize(context: Context): Int {
-        return getPrefs(context).getInt(KEY_PAGE_SIZE, DEFAULT_PAGE_SIZE)
-    }
+    fun getPageSize(context: Context): Int = DEFAULT_PAGE_SIZE
 
     fun setPageSize(context: Context, pageSize: Int) {
         getPrefs(context).edit().putInt(KEY_PAGE_SIZE, pageSize).apply()

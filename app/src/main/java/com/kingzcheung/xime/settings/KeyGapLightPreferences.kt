@@ -84,7 +84,7 @@ object KeyGapLightPreferences {
      */
     val eventKeys: Set<String> = setOf(TYPING, DELETE, COMMIT, SWITCH, HOLD, SPACE, VOICE)
 
-    fun enabled(prefs: SharedPreferences): Boolean = prefs.getBoolean(ENABLED, false)
+    fun enabled(prefs: SharedPreferences): Boolean = false
 
     /** 这一种现在画不画：总开关开着，并且它自己开着（分项默认开）。 */
     fun eventEnabled(prefs: SharedPreferences, key: String): Boolean = enabled(prefs) && prefs.getBoolean(key, true)
@@ -101,26 +101,7 @@ object KeyGapLightPreferences {
         prefs.edit().putBoolean(ENABLED, enabled).apply()
     }
 
-    fun read(prefs: SharedPreferences): KeyGapLightConfig {
-        val defaults = KeyGapLightConfig()
-        return KeyGapLightConfig(
-            enabled = enabled(prefs),
-            style = KeyGapLightStyle.of(prefs.getString(STYLE, null)),
-            speed = prefs.getFloat(SPEED, defaults.speed).coerceIn(SPEED_RANGE),
-            reach = prefs.getFloat(REACH, defaults.reach).coerceIn(REACH_RANGE),
-            widthDp = prefs.getFloat(WIDTH, defaults.widthDp).coerceIn(WIDTH_RANGE),
-            brightness = prefs.getFloat(BRIGHTNESS, defaults.brightness).coerceIn(BRIGHTNESS_RANGE),
-            tail = prefs.getFloat(TAIL, defaults.tail).coerceIn(TAIL_RANGE),
-            layers = prefs.getInt(LAYERS, defaults.layers).coerceIn(LAYERS_RANGE),
-            typing = prefs.getBoolean(TYPING, true),
-            delete = prefs.getBoolean(DELETE, true),
-            commit = prefs.getBoolean(COMMIT, true),
-            switch = prefs.getBoolean(SWITCH, true),
-            hold = prefs.getBoolean(HOLD, true),
-            space = prefs.getBoolean(SPACE, true),
-            voice = prefs.getBoolean(VOICE, true),
-        )
-    }
+    fun read(prefs: SharedPreferences): KeyGapLightConfig = KeyGapLightConfig()
 
     /** 设置页改细调项用；总开关走 [setEnabled]（性能页也拨它）。 */
     fun save(prefs: SharedPreferences, config: KeyGapLightConfig) {

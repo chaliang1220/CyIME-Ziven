@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'rheinmetall_controls.dart';
 import 'rheinmetall_theme.dart';
 
 class RheinmetallSwitch extends StatelessWidget {
@@ -118,9 +119,11 @@ class RheinmetallSwitch extends StatelessWidget {
 class RheinmetallSwitchTile extends StatelessWidget {
   final Widget title;
   final Widget? subtitle;
+  final String? note;
   final Widget? secondary;
   final bool value;
   final ValueChanged<bool>? onChanged;
+  final String? semanticLabel;
   final EdgeInsetsGeometry? contentPadding;
   final bool dense;
 
@@ -128,81 +131,31 @@ class RheinmetallSwitchTile extends StatelessWidget {
     super.key,
     required this.title,
     this.subtitle,
+    this.note,
     this.secondary,
     required this.value,
     required this.onChanged,
+    this.semanticLabel,
     this.contentPadding,
     this.dense = false,
   });
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
     final enabled = onChanged != null;
-    final padding =
-        contentPadding ??
-        EdgeInsets.symmetric(
-          horizontal: dense ? 6 : 10,
-          vertical: dense ? 6 : 10,
-        );
-
-    return MouseRegion(
-      cursor: enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: enabled ? () => onChanged!(!value) : null,
-        child: Padding(
-          padding: padding,
-          child: Row(
-            crossAxisAlignment: subtitle == null
-                ? CrossAxisAlignment.center
-                : CrossAxisAlignment.start,
-            children: [
-              if (secondary != null) ...[
-                Padding(
-                  padding: const EdgeInsets.only(right: 14),
-                  child: secondary,
-                ),
-              ],
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    DefaultTextStyle.merge(
-                      style: TextStyle(
-                        color: enabled
-                            ? cs.onSurface
-                            : cs.onSurface.withValues(alpha: 0.5),
-                      ),
-                      child: title,
-                    ),
-                    if (subtitle != null)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 4),
-                        child: DefaultTextStyle.merge(
-                          style: TextStyle(
-                            color: cs.onSurfaceVariant,
-                            height: 1.35,
-                          ),
-                          child: subtitle!,
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 14),
-              Padding(
-                padding: EdgeInsets.only(top: subtitle == null ? 0 : 4),
-                child: RheinmetallSwitch(
-                  value: value,
-                  onChanged: onChanged,
-                  semanticLabel: null,
-                ),
-              ),
-            ],
-          ),
-        ),
+    return RheinmetallSettingRow(
+      title: title,
+      subtitle: subtitle,
+      note: note,
+      secondary: secondary,
+      contentPadding: contentPadding,
+      dense: dense,
+      enabled: enabled,
+      onTap: enabled ? () => onChanged!(!value) : null,
+      trailing: RheinmetallSwitch(
+        value: value,
+        onChanged: onChanged,
+        semanticLabel: semanticLabel,
       ),
     );
   }

@@ -342,14 +342,19 @@ fun SchemaSettingsContent(
                 .padding(paddingValues)
         ) {
             val installedIds = uiState.allSchemas.map { it.schemaId }.toSet()
+            val enabledIds = uiState.enabledSchemas.toSet()
+            val hiddenByDefault = com.kingzcheung.xime.settings.ZimeInputDefaults.shapeAndStroke.toSet()
             val visibleSchemas = uiState.allSchemas.filter {
-                com.kingzcheung.xime.settings.ZimeInputDefaults.hasIndependentToggle(it.schemaId, installedIds)
+                val hidden = it.schemaId in hiddenByDefault ||
+                    (it.toSchemaInfo().profile.language != InputLanguage.CHINESE &&
+                        it.toSchemaInfo().profile.language != InputLanguage.ENGLISH)
+                com.kingzcheung.xime.settings.ZimeInputDefaults.hasIndependentToggle(it.schemaId, installedIds) &&
+                    (!hidden || it.schemaId in enabledIds)
             }
             val schemaById = visibleSchemas.associateBy { it.schemaId }
             val fullOrder = remember(uiState.allSchemas, modeOrderRevision) {
                 orderedInstalledModeIds(context, uiState.allSchemas)
             }
-            val enabledIds = uiState.enabledSchemas.toSet()
             // 按语言分组，语言的先后和「语言与方案」一样（中文、英文、日语…）；同一语言里照旧按拖动的顺序。
             val languageRank = remember(modeOrderRevision) { InputModes.languageRank(context) }
             fun rankOf(id: String) = languageRank(if (id == InputModes.ENGLISH) InputLanguage.ENGLISH

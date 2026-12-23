@@ -18,9 +18,7 @@ internal data class LayoutMenuPreferences(val order: List<String>, val hidden: S
     companion object {
         private fun orderKey(language: InputLanguage) = "layout_menu_order_${language.id}"
         private fun hiddenKey(language: InputLanguage) = "layout_menu_hidden_${language.id}"
-        fun read(prefs: SharedPreferences, language: InputLanguage) = LayoutMenuPreferences(
-            prefs.getString(orderKey(language), null).orEmpty().lineSequence().filter(String::isNotBlank).distinct().toList(),
-            prefs.getStringSet(hiddenKey(language), emptySet()).orEmpty().toSet())
+        fun read(prefs: SharedPreferences, language: InputLanguage) = LayoutMenuPreferences(emptyList(), emptySet())
 
         @Composable
         fun observe(language: InputLanguage): LayoutMenuPreferences {

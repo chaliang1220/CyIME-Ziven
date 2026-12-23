@@ -16,6 +16,7 @@ class SmartPredictionData {
     required this.learnedMarkStyle,
     required this.directWordCompletion,
     required this.englishNextWord,
+    this.smartCorrection = true,
     this.toastMessage,
   });
 
@@ -36,6 +37,7 @@ class SmartPredictionData {
   final String learnedMarkStyle;
   final bool directWordCompletion;
   final bool englishNextWord;
+  final bool smartCorrection;
 
   SmartPredictionData copyWith({
     bool? isEnabled,
@@ -56,6 +58,7 @@ class SmartPredictionData {
     String? learnedMarkStyle,
     bool? directWordCompletion,
     bool? englishNextWord,
+    bool? smartCorrection,
   }) {
     return SmartPredictionData(
       isEnabled: isEnabled ?? this.isEnabled,
@@ -78,6 +81,7 @@ class SmartPredictionData {
       learnedMarkStyle: learnedMarkStyle ?? this.learnedMarkStyle,
       directWordCompletion: directWordCompletion ?? this.directWordCompletion,
       englishNextWord: englishNextWord ?? this.englishNextWord,
+      smartCorrection: smartCorrection ?? this.smartCorrection,
     );
   }
 
@@ -118,6 +122,7 @@ class SmartPredictionData {
       learnedMarkStyle: stringValue('learnedMarkStyle', 'DOT'),
       directWordCompletion: boolValue('directWordCompletion', true),
       englishNextWord: boolValue('englishNextWord', true),
+      smartCorrection: boolValue('smartCorrection', true),
     );
   }
 }

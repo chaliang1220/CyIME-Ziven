@@ -1,6 +1,8 @@
 package com.kingzcheung.xime.ui.settings
 
 import android.app.Activity
+import android.app.Application
+import android.content.ClipboardManager as AndroidClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
@@ -12,12 +14,30 @@ import com.kingzcheung.xime.MainActivity
 import com.kingzcheung.xime.model.DefaultModelInstaller
 import com.kingzcheung.xime.model.SentenceModelGuarantee
 import com.kingzcheung.xime.gloss.CandidateGlossary
+import com.kingzcheung.xime.gloss.JapaneseDictionary
 import com.kingzcheung.xime.model.ModelDownloadState
 import com.kingzcheung.xime.model.ModelManager
 import com.kingzcheung.xime.rime.AuxCodeComments
 import com.kingzcheung.xime.settings.AppLanguage
 import com.kingzcheung.xime.settings.CandidateCommentContent
 import com.kingzcheung.xime.settings.CandidateCommentMode
+import com.kingzcheung.xime.settings.CellDictionaryCatalog
+import com.kingzcheung.xime.settings.CellDictionaryCost
+import com.kingzcheung.xime.settings.CellDictionaryManager
+import com.kingzcheung.xime.settings.CellWordAutoUpdate
+import com.kingzcheung.xime.settings.ChineseSchemas
+import com.kingzcheung.xime.settings.DictEntry
+import com.kingzcheung.xime.settings.DictionaryExport
+import com.kingzcheung.xime.settings.DictionaryExportSources
+import com.kingzcheung.xime.settings.DoublePinyinScheme
+import com.kingzcheung.xime.settings.LookupKeyboard
+import com.kingzcheung.xime.settings.PersonalDictManager
+import com.kingzcheung.xime.settings.PhraseImport
+import com.kingzcheung.xime.settings.PhraseLineBreaks
+import com.kingzcheung.xime.settings.PinGroups
+import com.kingzcheung.xime.settings.PinyinAnnotation
+import com.kingzcheung.xime.settings.WordLookup
+import com.kingzcheung.xime.settings.WordLookupResult
 import com.kingzcheung.xime.settings.CandidateRightKey
 import com.kingzcheung.xime.settings.SpellingPatches
 import com.kingzcheung.xime.settings.AppLanguages
@@ -37,11 +57,47 @@ import com.kingzcheung.xime.settings.PerformanceCosts
 import com.kingzcheung.xime.settings.VibrationStrength
 import com.kingzcheung.xime.settings.KeysConfigHelper
 import com.kingzcheung.xime.settings.LanUserDbSync
+import com.kingzcheung.xime.settings.LanClipboardImageSync
+import com.kingzcheung.xime.clipboard.ClipboardHistoryLimits
+import com.kingzcheung.xime.clipboard.ClipboardManager as HistoryClipboardManager
+import com.kingzcheung.xime.clipboard.ClipboardRetention
+import com.kingzcheung.xime.clipboard.sync.ClipboardRelayChannel
+import com.kingzcheung.xime.clipboard.sync.DeviceHost
+import com.kingzcheung.xime.clipboard.sync.PULL_INTERVAL_CHOICES_S
+import com.kingzcheung.xime.clipboard.sync.PairingQrDecoder
+import com.kingzcheung.xime.clipboard.sync.RelayFailure
+import com.kingzcheung.xime.clipboard.sync.WindowsDevices
+import com.kingzcheung.xime.clipboard.sync.WindowsPeer
+import com.kingzcheung.xime.localsend.LocalSendPeer
+import com.kingzcheung.xime.localsend.LocalSendService
+import com.kingzcheung.xime.plugin.ExtensionManager
+import com.kingzcheung.xime.plugin.PluginConfigStoreImpl
+import com.kingzcheung.xime.plugin.core.model.PluginCategory
+import com.kingzcheung.xime.plugin.core.runtime.PluginManager
+import com.kingzcheung.xime.plugin.core.lua.ws.NetworkPolicy
+import com.kingzcheung.xime.webdav.WebDav
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.EncodeHintType
+import com.google.zxing.qrcode.QRCodeWriter
+import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 import com.kingzcheung.xime.settings.LearnedMarkStyle
 import com.kingzcheung.xime.settings.SettingsPreferences
 import com.kingzcheung.xime.CustomLayoutActivity
 import com.kingzcheung.xime.association.AssociationManager
 import com.kingzcheung.xime.service.EnglishNextWords
+import com.kingzcheung.xime.speech.AsrModelManager
+import com.kingzcheung.xime.speech.OnlineSpeechApi
+import com.kingzcheung.xime.speech.SpeechModelCatalog
+import com.kingzcheung.xime.speech.SpeechModelSelection
+import com.kingzcheung.xime.speech.SpeechPlanner
+import com.kingzcheung.xime.speech.SpeechScenario
+import com.kingzcheung.xime.speech.VoiceAiPolisher
+import com.kingzcheung.xime.speech.VoiceOtherAudio
+import com.kingzcheung.xime.speech.VoiceTextCorrectionApi
+import com.kingzcheung.xime.speech.VolcengineSpeechApi
+import com.kingzcheung.xime.service.VoiceCorrections
+import com.kingzcheung.xime.transcribe.TranscribeActivity
+import com.kingzcheung.xime.transcribe.TranscribePlugin
 import com.kingzcheung.xime.service.FeedbackManager
 import com.kingzcheung.xime.handwriting.FormulaRecognizer
 import com.kingzcheung.xime.keyboard.DeleteRepeatSpeed
@@ -51,9 +107,36 @@ import com.kingzcheung.xime.service.EnglishPhrases
 import com.kingzcheung.xime.service.NumberHistory
 import com.kingzcheung.xime.service.ZhuyinKeys
 import com.kingzcheung.xime.settings.LanguagePreferences
+import com.kingzcheung.xime.settings.InputLanguage
+import com.kingzcheung.xime.settings.InputModes
+import com.kingzcheung.xime.settings.InputMode
+import com.kingzcheung.xime.settings.InputProfiles
+import com.kingzcheung.xime.settings.InputProfileSelection
+import com.kingzcheung.xime.settings.LetterLanguage
+import com.kingzcheung.xime.settings.LetterLayouts
+import com.kingzcheung.xime.settings.LanguageSwitchMode
+import com.kingzcheung.xime.settings.LanguageSwitchPreferences
+import com.kingzcheung.xime.settings.JapanesePack
+import com.kingzcheung.xime.settings.SchemaInfo
+import com.kingzcheung.xime.settings.SchemaLanguageChoice
+import com.kingzcheung.xime.settings.SchemaPicking
+import com.kingzcheung.xime.settings.ImeSchemaRequests
+import com.kingzcheung.xime.association.WordCompletion
+import com.kingzcheung.xime.rime.RimeConfigHelper
+import com.kingzcheung.xime.rime.RimeEngine
+import com.kingzcheung.xime.util.FileLogger
+import com.kingzcheung.xime.ui.keyboard.isHandwritingSchema
+import com.kingzcheung.xime.model.BuiltinModelCatalog
 import com.kingzcheung.xime.settings.OrientationLayouts
 import com.kingzcheung.xime.settings.SchemaManager
 import com.kingzcheung.xime.stats.TypingStats
+import com.kingzcheung.xime.stats.TypingStatsData
+import com.kingzcheung.xime.ui.theme.KeyboardThemes
+import com.kingzcheung.xime.ui.theme.RheinmetallTheme
+import com.kingzcheung.xime.ui.theme.resolveKeyboardPalette
+import com.kingzcheung.xime.viewmodel.OFFERED_THEMES
+import androidx.compose.ui.graphics.toArgb
+import com.kingzcheung.xime.stats.TypingStatsText
 import com.kingzcheung.xime.update.AppUpdateCatalog
 import com.kingzcheung.xime.update.AppUpdateState
 import com.kingzcheung.xime.update.AppUpdater
@@ -104,6 +187,8 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /** Flutter 设置首页与现有原生设置状态/页面的桥接，不把原始偏好键暴露给 Dart。 */
 internal class FlutterSettingsBridge(
@@ -130,6 +215,13 @@ internal class FlutterSettingsBridge(
     private var smartToast: String? = null
     private var smartModelJob: Job? = null
     private var pendingImportUri: Uri? = null
+    private var speechRemoteLoaded = false
+    private val phraseMutex = Mutex()
+    private val cellDictionaryMutex = Mutex()
+    @Volatile
+    private var phraseImportMessage: String? = null
+    @Volatile
+    private var clipboardSyncPageActive = false
     @Volatile
     private var operationNote: String? = null
     private val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
@@ -185,12 +277,777 @@ internal class FlutterSettingsBridge(
         runCatching { previewFeedback?.release() }
         previewFeedback = null
         smartModelJob?.cancel()
+        if (clipboardSyncPageActive) {
+            clipboardSyncPageActive = false
+            runCatching { WindowsDevices.leaveSettings() }
+            runCatching { DeviceHost.closeOffer() }
+        }
         scope.cancel()
         prefs.unregisterOnSharedPreferenceChangeListener(listener)
         channel.setMethodCallHandler(null)
     }
 
+    private fun handleDictionaryCall(call: MethodCall, result: MethodChannel.Result): Boolean {
+        when (call.method) {
+            "getDictionaryPhrases" -> runDictionary(result) {
+                phraseMutex.withLock { buildDictionaryPhrases() }
+            }
+            "addPhrase", "updatePhrase" -> {
+                val word = call.argument<String>("word")?.trim().orEmpty()
+                val code = call.argument<String>("code")?.trim().orEmpty()
+                if (word.isEmpty() || code.isEmpty()) {
+                    result.error("INVALID_ARGUMENT", "word and code are required", null)
+                    return true
+                }
+                val weight = call.argument<Number>("weight")?.toInt()
+                val place = call.argument<Number>("place")?.toInt()?.takeIf { it in 1..PhraseImport.MAX_PLACE }
+                val index = call.argument<Number>("index")?.toInt()
+                if (call.method == "updatePhrase" && (index == null || index < 0)) {
+                    result.error("INVALID_ARGUMENT", "index is required", null)
+                    return true
+                }
+                runDictionary(result) {
+                    phraseMutex.withLock {
+                        withContext(Dispatchers.IO) {
+                            val current = PersonalDictManager.loadCustomPhrases(activity, null)
+                            val entry = DictEntry(PhraseLineBreaks.stored(word), code, weight)
+                            if (call.method == "addPhrase") {
+                                PersonalDictManager.saveCustomPhrases(activity, null, current + entry)
+                            } else {
+                                if (index!! >= current.size) {
+                                    throw IllegalArgumentException("短语不存在")
+                                }
+                                val old = current[index]
+                                val updated = current.toMutableList().also { it[index] = entry }
+                                PersonalDictManager.saveCustomPhrases(activity, null, updated)
+                                PersonalDictManager.applyCustomPhrases(activity, null)
+                                applyPhrasePlace(old, entry, place)
+                                return@withContext buildDictionaryPhrases()
+                            }
+                            PersonalDictManager.applyCustomPhrases(activity, null)
+                            applyPhrasePlace(null, entry, place)
+                            buildDictionaryPhrases()
+                        }
+                    }
+                }
+            }
+            "deletePhrase" -> {
+                val index = call.argument<Number>("index")?.toInt()
+                if (index == null || index < 0) {
+                    result.error("INVALID_ARGUMENT", "index is required", null)
+                    return true
+                }
+                runDictionary(result) {
+                    phraseMutex.withLock {
+                        withContext(Dispatchers.IO) {
+                            val current = PersonalDictManager.loadCustomPhrases(activity, null)
+                            if (index >= current.size) throw IllegalArgumentException("短语不存在")
+                            val old = current[index]
+                            val updated = current.toMutableList().also { it.removeAt(index) }
+                            PersonalDictManager.saveCustomPhrases(activity, null, updated)
+                            PersonalDictManager.applyCustomPhrases(activity, null)
+                            applyPhrasePlace(old, null, null)
+                            buildDictionaryPhrases()
+                        }
+                    }
+                }
+            }
+            "unpinPins" -> {
+                val rawPins = call.argument<List<*>>("pins").orEmpty()
+                val pins = rawPins.mapNotNull { raw ->
+                    val map = raw as? Map<*, *> ?: return@mapNotNull null
+                    val code = map["code"] as? String ?: return@mapNotNull null
+                    val word = map["word"] as? String ?: return@mapNotNull null
+                    code to word
+                }
+                runDictionary(result) {
+                    phraseMutex.withLock {
+                        withContext(Dispatchers.IO) {
+                            try {
+                                if (RimeConfigHelper.prepareEngine(activity)) {
+                                    val engine = RimeEngine.getInstance()
+                                    pins.forEach { (code, word) -> engine.unpinCode(code, word) }
+                                }
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (_: Exception) {}
+                            buildDictionaryPhrases()
+                        }
+                    }
+                }
+            }
+            "importPhrases" -> {
+                val flutterActivity = activity as? FlutterSettingsActivity
+                if (flutterActivity == null) {
+                    result.error("UNAVAILABLE", "无法选择文件", null)
+                    return true
+                }
+                flutterActivity.pickOpenDocument("text/*") { uri ->
+                    if (uri == null) {
+                        runDictionary(result) { buildDictionaryPhrases() }
+                        return@pickOpenDocument
+                    }
+                    runDictionary(result) {
+                        phraseMutex.withLock {
+                            withContext(Dispatchers.IO) {
+                                val bytes = try {
+                                    activity.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                                } catch (cancelled: CancellationException) {
+                                    throw cancelled
+                                } catch (_: Exception) {
+                                    null
+                                }
+                                if (bytes == null) {
+                                    phraseImportMessage = "无法打开文件"
+                                    buildDictionaryPhrases()
+                                } else {
+                                    val parsed = PhraseImport.parse(PhraseImport.decode(bytes))
+                                    val current = PersonalDictManager.loadCustomPhrases(activity, null)
+                                    val plan = PhraseImport.plan(current, parsed.lines)
+                                    if (plan.added.isNotEmpty() || plan.updated.isNotEmpty()) {
+                                        val updated = current.mapIndexed { i, entry -> plan.updated[i] ?: entry } + plan.added
+                                        PersonalDictManager.saveCustomPhrases(activity, null, updated)
+                                        PersonalDictManager.applyCustomPhrases(activity, null)
+                                    }
+                                    val pinned = pinAllPhrases(plan.pins)
+                                    phraseImportMessage = PhraseImport.message(
+                                        plan.added.size,
+                                        plan.existing,
+                                        parsed.skipped,
+                                        plan.updated.size,
+                                        pinned,
+                                        parsed.badPlaces,
+                                    )
+                                    buildDictionaryPhrases()
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            "exportPhrases" -> {
+                val flutterActivity = activity as? FlutterSettingsActivity
+                if (flutterActivity == null) {
+                    result.error("UNAVAILABLE", "无法选择文件", null)
+                    return true
+                }
+                flutterActivity.pickCreateDocument("我的短语.txt", "text/plain") { uri ->
+                    if (uri == null) {
+                        runDictionary(result) { buildDictionaryPhrases() }
+                        return@pickCreateDocument
+                    }
+                    runDictionary(result) {
+                        phraseMutex.withLock {
+                            withContext(Dispatchers.IO) {
+                                val entries = PersonalDictManager.loadCustomPhrases(activity, null)
+                                val pins = loadPhrasePins()
+                                fun placeOf(entry: DictEntry): Int? {
+                                    val key = phrasePinKey(entry.code)
+                                    return pins.firstOrNull { it.word == entry.word && it.code == key }?.place?.takeIf { it > 0 }
+                                }
+                                val pinned = entries.count { placeOf(it) != null }
+                                val text = PhraseImport.export(entries, ::placeOf)
+                                val ok = try {
+                                    activity.contentResolver.openOutputStream(uri, "wt")
+                                        ?.use { it.write(text.toByteArray(Charsets.UTF_8)) } != null
+                                } catch (cancelled: CancellationException) {
+                                    throw cancelled
+                                } catch (_: Exception) {
+                                    false
+                                }
+                                phraseImportMessage = if (!ok) "无法写入文件"
+                                else "已导出 ${entries.size} 条短语" + if (pinned > 0) "，其中 $pinned 条固定了位置" else ""
+                                buildDictionaryPhrases()
+                            }
+                        }
+                    }
+                }
+            }
+            "getCellDictionaries" -> runDictionary(result) { buildCellDictionarySnapshot() }
+            "cellDictionaryDownload" -> {
+                val id = call.argument<String>("id")
+                val offer = CellDictionaryCatalog.offers.firstOrNull { it.id == id }
+                if (offer == null) {
+                    result.error("INVALID_ARGUMENT", "Unknown dictionary id", null)
+                    return true
+                }
+                runCellDictionary(result) {
+                    val store = CellDictionaryManager.store(activity)
+                    val installed = store.install(CellDictionaryManager.download(activity, offer), offer)
+                    store.select(installed.id, true)
+                    "已下载，点「应用更改」后生效"
+                }
+            }
+            "cellDictionaryImport" -> {
+                val flutterActivity = activity as? FlutterSettingsActivity
+                if (flutterActivity == null) {
+                    result.error("UNAVAILABLE", "无法选择文件", null)
+                    return true
+                }
+                flutterActivity.pickOpenDocument("*/*") { uri ->
+                    if (uri == null) {
+                        runDictionary(result) { buildCellDictionarySnapshot() }
+                        return@pickOpenDocument
+                    }
+                    runCellDictionary(result) {
+                        val store = CellDictionaryManager.store(activity)
+                        val annotator = PinyinAnnotation.fromRimeDir(SchemaManager.getRimeDir(activity))
+                        val entry = requireNotNull(activity.contentResolver.openInputStream(uri)) { "无法打开文件" }
+                            .use { store.installFile(it, annotator) }
+                        store.select(entry.id, true)
+                        val skipped = buildString {
+                            if (entry.annotated > 0) append("，其中 ${entry.annotated} 个没写拼音，按内置词库注上")
+                            if (entry.known > 0) append("，${entry.known} 个单字内置词库里已有")
+                            if (entry.skipped > 0) append("，跳过 ${entry.skipped} 行（读不出拼音）")
+                        }
+                        val total = entry.count + entry.english + entry.stroke
+                        if (entry.stroke > 0) "已导入「${entry.name}」$total 个词$skipped，其中 ${entry.stroke} 个笔画编码的词只给笔画输入用，点「应用更改」后生效"
+                        else "已导入「${entry.name}」$total 个词$skipped，点「应用更改」后生效"
+                    }
+                }
+            }
+            "cellDictionarySelect" -> {
+                val id = call.argument<String>("id")
+                val selected = call.argument<Boolean>("selected")
+                if (id == null || selected == null) {
+                    result.error("INVALID_ARGUMENT", "id and selected are required", null)
+                    return true
+                }
+                runCellDictionary(result) {
+                    CellDictionaryManager.store(activity).select(id, selected)
+                    null
+                }
+            }
+            "cellDictionarySelectEnglish" -> {
+                val enabled = call.argument<Boolean>("enabled")
+                if (enabled == null) {
+                    result.error("INVALID_ARGUMENT", "enabled is required", null)
+                    return true
+                }
+                runCellDictionary(result) {
+                    CellDictionaryManager.store(activity).selectEnglish(enabled)
+                    null
+                }
+            }
+            "cellDictionaryApply" -> runCellDictionary(result) {
+                RimeConfigHelper.applyCellDictionaries(activity)
+                "词库更改已生效"
+            }
+            "cellDictionaryRemove" -> {
+                val id = call.argument<String>("id")
+                if (id == null) {
+                    result.error("INVALID_ARGUMENT", "id is required", null)
+                    return true
+                }
+                runCellDictionary(result) {
+                    CellDictionaryManager.store(activity).remove(id)
+                    "已删除"
+                }
+            }
+            "cellDictionaryCheckUpdates" -> runCellDictionary(result) {
+                val store = CellDictionaryManager.store(activity)
+                if (CellDictionaryManager.checkWordUpdates(activity)) "词库更新已下载，点「应用更改」后生效"
+                else if (store.read().pending) "没有更新的词表，已有更改尚未应用"
+                else "词库已是最新"
+            }
+            "cellDictionarySetAutoUpdate" -> {
+                val enabled = call.argument<Boolean>("enabled")
+                if (enabled == null) {
+                    result.error("INVALID_ARGUMENT", "enabled is required", null)
+                    return true
+                }
+                if (enabled && !CellDictionaryManager.canDownload(activity)) {
+                    scope.launch {
+                        try {
+                            val snapshot = buildCellDictionarySnapshot(
+                                message = CellDictionaryManager.NETWORK_UNAVAILABLE,
+                                error = true,
+                                autoUpdateOverride = false,
+                            )
+                            result.success(snapshot)
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (error: Exception) {
+                            result.error("DICTIONARY_ERROR", error.message ?: "操作失败，请重试", null)
+                        }
+                    }
+                } else {
+                    CellWordAutoUpdate.setEnabled(activity, enabled)
+                    runDictionary(result) { buildCellDictionarySnapshot() }
+                }
+            }
+            "cellDictionaryExport" -> {
+                val flutterActivity = activity as? FlutterSettingsActivity
+                if (flutterActivity == null) {
+                    result.error("UNAVAILABLE", "无法选择文件", null)
+                    return true
+                }
+                val source = call.argument<String?>("source")
+                val formatName = call.argument<String>("format")
+                val format = DictionaryExport.Format.entries.firstOrNull { it.name == formatName }
+                if (format == null) {
+                    result.error("INVALID_ARGUMENT", "Unknown export format", null)
+                    return true
+                }
+                val displayName = if (source == null) "我学到的词"
+                else call.argument<String>("name")?.takeIf { it.isNotBlank() } ?: "词库"
+                val fileName = exportCellDictionaryFileName(displayName, format)
+                flutterActivity.pickCreateDocument(fileName, "application/octet-stream") { uri ->
+                    if (uri == null) {
+                        runDictionary(result) { buildCellDictionarySnapshot() }
+                        return@pickCreateDocument
+                    }
+                    runCellDictionary(result) {
+                        val store = CellDictionaryManager.store(activity)
+                        val (name, words) = if (source == null) "我学到的词" to DictionaryExportSources.userWords(activity)
+                        else (store.read().installed.firstOrNull { it.id == source }?.name ?: "导入的词库") to
+                            DictionaryExportSources.packWords(store, source)
+                        require(words.isNotEmpty()) { "没有可导出的词" }
+                        val exportResult = DictionaryExport.write(format, name, words)
+                        require(exportResult.written > 0) {
+                            if (words.any { it.code.isBlank() } && !DictionaryExport.keepsEnglish(format))
+                                "没有能导出的词：英文词请导出成「文本」或「Rime 词典」"
+                            else "没有能导出的词：只导出两个字以上、带拼音的词"
+                        }
+                        val out = requireNotNull(activity.contentResolver.openOutputStream(uri, "wt")) { "无法写入文件" }
+                        out.use { it.write(exportResult.bytes) }
+                        val skipped = if (exportResult.skipped > 0) "，跳过 ${exportResult.skipped} 条（单字、整句或拼音对不上）" else ""
+                        "已导出 ${exportResult.written} 个词$skipped"
+                    }
+                }
+            }
+            "getDeletedCandidates" -> runDictionary(result) {
+                withContext(Dispatchers.IO) {
+                    mapOf(
+                        "words" to WordLookup.deletedEntries(activity).map {
+                            mapOf("word" to it.first, "t9" to it.second)
+                        },
+                    )
+                }
+            }
+            "restoreDeletedCandidate" -> {
+                val word = call.argument<String>("word")
+                if (word.isNullOrBlank()) {
+                    result.error("INVALID_ARGUMENT", "word is required", null)
+                    return true
+                }
+                runDictionaryBool(result) { WordLookup.restore(activity, word) }
+            }
+            "lookupWord" -> {
+                val word = call.argument<String>("word")?.trim().orEmpty()
+                val reading = call.argument<String?>("reading")?.takeIf { it.isNotBlank() }
+                if (word.isEmpty()) {
+                    result.success(mapOf("word" to null, "japanese" to null, "error" to false))
+                    return true
+                }
+                runDictionary(result) {
+                    withContext(Dispatchers.IO) {
+                        val japanese = try {
+                            JapaneseDictionary.search(activity, word)
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            null
+                        }
+                        var lookup: WordLookupResult? = null
+                        var failed = false
+                        try {
+                            lookup = WordLookup.load(activity, word, reading)
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            failed = true
+                        }
+                        val shown = lookup?.takeIf { it.word == word }
+                        val japaneseShown = japanese?.takeIf {
+                            it.query == word && it.hasContent && (
+                                LanguagePreferences.japaneseOn(activity) ||
+                                    JapaneseDictionary.containsKana(word) ||
+                                    shown == null || shown.unlisted
+                                )
+                        }
+                        mapOf(
+                            "word" to shown?.let { lookupResultMap(it) },
+                            "japanese" to japaneseShown?.let { japaneseResultMap(it) },
+                            "error" to (failed && japanese?.hasContent != true),
+                        )
+                    }
+                }
+            }
+            "lookupDelete" -> {
+                val word = call.argument<String>("word")
+                if (word.isNullOrBlank()) {
+                    result.error("INVALID_ARGUMENT", "word is required", null)
+                    return true
+                }
+                runDictionaryBool(result) { WordLookup.delete(activity, word) }
+            }
+            "lookupRestore" -> {
+                val word = call.argument<String>("word")
+                if (word.isNullOrBlank()) {
+                    result.error("INVALID_ARGUMENT", "word is required", null)
+                    return true
+                }
+                runDictionaryBool(result) { WordLookup.restore(activity, word) }
+            }
+            "lookupLearn" -> {
+                val word = call.argument<String>("word")
+                if (word.isNullOrBlank()) {
+                    result.error("INVALID_ARGUMENT", "word is required", null)
+                    return true
+                }
+                val keyboards = parseLookupKeyboards(call.argument<List<*>>("keyboards").orEmpty())
+                runDictionaryBool(result) { WordLookup.learn(activity, word, keyboards) }
+            }
+            "lookupAddPhrase" -> {
+                val word = call.argument<String>("word")
+                val reading = call.argument<String>("reading")
+                if (word.isNullOrBlank() || reading == null) {
+                    result.error("INVALID_ARGUMENT", "word and reading are required", null)
+                    return true
+                }
+                runDictionaryBool(result) { WordLookup.addPhrase(activity, word, reading) }
+            }
+            "lookupSetPinned" -> {
+                val keyboard = parseLookupKeyboard(call.argument<Any>("keyboard") as? Map<*, *>)
+                val text = call.argument<String>("text")
+                val pinned = call.argument<Boolean>("pinned")
+                if (keyboard == null || text.isNullOrBlank() || pinned == null) {
+                    result.error("INVALID_ARGUMENT", "keyboard, text and pinned are required", null)
+                    return true
+                }
+                runDictionaryBool(result) { WordLookup.setPinned(activity, keyboard, text, pinned) }
+            }
+            else -> return false
+        }
+        return true
+    }
+
+    private fun runDictionary(result: MethodChannel.Result, block: suspend () -> Map<String, Any?>) {
+        scope.launch {
+            try {
+                result.success(block())
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                result.error("DICTIONARY_ERROR", error.message ?: "操作失败，请重试", null)
+            }
+        }
+    }
+
+    private fun runDictionaryBool(result: MethodChannel.Result, block: suspend () -> Boolean) {
+        scope.launch {
+            try {
+                val ok = withContext(Dispatchers.IO) {
+                    try {
+                        block()
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        false
+                    }
+                }
+                result.success(ok)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                result.success(false)
+            }
+        }
+    }
+
+    private fun runCellDictionary(result: MethodChannel.Result, block: suspend () -> String?) {
+        scope.launch {
+            try {
+                val snapshot = withContext(Dispatchers.IO) {
+                    cellDictionaryMutex.withLock {
+                        try {
+                            val message = block()
+                            buildCellDictionarySnapshot(message = message)
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (error: Exception) {
+                            buildCellDictionarySnapshot(message = error.message ?: "操作失败，请重试", error = true)
+                        }
+                    }
+                }
+                result.success(snapshot)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                result.error("DICTIONARY_ERROR", error.message ?: "操作失败，请重试", null)
+            }
+        }
+    }
+
+    private fun phrasePinKey(code: String) = code.trim().filterNot { it == ' ' || it == '\'' }
+
+    private suspend fun loadPhrasePins(): List<PinGroups.Pin> {
+        if (!RimeConfigHelper.prepareEngine(activity)) return emptyList()
+        return RimeEngine.getInstance().listPins()
+            .map { PinGroups.Pin(it.code, it.text, it.place, it.schema) }
+            .sortedWith(compareBy({ it.code }, { it.place }))
+    }
+
+    private suspend fun applyPhrasePlace(old: DictEntry?, new: DictEntry?, place: Int?) {
+        val oldPinned = if (old == null) false else try {
+            val key = phrasePinKey(old.code)
+            loadPhrasePins().any { it.word == old.word && it.code == key && it.place > 0 }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            false
+        }
+        if (!oldPinned && (new == null || place == null)) return
+        withContext(Dispatchers.IO) {
+            try {
+                if (!RimeConfigHelper.prepareEngine(activity)) return@withContext
+                val engine = RimeEngine.getInstance()
+                if (old != null && oldPinned) {
+                    PersonalDictManager.phraseTypedCodes(activity, old.code)
+                        .forEach { engine.unpinCode(it, old.word) }
+                }
+                if (new != null && place != null) {
+                    PersonalDictManager.phraseTypedCodes(activity, new.code)
+                        .forEach { engine.pinCode(it, new.word, place) }
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {}
+        }
+    }
+
+    private suspend fun pinAllPhrases(pins: List<Pair<DictEntry, Int>>): Int {
+        if (pins.isEmpty()) return 0
+        return try {
+            if (!RimeConfigHelper.prepareEngine(activity)) return 0
+            val engine = RimeEngine.getInstance()
+            pins.count { (entry, place) ->
+                PersonalDictManager.phraseTypedCodes(activity, entry.code)
+                    .map { engine.pinCode(it, entry.word, place) }
+                    .any { it }
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            0
+        }
+    }
+
+    private suspend fun buildDictionaryPhrases(): Map<String, Any?> = withContext(Dispatchers.IO) {
+        val entries = PersonalDictManager.loadCustomPhrases(activity, null)
+        val loaded = try {
+            if (!RimeConfigHelper.prepareEngine(activity)) null
+            else {
+                val pins = loadPhrasePins()
+                val fileNames = runCatching {
+                    SchemaManager.discoverSchemas(activity).associate { it.schemaId to it.name }
+                }.getOrDefault(emptyMap())
+                val name: (String) -> String = { id ->
+                    ChineseSchemas.displayName(
+                        id,
+                        fileNames[id] ?: DoublePinyinScheme.BUILTINS.firstOrNull { it.id == id }?.name ?: id,
+                    )
+                }
+                val pinnedWords = pins.mapTo(HashSet()) { it.word }
+                val phraseCodes = entries.filter { it.word in pinnedWords }.groupBy { it.word }
+                    .mapValues { (_, same) ->
+                        same.flatMapTo(HashSet()) { PersonalDictManager.phraseTypedCodes(activity, it.code) }
+                    }
+                val rows = PinGroups.rows(pins, phraseCodes, name)
+                Triple(pins, rows, name(SettingsPreferences.getCurrentSchema(activity)))
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        }
+        val rows = loaded?.second ?: emptyList()
+        mapOf(
+            "entries" to entries.map {
+                mapOf(
+                    "word" to it.word,
+                    "shown" to PhraseLineBreaks.shown(it.word),
+                    "typed" to PhraseLineBreaks.typed(it.word),
+                    "code" to it.code,
+                    "weight" to it.weight,
+                )
+            },
+            "pinRows" to rows.map { row ->
+                mapOf(
+                    "word" to row.word,
+                    "shown" to PhraseLineBreaks.shown(row.word),
+                    "codes" to row.codes,
+                    "place" to row.place,
+                    "group" to row.group,
+                    "detail" to PinGroups.detail(row),
+                    "pins" to row.pins.map {
+                        mapOf(
+                            "code" to it.code,
+                            "word" to it.word,
+                            "place" to it.place,
+                            "schema" to it.schema,
+                        )
+                    },
+                )
+            },
+            "pinGroups" to PinGroups.groups(rows),
+            "currentPinGroup" to (loaded?.third ?: ""),
+            "importMessage" to phraseImportMessage,
+        )
+    }
+
+    private suspend fun buildCellDictionarySnapshot(
+        message: String? = null,
+        error: Boolean = false,
+        autoUpdateOverride: Boolean? = null,
+    ): Map<String, Any?> = withContext(Dispatchers.IO) {
+        val state = CellDictionaryManager.store(activity).read()
+        val source = cachedPerfSource ?: runCatching { PerformanceCosts.source(activity) }.getOrNull()
+            ?.also { cachedPerfSource = it }
+        val curve = source?.takeIf { it.sameModel }
+            ?.let { CellDictionaryCost.Curve.fromDevice(it.device) }
+            ?: CellDictionaryCost.Curve.DESKTOP
+        mapOf(
+            "dictionaries" to mapOf(
+                "installed" to state.installed.map { pack ->
+                    mapOf(
+                        "id" to pack.id,
+                        "name" to pack.name,
+                        "category" to pack.category,
+                        "count" to pack.count,
+                        "skipped" to pack.skipped,
+                        "sourceUrl" to pack.sourceUrl,
+                        "sha256" to pack.sha256,
+                        "english" to pack.english,
+                        "stroke" to pack.stroke,
+                        "annotated" to pack.annotated,
+                        "known" to pack.known,
+                        "readingsChecked" to pack.readingsChecked,
+                        "weightsKept" to pack.weightsKept,
+                        "weightFormat" to pack.weightFormat,
+                    )
+                },
+                "selected" to state.selected.toList(),
+                "applied" to state.applied.toList(),
+                "selectedEnglish" to state.selectedEnglish,
+                "appliedEnglish" to state.appliedEnglish,
+                "pending" to state.pending,
+            ),
+            "autoUpdate" to (autoUpdateOverride ?: CellWordAutoUpdate.isEnabled(activity)),
+            "catalog" to mapOf(
+                "builtins" to CellDictionaryCatalog.builtins.map {
+                    mapOf(
+                        "id" to it.id,
+                        "name" to it.name,
+                        "category" to it.category,
+                        "sourceUrl" to it.sourceUrl,
+                        "defaultOn" to it.defaultOn,
+                    )
+                },
+                "offers" to CellDictionaryCatalog.offers.map {
+                    mapOf(
+                        "id" to it.id,
+                        "sourceId" to it.sourceId,
+                        "name" to it.name,
+                        "category" to it.category,
+                        "entryCount" to it.entryCount,
+                        "downloadBytes" to it.downloadBytes,
+                        "sourceUrl" to it.sourceUrl,
+                        "aliases" to it.aliases,
+                    )
+                },
+                "exportFormats" to DictionaryExport.Format.entries.map {
+                    mapOf(
+                        "name" to it.name,
+                        "label" to it.label,
+                        "note" to it.note,
+                        "extension" to it.extension,
+                    )
+                },
+                "sourceUrl" to CellDictionaryCatalog.SOURCE_URL,
+            ),
+            "costCurve" to mapOf(
+                "points" to curve.exportPoints().map { listOf(it.first, it.second) },
+                "measuredOnDevice" to curve.measuredOnDevice,
+            ),
+            "message" to message,
+            "error" to error,
+            "busy" to false,
+        )
+    }
+
+    private fun exportCellDictionaryFileName(name: String, format: DictionaryExport.Format): String {
+        val day = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.ROOT).format(java.util.Date())
+        val safe = name.replace(Regex("[\\\\/:*?\"<>|\\s]+"), "_").trim('_').take(40).ifBlank { "词库" }
+        return "ZIME词库-$safe-$day.${format.extension}"
+    }
+
+    private fun parseLookupKeyboard(raw: Map<*, *>?): LookupKeyboard? {
+        if (raw == null) return null
+        val label = raw["label"] as? String ?: return null
+        val schemaId = raw["schemaId"] as? String ?: return null
+        val code = raw["code"] as? String ?: return null
+        if (schemaId.isEmpty() || code.isEmpty()) return null
+        return LookupKeyboard(label, schemaId, code)
+    }
+
+    private fun parseLookupKeyboards(raw: List<*>): List<LookupKeyboard> =
+        raw.mapNotNull { parseLookupKeyboard(it as? Map<*, *>) }
+
+    private fun lookupResultMap(result: WordLookupResult): Map<String, Any?> = mapOf(
+        "word" to result.word,
+        "reading" to result.reading,
+        "readingGuessed" to result.readingGuessed,
+        "sources" to result.sources.map { mapOf("name" to it.name, "detail" to it.detail) },
+        "builtInWeight" to result.builtInWeight,
+        "inPhrases" to result.inPhrases,
+        "learned" to result.learned,
+        "deleted" to result.deleted,
+        "unlisted" to result.unlisted,
+        "ranks" to result.ranks,
+        "keyboards" to result.keyboards.map {
+            mapOf("label" to it.label, "schemaId" to it.schemaId, "code" to it.code)
+        },
+        "candidates" to result.candidates.map { list ->
+            list.map { candidate ->
+                mapOf(
+                    "text" to candidate.text,
+                    "rank" to candidate.rank,
+                    "weight" to candidate.weight,
+                    "single" to candidate.single,
+                    "builtIn" to candidate.builtIn,
+                    "imported" to candidate.imported,
+                    "phrase" to candidate.phrase,
+                    "learned" to candidate.learned,
+                    "pinned" to candidate.pinned,
+                    "deleted" to candidate.deleted,
+                )
+            }
+        },
+    )
+
+    private fun japaneseResultMap(result: JapaneseDictionary.LookupResult): Map<String, Any?> = mapOf(
+        "query" to result.query,
+        "exactReading" to result.exactReading,
+        "hasContent" to result.hasContent,
+        "readingMatches" to result.readingMatches.map { mapOf("surface" to it.surface, "reading" to it.reading) },
+        "prefixMatches" to result.prefixMatches.map { mapOf("surface" to it.surface, "reading" to it.reading) },
+        "suffixMatches" to result.suffixMatches.map { mapOf("surface" to it.surface, "reading" to it.reading) },
+        "kanjiEntries" to result.kanjiEntries.map {
+            mapOf(
+                "kanji" to it.kanji,
+                "onReadings" to it.onReadings,
+                "kunReadings" to it.kunReadings,
+                "strokes" to it.strokes,
+                "jlpt" to it.jlpt,
+                "meaning" to it.meaning,
+            )
+        },
+    )
+
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
+        if (handleDictionaryCall(call, result)) return
         when (call.method) {
             "getSettingsOverview" -> result.success(buildOverview())
             "setSttEnabled" -> {
@@ -210,6 +1067,831 @@ internal class FlutterSettingsBridge(
                 }
                 TypingStats.setEnabled(activity, enabled)
                 result.success(null)
+            }
+            "getSpeechToTextSettings" -> {
+                if (!speechRemoteLoaded) {
+                    speechRemoteLoaded = true
+                    scope.launch(Dispatchers.IO) { runCatching { ModelManager.loadFromRemote(activity) } }
+                }
+                scope.launch {
+                    try {
+                        val snapshot = withContext(Dispatchers.IO) { buildSpeechToTextSettings() }
+                        result.success(snapshot)
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (error: Exception) {
+                        result.error("SPEECH_ERROR", error.message ?: "读取语音设置失败", null)
+                    }
+                }
+            }
+            "setSpeechToggle" -> {
+                val name = call.argument<String>("name")
+                val enabled = call.argument<Boolean>("enabled")
+                if (name == null || enabled == null) {
+                    result.error("INVALID_ARGUMENT", "name and enabled are required", null)
+                    return
+                }
+                runSpeechMutation(result) { applySpeechToggle(name, enabled) }
+            }
+            "setSpeechOtherAudio" -> {
+                val modeId = call.argument<String>("modeId")
+                if (modeId == null) {
+                    result.error("INVALID_ARGUMENT", "modeId is required", null)
+                    return
+                }
+                runSpeechMutation(result) {
+                    SettingsPreferences.setSttOtherAudio(activity, VoiceOtherAudio.fromId(modeId))
+                }
+            }
+            "setSpeechCorrectionsText" -> {
+                val text = call.argument<String>("text")
+                if (text == null) {
+                    result.error("INVALID_ARGUMENT", "text is required", null)
+                    return
+                }
+                runSpeechMutation(result) { SettingsPreferences.setSttCorrectionsText(activity, text) }
+            }
+            "selectSpeechModelChoice" -> {
+                val languageId = call.argument<String>("languageId")
+                val language = languageId?.let(InputLanguage::fromId)
+                if (language == null) {
+                    result.error("INVALID_ARGUMENT", "Unknown languageId", null)
+                    return
+                }
+                val choice = call.argument<String?>("choiceId")?.takeIf { it.isNotBlank() }
+                runSpeechMutation(result) {
+                    AsrModelManager(activity).setManualDictation(language, choice)
+                }
+            }
+            "selectSpeechQwenChoice" -> {
+                val scenarioId = call.argument<String>("scenarioId")
+                val scenario = SpeechScenario.entries.firstOrNull { it.id == scenarioId }
+                if (scenario == null) {
+                    result.error("INVALID_ARGUMENT", "Unknown scenarioId", null)
+                    return
+                }
+                val value = call.argument<String?>("value")?.takeIf { it.isNotBlank() }
+                runSpeechMutation(result) {
+                    AsrModelManager(activity).setManualQwen(scenario, value)
+                }
+            }
+            "downloadSpeechModel" -> {
+                val modelId = call.argument<String>("modelId")
+                if (modelId == null) {
+                    result.error("INVALID_ARGUMENT", "modelId is required", null)
+                    return
+                }
+                ModelManager.getModel(modelId)?.let { ModelManager.downloadModelInBackground(activity, it) }
+                result.success(null)
+            }
+            "openTranscribe" -> {
+                scope.launch {
+                    try {
+                        if (!TranscribePlugin.isActive(activity)) {
+                            withContext(Dispatchers.IO) { TranscribePlugin.install(activity) }
+                        }
+                        if (TranscribePlugin.isActive(activity)) TranscribeActivity.open(activity)
+                        result.success(null)
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (error: Exception) {
+                        result.error("TRANSCRIBE_ERROR", error.message ?: "无法打开录音转文字", null)
+                    }
+                }
+            }
+            "setSpeechOnlineCorrectionEnabled" -> {
+                val enabled = call.argument<Boolean>("enabled")
+                if (enabled == null) {
+                    result.error("INVALID_ARGUMENT", "enabled is required", null)
+                    return
+                }
+                runSpeechMutation(result) {
+                    if (VoiceTextCorrectionApi.isConfigured(activity) && SettingsPreferences.isSttUseLocal(activity)) {
+                        SettingsPreferences.setSttOnlineCorrection(activity, enabled)
+                    }
+                }
+            }
+            "setSpeechOnlineCorrectionTimeout" -> {
+                val timeoutMs = call.argument<Number>("timeoutMs")?.toInt()
+                if (timeoutMs == null) {
+                    result.error("INVALID_ARGUMENT", "timeoutMs is required", null)
+                    return
+                }
+                runSpeechMutation(result) { SettingsPreferences.setSttOnlineCorrectionTimeoutMs(activity, timeoutMs) }
+            }
+            "setSpeechOnlineCorrectionConfig" -> {
+                val baseUrl = call.argument<String>("baseUrl")
+                val apiKey = call.argument<String>("apiKey")
+                val model = call.argument<String>("model")
+                if (baseUrl == null || apiKey == null || model == null) {
+                    result.error("INVALID_ARGUMENT", "baseUrl, apiKey and model are required", null)
+                    return
+                }
+                runSpeechMutation(result) {
+                    VoiceTextCorrectionApi.save(activity, VoiceTextCorrectionApi.Config(baseUrl, apiKey, model))
+                    if (!VoiceTextCorrectionApi.isConfigured(activity) && SettingsPreferences.isSttOnlineCorrection(activity)) {
+                        SettingsPreferences.setSttOnlineCorrection(activity, false)
+                    }
+                }
+            }
+            "testSpeechOnlineCorrection" -> {
+                scope.launch {
+                    try {
+                        val status = withContext(Dispatchers.IO) { VoiceTextCorrectionApi.test(activity) }
+                        result.success(status)
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (error: Exception) {
+                        result.error("SPEECH_ERROR", error.message ?: "检测失败", null)
+                    }
+                }
+            }
+            "setSpeechOnlineConfig" -> {
+                val baseUrl = call.argument<String>("baseUrl")
+                val apiKey = call.argument<String>("apiKey")
+                val model = call.argument<String>("model")
+                val appId = call.argument<String>("appId").orEmpty()
+                val bodyTemplate = call.argument<String>("bodyTemplate").orEmpty()
+                val textPath = call.argument<String>("textPath").orEmpty()
+                if (baseUrl == null || apiKey == null || model == null) {
+                    result.error("INVALID_ARGUMENT", "baseUrl, apiKey and model are required", null)
+                    return
+                }
+                runSpeechMutation(result) {
+                    val routeBefore = speechOnlineRoute(activity)
+                    val preferBefore = speechPreferOnline(activity, routeBefore)
+                    OnlineSpeechApi.save(activity, OnlineSpeechApi.Config(baseUrl, apiKey, model, appId, bodyTemplate, textPath))
+                    if (routeBefore == OnlineSpeechApi.BUILTIN_ID && !OnlineSpeechApi.isConfigured(activity) && preferBefore) {
+                        SettingsPreferences.setSttUseLocal(activity, true)
+                    }
+                }
+            }
+            "testSpeechOnlineApi" -> {
+                scope.launch {
+                    try {
+                        val status = withContext(Dispatchers.IO) { OnlineSpeechApi.test(activity) }
+                        result.success(status)
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (error: Exception) {
+                        result.error("SPEECH_ERROR", error.message ?: "检测失败", null)
+                    }
+                }
+            }
+            "selectSpeechOnlineRoute" -> {
+                val routeId = call.argument<String>("routeId")
+                if (routeId == null) {
+                    result.error("INVALID_ARGUMENT", "routeId is required", null)
+                    return
+                }
+                runSpeechMutation(result) {
+                    val routeBefore = speechOnlineRoute(activity)
+                    val preferBefore = speechPreferOnline(activity, routeBefore)
+                    SettingsPreferences.setSttOnlinePluginId(activity, routeId)
+                    if (!speechRouteReady(activity, routeId) && preferBefore) {
+                        SettingsPreferences.setSttUseLocal(activity, true)
+                    }
+                }
+            }
+            "setSpeechPreferOnline" -> {
+                val enabled = call.argument<Boolean>("enabled")
+                if (enabled == null) {
+                    result.error("INVALID_ARGUMENT", "enabled is required", null)
+                    return
+                }
+                runSpeechMutation(result) {
+                    val route = speechOnlineRoute(activity)
+                    if (enabled) SettingsPreferences.setSttOnlinePluginId(activity, route)
+                    SettingsPreferences.setSttUseLocal(activity, !enabled)
+                }
+            }
+            "setSpeechVoicePolishConfig" -> {
+                val enabled = call.argument<Boolean>("enabled")
+                val baseUrl = call.argument<String>("baseUrl")
+                val apiKey = call.argument<String>("apiKey")
+                val model = call.argument<String>("model")
+                val styleId = call.argument<String?>("styleId")
+                if (enabled == null || baseUrl == null || apiKey == null || model == null) {
+                    result.error("INVALID_ARGUMENT", "enabled, baseUrl, apiKey and model are required", null)
+                    return
+                }
+                runSpeechMutation(result) {
+                    VoiceAiPolisher.save(
+                        activity,
+                        VoiceAiPolisher.Config(
+                            enabled = enabled,
+                            baseUrl = baseUrl,
+                            apiKey = apiKey,
+                            model = model,
+                            style = VoiceAiPolisher.Style.fromId(styleId),
+                        ),
+                    )
+                }
+            }
+            "testSpeechVoicePolish" -> {
+                scope.launch {
+                    try {
+                        val message = withContext(Dispatchers.IO) {
+                            VoiceAiPolisher.polish(
+                                activity,
+                                "嗯那个就是说我觉得咱们明天下午三点开个会吧，呃把那个方案再过一遍",
+                            ).fold(
+                                onSuccess = { "润色成功：$it" },
+                                onFailure = { "测试失败：${it.message}" },
+                            )
+                        }
+                        result.success(message)
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (error: Exception) {
+                        result.success("测试失败：${error.message}")
+                    }
+                }
+            }
+            "getThemeSettings" -> result.success(buildThemeSettings())
+            "getAboutSettings" -> result.success(buildAboutSettings())
+            "checkAppUpdate" -> {
+                AppUpdater.check(activity)
+                result.success(null)
+            }
+            "setAppUpdateAutoCheck" -> {
+                val enabled = call.argument<Boolean>("enabled")
+                if (enabled == null) {
+                    result.error("INVALID_ARGUMENT", "enabled is required", null)
+                    return
+                }
+                AppUpdater.setAutoCheckEnabled(activity, enabled)
+                result.success(null)
+            }
+            "cancelAppUpdate" -> {
+                AppUpdater.cancelDownload()
+                result.success(null)
+            }
+            "installAppUpdate" -> {
+                val state = AppUpdater.state.value
+                if (state is AppUpdateState.ReadyToInstall) {
+                    if (!AppUpdater.install(activity, state.file)) {
+                        showToast("请允许 ZIME 安装应用，然后重新点击「检查更新」")
+                    }
+                }
+                result.success(null)
+            }
+            "setThemeDarkMode" -> {
+                val mode = call.argument<Number>("mode")?.toInt()
+                if (mode == null || mode !in 0..2) {
+                    result.error("INVALID_ARGUMENT", "mode must be 0, 1 or 2", null)
+                    return
+                }
+                SettingsPreferences.setDarkMode(activity, mode)
+                result.success(null)
+            }
+            "setThemeColorTheme" -> {
+                val themeId = call.argument<String>("themeId")
+                if (themeId == null) {
+                    result.error("INVALID_ARGUMENT", "themeId is required", null)
+                    return
+                }
+                val safeId = if (themeId in OFFERED_THEMES) themeId else RheinmetallTheme.ID
+                SettingsPreferences.setKeyboardTheme(activity, safeId)
+                result.success(null)
+            }
+            "getClipboardSyncSettings" -> scope.launch {
+                try {
+                    result.success(buildClipboardSyncSettings())
+                } catch (e: Exception) {
+                    result.error("UNAVAILABLE", e.message ?: "加载同步设置失败", null)
+                }
+            }
+            "enterClipboardSyncPage" -> {
+                ensureClipboardSyncServices()
+                if (!clipboardSyncPageActive) {
+                    clipboardSyncPageActive = true
+                    runCatching { WindowsDevices.enterSettings() }
+                    runCatching { LocalSendService.start(activity) }
+                    scope.launch {
+                        withContext(Dispatchers.IO) {
+                            runCatching { LanUserDbSync.probeConnection(activity) }
+                        }
+                    }
+                }
+                result.success(null)
+            }
+            "leaveClipboardSyncPage" -> {
+                if (clipboardSyncPageActive) {
+                    clipboardSyncPageActive = false
+                    runCatching { WindowsDevices.leaveSettings() }
+                    runCatching { DeviceHost.closeOffer() }
+                }
+                result.success(null)
+            }
+            "setClipboardHistoryEnabled" -> {
+                val enabled = call.argument<Boolean>("enabled")
+                if (enabled == null) {
+                    result.error("INVALID_ARGUMENT", "enabled is required", null)
+                    return
+                }
+                SettingsPreferences.setClipboardHistoryEnabled(activity, enabled)
+                result.success(null)
+            }
+            "clipboardHistoryRemoved" -> {
+                val maxCount = call.argument<Number>("maxCount")?.toInt()
+                val keepDays = call.argument<Number>("keepDays")?.toInt()
+                if (maxCount == null || keepDays == null) {
+                    result.error("INVALID_ARGUMENT", "maxCount and keepDays are required", null)
+                    return
+                }
+                scope.launch {
+                    val removed = withContext(Dispatchers.IO) {
+                        runCatching {
+                            HistoryClipboardManager.getInstance(activity)
+                                .removedBy(ClipboardHistoryLimits(maxCount, keepDays))
+                        }.getOrDefault(0)
+                    }
+                    result.success(removed)
+                }
+            }
+            "setClipboardHistoryLimits" -> {
+                val maxCount = call.argument<Number>("maxCount")?.toInt()
+                val keepDays = call.argument<Number>("keepDays")?.toInt()
+                if (maxCount == null || keepDays == null) {
+                    result.error("INVALID_ARGUMENT", "maxCount and keepDays are required", null)
+                    return
+                }
+                HistoryClipboardManager.getInstance(activity)
+                    .setHistoryLimits(ClipboardHistoryLimits(maxCount, keepDays))
+                result.success(null)
+            }
+            "setLanHub" -> {
+                val isHub = call.argument<Boolean>("isHub")
+                if (isHub == null) {
+                    result.error("INVALID_ARGUMENT", "isHub is required", null)
+                    return
+                }
+                LanUserDbSync.setIsHub(activity, isHub)
+                result.success(null)
+            }
+            "syncLanNow" -> {
+                scope.launch {
+                    withContext(Dispatchers.IO) {
+                        runCatching { LanUserDbSync.syncNow(activity) }
+                    }
+                    result.success(null)
+                }
+            }
+            "probeLanConnection" -> {
+                scope.launch {
+                    withContext(Dispatchers.IO) {
+                        runCatching { LanUserDbSync.probeConnection(activity) }
+                    }
+                    result.success(null)
+                }
+            }
+            "scanPairingCode" -> {
+                val flutterActivity = activity as? FlutterSettingsActivity
+                if (flutterActivity == null) {
+                    result.error("UNAVAILABLE", "扫码不可用", null)
+                    return
+                }
+                flutterActivity.scanPairingCode { code -> result.success(code) }
+            }
+            "handlePairingCode" -> {
+                val code = call.argument<String>("code")
+                if (code.isNullOrBlank()) {
+                    result.error("INVALID_ARGUMENT", "code is required", null)
+                    return
+                }
+                ensureClipboardSyncServices()
+                val lan = PairingQrDecoder.parseLanSync(code)
+                when {
+                    lan != null -> scope.launch {
+                        val outcome = withContext(Dispatchers.IO) {
+                            runCatching {
+                                val pluginId = "com.zime.plugin.windows_clipboard"
+                                val app = activity.applicationContext as Application
+                                val configStore = PluginConfigStoreImpl(app, pluginId)
+                                configStore.set("serverUrl", lan.serverUrl)
+                                configStore.set("pairingCode", lan.pairingCode)
+                                NetworkPolicy.extractHttpHost(lan.serverUrl)?.let { host ->
+                                    SettingsPreferences.authorizePluginHost(activity, pluginId, host)
+                                }
+                                SettingsPreferences.setClipboardSyncPluginId(activity, pluginId)
+                                SettingsPreferences.setPluginEnabled(activity, pluginId, true)
+                                PluginManager.launchPlugin(pluginId)
+                                SettingsPreferences.setClipboardSyncEnabled(activity, true)
+                            }
+                        }
+                        outcome.fold(
+                            onSuccess = {
+                                result.success(mapOf("kind" to "lan"))
+                                scope.launch {
+                                    withContext(Dispatchers.IO) {
+                                        runCatching { LanUserDbSync.syncNow(activity) }
+                                    }
+                                }
+                            },
+                            onFailure = { error ->
+                                result.success(
+                                    mapOf(
+                                        "kind" to "lan_error",
+                                        "message" to "扫码配对失败：${error.message ?: "未知错误"}",
+                                    ),
+                                )
+                            },
+                        )
+                    }
+                    code.startsWith("zime://relay?") ->
+                        result.success(mapOf("kind" to "relay", "code" to code))
+                    else -> {
+                        val paired = runCatching { WindowsDevices.pairQr(code) }
+                        paired.fold(
+                            onSuccess = { result.success(mapOf("kind" to "pairing")) },
+                            onFailure = {
+                                result.error("PAIRING", it.message ?: "二维码无效", null)
+                            },
+                        )
+                    }
+                }
+            }
+            "windowsConfirmPairing" -> {
+                val requestId = call.argument<Number>("requestId")?.toLong()
+                if (requestId == null) {
+                    result.error("INVALID_ARGUMENT", "requestId is required", null)
+                    return
+                }
+                val confirmed = runCatching { WindowsDevices.confirmConnection(requestId) }
+                confirmed.fold(
+                    onSuccess = { result.success(null) },
+                    onFailure = {
+                        result.error("PAIRING", it.message ?: "连接保存失败，请重试", null)
+                    },
+                )
+            }
+            "windowsCancelPairing" -> {
+                ensureClipboardSyncServices()
+                runCatching { WindowsDevices.cancelPairing() }
+                result.success(null)
+            }
+            "windowsRetryDiscovery" -> {
+                ensureClipboardSyncServices()
+                val retried = runCatching { WindowsDevices.retryDiscovery() }
+                retried.fold(
+                    onSuccess = { result.success(null) },
+                    onFailure = { result.error("UNAVAILABLE", it.message ?: "重新查找失败", null) },
+                )
+            }
+            "windowsRequestNearby" -> {
+                ensureClipboardSyncServices()
+                val peerId = call.argument<String>("peerId")
+                val peer = WindowsDevices.nearby.value.firstOrNull { it.id == peerId }
+                if (peer == null) {
+                    result.error("NOT_FOUND", "找不到这台设备", null)
+                    return
+                }
+                runCatching { WindowsDevices.requestNearby(peer) }.fold(
+                    onSuccess = { result.success(null) },
+                    onFailure = { result.error("UNAVAILABLE", it.message ?: "连接失败", null) },
+                )
+            }
+            "windowsUse" -> {
+                ensureClipboardSyncServices()
+                val peerId = call.argument<String>("peerId")
+                val peer = WindowsDevices.saved.value.firstOrNull { it.id == peerId }
+                if (peer == null) {
+                    result.error("NOT_FOUND", "找不到这台设备", null)
+                    return
+                }
+                runCatching { WindowsDevices.use(peer) }.fold(
+                    onSuccess = { result.success(null) },
+                    onFailure = { result.error("UNAVAILABLE", it.message ?: "切换设备失败", null) },
+                )
+            }
+            "windowsForget" -> {
+                ensureClipboardSyncServices()
+                val peerId = call.argument<String>("peerId")
+                val peer = WindowsDevices.saved.value.firstOrNull { it.id == peerId }
+                    ?: WindowsDevices.nearby.value.firstOrNull { it.id == peerId }
+                if (peer == null) {
+                    result.error("NOT_FOUND", "找不到这台设备", null)
+                    return
+                }
+                runCatching { WindowsDevices.forget(peer) }.fold(
+                    onSuccess = { result.success(null) },
+                    onFailure = { result.error("UNAVAILABLE", it.message ?: "取消配对失败", null) },
+                )
+            }
+            "windowsSetClipboardSync" -> {
+                val enabled = call.argument<Boolean>("enabled")
+                if (enabled == null) {
+                    result.error("INVALID_ARGUMENT", "enabled is required", null)
+                    return
+                }
+                if (enabled) SettingsPreferences.setClipboardSyncPluginId(activity, WindowsDevices.ID)
+                SettingsPreferences.setClipboardSyncEnabled(activity, enabled)
+                result.success(null)
+            }
+            "pushLanImage" -> {
+                val flutterActivity = activity as? FlutterSettingsActivity
+                if (flutterActivity == null) {
+                    result.error("UNAVAILABLE", "无法选择图片", null)
+                    return
+                }
+                flutterActivity.pickImage { uri ->
+                    if (uri == null) {
+                        result.success(null)
+                        return@pickImage
+                    }
+                    scope.launch {
+                        val message = withContext(Dispatchers.IO) {
+                            LanClipboardImageSync.pushImageToMac(activity, uri)
+                                .fold({ it }, { "发图失败：${it.message ?: "未知错误"}" })
+                        }
+                        result.success(message)
+                    }
+                }
+            }
+            "pullLanImage" -> scope.launch {
+                val message = withContext(Dispatchers.IO) {
+                    LanClipboardImageSync.pullImageFromMac(activity)
+                        .fold({ it }, { "拉取失败：${it.message ?: "未知错误"}" })
+                }
+                result.success(message)
+            }
+            "localSendScan" -> {
+                runCatching { LocalSendService.start(activity) }
+                runCatching { LocalSendService.scanNearby(activity) }.fold(
+                    onSuccess = { result.success(null) },
+                    onFailure = { result.error("UNAVAILABLE", it.message ?: "扫描失败", null) },
+                )
+            }
+            "localSendSendText" -> {
+                val peer = localSendPeerFrom(call)
+                if (peer == null) {
+                    result.error("INVALID_ARGUMENT", "无效的 LocalSend 设备", null)
+                    return
+                }
+                scope.launch {
+                    val cm = activity.getSystemService(Context.CLIPBOARD_SERVICE) as? AndroidClipboardManager
+                    val text = cm?.primaryClip?.takeIf { it.itemCount > 0 }
+                        ?.getItemAt(0)?.coerceToText(activity)?.toString()?.trim().orEmpty()
+                    if (text.isBlank()) {
+                        result.success("")
+                        return@launch
+                    }
+                    val message = withContext(Dispatchers.IO) {
+                        runCatching { LocalSendService.sendText(activity, peer, text) }
+                            .fold(
+                                { it.fold({ sent -> sent }, { "发送失败：${it.message ?: "未知错误"}" }) },
+                                { "发送失败：${it.message ?: "未知错误"}" },
+                            )
+                    }
+                    result.success(message)
+                }
+            }
+            "localSendSendFile" -> {
+                val peer = localSendPeerFrom(call)
+                if (peer == null) {
+                    result.error("INVALID_ARGUMENT", "无效的 LocalSend 设备", null)
+                    return
+                }
+                val flutterActivity = activity as? FlutterSettingsActivity
+                if (flutterActivity == null) {
+                    result.error("UNAVAILABLE", "无法选择文件", null)
+                    return
+                }
+                flutterActivity.pickOpenDocument { uri ->
+                    if (uri == null) {
+                        result.success("")
+                        return@pickOpenDocument
+                    }
+                    scope.launch {
+                        val message = withContext(Dispatchers.IO) {
+                            runCatching { LocalSendService.sendUri(activity, peer, uri) }
+                                .fold(
+                                    { it.fold({ sent -> sent }, { "发送失败：${it.message ?: "未知错误"}" }) },
+                                    { "发送失败：${it.message ?: "未知错误"}" },
+                                )
+                        }
+                        result.success(message)
+                    }
+                }
+            }
+            "setDeviceHostEnabled" -> {
+                val enabled = call.argument<Boolean>("enabled")
+                if (enabled == null) {
+                    result.error("INVALID_ARGUMENT", "enabled is required", null)
+                    return
+                }
+                ensureClipboardSyncServices()
+                runCatching { DeviceHost.setEnabled(enabled) }.fold(
+                    onSuccess = { result.success(null) },
+                    onFailure = { result.error("UNAVAILABLE", it.message ?: "保存失败", null) },
+                )
+            }
+            "deviceHostOpenOffer" -> {
+                ensureClipboardSyncServices()
+                result.success(runCatching { DeviceHost.openOffer() }.getOrNull())
+            }
+            "deviceHostCloseOffer" -> {
+                ensureClipboardSyncServices()
+                runCatching { DeviceHost.closeOffer() }
+                result.success(null)
+            }
+            "deviceHostRemove" -> {
+                ensureClipboardSyncServices()
+                val deviceId = call.argument<String>("deviceId")
+                val device = DeviceHost.devices.value.firstOrNull { it.deviceId == deviceId }
+                if (device == null) {
+                    result.error("NOT_FOUND", "找不到这台设备", null)
+                    return
+                }
+                runCatching { DeviceHost.remove(device) }.fold(
+                    onSuccess = { result.success(null) },
+                    onFailure = { result.error("UNAVAILABLE", it.message ?: "移除失败", null) },
+                )
+            }
+            "setRelayEnabled" -> {
+                val enabled = call.argument<Boolean>("enabled")
+                if (enabled == null) {
+                    result.error("INVALID_ARGUMENT", "enabled is required", null)
+                    return
+                }
+                ensureClipboardSyncServices()
+                runCatching {
+                    ClipboardRelayChannel.setEnabled(activity, enabled)
+                    if (enabled) {
+                        SettingsPreferences.setClipboardSyncPluginId(activity, WindowsDevices.ID)
+                        SettingsPreferences.setClipboardSyncEnabled(activity, true)
+                    }
+                }.fold(
+                    onSuccess = { result.success(null) },
+                    onFailure = { result.error("UNAVAILABLE", it.message ?: "保存失败", null) },
+                )
+            }
+            "relayConfigure" -> {
+                val code = call.argument<String>("code").orEmpty().trim()
+                ensureClipboardSyncServices()
+                scope.launch {
+                    val outcome = withContext(Dispatchers.IO) {
+                        runCatching { ClipboardRelayChannel.configure(activity, code) }
+                    }
+                    outcome.fold(
+                        onSuccess = {
+                            SettingsPreferences.setClipboardSyncPluginId(activity, WindowsDevices.ID)
+                            SettingsPreferences.setClipboardSyncEnabled(activity, true)
+                            result.success(null)
+                        },
+                        onFailure = {
+                            result.error("RELAY_ERROR", it.message ?: "连接网盘失败", null)
+                        },
+                    )
+                }
+            }
+            "relayShowCode" -> {
+                ensureClipboardSyncServices()
+                result.success(runCatching { ClipboardRelayChannel.code() }.getOrNull())
+            }
+            "setClipboardSyncEnabled" -> {
+                val enabled = call.argument<Boolean>("enabled")
+                if (enabled == null) {
+                    result.error("INVALID_ARGUMENT", "enabled is required", null)
+                    return
+                }
+                SettingsPreferences.setClipboardSyncEnabled(activity, enabled)
+                result.success(null)
+            }
+            "selectClipboardSyncPlugin" -> {
+                val pluginId = call.argument<String>("pluginId")
+                if (pluginId.isNullOrBlank()) {
+                    result.error("INVALID_ARGUMENT", "pluginId is required", null)
+                    return
+                }
+                scope.launch {
+                    val outcome = withContext(Dispatchers.IO) {
+                        runCatching {
+                            val installed = ExtensionManager.getAllInstalledPlugins()
+                            val clipboardPlugins = installed.filter { it.category == PluginCategory.CLIPBOARD_SYNC }
+                            clipboardPlugins.filter { it.id != pluginId }.forEach {
+                                SettingsPreferences.setPluginEnabled(activity, it.id, false)
+                                PluginManager.unloadPlugin(it.id)
+                            }
+                            SettingsPreferences.setClipboardSyncPluginId(activity, pluginId)
+                            SettingsPreferences.setPluginEnabled(activity, pluginId, true)
+                            PluginManager.launchPlugin(pluginId)
+                            val available = ExtensionManager.getEnabledClipboardSyncPlugins(activity)
+                            available.firstOrNull { it.first == pluginId }
+                                ?: error("插件没有启动，到已安装的插件里查看。")
+                        }
+                    }
+                    outcome.fold(
+                        onSuccess = { result.success(null) },
+                        onFailure = { result.error("PLUGIN", it.message ?: "无法启用服务", null) },
+                    )
+                }
+            }
+            "openPluginConfig" -> {
+                val pluginId = call.argument<String>("pluginId")
+                if (pluginId.isNullOrBlank()) {
+                    result.error("INVALID_ARGUMENT", "pluginId is required", null)
+                    return
+                }
+                activity.startActivity(
+                    Intent(activity, PluginConfigActivity::class.java)
+                        .putExtra(PluginConfigActivity.EXTRA_PLUGIN_ID, pluginId),
+                )
+                result.success(null)
+            }
+            "setClipboardSyncPullInterval" -> {
+                val seconds = call.argument<Number>("seconds")?.toInt()
+                if (seconds == null) {
+                    result.error("INVALID_ARGUMENT", "seconds is required", null)
+                    return
+                }
+                SettingsPreferences.setClipboardSyncPullIntervalS(activity, seconds)
+                result.success(null)
+            }
+            "setClipboardSyncKeepPulling" -> {
+                val keep = call.argument<Boolean>("keep")
+                if (keep == null) {
+                    result.error("INVALID_ARGUMENT", "keep is required", null)
+                    return
+                }
+                SettingsPreferences.setClipboardSyncKeepPulling(activity, keep)
+                result.success(null)
+            }
+            "getQrMatrix" -> {
+                val text = call.argument<String>("text")
+                if (text.isNullOrEmpty()) {
+                    result.success(null)
+                    return
+                }
+                runCatching {
+                    val matrix = QRCodeWriter().encode(
+                        text,
+                        BarcodeFormat.QR_CODE,
+                        0,
+                        0,
+                        mapOf(
+                            EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.M,
+                            EncodeHintType.MARGIN to 2,
+                        ),
+                    )
+                    (0 until matrix.height).map { y ->
+                        buildString(matrix.width) {
+                            for (x in 0 until matrix.width) append(if (matrix[x, y]) '1' else '0')
+                        }
+                    }
+                }.fold(
+                    onSuccess = { result.success(it) },
+                    onFailure = { result.error("QR_ERROR", it.message ?: "无法生成二维码", null) },
+                )
+            }
+            "getTypingStats" -> scope.launch {
+                cachedPerfSource = withContext(Dispatchers.IO) {
+                    runCatching { PerformanceCosts.source(activity) }.getOrNull()
+                }
+                val stats = withContext(Dispatchers.IO) { TypingStats.snapshot(activity) }
+                result.success(buildTypingStats(stats))
+            }
+            "shareTypingStatsText" -> scope.launch {
+                try {
+                    val stats = withContext(Dispatchers.IO) { TypingStats.snapshot(activity) }
+                    TypingStatsShare.shareText(activity, stats, BuildConfig.VERSION_NAME)
+                    result.success(null)
+                } catch (e: Exception) {
+                    result.error("UNAVAILABLE", e.message ?: "Unable to share typing stats", null)
+                }
+            }
+            "shareTypingStatsCard" -> scope.launch {
+                val background = call.argument<Number>("background")?.toInt()
+                val onBackground = call.argument<Number>("onBackground")?.toInt()
+                val muted = call.argument<Number>("muted")?.toInt()
+                val accent = call.argument<Number>("accent")?.toInt()
+                if (background == null || onBackground == null || muted == null || accent == null) {
+                    result.error("INVALID_ARGUMENT", "Card colors are required", null)
+                    return@launch
+                }
+                try {
+                    val stats = withContext(Dispatchers.IO) { TypingStats.snapshot(activity) }
+                    val colors = TypingStatsShare.CardColors(
+                        background = background,
+                        onBackground = onBackground,
+                        muted = muted,
+                        accent = accent,
+                    )
+                    val uri = withContext(Dispatchers.IO) {
+                        runCatching {
+                            TypingStatsShare.writeCard(activity, stats, BuildConfig.VERSION_NAME, colors)
+                        }.getOrNull()
+                    }
+                    if (uri != null) {
+                        TypingStatsShare.shareCard(activity, uri, stats, BuildConfig.VERSION_NAME)
+                    } else {
+                        TypingStatsShare.shareText(activity, stats, BuildConfig.VERSION_NAME)
+                    }
+                    result.success(null)
+                } catch (e: Exception) {
+                    result.error("UNAVAILABLE", e.message ?: "Unable to share typing stats", null)
+                }
             }
             "setAppLanguage" -> {
                 val name = call.argument<String>("language")
@@ -362,6 +2044,147 @@ internal class FlutterSettingsBridge(
                 next.save(activity)
                 result.success(buildGestureSettings())
             }
+            "getLanguageSettings" -> scope.launch {
+                try {
+                    val snapshot = withContext(Dispatchers.IO) { buildLanguageSettings() }
+                    result.success(snapshot)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    result.error("LANGUAGE_ERROR", error.message ?: "读取语言设置失败", null)
+                }
+            }
+            "setLanguageEnabled" -> {
+                val language = InputLanguage.fromId(call.argument<String>("languageId").orEmpty())
+                val enabled = call.argument<Boolean>("enabled")
+                if (language == null || enabled == null) {
+                    result.error("INVALID_ARGUMENT", "languageId and enabled are required", null)
+                    return
+                }
+                if (language == InputLanguage.ENGLISH || language == InputLanguage.UNSPECIFIED) {
+                    result.error("INVALID_ARGUMENT", "Language cannot be toggled", null)
+                    return
+                }
+                runLanguageMutation(result) {
+                    withContext(Dispatchers.IO) { LanguagePreferences.save(activity, language, enabled) }
+                    if (enabled) "已开启" else "已关闭，已下载词库保留"
+                }
+            }
+            "selectLanguageLayout" -> {
+                val language = InputLanguage.fromId(call.argument<String>("languageId").orEmpty())
+                val layoutId = call.argument<String>("layoutId")
+                if (language == null || layoutId.isNullOrBlank()) {
+                    result.error("INVALID_ARGUMENT", "languageId and layoutId are required", null)
+                    return
+                }
+                runLanguageMutation(result) {
+                    applyLanguageProfileSelection(language, schemaId = null, layoutId = layoutId)
+                }
+            }
+            "selectLanguageProfile" -> {
+                val language = InputLanguage.fromId(call.argument<String>("languageId").orEmpty())
+                val schemaId = call.argument<String>("schemaId")
+                if (language == null || schemaId.isNullOrBlank()) {
+                    result.error("INVALID_ARGUMENT", "languageId and schemaId are required", null)
+                    return
+                }
+                runLanguageMutation(result) {
+                    applyLanguageProfileSelection(language, schemaId = schemaId, layoutId = null)
+                }
+            }
+            "reorderLanguages" -> {
+                val ids = call.argument<List<String>>("ids")
+                if (ids == null) {
+                    result.error("INVALID_ARGUMENT", "ids is required", null)
+                    return
+                }
+                runLanguageMutation(result) {
+                    withContext(Dispatchers.IO) { InputModes.saveLanguageOrder(activity, ids) }
+                    null
+                }
+            }
+            "assignSchemaLanguage" -> {
+                val schemaId = call.argument<String>("schemaId")
+                if (schemaId.isNullOrBlank()) {
+                    result.error("INVALID_ARGUMENT", "schemaId is required", null)
+                    return
+                }
+                val languageId = call.argument<String?>("languageId")
+                val language = if (languageId.isNullOrBlank()) null else InputLanguage.fromId(languageId)
+                if (!languageId.isNullOrBlank() && language == null) {
+                    result.error("INVALID_ARGUMENT", "Unknown languageId", null)
+                    return
+                }
+                if (language != null && language != InputLanguage.UNSPECIFIED && language !in SchemaLanguageChoice.choices) {
+                    result.error("INVALID_ARGUMENT", "Language cannot be assigned to schema", null)
+                    return
+                }
+                runLanguageMutation(result) {
+                    withContext(Dispatchers.IO) { SchemaLanguageChoice.choose(activity, schemaId, language) }
+                    if (language == null) "已改回未标注语言" else "已设置为${language.displayName}，下次切换到此方案时生效"
+                }
+            }
+            "setLanguageSwitchMode" -> {
+                val cycle = call.argument<Boolean>("cycle")
+                if (cycle == null) {
+                    result.error("INVALID_ARGUMENT", "cycle is required", null)
+                    return
+                }
+                runLanguageMutation(result) {
+                    withContext(Dispatchers.IO) {
+                        val ordered = InputModes.languageOrder(activity)
+                        val allInfos = SchemaManager.discoverSchemas(activity).map { it.toSchemaInfo() }
+                        val enabledIds = SchemaManager.getEnabledSchemas(activity).toSet()
+                        val availableProfiles = InputModes.ordered(activity, allInfos.filter { it.schemaId in enabledIds })
+                        val nativeLanguages = languageSwitchNativeLanguages(ordered, availableProfiles)
+                        val options = LanguageSwitchPreferences.read(activity)
+                        if (cycle) {
+                            LanguageSwitchPreferences.save(activity, options.copy(mode = LanguageSwitchMode.CYCLE))
+                        } else {
+                            val first = languageSwitchPairFirst(options, nativeLanguages)
+                            val partner = languageSwitchPairPartner(options, nativeLanguages, first)
+                            LanguageSwitchPreferences.save(activity, LanguageSwitchPreferences.pair(first, partner))
+                        }
+                    }
+                    null
+                }
+            }
+            "setLanguageSwitchPair" -> {
+                val firstId = call.argument<String?>("firstId")
+                val partnerId = call.argument<String?>("partnerId")
+                val first = if (firstId.isNullOrBlank()) null else InputLanguage.fromId(firstId)
+                val partner = if (partnerId.isNullOrBlank()) InputLanguage.ENGLISH else InputLanguage.fromId(partnerId)
+                if (!firstId.isNullOrBlank() && first == null) {
+                    result.error("INVALID_ARGUMENT", "Unknown firstId", null)
+                    return
+                }
+                if (!partnerId.isNullOrBlank() && partner == null) {
+                    result.error("INVALID_ARGUMENT", "Unknown partnerId", null)
+                    return
+                }
+                runLanguageMutation(result) {
+                    withContext(Dispatchers.IO) {
+                        LanguageSwitchPreferences.save(activity, LanguageSwitchPreferences.pair(first, partner))
+                    }
+                    null
+                }
+            }
+            "downloadJapanesePack" -> runLanguageMutation(result) {
+                withContext(Dispatchers.IO) { JapanesePack.request(activity) }
+                null
+            }
+            "downloadWordList" -> {
+                val language = InputLanguage.fromId(call.argument<String>("languageId").orEmpty())
+                val letterLanguage = language?.let { LetterLanguage.of(it) }
+                if (letterLanguage == null) {
+                    result.error("INVALID_ARGUMENT", "languageId has no word list", null)
+                    return
+                }
+                runLanguageMutation(result) {
+                    withContext(Dispatchers.IO) { WordCompletion.download(activity, letterLanguage) }
+                    null
+                }
+            }
             "getSmartPredictionSettings" -> scope.launch {
                 try {
                     refreshLearningCounts()
@@ -416,6 +2239,10 @@ internal class FlutterSettingsBridge(
                     }
                     "lockWordOrder" -> {
                         SettingsPreferences.setLockWordOrder(activity, enabled)
+                        true
+                    }
+                    "smartCorrection" -> {
+                        KeyboardInputPreferences.read(activity).copy(neighborCorrection = enabled).save(activity)
                         true
                     }
                     else -> false
@@ -542,6 +2369,25 @@ internal class FlutterSettingsBridge(
                 next.save(activity)
                 result.success(buildGestureSettings())
             }
+            "getKeyboardHeightPreset" -> {
+                val preset = keyboardHeightPresetName(activity)
+                result.success(mapOf("preset" to preset))
+            }
+            "setKeyboardHeightPreset" -> {
+                val preset = call.argument<String>("preset")
+                val ratio = when (preset) {
+                    "compact" -> 0.88f
+                    "comfortable" -> 1.12f
+                    else -> 1.0f
+                }
+                val defaultHeight = com.kingzcheung.xime.settings.KeyboardHeightProfiles.defaultFixed(activity, false)
+                val height = (defaultHeight * ratio).let { kotlin.math.round(it).toInt() }.coerceIn(
+                    com.kingzcheung.xime.settings.KeyboardHeightProfiles.fixedBounds(activity, false))
+                com.kingzcheung.xime.settings.KeyboardHeightProfiles.save(
+                    activity, floating = false, landscape = false,
+                    heightDp = height, hostHeightDp = activity.resources.configuration.screenHeightDp)
+                result.success(mapOf("preset" to (preset ?: "standard")))
+            }
             "getKeyEffectSettings" -> scope.launch {
                 cachedPerfSource = withContext(Dispatchers.IO) {
                     runCatching { PerformanceCosts.source(activity) }.getOrNull()
@@ -558,6 +2404,7 @@ internal class FlutterSettingsBridge(
                 when (name) {
                     "soundEnabled" -> SettingsPreferences.setSoundEnabled(activity, enabled)
                     "hapticOnKeyUp" -> SettingsPreferences.setHapticOnKeyUp(activity, enabled)
+                    "showPressBubble" -> SettingsPreferences.setShowPressBubble(activity, enabled)
                     "keyAnimationEnabled" -> KeyEffectPreferences.setAnimationEnabled(prefs, enabled)
                     "gapLightEnabled" -> KeyGapLightPreferences.setEnabled(prefs, enabled)
                     "candidateMotionEnabled" -> KeyEffectPreferences.setCandidateMotionEnabled(prefs, enabled)
@@ -963,7 +2810,12 @@ internal class FlutterSettingsBridge(
                 result.success(null)
             }
             "startAppUpdate" -> {
-                val release = (AppUpdater.state.value as? AppUpdateState.Available)?.release
+                val state = AppUpdater.state.value
+                val release = when (state) {
+                    is AppUpdateState.Available -> state.release
+                    is AppUpdateState.Failed -> state.release
+                    else -> null
+                }
                 if (release == null) {
                     result.error("UNAVAILABLE", "No pending update available", null)
                     return
@@ -1029,8 +2881,16 @@ internal class FlutterSettingsBridge(
                     result.error("INVALID_ARGUMENT", "Invalid external url", null)
                     return
                 }
-                openUri(uri.toString())
-                result.success(null)
+                val opened = try {
+                    activity.startActivity(Intent(Intent.ACTION_VIEW, uri))
+                    true
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    false
+                }
+                if (opened) result.success(null)
+                else result.error("OPEN_FAILED", "无法打开链接", null)
             }
             "openNativeRoute" -> {
                 val route = call.argument<String>("route")
@@ -1069,6 +2929,155 @@ internal class FlutterSettingsBridge(
             }
             else -> result.notImplemented()
         }
+    }
+
+    private fun ensureClipboardSyncServices() {
+        runCatching { WindowsDevices.initialize(activity) }
+        runCatching { DeviceHost.initialize(activity) }
+        runCatching { ClipboardRelayChannel.initialize(activity) }
+    }
+
+    private fun localSendPeerFrom(call: MethodCall): LocalSendPeer? {
+        val fingerprint = call.argument<String>("fingerprint").orEmpty()
+        val ip = call.argument<String>("ip").orEmpty()
+        val port = call.argument<Number>("port")?.toInt() ?: 0
+        if (fingerprint.isEmpty() || ip.isEmpty() || port <= 0) return null
+        return LocalSendPeer(
+            fingerprint = fingerprint,
+            alias = call.argument<String>("alias")?.takeIf { it.isNotBlank() } ?: ip,
+            ip = ip,
+            port = port,
+            protocolName = call.argument<String>("protocolName") ?: "http",
+            deviceModel = call.argument<String>("deviceModel").orEmpty(),
+            deviceType = call.argument<String>("deviceType").orEmpty(),
+            lastSeenMs = System.currentTimeMillis(),
+        )
+    }
+
+    private suspend fun buildClipboardSyncSettings(): Map<String, Any?> = withContext(Dispatchers.IO) {
+        ensureClipboardSyncServices()
+        val historyManager = HistoryClipboardManager.getInstance(activity)
+        val limits = runCatching { historyManager.historyLimits() }.getOrNull()
+            ?: ClipboardHistoryLimits(
+                ClipboardRetention.DEFAULT_COUNT,
+                ClipboardRetention.DEFAULT_DAYS,
+            )
+        fun windowsPeer(peer: WindowsPeer): Map<String, Any?> = mapOf(
+            "id" to peer.id,
+            "name" to peer.name,
+            "origin" to peer.origin,
+        )
+
+        val endpoint = runCatching { LanUserDbSync.configuredEndpoint(activity) }.getOrNull()
+        val deviceId = LanUserDbSync.deviceId(activity)
+        val peerCount = runCatching { TypingStats.syncedPeerCount(activity) }.getOrDefault(0)
+        val syncPluginId = SettingsPreferences.getClipboardSyncPluginId(activity)
+        val syncEnabled = SettingsPreferences.isClipboardSyncEnabled(activity)
+        val windowsEnabled = syncEnabled && syncPluginId == WindowsDevices.ID
+        val account = runCatching { WebDav.config(activity) }.getOrNull()
+        val accountReady = account != null &&
+            account.configured &&
+            account.user.isNotBlank() &&
+            account.password.isNotEmpty()
+        val accountHost = account?.url.orEmpty().let { url ->
+            runCatching { Uri.parse(url).host }.getOrNull()?.takeIf { it.isNotBlank() } ?: url
+        }
+        val installedPlugins = runCatching { ExtensionManager.getAllInstalledPlugins() }
+            .getOrDefault(emptyList())
+        val clipboardPlugins = installedPlugins.filter { it.category == PluginCategory.CLIPBOARD_SYNC }
+        val availablePlugins = runCatching { ExtensionManager.getEnabledClipboardSyncPlugins(activity) }
+            .getOrDefault(emptyList())
+        val activePluginId = availablePlugins.firstOrNull { it.first == syncPluginId }?.first
+            ?: availablePlugins.firstOrNull()?.first.orEmpty()
+        val confirmation = WindowsDevices.confirmation.value
+
+        mapOf(
+            "history" to mapOf(
+                "enabled" to SettingsPreferences.isClipboardHistoryEnabled(activity),
+                "maxCount" to limits.maxCount,
+                "keepDays" to limits.keepDays,
+                "countOptions" to ClipboardRetention.COUNT_OPTIONS,
+                "dayOptions" to ClipboardRetention.DAY_OPTIONS,
+                "unpinnedTextCount" to historyManager.unpinnedCount.value.coerceAtLeast(0),
+            ),
+            "lan" to mapOf(
+                "connectionState" to LanUserDbSync.connectionState.value.name,
+                "endpoint" to endpoint?.first,
+                "syncing" to LanUserDbSync.syncing.value,
+                "status" to LanUserDbSync.status.value,
+                "lastSyncOk" to LanUserDbSync.lastSyncOk.value,
+                "isHub" to LanUserDbSync.isHub(activity),
+                "lastHubName" to LanUserDbSync.lastHubName(activity),
+                "peerCount" to peerCount,
+                "deviceId" to deviceId,
+                "windowsEnabled" to windowsEnabled,
+                "windowsStatus" to WindowsDevices.status.value,
+                "nearbyDevices" to WindowsDevices.nearby.value.map(::windowsPeer),
+                "paired" to WindowsDevices.paired.value?.let(::windowsPeer),
+                "saved" to WindowsDevices.saved.value.map(::windowsPeer),
+                "reachable" to WindowsDevices.reachable.value,
+                "failureHint" to WindowsDevices.failureHint.value,
+                "confirmation" to confirmation?.let {
+                    mapOf(
+                        "requestId" to it.requestId,
+                        "computerName" to it.computerName,
+                        "code" to it.code,
+                        "ready" to it.ready,
+                    )
+                },
+            ),
+            "localSend" to mapOf(
+                "running" to LocalSendService.isRunning.value,
+                "status" to LocalSendService.status.value,
+                "peers" to LocalSendService.peers.value.map { peer ->
+                    mapOf(
+                        "fingerprint" to peer.fingerprint,
+                        "alias" to peer.alias,
+                        "ip" to peer.ip,
+                        "port" to peer.port,
+                        "protocolName" to peer.protocolName,
+                        "deviceModel" to peer.deviceModel,
+                        "deviceType" to peer.deviceType,
+                    )
+                },
+                "lastEvent" to LocalSendService.lastEvent.value,
+                "alias" to LocalSendService.alias(),
+            ),
+            "deviceHost" to mapOf(
+                "enabled" to DeviceHost.enabled.value,
+                "devices" to DeviceHost.devices.value.map { device ->
+                    mapOf("deviceId" to device.deviceId, "name" to device.name)
+                },
+                "offer" to DeviceHost.offer.value,
+                "status" to DeviceHost.status.value,
+                "deviceName" to runCatching { DeviceHost.deviceName() }.getOrDefault("Android"),
+            ),
+            "relay" to mapOf(
+                "enabled" to ClipboardRelayChannel.enabled.value,
+                "configured" to ClipboardRelayChannel.configured.value,
+                "status" to ClipboardRelayChannel.status.value,
+                "failed" to ClipboardRelayChannel.failed.value,
+                "accountReady" to accountReady,
+                "accountUser" to account?.user.orEmpty(),
+                "accountHost" to accountHost,
+            ),
+            "advanced" to mapOf(
+                "syncEnabled" to syncEnabled,
+                "plugins" to clipboardPlugins.map {
+                    mapOf(
+                        "id" to it.id,
+                        "name" to it.name,
+                        "description" to it.description,
+                    )
+                },
+                "selectedPluginId" to syncPluginId,
+                "activePluginId" to activePluginId,
+                "pullIntervalSeconds" to SettingsPreferences.getClipboardSyncPullIntervalS(activity),
+                "pullIntervalChoices" to PULL_INTERVAL_CHOICES_S.toList(),
+                "keepPulling" to SettingsPreferences.isClipboardSyncKeepPulling(activity),
+                "webdavConfigured" to runCatching { WebDav.isConfigured(activity) }.getOrDefault(false),
+            ),
+        )
     }
 
     private fun buildOverview(): Map<String, Any?> {
@@ -1112,6 +3121,88 @@ internal class FlutterSettingsBridge(
             "releaseNotesPrompt" to releaseNotesPrompt,
             "handwriting" to buildHandwriting(),
             "keyboardLayout" to buildKeyboardLayout(),
+        )
+    }
+
+    private fun buildAboutSettings(): Map<String, Any?> = mapOf(
+        "versionName" to BuildConfig.VERSION_NAME,
+        "versionCode" to BuildConfig.VERSION_CODE,
+        "gitHash" to BuildConfig.GIT_HASH,
+        "deviceId" to LanUserDbSync.deviceId(activity),
+        "androidVersion" to AndroidPlatform.versionLabel,
+        "deviceModel" to AndroidPlatform.deviceLabel,
+        "update" to buildAppUpdateInfo(),
+    )
+
+    private fun buildAppUpdateInfo(): Map<String, Any?>? {
+        if (!AppUpdater.supported) return null
+        val state = AppUpdater.state.value
+        val release = when (state) {
+            is AppUpdateState.Available -> state.release
+            is AppUpdateState.Downloading -> state.release
+            is AppUpdateState.ReadyToInstall -> state.release
+            is AppUpdateState.Failed -> state.release
+            else -> null
+        }
+        val stateName = when (state) {
+            AppUpdateState.Idle -> "idle"
+            AppUpdateState.Checking -> "checking"
+            is AppUpdateState.UpToDate -> "upToDate"
+            is AppUpdateState.Available -> "available"
+            is AppUpdateState.Downloading -> "downloading"
+            is AppUpdateState.ReadyToInstall -> "ready"
+            is AppUpdateState.Failed -> "failed"
+        }
+        return mapOf(
+            "state" to stateName,
+            "autoCheck" to AppUpdater.isAutoCheckEnabled(activity),
+            "currentVersion" to BuildConfig.VERSION_NAME,
+            "latest" to (state as? AppUpdateState.UpToDate)?.latest,
+            "releaseVersion" to release?.version,
+            "downloaded" to ((state as? AppUpdateState.Downloading)?.downloaded ?: 0L),
+            "total" to ((state as? AppUpdateState.Downloading)?.total ?: 0L),
+            "hasAsset" to (release?.asset != null),
+            "pageUrl" to release?.pageUrl,
+            "message" to (state as? AppUpdateState.Failed)?.message,
+        )
+    }
+
+    private fun buildThemeSettings(): Map<String, Any?> {
+        val offered = KeyboardThemes.themes.filter { it.id in OFFERED_THEMES }
+        val savedId = SettingsPreferences.getKeyboardTheme(activity)
+        val currentId = offered.firstOrNull { it.id == savedId }?.id
+            ?: offered.firstOrNull()?.id
+            ?: RheinmetallTheme.ID
+        return mapOf(
+            "currentThemeId" to currentId,
+            "darkMode" to SettingsPreferences.getDarkMode(activity),
+            "themes" to offered.map { scheme ->
+                mapOf(
+                    "id" to scheme.id,
+                    "name" to scheme.name,
+                    "isDynamic" to scheme.isDynamic,
+                    "light" to buildThemePalette(scheme.id, false),
+                    "dark" to buildThemePalette(scheme.id, true),
+                )
+            },
+        )
+    }
+
+    private fun buildThemePalette(themeId: String, dark: Boolean): Map<String, Long> {
+        val palette = resolveKeyboardPalette(themeId, dark)
+        fun color(c: androidx.compose.ui.graphics.Color): Long =
+            c.toArgb().toLong() and 0xFFFFFFFFL
+        return mapOf(
+            "background" to color(palette.background),
+            "key" to color(palette.key),
+            "special" to color(palette.function),
+            "enter" to color(palette.enter),
+            "accent" to color(palette.accent),
+            "keyText" to color(palette.text),
+            "candidateBg" to color(KeyboardThemes.getCandidateBarBackgroundColor(themeId, dark)),
+            "candidateText" to color(palette.candidateText),
+            "selectedText" to color(palette.selectedText),
+            "divider" to color(KeyboardThemes.getDividerColor(themeId, dark)),
         )
     }
 
@@ -1159,6 +3250,593 @@ internal class FlutterSettingsBridge(
         return toast
     }
 
+    private fun applySpeechToggle(name: String, enabled: Boolean) {
+        when (name) {
+            "sttEnabled" -> SettingsPreferences.setSttEnabled(activity, enabled)
+            "pillResume" -> SettingsPreferences.setSttPillResume(activity, enabled)
+            "bluetoothMic" -> SettingsPreferences.setSttBluetoothMic(activity, enabled)
+            "remoteTyping" -> SettingsPreferences.setSttRemoteTyping(activity, enabled)
+            "autoPunctuation" -> SettingsPreferences.setSttAutoPunctuation(activity, enabled)
+            "punctuationComma" -> SettingsPreferences.setSttPunctuationComma(activity, enabled)
+            "punctuationPeriod" -> SettingsPreferences.setSttPunctuationPeriod(activity, enabled)
+            "punctuationQuestion" -> SettingsPreferences.setSttPunctuationQuestion(activity, enabled)
+            "punctuationTrailing" -> SettingsPreferences.setSttPunctuationTrailing(activity, enabled)
+            "pauseSpace" -> SettingsPreferences.setSttPauseSpace(activity, enabled)
+            "arabicNumbers" -> SettingsPreferences.setSttArabicNumbers(activity, enabled)
+            "corrections" -> SettingsPreferences.setSttCorrections(activity, enabled)
+            "debugRecord" -> SettingsPreferences.setSttDebugRecord(activity, enabled)
+            else -> error("未知语音开关：$name")
+        }
+    }
+
+    private fun speechOnlineRoute(context: Context): String {
+        val plugins = runCatching { ExtensionManager.getEnabledAsrPlugins(context) }.getOrDefault(emptyList())
+        return SettingsPreferences.getSttOnlinePluginId(context)
+            .takeIf { id -> plugins.any { it.first == id } }
+            ?: OnlineSpeechApi.BUILTIN_ID
+    }
+
+    private fun speechRouteReady(context: Context, routeId: String): Boolean {
+        val plugin = runCatching { ExtensionManager.getEnabledAsrPlugins(context) }
+            .getOrDefault(emptyList())
+            .firstOrNull { it.first == routeId }
+            ?.second
+        return plugin?.let { runCatching { it.isConfigured() }.getOrDefault(false) }
+            ?: OnlineSpeechApi.isConfigured(context)
+    }
+
+    private fun speechPreferOnline(context: Context, routeId: String): Boolean {
+        return if (routeId == OnlineSpeechApi.BUILTIN_ID) {
+            OnlineSpeechApi.isActive(context)
+        } else {
+            !SettingsPreferences.isSttUseLocal(context) && speechRouteReady(context, routeId)
+        }
+    }
+
+    private fun speechDownloadInfo(state: ModelDownloadState?): Map<String, Any?>? = when (state) {
+        is ModelDownloadState.Downloading -> mapOf(
+            "state" to "downloading",
+            "progress" to state.progress.coerceIn(0f, 1f),
+        )
+        is ModelDownloadState.Error -> mapOf("state" to "error", "message" to state.message)
+        is ModelDownloadState.Complete -> mapOf("state" to "complete", "progress" to 1f)
+        else -> null
+    }
+
+    private fun runSpeechMutation(result: MethodChannel.Result, block: () -> Unit) {
+        scope.launch {
+            try {
+                block()
+                val snapshot = withContext(Dispatchers.IO) { buildSpeechToTextSettings() }
+                result.success(snapshot)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                result.error("SPEECH_ERROR", error.message ?: "操作失败，请稍后再试", null)
+            }
+        }
+    }
+
+    private fun buildSpeechToTextSettings(): Map<String, Any?> {
+        runCatching { OnlineSpeechApi.migrateFromPlugin(activity) }
+        val modelManager = AsrModelManager(activity)
+        val downloads = ModelManager.downloadStates.value
+        var needsPolling = false
+        fun downloadStateFor(id: String): Map<String, Any?>? {
+            val info = speechDownloadInfo(downloads[id])
+            if (info?.get("state") == "downloading") needsPolling = true
+            return info
+        }
+
+        val ready = buildSet {
+            SpeechModelSelection.primaryIds.forEach { id ->
+                if (runCatching { modelManager.selection(id).ready }.getOrDefault(false)) add(id)
+            }
+            if (runCatching { modelManager.isXasrReady() }.getOrDefault(false)) add(SpeechModelCatalog.XASR)
+        }
+        val planLanguages = listOf(InputLanguage.CHINESE, InputLanguage.JAPANESE)
+        val plans = planLanguages.associateWith { language ->
+            runCatching { modelManager.plannedDictation(language) }.getOrNull()
+        }
+        val refineReady = runCatching { modelManager.isQwen3Ready() }.getOrDefault(false)
+        val shownLanguages = InputLanguage.speech.filter { language ->
+            when (language) {
+                InputLanguage.JAPANESE -> LanguagePreferences.japaneseOn(activity)
+                in InputLanguage.senseVoiceOnly -> language in LanguagePreferences.enabled(activity)
+                else -> true
+            }
+        }
+        val languageRows = shownLanguages.map { language ->
+            val choices = runCatching { modelManager.dictationChoices(language) }.getOrDefault(emptyList())
+                .filter { id ->
+                    !id.startsWith("zipformer:") ||
+                        runCatching { modelManager.choiceDownloaded(id) }.getOrDefault(false)
+                }
+            val code = when (language) {
+                InputLanguage.CHINESE -> "zh"
+                InputLanguage.JAPANESE -> "ja"
+                InputLanguage.ENGLISH -> "en"
+                else -> language.id
+            }
+            val auto = runCatching { modelManager.autoDictation(language) }.getOrNull()
+            val autoDetail = auto?.let { plan ->
+                "现在是 " + SpeechPlanner.label(SpeechPlanner.idOf(plan.draft, plan.steps.map { it.model }))
+            } ?: "表里没有这种语言的对比，按原来的默认"
+            val missing = speechPacks(language).filter { it !in ready }
+            mapOf(
+                "id" to language.id,
+                "name" to language.displayName,
+                "planSummary" to speechPlanSummary(language, plans[language], ready),
+                "autoDetail" to autoDetail,
+                "manualChoice" to runCatching { modelManager.manualDictation(language) }.getOrNull(),
+                "choices" to choices.map { id ->
+                    mapOf(
+                        "id" to id,
+                        "label" to SpeechPlanner.label(id),
+                        "numbers" to runCatching { modelManager.choiceNumbers(id, code) }.getOrDefault(""),
+                        "downloaded" to runCatching { modelManager.choiceDownloaded(id) }.getOrDefault(false),
+                    )
+                },
+                "missingPacks" to missing.map { id ->
+                    mapOf(
+                        "id" to id,
+                        "name" to speechPackName(id),
+                        "sizeLabel" to speechModelFacts(id).substringAfterLast(" · "),
+                        "download" to downloadStateFor(id),
+                    )
+                },
+            )
+        }
+        val qwenDownload = if (refineReady) null else downloadStateFor(SpeechModelCatalog.QWEN3_ASR_06B)
+        val qwenRows = QWEN_ROWS.map { row ->
+            mapOf(
+                "scenarioId" to row.scenario.id,
+                "title" to row.title,
+                "value" to runCatching { modelManager.manualQwen(row.scenario) }.getOrNull(),
+                "offNumbers" to runCatching {
+                    modelManager.pathNumbers(row.scenario, row.off, row.offFused)
+                }.getOrDefault(""),
+                "onNumbers" to runCatching {
+                    modelManager.pathNumbers(row.scenario, row.on, false)
+                }.getOrDefault(""),
+                "ready" to refineReady,
+            )
+        }
+
+        val correctionsEnabled = SettingsPreferences.isSttCorrections(activity)
+        val correctionsText = SettingsPreferences.getSttCorrectionsText(activity)
+        val sttEnabled = SettingsPreferences.isSttEnabled(activity)
+        val otherAudio = SettingsPreferences.getSttOtherAudio(activity)
+        val debugTools = BuildConfig.DEV_TOOLS || BuildConfig.DEBUG
+
+        val correctionConfig = VoiceTextCorrectionApi.config(activity)
+        val correctionSupported = VoiceTextCorrectionApi.isSupported()
+        val correctionConfigured = VoiceTextCorrectionApi.isConfigured(activity)
+        val timeoutMs = SettingsPreferences.getSttOnlineCorrectionTimeoutMs(activity)
+
+        val onlineConfig = OnlineSpeechApi.config(activity)
+        val onlineConfigured = OnlineSpeechApi.isConfigured(activity)
+        val pluginList = runCatching { ExtensionManager.getEnabledAsrPlugins(activity) }.getOrDefault(emptyList())
+        val pluginNames = runCatching {
+            ExtensionManager.getAllInstalledPlugins().associate { it.id to it.name }
+        }.getOrDefault(emptyMap())
+        val selectedRoute = speechOnlineRoute(activity)
+        fun routeReady(id: String): Boolean = pluginList.firstOrNull { it.first == id }?.second
+            ?.let { plugin -> runCatching { plugin.isConfigured() }.getOrDefault(false) } ?: onlineConfigured
+        val useLocal = SettingsPreferences.isSttUseLocal(activity)
+        val preferOnline = if (selectedRoute == OnlineSpeechApi.BUILTIN_ID) {
+            OnlineSpeechApi.isActive(activity)
+        } else {
+            !useLocal && routeReady(selectedRoute)
+        }
+        val routes = buildList {
+            add(
+                mapOf(
+                    "id" to OnlineSpeechApi.BUILTIN_ID,
+                    "name" to "上面填的接口",
+                    "selected" to (selectedRoute == OnlineSpeechApi.BUILTIN_ID),
+                    "ready" to onlineConfigured,
+                    "plugin" to false,
+                ),
+            )
+            pluginList.forEach { (id, _) ->
+                add(
+                    mapOf(
+                        "id" to id,
+                        "name" to (pluginNames[id] ?: id),
+                        "selected" to (id == selectedRoute),
+                        "ready" to routeReady(id),
+                        "plugin" to true,
+                    ),
+                )
+            }
+        }
+
+        val polishConfig = VoiceAiPolisher.config(activity)
+
+        return mapOf(
+            "sttEnabled" to sttEnabled,
+            "pillResume" to SettingsPreferences.isSttPillResume(activity),
+            "bluetoothMic" to SettingsPreferences.isSttBluetoothMic(activity),
+            "remoteTyping" to SettingsPreferences.isSttRemoteTyping(activity),
+            "hasComputers" to WindowsDevices.saved.value.isNotEmpty(),
+            "otherAudio" to otherAudio.id,
+            "otherAudioModes" to VoiceOtherAudio.entries.map {
+                mapOf("id" to it.id, "label" to it.label)
+            },
+            "transcribeActive" to runCatching { TranscribePlugin.isActive(activity) }.getOrDefault(false),
+            "autoPunctuation" to SettingsPreferences.isSttAutoPunctuation(activity),
+            "punctuation" to mapOf(
+                "comma" to SettingsPreferences.isSttPunctuationComma(activity),
+                "period" to SettingsPreferences.isSttPunctuationPeriod(activity),
+                "question" to SettingsPreferences.isSttPunctuationQuestion(activity),
+                "trailing" to SettingsPreferences.isSttPunctuationTrailing(activity),
+            ),
+            "pauseSpace" to SettingsPreferences.isSttPauseSpace(activity),
+            "arabicNumbers" to SettingsPreferences.isSttArabicNumbers(activity),
+            "corrections" to mapOf(
+                "enabled" to correctionsEnabled,
+                "text" to correctionsText,
+                "count" to runCatching { VoiceCorrections.of(correctionsText).size }.getOrDefault(0),
+            ),
+            "debugTools" to debugTools,
+            "debugRecord" to SettingsPreferences.isSttDebugRecord(activity),
+            "models" to mapOf(
+                "languages" to languageRows,
+                "refineReady" to refineReady,
+                "refineDownload" to qwenDownload,
+                "qwenRows" to qwenRows,
+                "needsPolling" to needsPolling,
+            ),
+            "onlineCorrection" to mapOf(
+                "supported" to correctionSupported,
+                "enabled" to SettingsPreferences.isSttOnlineCorrection(activity),
+                "configured" to correctionConfigured,
+                "useLocal" to useLocal,
+                "providerLabel" to VoiceTextCorrectionApi.providerLabel(activity),
+                "status" to VoiceTextCorrectionApi.status(activity),
+                "timeoutMs" to timeoutMs,
+                "timeouts" to VoiceTextCorrectionApi.TIMEOUT_OPTIONS_MS,
+                "presets" to VoiceTextCorrectionApi.presets.map {
+                    mapOf("name" to it.name, "url" to it.url, "model" to it.model)
+                },
+                "config" to mapOf(
+                    "baseUrl" to correctionConfig.baseUrl,
+                    "apiKey" to correctionConfig.apiKey,
+                    "model" to correctionConfig.model,
+                ),
+            ),
+            "onlineSpeech" to mapOf(
+                "configured" to onlineConfigured,
+                "volcengine" to VolcengineSpeechApi.isVolcengine(onlineConfig.baseUrl),
+                "status" to OnlineSpeechApi.status(activity),
+                "preferOnline" to preferOnline,
+                "useLocal" to useLocal,
+                "route" to selectedRoute,
+                "hasPluginRoutes" to pluginList.isNotEmpty(),
+                "routes" to routes,
+                "presets" to OnlineSpeechApi.presets.map {
+                    mapOf("name" to it.name, "url" to it.url, "model" to it.model)
+                },
+                "config" to mapOf(
+                    "baseUrl" to onlineConfig.baseUrl,
+                    "apiKey" to onlineConfig.apiKey,
+                    "model" to onlineConfig.model,
+                    "appId" to onlineConfig.appId,
+                    "bodyTemplate" to onlineConfig.bodyTemplate,
+                    "textPath" to onlineConfig.textPath,
+                ),
+            ),
+            "voicePolish" to mapOf(
+                "enabled" to polishConfig.enabled,
+                "baseUrl" to polishConfig.baseUrl,
+                "apiKey" to polishConfig.apiKey,
+                "model" to polishConfig.model,
+                "style" to polishConfig.style.id,
+                "styles" to VoiceAiPolisher.Style.entries.map {
+                    mapOf("id" to it.id, "label" to it.label)
+                },
+                "presets" to VoiceAiPolisher.presets.take(4).map {
+                    mapOf("name" to it.name, "baseUrl" to it.baseUrl, "model" to it.model)
+                },
+            ),
+        )
+    }
+
+    private fun runLanguageMutation(result: MethodChannel.Result, block: suspend () -> String?) {
+        scope.launch {
+            try {
+                val message = block()
+                val snapshot = withContext(Dispatchers.IO) { buildLanguageSettings() }
+                result.success(mapOf("snapshot" to snapshot, "message" to message))
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                result.error("LANGUAGE_ERROR", error.message ?: "操作失败，请稍后再试", null)
+            }
+        }
+    }
+
+    private fun buildLanguageSettings(): Map<String, Any?> {
+        if (!KeysConfigHelper.hasLoadedLayoutBindings) KeysConfigHelper.loadConfig(activity)
+        LetterLayouts.load(activity)
+        val enabled = LanguagePreferences.enabled(activity)
+        val orderedLanguages = InputModes.languageOrder(activity)
+        val remembered = InputModes.rememberedModes(activity)
+        val allSchemas = SchemaManager.discoverSchemas(activity)
+        val enabledSchemas = SchemaManager.getEnabledSchemas(activity).toSet()
+        val currentSchema = SettingsPreferences.getCurrentSchema(activity)
+        val allInfos = allSchemas.map { it.toSchemaInfo() }
+        val availableProfiles = InputModes.ordered(activity, allInfos.filter { it.schemaId in enabledSchemas })
+        val pickableProfiles = InputModes.ordered(activity, SchemaPicking.offered(allInfos, enabledSchemas))
+
+        var needsPolling = false
+        fun buildRow(language: InputLanguage): Map<String, Any?> {
+            val checked = language in enabled
+            val selected = if (checked) {
+                InputProfileSelection.preferred(availableProfiles, language, remembered[language], currentSchema)
+            } else null
+            val layouts = mutableListOf<Map<String, Any?>>()
+            val schemes = mutableListOf<Map<String, Any?>>()
+            if (selected != null) {
+                val layoutEntries = InputProfileSelection.languageLayouts(pickableProfiles, selected)
+                val switches = layoutEntries.associate { it.id to InputProfileSelection.switchLayout(pickableProfiles, selected, it.id) }
+                val notes = InputProfileSelection.unavailableNotes(selected, switches)
+                layoutEntries.forEach { layout ->
+                    val switch = switches[layout.id]
+                    layouts += mapOf(
+                        "id" to layout.id,
+                        "name" to layout.displayName,
+                        "selected" to (layout.id == selected.profile.layout.id),
+                        "unavailable" to (switch?.keepsScheme == false),
+                        "unavailableNote" to notes[layout.id].orEmpty(),
+                    )
+                }
+                SchemaPicking.schemeRow(pickableProfiles, selected).forEach { entry ->
+                    schemes += mapOf(
+                        "id" to entry.schemaId,
+                        "label" to entry.schemeLabel,
+                        "preview" to InputProfiles.schemePreview(entry.profile),
+                        "selected" to (entry.schemaId == selected.schemaId),
+                    )
+                }
+            }
+            val japanesePack = if (checked && language == InputLanguage.JAPANESE) japanesePackStatus() else null
+            val wordList = if (checked) LetterLanguage.of(language)?.let { wordListStatus(it) } else null
+            if (japanesePack?.get("needsPolling") == true || wordList?.get("needsPolling") == true) {
+                needsPolling = true
+            }
+            if (checked && selected == null) needsPolling = true
+            return mapOf(
+                "id" to language.id,
+                "name" to language.displayName,
+                "enabled" to checked,
+                "canToggle" to (language != InputLanguage.ENGLISH),
+                "selectedLabel" to when {
+                    !checked -> "未启用"
+                    selected != null -> selected.selectionLabel
+                    else -> "正在准备可用组合"
+                },
+                "selectedSchemaId" to selected?.schemaId,
+                "layouts" to layouts,
+                "schemes" to schemes,
+                "japanesePack" to japanesePack,
+                "wordList" to wordList,
+            )
+        }
+
+        val visibleLanguages = orderedLanguages.filter { it in InputLanguage.supported } +
+            InputLanguage.supported.filter { it !in enabled && (it == InputLanguage.CHINESE || it == InputLanguage.JAPANESE) }
+        val foldedLanguages = InputLanguage.supported.filter { it !in enabled && LetterLanguage.of(it) != null }
+
+        val unlabeled = allSchemas.filter { it.languageAssignable }.map { schema ->
+            mapOf(
+                "schemaId" to schema.schemaId,
+                "name" to schema.name,
+                "status" to if (schema.languageChosen || schema.language == InputLanguage.UNSPECIFIED) {
+                    schema.language.displayName
+                } else {
+                    "${schema.language.displayName}(自动)"
+                },
+                "languageId" to schema.language.id,
+                "languageChosen" to schema.languageChosen,
+            )
+        }
+
+        val switchChoices = LanguageSwitchPreferences.specificChoices(orderedLanguages)
+        val nativeLanguages = languageSwitchNativeLanguages(orderedLanguages, availableProfiles)
+        val options = LanguageSwitchPreferences.read(activity)
+        val pairMode = options.mode != LanguageSwitchMode.CYCLE
+        val pairFirst = languageSwitchPairFirst(options, nativeLanguages)
+        val pairPartner = languageSwitchPairPartner(options, nativeLanguages, pairFirst)
+        val pairSummary = if (!pairMode) "按已启用语言顺序循环切换"
+            else "${pairFirst?.displayName ?: "当前语言"} ↔ ${pairPartner.displayName}"
+        val pairHint = if (pairMode && pairFirst == null) {
+            "点语言键切换，长按打开语言列表。从列表换到韩语这类字母语言后，点语言键回到排第一的语言"
+        } else {
+            "点语言键切换，长按打开语言列表"
+        }
+        val firstChoices = listOf<InputLanguage?>(null) + nativeLanguages
+        val partnerChoices = listOf(InputLanguage.ENGLISH) +
+            (if (pairFirst == null) emptyList() else nativeLanguages.filter { it != pairFirst })
+        val switchMap = mapOf(
+            "pairMode" to pairMode,
+            "cycleMode" to !pairMode,
+            "summary" to pairSummary,
+            "hint" to pairHint,
+            "pairFirstId" to pairFirst?.id,
+            "pairPartnerId" to pairPartner.id,
+            "firstChoices" to firstChoices.map { language ->
+                mapOf(
+                    "id" to language?.id,
+                    "name" to (language?.displayName ?: "当前语言"),
+                    "selected" to (language == pairFirst),
+                )
+            },
+            "partnerChoices" to partnerChoices.map { language ->
+                mapOf(
+                    "id" to language.id,
+                    "name" to language.displayName,
+                    "selected" to (language == pairPartner),
+                )
+            },
+            "noNativeLanguages" to nativeLanguages.isEmpty(),
+        )
+
+        return mapOf(
+            "rows" to visibleLanguages.map(::buildRow),
+            "moreLanguages" to foldedLanguages.map(::buildRow),
+            "unlabeledSchemas" to unlabeled,
+            "languageChoices" to SchemaLanguageChoice.choices.map { language ->
+                mapOf("id" to language.id, "name" to language.displayName)
+            },
+            "languageSwitch" to switchMap,
+            "needsPolling" to needsPolling,
+        )
+    }
+
+    private fun japanesePackStatus(): Map<String, Any?>? {
+        if (JapanesePack.ready(activity)) return null
+        val missing = JapanesePack.missing(activity)
+        val states = ModelManager.downloadStates.value
+        val downloading = missing.firstNotNullOfOrNull { states[it.id] as? ModelDownloadState.Downloading }
+        val failed = missing.firstNotNullOfOrNull { states[it.id] as? ModelDownloadState.Error }
+        val text = when {
+            downloading != null -> if (downloading.progress > 0f) {
+                "正在下载日语词库 ${(downloading.progress * 100).toInt()}%…"
+            } else {
+                "正在下载日语词库…"
+            }
+            failed != null -> "日语词库下载失败：${failed.message}"
+            missing.isEmpty() -> "正在准备日语词库…"
+            missing.all { it.id == BuiltinModelCatalog.JAPANESE_HANDWRITING } ->
+                "日语手写要先下载假名模板（约 ${formatModelMegabytes(JapanesePack.downloadBytes(missing))}）。"
+            else -> "日语要先下载词库（约 ${formatModelMegabytes(JapanesePack.downloadBytes(missing))}）。"
+        }
+        return mapOf(
+            "text" to text,
+            "error" to (failed != null && downloading == null),
+            "downloading" to (downloading != null),
+            "canDownload" to (downloading == null && missing.isNotEmpty()),
+            "buttonLabel" to if (failed != null) "重试" else "下载",
+            "needsPolling" to (downloading != null || missing.isEmpty()),
+        )
+    }
+
+    private fun wordListStatus(language: LetterLanguage): Map<String, Any?>? {
+        val model = language.wordsModel ?: return null
+        if (WordCompletion.isInstalled(activity, language)) return null
+        val state = ModelManager.downloadStates.value[model]
+        val size = ModelManager.getModel(model)?.resolvedVersion()?.size.orEmpty()
+        val text = when (state) {
+            is ModelDownloadState.Downloading ->
+                if (state.progress > 0f) "正在下载补全词表 ${(state.progress * 100).toInt()}%…" else "正在下载补全词表…"
+            is ModelDownloadState.Error -> "补全词表下载失败：${state.message}"
+            else -> "补全词表还没下载(约 $size)，暂时没有单词补全。"
+        }
+        return mapOf(
+            "text" to text,
+            "error" to (state !is ModelDownloadState.Downloading),
+            "downloading" to (state is ModelDownloadState.Downloading),
+            "canDownload" to (state !is ModelDownloadState.Downloading),
+            "buttonLabel" to if (state is ModelDownloadState.Error) "重试" else "下载",
+            "needsPolling" to (state is ModelDownloadState.Downloading),
+        )
+    }
+
+    private fun languageSwitchNativeLanguages(
+        orderedLanguages: List<InputLanguage>,
+        availableProfiles: List<SchemaInfo>,
+    ): List<InputLanguage> {
+        val choices = LanguageSwitchPreferences.specificChoices(orderedLanguages)
+        val available = availableProfiles.filter {
+            it.profile.mode == InputMode.KEYBOARD && SchemaManager.isSchemaCompiled(activity, it.schemaId)
+        }.map { it.profile.language }.toSet()
+        return choices.filter { it in available && it in orderedLanguages }
+    }
+
+    private fun languageSwitchPairFirst(
+        options: com.kingzcheung.xime.settings.LanguageSwitchOptions,
+        nativeLanguages: List<InputLanguage>,
+    ): InputLanguage? = options.language?.takeIf {
+        options.mode != LanguageSwitchMode.CURRENT_ENGLISH && it in nativeLanguages
+    }
+
+    private fun languageSwitchPairPartner(
+        options: com.kingzcheung.xime.settings.LanguageSwitchOptions,
+        nativeLanguages: List<InputLanguage>,
+        pairFirst: InputLanguage?,
+    ): InputLanguage = options.partner?.takeIf {
+        options.mode == LanguageSwitchMode.SPECIFIC_PAIR && pairFirst != null &&
+            it != pairFirst && it in nativeLanguages
+    } ?: InputLanguage.ENGLISH
+
+    private suspend fun applyLanguageProfileSelection(
+        language: InputLanguage,
+        schemaId: String?,
+        layoutId: String?,
+    ): String = withContext(Dispatchers.IO) {
+        if (!KeysConfigHelper.hasLoadedLayoutBindings) KeysConfigHelper.loadConfig(activity)
+        LetterLayouts.load(activity)
+        val allSchemas = SchemaManager.discoverSchemas(activity)
+        val enabledSchemas = SchemaManager.getEnabledSchemas(activity).toSet()
+        val allInfos = allSchemas.map { it.toSchemaInfo() }
+        val availableProfiles = InputModes.ordered(activity, allInfos.filter { it.schemaId in enabledSchemas })
+        val pickableProfiles = InputModes.ordered(activity, SchemaPicking.offered(allInfos, enabledSchemas))
+        val remembered = InputModes.rememberedModes(activity)
+        val current = SettingsPreferences.getCurrentSchema(activity)
+        val selected = InputProfileSelection.preferred(availableProfiles, language, remembered[language], current)
+            ?: error("未找到可用的输入方案")
+        val entry: SchemaInfo
+        var hint: String? = null
+        if (layoutId != null) {
+            val layout = InputProfileSelection.languageLayouts(pickableProfiles, selected)
+                .firstOrNull { it.id == layoutId } ?: error("未知布局：$layoutId")
+            val switch = InputProfileSelection.switchLayout(pickableProfiles, selected, layoutId)
+                ?: error("布局不可用：$layoutId")
+            if (!switch.keepsScheme) hint = InputProfileSelection.switchHint(layout, selected, switch.entry)
+            LetterLayouts.selectFor(activity, switch.entry, layoutId)
+            entry = switch.entry
+        } else {
+            entry = pickableProfiles.firstOrNull {
+                it.schemaId == schemaId && it.profile.language == language
+            } ?: pickableProfiles.firstOrNull { it.schemaId == schemaId }
+                ?: error("未知方案：$schemaId")
+        }
+        InputModes.selectProfile(activity, entry)
+        val active = current.isNotBlank() && !isHandwritingSchema(current) &&
+            InputModes.languageOf(current, availableProfiles) == language
+        val resultMessage = if (entry.schemaId == InputModes.ENGLISH) {
+            "已保存：${language.displayName} · ${entry.selectionLabel}，下次切换到该语言时使用"
+        } else if (entry.schemaId in enabledSchemas) {
+            if (active) {
+                SettingsPreferences.setCurrentSchema(activity, entry.schemaId, language)
+                ImeSchemaRequests.pick(entry.schemaId)
+            }
+            "已保存：${language.displayName} · ${entry.selectionLabel}，" +
+                if (active) "键盘跟着换" else "下次切换到该语言时使用"
+        } else {
+            SchemaPicking.enable(activity, entry.schemaId)
+            try {
+                KeysConfigHelper.loadConfig(activity)
+                KeyboardThemes.reload(activity)
+                RimeConfigHelper.redeploy(activity)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                FileLogger.e("FlutterSettingsBridge", "Deploy ${entry.schemaId} failed", error)
+                RimeConfigHelper.recordFailure(activity, error)
+            }
+            if (active) {
+                SettingsPreferences.setCurrentSchema(activity, entry.schemaId, language)
+                ImeSchemaRequests.pick(entry.schemaId)
+            }
+            "已打开：${language.displayName} · ${entry.selectionLabel}，" +
+                if (active) "预计几秒后生效" else "下次切换到该语言时使用"
+        }
+        if (hint != null) "$hint\n$resultMessage" else resultMessage
+    }
+
     private fun buildSmartPrediction(): Map<String, Any?> = mapOf(
         "isEnabled" to SettingsPreferences.isSmartPredictionEnabled(activity),
         "isLoading" to smartLoading,
@@ -1177,6 +3855,7 @@ internal class FlutterSettingsBridge(
         "learnedMarkStyle" to SettingsPreferences.learnedMarkStyle(activity).name,
         "directWordCompletion" to SettingsPreferences.isDirectWordCompletionEnabled(activity),
         "englishNextWord" to EnglishNextWords.isEnabled(activity),
+        "smartCorrection" to KeyboardInputPreferences.read(activity).neighborCorrection,
     )
 
     private fun notifySmartChanged() {
@@ -1265,6 +3944,13 @@ internal class FlutterSettingsBridge(
         }
     }
 
+    private fun keyboardHeightPresetName(context: Context): String {
+        val defaultHeight = com.kingzcheung.xime.settings.KeyboardHeightProfiles.defaultFixed(context, false)
+        val current = com.kingzcheung.xime.settings.KeyboardHeightProfiles.fixed(context, false)
+        val options = listOf("compact" to 0.88f, "standard" to 1.0f, "comfortable" to 1.12f)
+        return options.minBy { (_, ratio) -> kotlin.math.abs(current - kotlin.math.round(defaultHeight * ratio).toInt()) }.first
+    }
+
     private fun buildKeyEffectSettings(): Map<String, Any?> {
         val (hasAmplitude, primitives) = keyEffectVibrationCapabilities()
         val gap = KeyGapLightPreferences.read(prefs)
@@ -1284,6 +3970,7 @@ internal class FlutterSettingsBridge(
             "soundCapturable" to prefs.getBoolean(FeedbackManager.KEY_SOUND_CAPTURABLE, false),
             "hapticMode" to SettingsPreferences.getHapticMode(activity),
             "hapticOnKeyUp" to SettingsPreferences.isHapticOnKeyUp(activity),
+            "showPressBubble" to SettingsPreferences.shouldShowPressBubble(activity),
             "pressLevel" to VibrationStrength.levelOf(
                 SettingsPreferences.getVibrationPressDuration(activity),
                 SettingsPreferences.getVibrationPressAmplitude(activity),
@@ -1324,6 +4011,52 @@ internal class FlutterSettingsBridge(
             "perfGapHold" to perfNote(PerformanceCosts.Item.KEY_GAP_LIGHT_HOLD),
             "perfGapSpace" to perfNote(PerformanceCosts.Item.KEY_GAP_LIGHT_SPACE),
             "perfGapVoice" to perfNote(PerformanceCosts.Item.KEY_GAP_LIGHT_VOICE),
+        )
+    }
+
+    private fun buildTypingStats(stats: TypingStatsData): Map<String, Any?> {
+        val today = TypingStats.today()
+        val todayCounts = stats.days[today] ?: LongArray(TypingStatsData.Day.SIZE)
+        val dayChars = stats.days.entries.associate {
+            it.key.toString() to it.value[TypingStatsData.Day.CHARS]
+        }
+        val source = cachedPerfSource
+        val combos = stats.comboList().map { combo ->
+            mapOf(
+                "id" to combo.id,
+                "label" to combo.label,
+                "chars" to combo.chars,
+                "speedText" to TypingStatsText.speedText(combo),
+                "detail" to TypingStatsText.comboDetail(combo),
+            )
+        }
+        val wrongPairs = stats.topWrongPairs(3)
+            .filter { it.first != it.second }
+            .map { pair ->
+                mapOf(
+                    "typed" to pair.first.toString(),
+                    "intended" to pair.second.toString(),
+                    "count" to pair.third,
+                )
+            }
+        return mapOf(
+            "enabled" to TypingStats.isEnabled(activity),
+            "todayIndex" to today,
+            "todayCounts" to todayCounts.toList(),
+            "dayChars" to dayChars,
+            "total" to stats.total.toList(),
+            "bestSpeed" to stats.bestSpeed,
+            "bestDayChars" to stats.bestDayChars,
+            "hours" to stats.hours.toList(),
+            "sources" to stats.sources.toList(),
+            "fixes" to stats.fixes.toList(),
+            "wrongKeyCounts" to stats.wrongKeyCounts().toList(),
+            "topWrongPairs" to wrongPairs,
+            "combos" to combos,
+            "version" to BuildConfig.VERSION_NAME,
+            "perfNote" to source?.let {
+                runCatching { PerformanceCosts.note(it, PerformanceCosts.Item.TYPING_STATS.id) }.getOrNull()
+            },
         )
     }
 
@@ -1719,32 +4452,32 @@ internal class FlutterSettingsBridge(
             SettingsRoutes.TypingStats,
             SettingsRoutes.ClipboardSync,
             SettingsRoutes.Theme,
-            SettingsRoutes.KeyEffect,
             SettingsRoutes.LayoutDisplay,
-            "${SettingsRoutes.LayoutDisplay}?page=gestures",
-            "${SettingsRoutes.LayoutDisplay}?page=candidates",
-            "${SettingsRoutes.LayoutDisplay}?page=bottom_gap",
-            "${SettingsRoutes.LayoutDisplay}?page=key_tips",
             "layout_input_qwerty",
             "layout_input_nine",
             "layout_input_glide",
             SettingsRoutes.KeyboardResize,
             SettingsRoutes.ToolbarArrange,
             SettingsRoutes.Dictionary,
+            SettingsRoutes.CellDictionaries,
             SettingsRoutes.SpeechToText,
             SettingsRoutes.ClipboardPanel,
-            SettingsRoutes.SmartPrediction,
-            SettingsRoutes.Handwriting,
-            SettingsRoutes.HandwritingTraining,
-            SettingsRoutes.HandwritingContribute,
-            SettingsRoutes.HardwareKeyboard,
-            SettingsRoutes.Market,
+            SettingsRoutes.WebDav,
             SettingsRoutes.Backup,
-            SettingsRoutes.Performance,
             SettingsRoutes.About,
+            SettingsRoutes.StorageSpace,
+            SettingsRoutes.LogViewer,
+            SettingsRoutes.Privacy,
+            SettingsRoutes.Licenses,
+            SettingsRoutes.Credits,
             SettingsRoutes.ModelLocal,
-            SettingsRoutes.ReleaseNotes,
             "languages",
+            SettingsRoutes.ChineseInput,
+            SettingsRoutes.EnglishInput,
+            SettingsRoutes.JapaneseInput,
+            SettingsRoutes.DoublePinyin,
+            SettingsRoutes.Schema,
+            SettingsRoutes.SchemaImport,
         )
     }
 }

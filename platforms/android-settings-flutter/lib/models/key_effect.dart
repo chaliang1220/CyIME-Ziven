@@ -70,6 +70,7 @@ class KeyEffectData {
     required this.perfGapHold,
     required this.perfGapSpace,
     required this.perfGapVoice,
+    this.showPressBubble = true,
   });
 
   final bool soundEnabled;
@@ -110,6 +111,7 @@ class KeyEffectData {
   final String? perfGapHold;
   final String? perfGapSpace;
   final String? perfGapVoice;
+  final bool showPressBubble;
 
   int get maxLevel => vibrationLabels.isEmpty ? 5 : vibrationLabels.length - 1;
 
@@ -169,6 +171,7 @@ class KeyEffectData {
       perfGapHold: _nullableString(map['perfGapHold']),
       perfGapSpace: _nullableString(map['perfGapSpace']),
       perfGapVoice: _nullableString(map['perfGapVoice']),
+      showPressBubble: _bool(map['showPressBubble'], true),
     );
   }
 }

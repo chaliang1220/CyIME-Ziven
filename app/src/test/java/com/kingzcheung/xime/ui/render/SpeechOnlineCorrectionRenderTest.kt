@@ -68,9 +68,8 @@ class SpeechOnlineCorrectionRenderTest {
         rule.onNodeWithTag("speech-correction-api-url").assertIsDisplayed()
         rule.onNodeWithTag("speech-correction-api-model").assertIsDisplayed()
 
-        // Verify settings search finds both new rows directly
-        assertTrue(searchSettings("在线校正").any { it.title == "本地识别后在线校正" })
-        assertEquals("校正等待上限", searchSettings("校正等待上限").first().title)
+        // Verify settings search finds the voice & AI polish entry
+        assertTrue(searchSettings("润色").any { it.title == "语音与 AI 润色" })
 
         System.getenv("ZIME_RENDER_OUT")?.let { outDir ->
             File(outDir).mkdirs()

@@ -71,10 +71,9 @@ class ClipboardRetentionTest {
     }
 
     @Test fun firstLimitKeepsWhatIsAlreadyThere() {
-        assertEquals(1000, ClipboardRetention.initialCount(0))
-        assertEquals(1000, ClipboardRetention.initialCount(1000))
-        assertEquals(5000, ClipboardRetention.initialCount(1001))
-        assertEquals(ClipboardRetention.UNLIMITED, ClipboardRetention.initialCount(5001))
+        assertEquals(300, ClipboardRetention.initialCount(0))
+        assertEquals(300, ClipboardRetention.initialCount(300))
+        assertEquals(ClipboardRetention.UNLIMITED, ClipboardRetention.initialCount(301))
         assertEquals(ClipboardRetention.DEFAULT_COUNT, ClipboardRetention.initialCount(12))
     }
 
@@ -86,9 +85,11 @@ class ClipboardRetentionTest {
     }
 
     @Test fun labelsMatchWindows() {
-        assertEquals(listOf("100 条", "300 条", "1000 条", "5000 条", "不限"),
+        assertEquals(listOf("300 条"),
             ClipboardRetention.COUNT_OPTIONS.map(ClipboardRetention::countLabel))
-        assertEquals(listOf("1 天", "7 天", "30 天", "90 天", "不过期"),
+        assertEquals(listOf("30 天"),
             ClipboardRetention.DAY_OPTIONS.map(ClipboardRetention::daysLabel))
+        assertEquals("不限", ClipboardRetention.countLabel(ClipboardRetention.UNLIMITED))
+        assertEquals("不过期", ClipboardRetention.daysLabel(ClipboardRetention.NEVER))
     }
 }

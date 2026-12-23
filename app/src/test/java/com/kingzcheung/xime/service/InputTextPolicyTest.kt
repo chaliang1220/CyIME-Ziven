@@ -68,8 +68,9 @@ class InputTextPolicyTest {
     @Test fun japaneseFullWidthLettersAndTheToggleStayAvailable() {
         assertEquals("ＺＩＭＥ　１２", fullWidthLetters(keyboardLiteralWidth("ZIME 12", true, true)))
         assertEquals("ZIME 12", keyboardLiteralWidth("ZIME 12", false, true))
-        org.junit.Assert.assertTrue("全角／半角 must be reachable from the default menu",
-            com.kingzcheung.xime.keyboard.ToolbarButton.FULL_SHAPE in com.kingzcheung.xime.keyboard.ToolbarButton.DEFAULT_MENU)
+        org.junit.Assert.assertTrue("全角／半角 must be reachable from the default toolbar or menu",
+            com.kingzcheung.xime.keyboard.ToolbarButton.FULL_SHAPE in com.kingzcheung.xime.keyboard.ToolbarButton.DEFAULT_VISIBLE ||
+                com.kingzcheung.xime.keyboard.ToolbarButton.FULL_SHAPE in com.kingzcheung.xime.keyboard.ToolbarButton.DEFAULT_MENU)
     }
     @Test fun otherLanguagesKeepTheirSpaceAndNumericBehavior() {
         assertEquals(" ", keyboardLiteralWidth(" ", true, false))

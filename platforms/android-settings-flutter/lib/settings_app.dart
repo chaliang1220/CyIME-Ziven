@@ -2,15 +2,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:zime_hub_ui/zime_hub_ui.dart';
 
 import 'bridge/settings_host.dart';
-import 'candidates_page.dart';
-import 'gestures_settings_page.dart';
-import 'handwriting_settings_page.dart';
-import 'hardware_keyboard_page.dart';
-import 'key_effect_page.dart';
+import 'about_settings_page.dart';
+import 'clipboard_sync_settings_page.dart';
+import 'dictionary_settings_page.dart';
+import 'language_settings_page.dart';
 import 'layout_settings_page.dart';
-import 'release_notes_page.dart';
-import 'smart_prediction_page.dart';
-import 'widgets/release_note_markdown.dart';
+import 'speech_settings_page.dart';
+import 'theme_settings_page.dart';
+import 'typing_stats_page.dart';
 import 'models/settings_overview.dart';
 
 class AndroidSettingsApp extends StatefulWidget {
@@ -87,181 +86,31 @@ class _AndroidSettingsAppState extends State<AndroidSettingsApp> {
     }
   }
 
-  Future<void> _allowMeteredModelDownload() async {
-    try {
-      await _host.allowMeteredModelDownload();
-    } catch (_) {
-      _showMessage('无法开始下载');
-    }
-  }
-
-  Future<void> _dismissReleaseNotesPrompt() async {
-    final previous = _overview;
-    if (previous == null) return;
-    setState(() => _overview = previous.copyWith(releaseNotesPrompt: false));
-    try {
-      await _host.dismissReleaseNotesPrompt();
-    } catch (_) {
-      if (!mounted) return;
-      setState(() => _overview = previous);
-      _showMessage('保存失败，请重试');
-    }
-  }
-
-  Future<void> _skipAppUpdate() async {
-    try {
-      await _host.skipAppUpdate();
-    } catch (_) {
-      _showMessage('操作失败，请重试');
-    }
-  }
-
-  Future<void> _openUpdateNotes(AppUpdateNotice notice) async {
-    final overview = _overview;
-    final dialogContextRoot = _navigatorKey.currentContext;
-    if (dialogContextRoot == null) return;
-    final action = await showDialog<String>(
-      context: dialogContextRoot,
-      builder: (dialogContext) => AlertDialog(
-        title: Text('ZIME ${notice.version} 可以更新'),
-        content: SizedBox(
-          width: 360,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxHeight: 440),
-            child: SingleChildScrollView(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    notice.notes.length > 1
-                        ? '当前版本 ${overview?.appVersion ?? ''}，另有 ${notice.notes.length - 1} 个历史版本。按发布时间倒序排列。'
-                        : notice.notes.isNotEmpty
-                        ? '当前版本 ${overview?.appVersion ?? ''}，以下为本次更新内容'
-                        : '当前版本 ${overview?.appVersion ?? ''}，最新版本 ${notice.version}',
-                    style: const TextStyle(fontSize: 14),
-                  ),
-                  if (notice.hasAsset) ...[
-                    const SizedBox(height: 8),
-                    Text(
-                      '安装包约 ${_formatModelMegabytes(notice.assetBytes)}',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Theme.of(
-                          dialogContext,
-                        ).colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                  if (notice.notes.isEmpty) ...[
-                    const SizedBox(height: 10),
-                    Text(
-                      '无法获取更新说明，点击前往发布页查看',
-                      style: TextStyle(
-                        fontSize: 14,
-                        color: Theme.of(dialogContext).colorScheme.primary,
-                      ),
-                    ),
-                  ],
-                  for (final note in notice.notes) ...[
-                    const SizedBox(height: 14),
-                    Text(
-                      'v${note.version}',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w800,
-                        color: Theme.of(dialogContext).colorScheme.primary,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    ReleaseNoteMarkdown(
-                      note.markdown,
-                      onOpenLink: _openExternalUrl,
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop('skip'),
-            child: const Text('跳过此版本'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('稍后'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop('update'),
-            child: Text(notice.hasAsset ? '更新' : '查看发布页'),
-          ),
-        ],
-      ),
-    );
-    if (!mounted) return;
-    if (action == 'skip') {
-      await _skipAppUpdate();
-    } else if (action == 'update') {
-      await _startAppUpdate(notice);
-    }
-  }
-
-  Future<void> _startAppUpdate(AppUpdateNotice notice) async {
-    if (!notice.hasAsset) {
-      try {
-        await _host.openUpdatePage();
-      } catch (_) {
-        _showMessage('无法打开发布页');
-      }
+  Future<void> _handleOpenRoute(String route) async {
+    if (route == 'about') {
+      final navigator = _navigatorKey.currentState;
+      if (navigator == null) return;
+      await navigator.push(
+        MaterialPageRoute<void>(builder: (_) => AboutSettingsPage(host: _host)),
+      );
+      await _loadOverview();
       return;
     }
-    if (notice.metered) {
-      final dialogContextRoot = _navigatorKey.currentContext;
-      if (dialogContextRoot == null) return;
-      final confirmed = await showDialog<bool>(
-        context: dialogContextRoot,
-        builder: (dialogContext) => AlertDialog(
-          title: const Text('用移动数据下载？'),
-          content: Text(
-            '当前使用移动数据。${notice.version} 安装包大小约为 ${_formatModelMegabytes(notice.assetBytes)}。',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: const Text('等 Wi-Fi'),
-            ),
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(true),
-              child: const Text('下载'),
-            ),
-          ],
-        ),
+    if (route == 'theme') {
+      final navigator = _navigatorKey.currentState;
+      if (navigator == null) return;
+      await navigator.push(
+        MaterialPageRoute<void>(builder: (_) => ThemeSettingsPage(host: _host)),
       );
-      if (confirmed != true || !mounted) return;
+      await _loadOverview();
+      return;
     }
-    try {
-      await _host.startAppUpdate();
-    } catch (_) {
-      _showMessage('无法开始下载更新');
-    }
-  }
-
-  Future<void> _openExternalUrl(String url) async {
-    try {
-      await _host.openExternalUrl(url);
-    } catch (_) {
-      _showMessage('无法打开链接');
-    }
-  }
-
-  Future<void> _handleOpenRoute(String route) async {
-    if (route == 'release_notes') {
+    if (route == 'clipboard_sync') {
       final navigator = _navigatorKey.currentState;
       if (navigator == null) return;
       await navigator.push(
         MaterialPageRoute<void>(
-          builder: (_) => ReleaseNotesPage(host: _host),
+          builder: (_) => ClipboardSyncSettingsPage(host: _host),
         ),
       );
       await _loadOverview();
@@ -273,80 +122,50 @@ class _AndroidSettingsAppState extends State<AndroidSettingsApp> {
       if (overview == null || navigator == null) return;
       await navigator.push(
         MaterialPageRoute<void>(
-          builder: (_) => LayoutSettingsPage(
-            host: _host,
-            initial: overview.keyboardLayout,
-          ),
+          builder: (_) =>
+              LayoutSettingsPage(host: _host, initial: overview.keyboardLayout),
         ),
       );
       await _loadOverview();
       return;
     }
-    if (route == 'smart_prediction') {
+    if (route == 'typing_stats') {
+      final navigator = _navigatorKey.currentState;
+      if (navigator == null) return;
+      await navigator.push(
+        MaterialPageRoute<void>(builder: (_) => TypingStatsPage(host: _host)),
+      );
+      await _loadOverview();
+      return;
+    }
+    if (route == 'languages') {
       final navigator = _navigatorKey.currentState;
       if (navigator == null) return;
       await navigator.push(
         MaterialPageRoute<void>(
-          builder: (_) => SmartPredictionPage(host: _host),
+          builder: (_) => LanguageSettingsPage(host: _host),
         ),
       );
       await _loadOverview();
       return;
     }
-    if (route == 'layout_display?page=candidates') {
+    if (route == 'speech_to_text') {
       final navigator = _navigatorKey.currentState;
       if (navigator == null) return;
       await navigator.push(
         MaterialPageRoute<void>(
-          builder: (_) => CandidatesPage(host: _host),
+          builder: (_) => SpeechSettingsPage(host: _host),
         ),
       );
       await _loadOverview();
       return;
     }
-    if (route == 'layout_display?page=gestures') {
+    if (route == 'dictionary') {
       final navigator = _navigatorKey.currentState;
       if (navigator == null) return;
       await navigator.push(
         MaterialPageRoute<void>(
-          builder: (_) => GesturesSettingsPage(host: _host),
-        ),
-      );
-      await _loadOverview();
-      return;
-    }
-    if (route == 'hardware_keyboard') {
-      final navigator = _navigatorKey.currentState;
-      if (navigator == null) return;
-      await navigator.push(
-        MaterialPageRoute<void>(
-          builder: (_) => HardwareKeyboardPage(host: _host),
-        ),
-      );
-      await _loadOverview();
-      return;
-    }
-    if (route == 'key_effect') {
-      final navigator = _navigatorKey.currentState;
-      if (navigator == null) return;
-      await navigator.push(
-        MaterialPageRoute<void>(
-          builder: (_) => KeyEffectPage(host: _host),
-        ),
-      );
-      await _loadOverview();
-      return;
-    }
-    if (route == 'handwriting_settings') {
-      final overview = _overview;
-      final navigator = _navigatorKey.currentState;
-      if (overview == null || navigator == null) return;
-      await navigator.push(
-        MaterialPageRoute<void>(
-          builder: (_) => HandwritingSettingsPage(
-            host: _host,
-            initial: overview.handwriting,
-          ),
+          builder: (_) => DictionarySettingsPage(host: _host),
         ),
       );
       await _loadOverview();
@@ -401,10 +220,7 @@ class _AndroidSettingsAppState extends State<AndroidSettingsApp> {
                           color: Theme.of(dialogContext).colorScheme.primary,
                         ),
                         const SizedBox(width: 10),
-                        Text(
-                          option.$2,
-                          style: const TextStyle(fontSize: 15),
-                        ),
+                        Text(option.$2, style: const TextStyle(fontSize: 15)),
                       ],
                     ),
                   ),
@@ -477,9 +293,6 @@ class _AndroidSettingsAppState extends State<AndroidSettingsApp> {
               onToggleTypingStats: _setTypingStatsEnabled,
               onOpenRoute: _handleOpenRoute,
               onSystemAction: _openSystemAction,
-              onAllowMeteredModelDownload: _allowMeteredModelDownload,
-              onOpenUpdateNotes: _openUpdateNotes,
-              onDismissReleaseNotes: _dismissReleaseNotesPrompt,
             ),
     );
   }
@@ -537,9 +350,6 @@ class _SettingsHome extends StatefulWidget {
     required this.onToggleTypingStats,
     required this.onOpenRoute,
     required this.onSystemAction,
-    required this.onAllowMeteredModelDownload,
-    required this.onOpenUpdateNotes,
-    required this.onDismissReleaseNotes,
   });
 
   final SettingsOverview overview;
@@ -547,9 +357,6 @@ class _SettingsHome extends StatefulWidget {
   final ValueChanged<bool> onToggleTypingStats;
   final ValueChanged<String> onOpenRoute;
   final ValueChanged<String> onSystemAction;
-  final VoidCallback onAllowMeteredModelDownload;
-  final ValueChanged<AppUpdateNotice> onOpenUpdateNotes;
-  final VoidCallback onDismissReleaseNotes;
 
   @override
   State<_SettingsHome> createState() => _SettingsHomeState();
@@ -572,7 +379,6 @@ class _SettingsHomeState extends State<_SettingsHome> {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
     final sections = _buildSections(widget.overview);
     final query = _query.trim().toLowerCase();
     final results = query.isEmpty
@@ -586,153 +392,79 @@ class _SettingsHomeState extends State<_SettingsHome> {
                   entry,
           ];
 
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      body: RheinmetallBackdrop(
-        child: SafeArea(
-          child: Column(
-            children: [
-              _TopBar(
-                overview: widget.overview,
-                onOpenStats: () => widget.onOpenRoute('typing_stats'),
-              ),
-              Expanded(
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 720),
-                    child: ListView(
-                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
-                      children: [
-                        _SearchField(
-                          controller: _searchController,
-                          onChanged: (value) => setState(() => _query = value),
-                          onClear: _clearSearch,
-                        ),
-                        const SizedBox(height: 14),
-                        if (query.isNotEmpty)
-                          _SearchResults(
-                            results: results,
-                            overview: widget.overview,
-                            onOpenRoute: widget.onOpenRoute,
-                            onSystemAction: widget.onSystemAction,
-                            onToggleStt: widget.onToggleStt,
-                            onToggleTypingStats: widget.onToggleTypingStats,
-                          )
-                        else ...[
-                          _HeroCard(
-                            overview: widget.overview,
-                            onOpenTheme: () => widget.onOpenRoute('theme'),
-                            onOpenSync: () =>
-                                widget.onOpenRoute('clipboard_sync'),
-                            onOpenLanguages: () =>
-                                widget.onOpenRoute('languages'),
-                          ),
-                          const SizedBox(height: 14),
-                          _ConditionalNotices(
-                            overview: widget.overview,
-                            onOpenRoute: widget.onOpenRoute,
-                            onAllowMeteredModelDownload:
-                                widget.onAllowMeteredModelDownload,
-                            onOpenUpdateNotes: widget.onOpenUpdateNotes,
-                            onDismissReleaseNotes: widget.onDismissReleaseNotes,
-                          ),
-                          for (final section in sections) ...[
-                            _SectionCard(
-                              key: ValueKey('section-${section.title}'),
-                              section: section,
-                              overview: widget.overview,
-                              onOpenRoute: widget.onOpenRoute,
-                              onSystemAction: widget.onSystemAction,
-                              onToggleStt: widget.onToggleStt,
-                              onToggleTypingStats: widget.onToggleTypingStats,
-                            ),
-                            const SizedBox(height: 14),
-                          ],
-                          Text(
-                            'ZIME ANDROID SETTINGS // FLUTTER',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontFamily: 'monospace',
-                              fontSize: 9,
-                              letterSpacing: 1.2,
-                              color: cs.onSurfaceVariant.withValues(alpha: 0.7),
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ],
+    final cs = Theme.of(context).colorScheme;
+    return RheinmetallPageScaffold(
+      title: '设置',
+      code: 'ZIME // ANDROID SETTINGS',
+      trailing: TextButton.icon(
+        onPressed: () => widget.onOpenRoute('typing_stats'),
+        icon: Icon(
+          Icons.query_stats_rounded,
+          size: 18,
+          color: widget.overview.typingStatsEnabled
+              ? cs.primary
+              : cs.onSurfaceVariant,
+        ),
+        label: Text(
+          '输入统计',
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            color: cs.onSurface,
           ),
         ),
+        style: TextButton.styleFrom(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          minimumSize: Size.zero,
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        ),
       ),
-    );
-  }
-}
-
-class _TopBar extends StatelessWidget {
-  const _TopBar({required this.overview, required this.onOpenStats});
-
-  final SettingsOverview overview;
-  final VoidCallback onOpenStats;
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(18, 10, 12, 10),
-      child: Row(
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
         children: [
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                '设置',
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w800,
-                  color: cs.onSurface,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                'ZIME // ANDROID SETTINGS',
-                style: TextStyle(
-                  fontFamily: 'monospace',
-                  fontSize: 9.5,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 1.3,
-                  color: cs.primary,
-                ),
-              ),
+          _SearchField(
+            controller: _searchController,
+            onChanged: (value) => setState(() => _query = value),
+            onClear: _clearSearch,
+          ),
+          const SizedBox(height: 14),
+          if (query.isNotEmpty)
+            _SearchResults(
+              results: results,
+              overview: widget.overview,
+              onOpenRoute: widget.onOpenRoute,
+              onToggleStt: widget.onToggleStt,
+              onToggleTypingStats: widget.onToggleTypingStats,
+            )
+          else ...[
+            _HeroCard(overview: widget.overview),
+            const SizedBox(height: 14),
+            if (!widget.overview.imeActive) ...[
+              _EnablePromptCard(onSystemAction: widget.onSystemAction),
+              const SizedBox(height: 14),
             ],
-          ),
-          const Spacer(),
-          TextButton.icon(
-            onPressed: onOpenStats,
-            icon: Icon(
-              Icons.query_stats_rounded,
-              size: 18,
-              color: overview.typingStatsEnabled
-                  ? cs.primary
-                  : cs.onSurfaceVariant,
-            ),
-            label: Text(
-              '输入统计',
+            for (final section in sections) ...[
+              _SectionCard(
+                key: ValueKey('section-${section.title}'),
+                section: section,
+                overview: widget.overview,
+                onOpenRoute: widget.onOpenRoute,
+                onToggleStt: widget.onToggleStt,
+                onToggleTypingStats: widget.onToggleTypingStats,
+              ),
+              const SizedBox(height: 14),
+            ],
+            Text(
+              'ZIME ANDROID SETTINGS // FLUTTER',
+              textAlign: TextAlign.center,
               style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: cs.onSurface,
+                fontFamily: 'monospace',
+                fontSize: 9,
+                letterSpacing: 1.2,
+                color: cs.onSurfaceVariant.withValues(alpha: 0.7),
               ),
             ),
-            style: TextButton.styleFrom(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              minimumSize: Size.zero,
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            ),
-          ),
+          ],
         ],
       ),
     );
@@ -793,17 +525,9 @@ class _SearchField extends StatelessWidget {
 }
 
 class _HeroCard extends StatelessWidget {
-  const _HeroCard({
-    required this.overview,
-    required this.onOpenTheme,
-    required this.onOpenSync,
-    required this.onOpenLanguages,
-  });
+  const _HeroCard({required this.overview});
 
   final SettingsOverview overview;
-  final VoidCallback onOpenTheme;
-  final VoidCallback onOpenSync;
-  final VoidCallback onOpenLanguages;
 
   @override
   Widget build(BuildContext context) {
@@ -842,279 +566,60 @@ class _HeroCard extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(height: 14),
-        Row(
-          children: [
-            Expanded(
-              child: _QuickPill(label: '外观主题', onTap: onOpenTheme),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: _QuickPill(label: '跨端同步', onTap: onOpenSync),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: _QuickPill(label: '语言方案', onTap: onOpenLanguages),
-            ),
-          ],
-        ),
       ],
     );
   }
 }
 
-class _QuickPill extends StatelessWidget {
-  const _QuickPill({required this.label, required this.onTap});
+class _EnablePromptCard extends StatelessWidget {
+  const _EnablePromptCard({required this.onSystemAction});
 
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final tokens = RheinmetallTokens.of(context);
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: tokens.panelWell,
-          borderRadius: BorderRadius.circular(2),
-          border: Border.all(
-            color: cs.outlineVariant.withValues(alpha: 0.7),
-            width: 0.8,
-          ),
-        ),
-        child: Text(
-          label,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontFamily: 'monospace',
-            fontSize: 11.5,
-            fontWeight: FontWeight.w700,
-            color: cs.onSurface,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _ConditionalNotices extends StatelessWidget {
-  const _ConditionalNotices({
-    required this.overview,
-    required this.onOpenRoute,
-    required this.onAllowMeteredModelDownload,
-    required this.onOpenUpdateNotes,
-    required this.onDismissReleaseNotes,
-  });
-
-  final SettingsOverview overview;
-  final ValueChanged<String> onOpenRoute;
-  final VoidCallback onAllowMeteredModelDownload;
-  final ValueChanged<AppUpdateNotice> onOpenUpdateNotes;
-  final VoidCallback onDismissReleaseNotes;
-
-  @override
-  Widget build(BuildContext context) {
-    final cards = <Widget>[];
-    final sentenceNotice = overview.sentenceModelNotice;
-    if (sentenceNotice != null) {
-      cards.add(
-        RheinmetallCard(
-          title: '模型下载',
-          code: 'ALERT // MODEL',
-          children: [
-            _NoticeRow(
-              icon: Icons.cloud_download_outlined,
-              title: '整句模型还没装好',
-              subtitle: sentenceNotice,
-              status: overview.sentenceModelDownloading ? '下载中' : '自动重试',
-              onTap: () => onOpenRoute('model_local'),
-            ),
-          ],
-        ),
-      );
-    }
-    if (overview.waitingModelBytes > 0) {
-      cards.add(
-        RheinmetallCard(
-          title: '模型下载',
-          code: 'ALERT // MODEL',
-          children: [
-            _NoticeRow(
-              icon: Icons.cloud_download_outlined,
-              title: '等连上 Wi-Fi 再下载模型',
-              subtitle:
-                  '首次默认模型共 ${_formatModelMegabytes(overview.waitingModelBytes)}，当前使用移动数据',
-              status: '等 Wi-Fi',
-              onTap: onAllowMeteredModelDownload,
-            ),
-          ],
-        ),
-      );
-    }
-    final update = overview.updateNotice;
-    if (update != null) {
-      cards.add(
-        RheinmetallCard(
-          title: '版本更新',
-          code: 'ALERT // UPDATE',
-          children: [
-            _NoticeRow(
-              icon: Icons.system_update_alt,
-              title: 'ZIME ${update.version} 可以更新',
-              subtitle: update.subtitle,
-              status: '新版本',
-              onTap: update.action == 'notes'
-                  ? () => onOpenUpdateNotes(update)
-                  : () => onOpenRoute('about'),
-            ),
-          ],
-        ),
-      );
-    }
-    if (overview.releaseNotesPrompt) {
-      cards.add(
-        RheinmetallCard(
-          title: '更新内容',
-          code: 'ALERT // RELEASE',
-          children: [
-            _NoticeRow(
-              icon: Icons.new_releases_outlined,
-              title: '已更新到 ZIME ${overview.appVersion}',
-              subtitle: '查看本次更新内容',
-              onTap: () => onOpenRoute('release_notes'),
-              onDismiss: onDismissReleaseNotes,
-            ),
-          ],
-        ),
-      );
-    }
-    if (cards.isEmpty) return const SizedBox.shrink();
-    return Column(
-      children: [
-        for (var i = 0; i < cards.length; i++) ...[
-          if (i > 0) const SizedBox(height: 14),
-          cards[i],
-        ],
-        const SizedBox(height: 14),
-      ],
-    );
-  }
-}
-
-class _NoticeRow extends StatelessWidget {
-  const _NoticeRow({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.onTap,
-    this.status,
-    this.onDismiss,
-  });
-
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final String? status;
-  final VoidCallback onTap;
-  final VoidCallback? onDismiss;
+  final ValueChanged<String> onSystemAction;
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final tokens = RheinmetallTokens.of(context);
-    final content = InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(2),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 2),
-        child: Row(
-          children: [
-            Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                color: tokens.panelWell,
-                borderRadius: BorderRadius.circular(2),
-                border: Border.all(
-                  color: cs.outlineVariant.withValues(alpha: 0.65),
-                  width: 0.8,
+    Widget row(String title, String action) {
+      return InkWell(
+        onTap: () => onSystemAction(action),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 2),
+          child: Row(
+            children: [
+              Icon(Icons.app_settings_alt, size: 18, color: cs.primary),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: cs.onSurface,
+                  ),
                 ),
               ),
-              child: Icon(icon, size: 19, color: cs.primary),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 14.5,
-                      fontWeight: FontWeight.w600,
-                      color: cs.onSurface,
-                    ),
-                  ),
-                  if (subtitle.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 2),
-                      child: Text(
-                        subtitle,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          height: 1.35,
-                          color: cs.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            if (status != null) ...[
-              const SizedBox(width: 8),
-              _StatusTag(label: status!),
+              Icon(Icons.chevron_right, size: 18, color: cs.onSurfaceVariant),
             ],
-            if (onDismiss == null) ...[
-              const SizedBox(width: 6),
-              Icon(
-                Icons.chevron_right,
-                size: 20,
-                color: cs.onSurfaceVariant.withValues(alpha: 0.8),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-    if (onDismiss == null) return content;
-    return Row(
-      children: [
-        Expanded(child: content),
-        IconButton(
-          onPressed: onDismiss,
-          tooltip: '不再提示这一版',
-          icon: Icon(
-            Icons.close,
-            size: 18,
-            color: cs.onSurfaceVariant,
           ),
         ),
+      );
+    }
+
+    return RheinmetallCard(
+      title: '启用输入法',
+      code: 'SETUP // QUICK',
+      children: [
+        row('启用 ZIME 输入法', 'input_method_settings'),
+        Divider(
+          height: 1,
+          thickness: 0.6,
+          color: cs.outlineVariant.withValues(alpha: 0.45),
+        ),
+        row('选择 ZIME 为当前输入法', 'input_method_picker'),
       ],
     );
   }
 }
-
-String _formatModelMegabytes(int bytes) => '${(bytes + 524288) ~/ 1048576} MB';
 
 class _SectionCard extends StatelessWidget {
   const _SectionCard({
@@ -1122,7 +627,6 @@ class _SectionCard extends StatelessWidget {
     required this.section,
     required this.overview,
     required this.onOpenRoute,
-    required this.onSystemAction,
     required this.onToggleStt,
     required this.onToggleTypingStats,
   });
@@ -1130,7 +634,6 @@ class _SectionCard extends StatelessWidget {
   final _SettingsSection section;
   final SettingsOverview overview;
   final ValueChanged<String> onOpenRoute;
-  final ValueChanged<String> onSystemAction;
   final ValueChanged<bool> onToggleStt;
   final ValueChanged<bool> onToggleTypingStats;
 
@@ -1155,7 +658,6 @@ class _SectionCard extends StatelessWidget {
             entry: section.entries[i],
             overview: overview,
             onOpenRoute: onOpenRoute,
-            onSystemAction: onSystemAction,
             onToggleStt: onToggleStt,
             onToggleTypingStats: onToggleTypingStats,
           ),
@@ -1170,7 +672,6 @@ class _SearchResults extends StatelessWidget {
     required this.results,
     required this.overview,
     required this.onOpenRoute,
-    required this.onSystemAction,
     required this.onToggleStt,
     required this.onToggleTypingStats,
   });
@@ -1178,7 +679,6 @@ class _SearchResults extends StatelessWidget {
   final List<_SettingEntry> results;
   final SettingsOverview overview;
   final ValueChanged<String> onOpenRoute;
-  final ValueChanged<String> onSystemAction;
   final ValueChanged<bool> onToggleStt;
   final ValueChanged<bool> onToggleTypingStats;
 
@@ -1215,7 +715,6 @@ class _SearchResults extends StatelessWidget {
             entry: results[i],
             overview: overview,
             onOpenRoute: onOpenRoute,
-            onSystemAction: onSystemAction,
             onToggleStt: onToggleStt,
             onToggleTypingStats: onToggleTypingStats,
             showSection: true,
@@ -1231,7 +730,6 @@ class _EntryRow extends StatelessWidget {
     required this.entry,
     required this.overview,
     required this.onOpenRoute,
-    required this.onSystemAction,
     required this.onToggleStt,
     required this.onToggleTypingStats,
     this.showSection = false,
@@ -1240,7 +738,6 @@ class _EntryRow extends StatelessWidget {
   final _SettingEntry entry;
   final SettingsOverview overview;
   final ValueChanged<String> onOpenRoute;
-  final ValueChanged<String> onSystemAction;
   final ValueChanged<bool> onToggleStt;
   final ValueChanged<bool> onToggleTypingStats;
   final bool showSection;
@@ -1249,11 +746,6 @@ class _EntryRow extends StatelessWidget {
     final route = entry.route;
     if (route != null) {
       onOpenRoute(route);
-      return;
-    }
-    final action = entry.systemAction;
-    if (action != null) {
-      onSystemAction(action);
     }
   }
 
@@ -1339,7 +831,7 @@ class _EntryRow extends StatelessWidget {
             ),
             if (status != null) ...[
               const SizedBox(width: 8),
-              _StatusTag(label: status),
+              RheinmetallStatusTag(label: status),
             ],
             const SizedBox(width: 6),
             if (sttToggle)
@@ -1367,51 +859,6 @@ class _EntryRow extends StatelessWidget {
   }
 }
 
-class _StatusTag extends StatelessWidget {
-  const _StatusTag({required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final tokens = RheinmetallTokens.of(context);
-    Color color;
-    if (label.contains('未') ||
-        label.contains('失败') ||
-        label.contains('重试') ||
-        label.contains('等 Wi-Fi')) {
-      color = tokens.amber;
-    } else if (label.contains('已') ||
-        label.contains('在线') ||
-        label.contains('下载')) {
-      color = tokens.success;
-    } else {
-      color = cs.primary;
-    }
-    return Container(
-      constraints: const BoxConstraints(maxWidth: 110),
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(2),
-        border: Border.all(color: color.withValues(alpha: 0.45), width: 0.7),
-      ),
-      child: Text(
-        label,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: TextStyle(
-          fontFamily: 'monospace',
-          fontSize: 10,
-          fontWeight: FontWeight.w700,
-          color: color,
-        ),
-      ),
-    );
-  }
-}
-
 enum _EntryToggle { stt, typingStats }
 
 class _SettingEntry {
@@ -1423,7 +870,6 @@ class _SettingEntry {
     this.subtitle = '',
     this.subtitleOf,
     this.route,
-    this.systemAction,
     this.statusOf,
     this.toggle,
   });
@@ -1435,8 +881,7 @@ class _SettingEntry {
   final String subtitle;
   final String Function(SettingsOverview overview)? subtitleOf;
   final String? route;
-  final String? systemAction;
-  final String Function(SettingsOverview overview)? statusOf;
+  final String? Function(SettingsOverview overview)? statusOf;
   final _EntryToggle? toggle;
 }
 
@@ -1455,220 +900,79 @@ class _SettingsSection {
 List<_SettingsSection> _buildSections(SettingsOverview overview) {
   return [
     _SettingsSection(
-      title: '跨端互联',
-      code: 'MODULE // LINK',
+      title: 'ZIME',
+      code: 'MODULE // CORE',
       entries: [
         _SettingEntry(
           icon: Icons.sync,
-          title: '跨端同步（Mac / 电脑）',
-          subtitle: '扫码连接电脑，自动同步剪贴板、词库记忆与输入统计',
+          title: '跨端同步与快传',
+          subtitle: '局域网扫码、WebDAV 加密同步、节点角色与 LocalSend',
           subtitleOf: (o) => o.syncHost == null
-              ? '扫码连接电脑，自动同步剪贴板、词库记忆与输入统计'
-              : '局域网同步 · ${o.syncHost}（剪贴板 / 词库 / 统计）',
-          searchKey: '剪贴板同步 跨端同步 词库同步',
-          sectionTitle: '跨端互联',
+              ? '局域网扫码、WebDAV 加密同步、节点角色与 LocalSend'
+              : '局域网同步 · ${o.syncHost}',
+          searchKey: '跨端 同步 快传 局域网 扫码 WebDAV 节点角色 LocalSend 剪贴板',
+          sectionTitle: 'ZIME',
           route: 'clipboard_sync',
           statusOf: (o) => o.syncBadge,
         ),
-      ],
-    ),
-    if (!overview.imeEnabled || !overview.imeSelected)
-      _SettingsSection(
-        title: '配置选择',
-        code: 'SETUP // REQUIRED',
-        entries: [
-          _SettingEntry(
-            icon: Icons.app_settings_alt,
-            title: '启用输入法',
-            subtitle: '在系统设置中启用 ZIME',
-            searchKey: '启用输入法 配置选择',
-            sectionTitle: '配置选择',
-            systemAction: 'input_method_settings',
-            statusOf: (o) => o.imeEnabled ? '已设置' : '未设置',
-          ),
-          _SettingEntry(
-            icon: Icons.toggle_on,
-            title: '选择输入法',
-            subtitle: '将 ZIME 设为当前输入法',
-            searchKey: '选择输入法 配置选择',
-            sectionTitle: '配置选择',
-            systemAction: 'input_method_picker',
-            statusOf: (o) => o.imeSelected ? '已设置' : '未设置',
-          ),
-        ],
-      ),
-    const _SettingsSection(
-      title: '输入',
-      code: 'MODULE // INPUT',
-      entries: [
-        _SettingEntry(
+        const _SettingEntry(
           icon: Icons.language,
-          title: '语言与方案',
-          subtitle: '语言、全拼、双拼、九键、五笔、模糊音',
-          searchKey: '语言与方案 方案 模糊音 双拼 五笔',
-          sectionTitle: '输入',
+          title: '输入与方案',
+          subtitle: '全拼、九键、双拼、模糊音、中英空格与括号配对',
+          searchKey: '输入 方案 语言 全拼 九键 双拼 模糊音 中英空格 括号 联想 纠错',
+          sectionTitle: 'ZIME',
           route: 'languages',
         ),
-        _SettingEntry(
+        const _SettingEntry(
           icon: Icons.keyboard,
-          title: '键盘布局',
-          subtitle: '26 键、九键、自定义布局、按键符号、分体',
-          searchKey: '键盘布局 26 键 九键 自定义布局',
-          sectionTitle: '输入',
+          title: '键盘与手感',
+          subtitle: '键盘高度、按键震动与音效、手势',
+          searchKey: '键盘 手感 布局 高度 震动 音效 气泡 候选字号 数字行 手势 滑行',
+          sectionTitle: 'ZIME',
           route: 'layout_display',
         ),
         _SettingEntry(
-          icon: Icons.swipe,
-          title: '按键与手势',
-          subtitle: '角标、删除键、长按空格、移动光标',
-          searchKey: '按键与手势 手势 长按空格 移动光标',
-          sectionTitle: '输入',
-          route: 'layout_display?page=gestures',
-        ),
-        _SettingEntry(
-          icon: Icons.auto_awesome,
-          title: '智能联想',
-          subtitle: '中文联想、英文补全和下一词建议',
-          searchKey: '智能联想 联想 英文补全 下一词',
-          sectionTitle: '输入',
-          route: 'smart_prediction',
-        ),
-        _SettingEntry(
-          icon: Icons.gesture,
-          title: '手写',
-          subtitle: '停顿识别、公式标记、手写模型',
-          searchKey: '手写 手写模型 停顿识别 公式',
-          sectionTitle: '输入',
-          route: 'handwriting_settings',
-        ),
-        _SettingEntry(
-          icon: Icons.keyboard_alt_outlined,
-          title: '物理键盘',
-          subtitle: '语言切换快捷键、候选窗与工具栏',
-          searchKey: '物理键盘 外接键盘 快捷键',
-          sectionTitle: '输入',
-          route: 'hardware_keyboard',
-        ),
-      ],
-    ),
-    _SettingsSection(
-      title: '外观',
-      code: 'MODULE // APPEARANCE',
-      entries: [
-        _SettingEntry(
           icon: Icons.palette,
           title: '主题与外观',
-          subtitle: '配色、玻璃、视觉样式、按键字号与角标提示',
-          searchKey: '主题与外观 主题 配色 玻璃',
-          sectionTitle: '外观',
+          subtitle: '莱茵金属双模与精选主题',
+          searchKey: '主题 外观 深浅 浅色 深色 莱茵金属 iOS 渐变 黑白 柔和蓝',
+          sectionTitle: 'ZIME',
           route: 'theme',
           statusOf: _themeStatus,
         ),
-        _SettingEntry(
-          icon: Icons.table_chart,
-          title: '候选词',
-          subtitle: '字号、候选注释、每页候选数',
-          searchKey: '候选词 候选 字号 候选注释',
-          sectionTitle: '外观',
-          route: 'layout_display?page=candidates',
-        ),
-        _SettingEntry(
-          icon: Icons.vibration,
-          title: '按键效果',
-          subtitle: '按键音效和振动反馈',
-          searchKey: '按键效果 音效 振动',
-          sectionTitle: '外观',
-          route: 'key_effect',
-        ),
-      ],
-    ),
-    _SettingsSection(
-      title: '工具与互联',
-      code: 'MODULE // TOOLS',
-      entries: [
-        const _SettingEntry(
-          icon: Icons.menu_book,
-          title: '词库',
-          subtitle: '我的短语、导入的词库、删掉的候选、查词',
-          searchKey: '词库 短语 细胞词库 查词',
-          sectionTitle: '工具与互联',
-          route: 'dictionary',
-        ),
-        _SettingEntry(
-          icon: Icons.query_stats_rounded,
-          title: '打字统计',
-          subtitleOf: (o) => o.typingStatsEnabled
-              ? '只在本机记字数、速度和码长，不记内容'
-              : '已暂停统计，只在本机记录，不记内容',
-          searchKey: '打字统计 输入统计 字数 速度 纠错',
-          sectionTitle: '工具与互联',
-          route: 'typing_stats',
-          toggle: _EntryToggle.typingStats,
-        ),
         const _SettingEntry(
           icon: Icons.graphic_eq,
-          title: '语音转文本',
-          subtitle: '语音模型、在线语音、标点、纠错',
-          searchKey: '语音转文本 语音 识别 标点',
-          sectionTitle: '工具与互联',
+          title: '语音与 AI 润色',
+          subtitle: '在线语音大模型、本地兜底与 AI 润色风格',
+          searchKey: '语音 AI 润色 识别 转文字 大模型 本地',
+          sectionTitle: 'ZIME',
           route: 'speech_to_text',
           toggle: _EntryToggle.stt,
         ),
         const _SettingEntry(
-          icon: Icons.content_paste,
-          title: '剪贴板',
-          subtitle: '剪贴板历史、常用语与验证码识别',
-          searchKey: '剪贴板 常用语 验证码',
-          sectionTitle: '工具与互联',
-          route: 'clipboard_panel',
+          icon: Icons.menu_book,
+          title: '词库与短语',
+          subtitle: '细胞词库、自定义短语与个人词频记忆',
+          searchKey: '词库 短语 细胞词库 自定义短语 词频 记忆',
+          sectionTitle: 'ZIME',
+          route: 'dictionary',
+        ),
+        _SettingEntry(
+          icon: Icons.query_stats_rounded,
+          title: '输入统计与热力图',
+          subtitle: '多端合并统计与按键热力图',
+          searchKey: '输入统计 打字统计 热力图 键盘 字数 速度',
+          sectionTitle: 'ZIME',
+          route: 'typing_stats',
+          statusOf: (o) => o.typingStatsEnabled ? null : '已暂停',
+          toggle: _EntryToggle.typingStats,
         ),
         const _SettingEntry(
-          icon: Icons.storefront,
-          title: '扩展',
-          subtitle: '输入方案、模型和插件：下载、已安装、导入',
-          searchKey: '扩展 市场 方案 模型 插件',
-          sectionTitle: '工具与互联',
-          route: 'market',
-        ),
-        const _SettingEntry(
-          icon: Icons.backup,
-          title: '备份与恢复',
-          subtitle: '把设置导出为本地文件，或从备份文件恢复',
-          searchKey: '备份与恢复 备份 恢复 导出',
-          sectionTitle: '工具与互联',
-          route: 'backup',
-        ),
-      ],
-    ),
-    _SettingsSection(
-      title: '系统',
-      code: 'MODULE // SYSTEM',
-      entries: [
-        _SettingEntry(
-          icon: Icons.translate,
-          title: '界面语言 · Language',
-          subtitleOf: (overview) => overview.appLanguageSupported
-              ? '设置页的显示语言'
-              : '跟随系统语言，点击前往系统设置',
-          searchKey: '界面语言 显示语言 语言 中文 英文 English Language',
-          sectionTitle: '系统',
-          route: 'app_language',
-          statusOf: (overview) => _appLanguageLabel(overview.appLanguage),
-        ),
-        _SettingEntry(
-          icon: Icons.tune,
-          title: '性能与省电',
-          subtitle: '档位、语音模型占用内存',
-          searchKey: '性能与省电 性能 省电 内存',
-          sectionTitle: '系统',
-          route: 'performance',
-        ),
-        _SettingEntry(
           icon: Icons.info_outline,
           title: '关于 ZIME',
-          subtitle: '版本信息、开发者、联系方式',
-          searchKey: '关于 ZIME 版本 开发者 联系方式',
-          sectionTitle: '系统',
+          subtitle: '版本、存储空间、日志查看器、隐私与开源许可',
+          searchKey: '关于 版本 更新 存储空间 日志 隐私 开源许可',
+          sectionTitle: 'ZIME',
           route: 'about',
         ),
       ],
@@ -1683,12 +987,5 @@ const _appLanguageOptions = <(String, String)>[
   ('ENGLISH', 'English'),
   ('JAPANESE', '日本語'),
 ];
-
-String _appLanguageLabel(String code) {
-  for (final option in _appLanguageOptions) {
-    if (option.$1 == code) return option.$2;
-  }
-  return '跟随系统';
-}
 
 String _themeStatus(SettingsOverview overview) => overview.themeName;

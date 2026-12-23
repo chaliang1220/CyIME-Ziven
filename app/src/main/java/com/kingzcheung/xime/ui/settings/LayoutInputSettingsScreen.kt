@@ -238,13 +238,6 @@ internal fun LayoutInputSettingsContent(category: LayoutInputCategory, onBack: (
                                 settings.save(context)
                             })
                         HorizontalDivider()
-                        KeyEditorJumpRow(
-                            title = "九键滑动动作与左栏符号",
-                            detail = "1–9 键上下滑动作、左栏符号与反转上下滑方向，都在「$KEY_EDITOR_TITLE」里",
-                            tag = "t9-key-editor-jump",
-                            symbolTarget = com.kingzcheung.xime.ui.keyboard.SideSymbolTarget.T9.key,
-                        )
-                        HorizontalDivider()
                         Column(Modifier.settingsSearchAnchor("拖到候选选词的距离").padding(horizontal = 16.dp, vertical = 8.dp)) {
                             Text("拖到候选选词的距离：键盘的 ${settings.candidateDragPercent.toInt()}%", style = MaterialTheme.typography.titleSmall)
                             Slider(value = settings.candidateDragPercent,
@@ -266,11 +259,6 @@ internal fun LayoutInputSettingsContent(category: LayoutInputCategory, onBack: (
                                 settings = settings.toggleKeySlide(com.kingzcheung.xime.ui.keyboard.SlideKeyboard.MERGED, com.kingzcheung.xime.ui.keyboard.KeySlide.KEY_LETTERS, it)
                                 settings.save(context)
                             })
-                        SettingsJumpText("每个键盘开哪几种键上手势、角标怎么输入、选字母与拂动距离在「按键与手势 › 键上手势」。",
-                            jumps = listOf("按键与手势 › 键上手势"),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(start = 56.dp, end = 16.dp, bottom = 12.dp))
                     })
                     InputExperienceSettings(setOf(InputExperiencePart.FLICK_DISC, InputExperiencePart.KANA),
                         if (com.kingzcheung.xime.settings.LanguagePreferences.japaneseOn(context)) "拂动与假名提示" else "拂动提示")
@@ -324,10 +312,6 @@ internal fun LayoutInputSettingsContent(category: LayoutInputCategory, onBack: (
                 SettingsSection(title = "贡献", content = { GlidePracticeItem { onNavigate(SettingsRoutes.GlideContribute) } })
                 }
             }
-            SettingsJumpText((if (category == LayoutInputCategory.Glide) "" else "滑行在「键盘布局 › 滑行输入」；") +
-                "分体见「键盘布局」；改键、角标见「键盘布局 › 自定义按键」；光标见「按键与手势」；字号见「主题与外观 › 按键字号」；纠错、模糊音见「语言与方案 › 中文输入」。",
-                jumps = listOf("键盘布局 › 滑行输入", "键盘布局", "键盘布局 › 自定义按键", "按键与手势", "主题与外观 › 按键字号", "语言与方案 › 中文输入"),
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

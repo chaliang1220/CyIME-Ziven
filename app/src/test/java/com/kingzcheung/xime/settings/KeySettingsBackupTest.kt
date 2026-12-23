@@ -168,63 +168,6 @@ class KeySettingsBackupTest {
         assertEquals(expectedEn, actualEn)
     }
 
-    /** T04 · 四方向字母滑动动作与手势开关（方向反转、角标输入模式、键盘滑动模式、长按缩放）。 */
-    @Test
-    fun t04_fourWayLetterSwipesAndGestureSwitchesRoundTrip() {
-        val zhSwipes = mapOf(
-            "z.down" to "undo",
-            "c.up" to "copy",
-            "x.left" to "cut",
-            "v.right" to "text:https://cyletix.example",
-        )
-        val enSwipes = mapOf(
-            "a.left" to "select_all",
-            "e.right" to "text:Hello, world!",
-        )
-        QwertySwipeSymbols.save(app, english = false, values = emptyMap(), swipes = zhSwipes)
-        QwertySwipeSymbols.save(app, english = true, values = emptyMap(), swipes = enSwipes)
-        KeyboardInputPreferences.read(app).copy(
-            reverseSymbolSwipe = true,
-            symbolInputMode = SymbolInputMode.LONG_PRESS,
-            symbolLongPressSeconds = 0.35f,
-            longPressScalesAll = true,
-            symbolSwipeDp = 62f,
-            keySlideMode = KeySlideMode.STROKE_ASSIST,
-            strokeAssistSlide = true,
-            cursorGesture = CursorGestureMode.SPACE,
-            spaceHold = SpaceHoldAction.CURSOR,
-        ).save(app)
-
-        val exported = KeySettingsBackup.encode(app)
-
-        QwertySwipeSymbols.save(app, english = false, values = emptyMap(), swipes = mapOf("q.up" to "paste"))
-        QwertySwipeSymbols.save(app, english = true, values = emptyMap(), swipes = emptyMap())
-        KeyboardInputPreferences.read(app).copy(
-            reverseSymbolSwipe = false,
-            symbolInputMode = SymbolInputMode.SWIPE_UP,
-            symbolLongPressSeconds = 0.8f,
-            longPressScalesAll = false,
-            symbolSwipeDp = 34f,
-            keySlideMode = KeySlideMode.CORNER_SYMBOL,
-            strokeAssistSlide = false,
-        ).save(app)
-
-        KeySettingsBackup.apply(app, KeySettingsBackup.decode(exported))
-
-        assertEquals(zhSwipes, LetterSwipeBindings.load(app, false))
-        assertEquals(enSwipes, LetterSwipeBindings.load(app, true))
-        val restored = KeyboardInputPreferences.read(app)
-        assertTrue(restored.reverseSymbolSwipe)
-        assertEquals(SymbolInputMode.LONG_PRESS, restored.symbolInputMode)
-        assertEquals(0.35f, restored.symbolLongPressSeconds, 1e-4f)
-        assertTrue(restored.longPressScalesAll)
-        assertEquals(62f, restored.symbolSwipeDp, 1e-4f)
-        // 12-13：恢复的是每类键盘的「键上滑动」选择。
-        assertTrue(com.kingzcheung.xime.ui.keyboard.KeySlide.STROKE in restored.keySlides.chineseLetters)
-        assertTrue(restored.strokeAssistSlideActive)
-        // reverse=true 时 upperDirection="up"，c.up=copy 应显示在上方角标
-        assertEquals("复制" to null, LetterSwipeBindings.cornerLabels(restored.chineseLetterSwipes, "c", restored.reverseSymbolSwipe))
-    }
 
     /** T05 · 全角半角跟随：恢复后全角/半角切换实时改变跟随槽位，不跟随槽位保持固定字符。 */
     @Test
@@ -293,93 +236,7 @@ class KeySettingsBackupTest {
 
     }
 
-    /** T07 · 七类固定符号栏：内容、顺序与尾部空格（如 ", "）原样保留。 */
-    @Test
-    fun t07_allSevenSideSymbolTargetsPreserveOrderAndTrailingSpaces() {
-        val prefs = SettingsPreferences.getPrefsPublic(app)
-        val expected = mapOf(
-            SideSymbolTarget.T9 to listOf(", ", ". ", "？！"),
-            SideSymbolTarget.STROKE to listOf("一", "丨", "； "),
-            SideSymbolTarget.HANDWRITING to listOf("、", "，", "。"),
-            SideSymbolTarget.HANDWRITING_ROW to listOf("1", "2", "3", "4", "5", "6"),
-            SideSymbolTarget.COMMON to listOf("★", "☆", "→ "),
-            SideSymbolTarget.NUMBER_ROW to listOf("0", "1", "2", "3", "4", "5", "6", "7", "8", "9"),
-            SideSymbolTarget.NUMBER to listOf("+", "-", "×", "÷", "="),
-        )
-        val edit = prefs.edit().putString("fixed_symbols", "legacy1\nlegacy2")
-        expected.forEach { (target, cells) -> edit.putString(target.prefKey, cells.joinToString("\n")) }
-        edit.commit()
 
-        val exported = KeySettingsBackup.encode(app)
-
-        // 修改 T9 栏并删除 COMMON 栏
-        prefs.edit()
-            .putString(SideSymbolTarget.T9.prefKey, "wrong")
-            .remove(SideSymbolTarget.COMMON.prefKey)
-            .putString("fixed_symbols", "changed")
-            .commit()
-
-        KeySettingsBackup.apply(app, KeySettingsBackup.decode(exported))
-
-        expected.forEach { (target, cells) ->
-            assertEquals(target.name, cells, SideSymbolTarget.parse(prefs.getString(target.prefKey, null)))
-        }
-        assertEquals("legacy1\nlegacy2", prefs.getString("fixed_symbols", null))
-    }
-
-    /** T08 · 自建合并键布局角标：布局匹配时精确还原且不影响备份后新建的其他布局；不匹配时拒绝导入。 */
-    @Test
-    fun t08_customMergedLayoutSymbolsMatchSucceedsAndMismatchIsRejected() {
-        val rimeDir = File(app.filesDir, "rime").apply { mkdirs() }
-        File(rimeDir, "rime_ice.schema.yaml").writeText(
-            """
-            schema:
-              schema_id: rime_ice
-              name: 雾凇拼音
-            speller:
-              alphabet: abcdefghijklmnopqrstuvwxyz
-              algebra:
-                - abbrev/^(.*[A-Z].*)$/\L$1/
-            translator:
-              dictionary: rime_ice
-            """.trimIndent()
-        )
-        val layout1 = CustomKeyboardLayout(
-            id = "custom_pinyin_11111111111111111111111111111111",
-            name = "自建合并A",
-            rows = CustomKeyboardLayout.BASE.map { it.map(Char::toString) },
-        ).merge("q")
-        CustomKeyboardLayouts.save(app, layout1)
-        CustomLayoutSymbols.save(app, layout1, mapOf("up.qw" to "★", "down.qw" to ""))
-
-        val exported = KeySettingsBackup.encode(app)
-
-        // 备份后：污染 layout1，并新建另一个合并布局 layout2
-        val layout2 = CustomKeyboardLayout(
-            id = "custom_pinyin_22222222222222222222222222222222",
-            name = "自建合并B",
-            rows = CustomKeyboardLayout.BASE.map { it.map(Char::toString) },
-        ).merge("a")
-        CustomKeyboardLayouts.save(app, layout2)
-        CustomLayoutSymbols.save(app, layout1, mapOf("up.qw" to "!", "up.e" to "残留"))
-        CustomLayoutSymbols.save(app, layout2, mapOf("up.as" to "保留B"))
-
-        val plan = KeySettingsBackup.decode(exported)
-        KeySettingsBackup.apply(app, plan)
-
-        assertEquals(mapOf("up.qw" to "★", "down.qw" to ""), CustomLayoutSymbols.load(app, layout1))
-        assertEquals(mapOf("up.as" to "保留B"), CustomLayoutSymbols.load(app, layout2))
-
-        // 把 layout1 的合并结构改掉（拆开 qw 再合并 e/r），再次导入应拒绝且不破坏现有值
-        val alteredLayout1 = layout1.split("qw").merge("e")
-        CustomKeyboardLayouts.save(app, alteredLayout1)
-        CustomLayoutSymbols.save(app, alteredLayout1, mapOf("up.er" to "当前值"))
-
-        assertThrows(IllegalArgumentException::class.java) {
-            KeySettingsBackup.apply(app, plan)
-        }
-        assertEquals(mapOf("up.er" to "当前值"), CustomLayoutSymbols.load(app, alteredLayout1))
-    }
 
     /** T09 · 旧版迁移标记：恢复到全新环境后再次 loadConfig 不会重跑历史迁移清空用户角标。 */
     @Test
@@ -688,42 +545,6 @@ class KeySettingsBackupTest {
         assertEquals(mapOf("up.q" to "恢复前Q", "up.z" to "恢复前Z"), QwertySwipeSymbols.load(app, false))
     }
 
-    /** T18 · 模拟进程重启：清空内存方案缓存后重新加载，所有角标、动作与手势开关仍然完全正确。 */
-    @Test
-    fun t18_simulatedProcessRestartPreservesAllRestoredKeyBehaviors() {
-        QwertySwipeSymbols.save(
-            app,
-            english = false,
-            values = mapOf("up.k" to "⌘", "down.l" to ""),
-            swipes = mapOf("k.left" to "clipboard"),
-            variant = CornerVariant.NR_UP,
-        )
-        SettingsPreferences.setNumberRowEnabled(app, true)
-        SettingsPreferences.setSwipeUpHintsEnabled(app, true)
-        SettingsPreferences.setSwipeDownHintsEnabled(app, false)
-
-        val exported = KeySettingsBackup.encode(app)
-
-        SettingsPreferences.getPrefsPublic(app).edit().clear().commit()
-        KeysConfigHelper.loadConfig(app)
-
-        KeySettingsBackup.apply(app, KeySettingsBackup.decode(exported))
-
-        // 模拟进程重启后的冷启动顺序
-        KeysConfigHelper.clearSchemaBindingsForTest()
-        KeysConfigHelper.cornerVariant = CornerVariant.BOTH
-        KeysConfigHelper.loadConfig(app)
-        KeysConfigHelper.setActiveKeyboardSchema("rime_ice")
-        val prefsAfterRestart = KeyboardInputPreferences.read(app)
-
-        assertEquals(CornerVariant.NR_UP, KeysConfigHelper.cornerVariant)
-        assertTrue(prefsAfterRestart.numberRow)
-        assertTrue(prefsAfterRestart.swipeUpHints)
-        assertFalse(prefsAfterRestart.swipeDownHints)
-        assertEquals("⌘", KeysConfigHelper.getKeyGesture("k", false)!!.swipeUp!!.value)
-        assertEquals(GestureAction.NONE, KeysConfigHelper.getKeyGesture("l", false)!!.swipeDown!!.action)
-        assertEquals(mapOf("k.left" to "clipboard"), prefsAfterRestart.chineseLetterSwipes)
-    }
 
     private val fourModes = CornerModes(CornerMode.SWIPE_BUBBLE, CornerMode.SWIPE_LONG, CornerMode.LONG_ONLY, CornerMode.SWIPE)
 

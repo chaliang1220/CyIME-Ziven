@@ -19,15 +19,14 @@ enum class KeyFaceLight(val highlight: Boolean, val glow: Boolean) {
 object KeyEffectPreferences {
     // 旧版本总是画按压底色。老用户未选新档位时保持原来的显示。
     const val HIGHLIGHT = "key_press_highlight"
-    fun highlightEnabled(prefs: SharedPreferences): Boolean = prefs.getBoolean(HIGHLIGHT, true)
+    fun highlightEnabled(prefs: SharedPreferences): Boolean = true
 
     const val GLOW = "key_glow_enabled"
     const val ANIMATION = "key_animation_enabled"
 
-    fun glowEnabled(prefs: SharedPreferences): Boolean = prefs.getBoolean(GLOW, false)
+    fun glowEnabled(prefs: SharedPreferences): Boolean = false
 
-    fun animationEnabled(prefs: SharedPreferences): Boolean =
-        prefs.getBoolean(ANIMATION, glowEnabled(prefs))
+    fun animationEnabled(prefs: SharedPreferences): Boolean = false
 
     fun setFaceLight(prefs: SharedPreferences, light: KeyFaceLight) {
         // 老版回弹跟随炫光，先记住当前回弹值，切换光效才不会改变键帽动作。
@@ -51,7 +50,7 @@ object KeyEffectPreferences {
      * 新内容从下方 8dp 滑上来并淡入（1.16.10 起 cySwapFadeIn 加了位移），连续打字看着像在晃。关着时直接换，不动。
      */
     const val CANDIDATE_MOTION = "candidate_motion_enabled"
-    fun candidateMotionEnabled(prefs: SharedPreferences): Boolean = prefs.getBoolean(CANDIDATE_MOTION, false)
+    fun candidateMotionEnabled(prefs: SharedPreferences): Boolean = false
     fun setCandidateMotionEnabled(prefs: SharedPreferences, enabled: Boolean) {
         prefs.edit().putBoolean(CANDIDATE_MOTION, enabled).apply()
     }

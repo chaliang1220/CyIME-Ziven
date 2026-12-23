@@ -73,8 +73,9 @@ fun SchemaListView(
             SchemaManager.discoverSchemas(context).map { it.toSchemaInfo() } to SchemaManager.getEnabledSchemas(context)
         }
     }
+    // 默认只暴露已启用的方案（中文拼音系 + 英文），关着的五笔/仓颉/笔画/注音不再默认列出。
     val pool = InputModes.ordered(context, installed?.let { (found, enabled) ->
-        SchemaPicking.offered((all + found).distinctBy { it.schemaId }, enabled + switchable)
+        SchemaPicking.offered((all + found).distinctBy { it.schemaId }, enabled)
     } ?: all)
     val schemes = current?.let { SchemaPicking.schemeRow(pool, it) }.orEmpty()
     // 布局一行也按同一份方案列（只有启用的方案），和设置页一样。

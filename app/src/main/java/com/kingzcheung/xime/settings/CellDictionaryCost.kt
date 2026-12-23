@@ -23,6 +23,8 @@ object CellDictionaryCost {
     class Curve(points: List<Pair<Int, Double>>, val measuredOnDevice: Boolean = false) {
         private val points = (listOf(0 to 0.0) + points.filter { it.first > 0 }).sortedBy { it.first }.distinctBy { it.first }
 
+        fun exportPoints(): List<Pair<Int, Double>> = points
+
         fun slowdown(entries: Int): Double {
             if (entries <= 0 || points.size < 2) return 0.0
             val (lastCount, lastValue) = points.last()

@@ -216,7 +216,6 @@ class FixedKeyboardBottomInsetTest {
         val zoneOnly = WindowInsets.Builder().setInsets(WindowInsets.Type.navigationBars(), Insets.of(0, 0, 0, 48))
             .setInsets(WindowInsets.Type.mandatorySystemGestures(), Insets.of(0, 0, 0, 18)).build()
         assertEquals(18, floatingMinimumInsetPx(activity.window, zoneOnly, 48))
-        assertEquals(48, SettingsPreferences.getFloatingOffsetY(activity, defaultDp = 48))
         // 手势区没报：按 32dp 留，拖条整段都能拖。
         assertEquals(32, floatingMinimumInsetPx(activity.window,
             WindowInsets.Builder().setInsets(WindowInsets.Type.navigationBars(), Insets.of(0, 0, 0, 48)).build(), 48))

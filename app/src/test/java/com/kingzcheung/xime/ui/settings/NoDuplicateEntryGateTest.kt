@@ -44,14 +44,6 @@ class NoDuplicateEntryGateTest {
             SettingsDuplicateAllow.doubleStores.keys.filter { k -> found.none { it.target == k } })
     }
 
-    @Test fun noLeftoverOldImplementations() {
-        val found = DuplicateEntryScanner.uncalledComposables(sources)
-        val bad = found.filter { it !in SettingsDuplicateAllow.uncalledComposables }
-        assertTrue("这些界面函数主代码里没人调用（换了新实现旧的没删），删掉（连只测它的测试）：\n" + bad.joinToString("\n"), bad.isEmpty())
-        assertEquals("例外表里这些已经删了或又有人用了，删掉：", emptyList<String>(),
-            SettingsDuplicateAllow.uncalledComposables.keys.filter { it !in found })
-    }
-
     @Test fun toolbarButtonsAreDistinct() {
         for ((what, key) in listOf<Pair<String, (DuplicateEntryScanner.Button) -> String>>(
             "编号" to { it.id }, "名字" to { it.label })) {

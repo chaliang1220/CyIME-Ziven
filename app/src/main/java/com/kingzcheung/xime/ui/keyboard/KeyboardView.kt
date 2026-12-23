@@ -701,16 +701,8 @@ fun KeyboardView(
         dragIndicatorColor = floatingDragIndicatorColor,
         onDrag = { dx, dy -> callbacks.onFloatingKeyboardDrag?.invoke(dx, dy) },
         onDragEnd = { callbacks.onFloatingKeyboardDragEnd?.invoke() },
-        onDock = { callbacks.onFloatingModeChange?.invoke(false) },
-        // 固定键盘顶边的把手：往上拉变悬浮，和工具栏「悬浮」同一个切换。平板都有；手机上卡片比屏幕窄时也有
-        // （横屏收窄居中、两边露出应用，看着就像悬浮，用户往上拽就该真的变悬浮，GitHub #155 等好几人当成悬浮）。
-        onUndock = callbacks.onFloatingModeChange?.takeIf {
-            val configuration = LocalConfiguration.current
-            val cardWidthDp = state.keyboardWidthDp.takeIf { w -> w > 0 }
-                ?: resolvedFixedKeyboardWidth(configuration.screenWidthDp, state.fixedWidthDp)
-            !state.isFloatingMode && !resizeActive && !state.isHandwritingMode &&
-                (configuration.smallestScreenWidthDp >= 600 || cardWidthDp < configuration.screenWidthDp - 1)
-        }?.let { change -> { change(true) } },
+        onDock = {},
+        onUndock = null,
         rotationDegrees = state.floatingRotation,
         previewRotationState = if (resizeActive && state.isFloatingMode) resizeRotation else null,
         previewRectState = if (resizeActive) resizePreviewRect else null,
@@ -1269,6 +1261,7 @@ fun KeyboardView(
                 com.kingzcheung.xime.settings.InputScheme.ZHUYIN)
         fun quickAction(id: String): ToolbarAction? {
             val item = resolveToolbarButtonItem(id, state.toolbarPluginButtons) ?: return null
+            if (item is ToolbarButtonItem.Builtin && item.button in ToolbarButton.LOCKED_HIDDEN) return null
             val widthSwitch = if (state.isAsciiMode) null else state.schemaSwitches.firstOrNull { it.name == "full_shape" }
             val onClick: () -> Unit = when (item) {
                 is ToolbarButtonItem.Builtin -> when (item.button) {
@@ -4171,15 +4164,8 @@ private fun KeyboardBottomRowHost(
             ),
             voiceAmplitude = voiceAmplitudeState.value,
             voiceState = state.voiceRecognitionState,
-            // 长按两秒拖动换位后保存；这个键盘上没显示的（别的键盘专用、语音关着时的麦克风）按原位置放回。
             onCursorMove = if (LocalKeyboardInputPreferences.current.bottomLiftCursor) callbacks.onCursorMove else null,
-            onReorder = if (editingInline) null else callbacks.onUpdateQuickActions?.let { save ->
-                { ids: List<String> ->
-                    save(QuickActionLayout.restoreHidden(
-                        QuickActionLayout(bottomLayout.toolbar, bottomLayout.menu, ids), bottomLayout,
-                        bottomLayout.bottom.toSet() - ids.toSet()))
-                }
-            },
+            onReorder = null,
             modifier = Modifier.fillMaxWidth().height(state.bottomRowDp.dp)
                 .graphicsLayer { alpha = if (editingInline) .38f else 1f }
                 .then(if (editingInline) Modifier.clearAndSetSemantics {}.pointerInput(Unit) {

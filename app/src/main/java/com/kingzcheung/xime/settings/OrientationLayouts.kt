@@ -28,7 +28,7 @@ object OrientationLayouts {
     private const val CURRENT_PLACE = "orientation_place_current"
     private const val PREVIOUS_PLACE = "orientation_place_previous"
 
-    fun isEnabled(context: Context): Boolean = SettingsPreferences.getPrefsPublic(context).getBoolean(KEY, false)
+    fun isEnabled(context: Context): Boolean = false
 
     /** 关掉时清掉两边记的条目：以后再打开从当时的选择重新记，不带回很久以前的布局。 */
     fun setEnabled(context: Context, enabled: Boolean) {
@@ -74,8 +74,7 @@ object OrientationLayouts {
     internal fun slotKey(language: InputLanguage, landscape: Boolean, tag: String = ""): String =
         SLOT + place(landscape, tag) + language.id
 
-    fun slot(context: Context, language: InputLanguage, landscape: Boolean = isLandscape(context)): String? =
-        SettingsPreferences.getPrefsPublic(context).getString(slotKey(language, landscape, tag(context, false)), null)
+    fun slot(context: Context, language: InputLanguage, landscape: Boolean = isLandscape(context)): String? = null
 
     /**
      * 打开键盘时记下所在位置；位置变了（转屏、折叠屏开合）把原来的记成「上一个」。
@@ -145,12 +144,7 @@ object OrientationLayouts {
      * （null = 语言自己的 26 键）。关着或没记过的语言不在里面。
      */
     internal fun lettersToRestore(prefs: SharedPreferences, landscape: Boolean, current: Map<InputLanguage, String>,
-        usable: (InputLanguage, String) -> Boolean, tag: String = ""): Map<InputLanguage, String?> =
-        if (!prefs.getBoolean(KEY, false)) emptyMap() else InputLanguage.entries.mapNotNull { language ->
-            val saved = prefs.getString(letterKey(language, landscape, tag), null) ?: return@mapNotNull null
-            val id = saved.takeIf { it != OWN_KEYS }
-            if (id == current[language] || id != null && !usable(language, id)) null else language to id
-        }.toMap()
+        usable: (InputLanguage, String) -> Boolean, tag: String = ""): Map<InputLanguage, String?> = emptyMap()
 
     /**
      * 打开输入框时用的条目：开着、[stored] 是某语言（英文除外）的键盘条目、这个方向记过同语言另一个条目时换成它，

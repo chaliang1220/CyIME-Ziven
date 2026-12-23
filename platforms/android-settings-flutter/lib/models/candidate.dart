@@ -124,10 +124,8 @@ class CandidateSettingsData {
       showPreeditPreview: showPreeditPreview ?? this.showPreeditPreview,
       preeditStyle: preeditStyle ?? this.preeditStyle,
       preeditAlign: preeditAlign ?? this.preeditAlign,
-      preeditLineCorrected:
-          preeditLineCorrected ?? this.preeditLineCorrected,
-      preeditBubbleOpacity:
-          preeditBubbleOpacity ?? this.preeditBubbleOpacity,
+      preeditLineCorrected: preeditLineCorrected ?? this.preeditLineCorrected,
+      preeditBubbleOpacity: preeditBubbleOpacity ?? this.preeditBubbleOpacity,
       preeditTones: preeditTones ?? this.preeditTones,
       doublePinyinExpand: doublePinyinExpand ?? this.doublePinyinExpand,
       showCorrectionMarks: showCorrectionMarks ?? this.showCorrectionMarks,

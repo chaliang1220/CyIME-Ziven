@@ -11,31 +11,73 @@ class FlutterSettingsActivity : FlutterActivity() {
     private var bridge: FlutterSettingsBridge? = null
     private var removingTask = false
     private var pendingDocumentPick: ((Uri?) -> Unit)? = null
+    private var pendingImagePick: ((Uri?) -> Unit)? = null
+    private var pendingScanCode: ((String?) -> Unit)? = null
 
-    fun pickCreateDocument(fileName: String, onPicked: (Uri?) -> Unit) {
+    fun pickCreateDocument(
+        fileName: String,
+        mimeType: String = "application/json",
+        onPicked: (Uri?) -> Unit,
+    ) {
         pendingDocumentPick = onPicked
         val intent = Intent(Intent.ACTION_CREATE_DOCUMENT)
             .addCategory(Intent.CATEGORY_OPENABLE)
-            .setType("application/json")
+            .setType(mimeType)
             .putExtra(Intent.EXTRA_TITLE, fileName)
         startActivityForResult(intent, REQUEST_CREATE_DOCUMENT)
     }
 
-    fun pickOpenDocument(onPicked: (Uri?) -> Unit) {
+    fun pickOpenDocument(
+        mimeType: String = "*/*",
+        onPicked: (Uri?) -> Unit,
+    ) {
         pendingDocumentPick = onPicked
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT)
             .addCategory(Intent.CATEGORY_OPENABLE)
-            .setType("*/*")
+            .setType(mimeType)
         startActivityForResult(intent, REQUEST_OPEN_DOCUMENT)
+    }
+
+    fun pickImage(onPicked: (Uri?) -> Unit) {
+        pendingImagePick = onPicked
+        val intent = Intent(Intent.ACTION_GET_CONTENT)
+            .addCategory(Intent.CATEGORY_OPENABLE)
+            .setType("image/*")
+        startActivityForResult(intent, REQUEST_PICK_IMAGE)
+    }
+
+    fun scanPairingCode(onResult: (String?) -> Unit) {
+        pendingScanCode = onResult
+        startActivityForResult(
+            Intent(this, PairingScanActivity::class.java),
+            REQUEST_SCAN_PAIRING,
+        )
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode != REQUEST_CREATE_DOCUMENT && requestCode != REQUEST_OPEN_DOCUMENT) return
-        val callback = pendingDocumentPick
-        pendingDocumentPick = null
-        val uri = if (resultCode == Activity.RESULT_OK) data?.data else null
-        callback?.invoke(uri)
+        when (requestCode) {
+            REQUEST_CREATE_DOCUMENT, REQUEST_OPEN_DOCUMENT -> {
+                val callback = pendingDocumentPick
+                pendingDocumentPick = null
+                val uri = if (resultCode == Activity.RESULT_OK) data?.data else null
+                callback?.invoke(uri)
+            }
+            REQUEST_PICK_IMAGE -> {
+                val callback = pendingImagePick
+                pendingImagePick = null
+                val uri = if (resultCode == Activity.RESULT_OK) data?.data else null
+                callback?.invoke(uri)
+            }
+            REQUEST_SCAN_PAIRING -> {
+                val callback = pendingScanCode
+                pendingScanCode = null
+                val code = if (resultCode == Activity.RESULT_OK) {
+                    data?.getStringExtra(PairingScanActivity.EXTRA_CODE)
+                } else null
+                callback?.invoke(code)
+            }
+        }
     }
 
     override fun finish() {
@@ -61,11 +103,15 @@ class FlutterSettingsActivity : FlutterActivity() {
         bridge?.dispose()
         bridge = null
         pendingDocumentPick = null
+        pendingImagePick = null
+        pendingScanCode = null
         super.onDestroy()
     }
 
     private companion object {
         const val REQUEST_CREATE_DOCUMENT = 4201
         const val REQUEST_OPEN_DOCUMENT = 4202
+        const val REQUEST_PICK_IMAGE = 4203
+        const val REQUEST_SCAN_PAIRING = 4204
     }
 }

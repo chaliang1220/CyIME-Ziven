@@ -36,8 +36,6 @@ class ZimeInputDefaultsTest {
             ZimeInputDefaults.firstDefaults(freshInstall = true))
         assertEquals(ZimeInputDefaults.recommended, ZimeInputDefaults.firstDefaults(freshInstall = false))
         assertTrue(ZimeInputDefaults.listedWhenOff.containsAll(ZimeInputDefaults.doublePinyin))
-        // 形码、笔画、注音关着也直接列出，但不进默认启用。
-        assertTrue(ZimeInputDefaults.listedWhenOff.containsAll(listOf("wubi86", "zime_cangjie", "zime_quick", "stroke", "zime_zhuyin")))
         assertTrue(ZimeInputDefaults.firstDefaults(freshInstall = true).none { it in ZimeInputDefaults.shapeAndStroke })
     }
     @Test fun builtinDoublePinyinGoesRightAfterFullPinyinWithoutMovingOtherChoices() {

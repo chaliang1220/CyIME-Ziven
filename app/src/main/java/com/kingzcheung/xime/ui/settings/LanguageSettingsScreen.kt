@@ -10,6 +10,8 @@ import androidx.compose.material.icons.twotone.Inventory
 import androidx.compose.material.icons.twotone.Translate
 import androidx.compose.material.icons.twotone.Abc
 import androidx.compose.material.icons.twotone.Download
+import androidx.compose.material.icons.twotone.AutoAwesome
+import androidx.compose.material.icons.twotone.Spellcheck
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ExpandMore
@@ -208,8 +210,6 @@ fun LanguageSettingsContent(onOpenSchemaResources: () -> Unit = {}, onOpenDouble
                         "启用、停用和排序输入方案", onClick = onOpenSchemaResources, showArrow = true)
                     SettingsItem(Icons.TwoTone.ViewModule, "双拼方案",
                         "选择双拼方案，或自建方案", onClick = onOpenDoublePinyin, showArrow = true)
-                    SettingsItem(Icons.TwoTone.FilterAlt, "辅助码",
-                        "打完拼音再补声调、笔画或形码筛字，整句也能用", onClick = onOpenAuxCode, showArrow = true)
                 }
             }
             // 没写语言的导入方案（声笔等，GitHub #86）：在这里选一次语言，字母布局、语音、手写跟着走。
@@ -236,6 +236,33 @@ fun LanguageSettingsContent(onOpenSchemaResources: () -> Unit = {}, onOpenDouble
                         }
                     }, onDismiss = { picking = null })
                 }
+            }
+            // 智能联想精简为两个开关：输入联想词、智能纠错，直接并入「输入与方案」。
+            item(key = "smart-prediction") {
+                val smartModel: com.kingzcheung.xime.viewmodel.SmartPredictionSettingsViewModel =
+                    androidx.lifecycle.viewmodel.compose.viewModel()
+                val smartState by smartModel.uiState.collectAsState()
+                val inputPrefs = com.kingzcheung.xime.ui.keyboard.rememberKeyboardInputPreferences()
+                SettingsSection(title = "智能联想", searchKey = "智能联想", content = {
+                    SettingsToggleItem(
+                        icon = Icons.TwoTone.AutoAwesome,
+                        title = "输入联想词",
+                        subtitle = "上屏后提示常接的词语",
+                        checked = smartState.isEnabled,
+                        onCheckedChange = smartModel::setEnabled,
+                        searchKey = "输入联想词",
+                        enabled = !smartState.isLoading,
+                    )
+                    HorizontalDivider()
+                    SettingsToggleItem(
+                        icon = Icons.TwoTone.Spellcheck,
+                        title = "智能纠错",
+                        subtitle = "按邻键自动纠正打错的拼音",
+                        checked = inputPrefs.neighborCorrection,
+                        onCheckedChange = { inputPrefs.copy(neighborCorrection = it).save(context) },
+                        searchKey = "智能纠错",
+                    )
+                })
             }
             // 中文输出、拼音纠错、模糊音和英文输入 11-02 各收进一页（原样搬过去，名字和存的值不变），这页只留入口。
             item(key = "input-settings") {
@@ -291,8 +318,8 @@ private fun MoreLanguagesRow(folded: List<String>, open: Boolean, onToggle: () -
     }
 }
 
-/** 语言卡片的顺序：启用的按拖动顺序，后面是没启用的；每种语言只出现一次（LazyColumn 的 key 不能重复）。 */
-internal fun languageRows(enabledOrder: List<String>, enabled: Set<InputLanguage>): List<String> {
-    val head = enabledOrder.distinct().filter { id -> enabled.any { it.id == id } }
-    return head + InputLanguage.supported.map { it.id }.filterNot { it in head }
-}
+/** 只列已启用的语言：默认中文 + 英文；日韩等默认不曝光，已启用的保留。 */
+internal fun languageRows(enabledOrder: List<String>, enabled: Set<InputLanguage>): List<String> =
+    enabledOrder.distinct().filter { id ->
+        id != InputLanguage.UNSPECIFIED.id && enabled.any { it.id == id }
+    }

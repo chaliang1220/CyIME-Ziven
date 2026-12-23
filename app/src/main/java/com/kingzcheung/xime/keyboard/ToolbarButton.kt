@@ -86,14 +86,19 @@ enum class ToolbarButton(
 
     companion object {
         // 仅在用户还没有保存工具栏偏好时使用，保留已有选择及顺序。
-        val DEFAULT_VISIBLE = linkedSetOf(SCHEMA, EMOJI, CLIPBOARD, HANDWRITING_LOOKUP, VOICE)
+        /** 默认工具栏只放高频项：语音、剪贴板、Emoji、键盘调节、全半角。 */
+        val DEFAULT_VISIBLE = linkedSetOf(VOICE, CLIPBOARD, EMOJI, FLOAT, FULL_SHAPE)
 
-        /** 菜单默认一页 8 项（另加末尾的“排列”）：只放打字时会临时调整的入口，其余可在“排列”中加入。 */
-        val DEFAULT_MENU = listOf(SETTINGS, FLOAT, SOUND, GLASS, INCOGNITO, FULL_SHAPE, ARRANGE)
+        /** 默认菜单只保留设置；其余入口全部收进未使用。 */
+        val DEFAULT_MENU = listOf(SETTINGS)
         /** 布局手势开关：默认排在菜单的“排列”之前（见 QuickActionLayout.defaultMenu），每个布局只显示适用的一两个。 */
         val LAYOUT_GESTURES = listOf(GLIDE, T9_FLICK, FOURTEEN_SWIPE, KANA_HINTS, FLICK_DISC)
         /** 开关类入口：菜单中显示开/关状态，工具栏中开启时高亮。 */
         val TOGGLES = setOf(SOUND, FLOATING, ONE_HANDED, GLASS, DAY_NIGHT, INCOGNITO, FULL_SHAPE, TRADITIONAL) + LAYOUT_GESTURES
+
+        /** 已精简的功能不再提供快捷入口，旧偏好里的 id 在渲染时直接忽略。 */
+        val LOCKED_HIDDEN = setOf(HANDWRITING_LOOKUP, TRANSCRIBE, TYPO_REPORT, FEEDBACK_LOG,
+            FLOATING, ONE_HANDED, GLASS, ARRANGE) + LAYOUT_GESTURES
 
         val CUSTOMIZABLE = entries.toList()
 

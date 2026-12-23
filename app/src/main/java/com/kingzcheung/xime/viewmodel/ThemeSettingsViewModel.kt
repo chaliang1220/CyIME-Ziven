@@ -15,14 +15,11 @@ import kotlinx.coroutines.flow.update
  * 2026-11-03 莫奈取色加回，排在黑白后面（顺序由 [KeyboardThemes.withDynamicTheme] 定）；Android 12 以下主题表里没有它，不显示。
  */
 internal val OFFERED_THEMES = setOf(
+    com.kingzcheung.xime.ui.theme.RheinmetallTheme.ID,
     com.kingzcheung.xime.ui.theme.TransparentGlassTheme.ID,
     com.kingzcheung.xime.ui.theme.PureBlackTheme.ID,
-    com.kingzcheung.xime.ui.theme.DynamicThemes.THEME_ID,
-    "lavender_purple",
     com.kingzcheung.xime.ui.theme.SoftBlueTheme.ID,
-) + com.kingzcheung.xime.ui.theme.TonalThemes.create().map { it.id } +
-    // 「我的图片」只在用户选过图片后才在主题列表里（[com.kingzcheung.xime.ui.theme.CustomImageTheme]）。
-    com.kingzcheung.xime.ui.theme.CustomImageTheme.ID
+)
 
 data class ThemeUiState(
     val darkMode: Int = 1,
@@ -50,7 +47,8 @@ class ThemeSettingsViewModel(application: Application) : AndroidViewModel(applic
     }
 
     fun setColorTheme(themeId: String) {
-        SettingsPreferences.setKeyboardTheme(context, themeId)
-        _uiState.update { it.copy(colorTheme = themeId) }
+        val theme = if (themeId in OFFERED_THEMES) themeId else com.kingzcheung.xime.ui.theme.RheinmetallTheme.ID
+        SettingsPreferences.setKeyboardTheme(context, theme)
+        _uiState.update { it.copy(colorTheme = theme) }
     }
 }

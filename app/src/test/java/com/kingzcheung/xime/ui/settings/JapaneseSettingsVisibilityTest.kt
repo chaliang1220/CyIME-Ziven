@@ -36,12 +36,10 @@ class JapaneseSettingsVisibilityTest {
     }
 
     @Test fun searchHidesJapaneseOnlyItemsUntilJapaneseIsOn() {
-        val longVowel = searchSettings("长音")
-        assertTrue(longVowel.any { it.title == "长音键" })
-        assertTrue(withJapaneseState(longVowel, japaneseOn = false).none { it.title == "长音键" })
-        assertEquals(longVowel, withJapaneseState(longVowel, japaneseOn = true))
-        assertTrue(withJapaneseState(searchSettings("假名 方向"), false).none { it.title == "假名方向提示" })
-        // 拂动圆盘九键、14 键也用：照常列出。
-        assertTrue(withJapaneseState(searchSettings("拂动 圆盘"), false).any { it.title == "拂动时显示方向圆盘" })
+        val japanese = searchSettings("日语")
+        assertTrue(japanese.any { it.title == "日语输入" })
+        assertTrue(withJapaneseState(japanese, japaneseOn = false).none { it.title == "日语输入" })
+        assertEquals(japanese, withJapaneseState(japanese, japaneseOn = true))
+        assertTrue(withJapaneseState(searchSettings("中文"), false).any { it.title == "中文输入" })
     }
 }

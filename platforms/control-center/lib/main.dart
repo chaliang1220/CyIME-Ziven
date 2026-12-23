@@ -4021,7 +4021,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
               onPressed: _saveClipboardSyncSettings,
               child: const Text('保存并应用', style: TextStyle(fontSize: 12)),
             ),
-            _actionNote(cs, 'HTTP 明文协议仅用于可信局域网；手机端自动使用用户名 zime 与上方配对码。'),
+            _actionNote('HTTP 明文协议仅用于可信局域网；手机端自动使用用户名 zime 与上方配对码。'),
           ],
         ),
         const SizedBox(height: 20),
@@ -4630,7 +4630,6 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
               label: const Text('显示 Hub 窗口', style: TextStyle(fontSize: 12)),
             ),
             _actionNote(
-              cs,
               Platform.isMacOS
                   ? '菜单栏常驻 · 快捷键 ${_desktopShell.shortcutLabel} 打开 Hub · 关闭窗口后隐藏到菜单栏'
                   : '${_desktopShell.trayDescription} · 快捷键 ${_desktopShell.shortcutLabel}',
@@ -5270,9 +5269,9 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                   style: const TextStyle(fontSize: 12),
                 ),
               ),
-              _actionNote(cs, '截屏时 Hub 会暂时隐藏；识别结果可在弹窗复制，直接上屏与语音动作由输入法后端提供。'),
+              _actionNote('截屏时 Hub 会暂时隐藏；识别结果可在弹窗复制，直接上屏与语音动作由输入法后端提供。'),
             ] else
-              _actionNote(cs, '截屏识字与语音输入等系统动作暂未在 Linux 提供；当前平台保存同一套接口与识别偏好。'),
+              _actionNote('截屏识字与语音输入等系统动作暂未在 Linux 提供；当前平台保存同一套接口与识别偏好。'),
             const Divider(height: 32),
             Material(
               type: MaterialType.transparency,
@@ -5526,7 +5525,6 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
               child: const Text('保存多模态与 AI 设置', style: TextStyle(fontSize: 12)),
             ),
             _actionNote(
-              cs,
               Platform.isMacOS
                   ? '写入后立即通知原生 ZIME 重新加载偏好。'
                   : '写入 ${_native.storagePath}，由本机输入法后端读取。',
@@ -5868,7 +5866,6 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
           label: const Text('保存自动切换设置', style: TextStyle(fontSize: 12)),
         ),
         _actionNote(
-          cs,
           Platform.isMacOS
               ? '写入后立即通知原生 ZIME 生效'
               : '写入本机配置；macOS 原生 ZIME 即时生效，Windows/Linux 由输入法后端读取同一规则',
@@ -6510,33 +6507,10 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
     );
   }
 
-  Widget _actionNote(ColorScheme cs, String text) {
-    return Padding(
+  Widget _actionNote(String text) {
+    return RheinmetallInfoNote(
+      text: text,
       padding: const EdgeInsets.only(top: 12),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(top: 2),
-            child: Icon(
-              Icons.info_outline_rounded,
-              size: 14,
-              color: cs.onSurfaceVariant.withValues(alpha: 0.85),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              text,
-              style: TextStyle(
-                fontSize: 11,
-                height: 1.45,
-                color: cs.onSurfaceVariant,
-              ),
-            ),
-          ),
-        ],
-      ),
     );
   }
 

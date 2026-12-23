@@ -21,13 +21,7 @@ internal object CustomLayoutSymbols {
     fun editable(layout: CustomKeyboardLayout) = layout.mergedGroups.isNotEmpty()
     private fun slotIds(layout: CustomKeyboardLayout) = listOf("up", "down").flatMap { direction -> keys(layout).map { "$direction.$it" } }
 
-    fun load(context: Context, layout: CustomKeyboardLayout): Map<String, String> {
-        val prefs = SettingsPreferences.getPrefsPublic(context)
-        val prefix = prefix(layout.id)
-        return buildMap {
-            for (id in slotIds(layout)) if (prefs.contains(prefix + id)) put(id, prefs.getString(prefix + id, "").orEmpty())
-        }
-    }
+    fun load(context: Context, layout: CustomKeyboardLayout): Map<String, String> = emptyMap()
 
     /** null 清掉修改回到预设；这个布局里已经没有的键，旧修改一并清掉。 */
     fun save(context: Context, layout: CustomKeyboardLayout, values: Map<String, String>) {

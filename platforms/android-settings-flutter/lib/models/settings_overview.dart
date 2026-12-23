@@ -303,10 +303,7 @@ class KeyboardLayoutSettings {
         'keyboardPageMemory',
         defaults.keyboardPageMemory,
       ),
-      numberPadTop789: boolValue(
-        'numberPadTop789',
-        defaults.numberPadTop789,
-      ),
+      numberPadTop789: boolValue('numberPadTop789', defaults.numberPadTop789),
       numberRow: boolValue('numberRow', defaults.numberRow),
       numberRowFullHeight: boolValue(
         'numberRowFullHeight',
@@ -468,8 +465,7 @@ class SettingsOverview {
       darkMode: darkMode ?? this.darkMode,
       syncBadge: syncBadge ?? this.syncBadge,
       syncHost: syncHost ?? this.syncHost,
-      appLanguageSupported:
-          appLanguageSupported ?? this.appLanguageSupported,
+      appLanguageSupported: appLanguageSupported ?? this.appLanguageSupported,
       appLanguage: appLanguage ?? this.appLanguage,
       sentenceModelNotice: sentenceModelNotice ?? this.sentenceModelNotice,
       sentenceModelDownloading:
@@ -515,10 +511,7 @@ class SettingsOverview {
       sentenceModelNotice: map['sentenceModelNotice'] is String
           ? map['sentenceModelNotice'] as String
           : null,
-      sentenceModelDownloading: boolValue(
-        'sentenceModelDownloading',
-        false,
-      ),
+      sentenceModelDownloading: boolValue('sentenceModelDownloading', false),
       waitingModelBytes: intValue('waitingModelBytes', 0),
       appVersion: stringValue('appVersion', ''),
       updateNotice: AppUpdateNotice.fromMap(map['updateNotice']),

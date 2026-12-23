@@ -212,6 +212,7 @@ class ClipboardManager private constructor(private val context: Context) {
      * catches a copy made elsewhere earlier, and the field opened now says nothing about it.
      */
     private fun readClipboard(retries: Int = 3, live: Boolean = true) {
+        if (!com.kingzcheung.xime.settings.SettingsPreferences.isClipboardHistoryEnabled(context)) return
         try {
             val clipData = androidClipboardManager.primaryClip
             if (clipData != null && clipData.itemCount > 0) {
@@ -912,6 +913,7 @@ class ClipboardManager private constructor(private val context: Context) {
 
     fun addItem(text: String, fromDevice: Boolean = false, sensitive: Boolean = false) {
         if (text.isBlank()) return
+        if (!com.kingzcheung.xime.settings.SettingsPreferences.isClipboardHistoryEnabled(context)) return
         scope.launch {
             clipboardPinsReady.await()
             if (!ClipboardCapacity.fitsRow(text)) return@launch

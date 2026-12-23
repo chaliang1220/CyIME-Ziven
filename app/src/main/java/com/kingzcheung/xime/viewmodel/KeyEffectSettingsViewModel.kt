@@ -27,6 +27,8 @@ data class KeyEffectUiState(
     val hasAmplitudeControl: Boolean = false,
     /** 支持点击/轻触组合原语（线性马达）：按键触感由马达决定时长，时长设置不生效（见 FeedbackManager.vibratePrimitive）。 */
     val hapticPrimitives: Boolean = false,
+    val vibrationStrength: Int = 0,
+    val showPressBubble: Boolean = true,
 )
 
 class KeyEffectSettingsViewModel(application: Application) : AndroidViewModel(application) {
@@ -44,7 +46,8 @@ class KeyEffectSettingsViewModel(application: Application) : AndroidViewModel(ap
         pressDuration = SettingsPreferences.getVibrationPressDuration(context),
         longPressDuration = SettingsPreferences.getVibrationLongPressDuration(context),
         pressAmplitude = SettingsPreferences.getVibrationPressAmplitude(context),
-        longPressAmplitude = SettingsPreferences.getVibrationLongPressAmplitude(context)
+        longPressAmplitude = SettingsPreferences.getVibrationLongPressAmplitude(context),
+        showPressBubble = SettingsPreferences.shouldShowPressBubble(context),
     ))
     val uiState: StateFlow<KeyEffectUiState> = _uiState.asStateFlow()
 
@@ -65,7 +68,13 @@ class KeyEffectSettingsViewModel(application: Application) : AndroidViewModel(ap
             AndroidPlatform.hapticQuery &&
             vibrator.areAllPrimitivesSupported(android.os.VibrationEffect.Composition.PRIMITIVE_CLICK,
                 android.os.VibrationEffect.Composition.PRIMITIVE_TICK)
-        _uiState.update { it.copy(hasAmplitudeControl = hasAmp, hapticPrimitives = primitives) }
+        val current = _uiState.value
+        _uiState.update { it.copy(
+            hasAmplitudeControl = hasAmp,
+            hapticPrimitives = primitives,
+            vibrationStrength = com.kingzcheung.xime.settings.VibrationStrength.levelOf(
+                current.pressDuration, current.pressAmplitude, primitives),
+        ) }
     }
 
     fun setFaceLight(light: KeyFaceLight) {
@@ -102,6 +111,35 @@ class KeyEffectSettingsViewModel(application: Application) : AndroidViewModel(ap
     fun setHapticMode(mode: String) {
         SettingsPreferences.setHapticMode(context, mode)
         _uiState.update { it.copy(hapticMode = mode) }
+    }
+
+    fun setVibrationEnabled(enabled: Boolean) {
+        SettingsPreferences.setVibrationEnabled(context, enabled)
+        val mode = SettingsPreferences.getHapticMode(context)
+        _uiState.update { it.copy(hapticMode = mode) }
+    }
+
+    fun setVibrationStrength(level: Int) {
+        val state = _uiState.value
+        val safe = level.coerceIn(com.kingzcheung.xime.settings.VibrationStrength.LEVELS)
+        val (duration, amplitude) = com.kingzcheung.xime.settings.VibrationStrength.values(
+            safe, state.hapticPrimitives, state.hasAmplitudeControl)
+        SettingsPreferences.setVibrationPressDuration(context, duration)
+        SettingsPreferences.setVibrationPressAmplitude(context, amplitude)
+        SettingsPreferences.setVibrationLongPressDuration(context, duration)
+        SettingsPreferences.setVibrationLongPressAmplitude(context, amplitude)
+        _uiState.update { it.copy(
+            vibrationStrength = safe,
+            pressDuration = duration,
+            longPressDuration = duration,
+            pressAmplitude = amplitude,
+            longPressAmplitude = amplitude,
+        ) }
+    }
+
+    fun setShowPressBubble(show: Boolean) {
+        SettingsPreferences.setShowPressBubble(context, show)
+        _uiState.update { it.copy(showPressBubble = show) }
     }
 
     fun setHapticOnKeyUp(enabled: Boolean) {

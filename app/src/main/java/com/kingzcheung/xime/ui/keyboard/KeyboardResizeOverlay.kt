@@ -188,7 +188,7 @@ internal fun KeyboardResizeOverlay(
     var currentHeightDp by remember { mutableFloatStateOf(initialHeightDp.toFloat()) }
     var currentWidthDp by remember { mutableFloatStateOf(initialWidthDp.toFloat()) }
     var currentBottomPaddingDpState by remember { mutableFloatStateOf(currentBottomPaddingDp.toFloat()) }
-    var floatingMode by remember(isFloatingMode) { mutableStateOf(isFloatingMode) }
+    var floatingMode by remember { mutableStateOf(false) }
     val floatingGeometryLocked = rememberFloatingGeometryLocked()
     if (floatingMode && floatingGeometryLocked) {
         LaunchedEffect(Unit) { onCancel() }
@@ -197,7 +197,7 @@ internal fun KeyboardResizeOverlay(
     var splitMode by remember(isSplitKeyboard) { mutableStateOf(isSplitKeyboard) }
     // 分体两半贴边：开启前的宽度留着，关闭分体时还原。
     var rectBeforeSplit by remember(floatingMode, isLandscape) { mutableStateOf<ResizeRect?>(null) }
-    val splitActive = splitMode && splitKeyboardSupported
+    val splitActive = false
     // 固定、悬浮各有一份透明度：切换模式后宿主把 initialOpacity 换成目标模式的值（这次调过的优先，其次存着的），
     // 滑条跟着换，不归零、不改写另一种模式（12-14）。
     var opacity by remember(isFloatingMode) { mutableFloatStateOf(initialOpacity.coerceIn(0.3f, 1f)) }
@@ -386,10 +386,7 @@ internal fun KeyboardResizeOverlay(
         }
         val currentOnFloatingModeChange by rememberUpdatedState(onFloatingModeChange)
         fun switchFloating(enabled: Boolean) {
-            joinMotion.active?.let { it.contact { finishJoin(it) } }
-            joinMotion.active = null
-            floatingMode = enabled
-            currentOnFloatingModeChange?.invoke(enabled)
+            // 个性化精简：固定键盘，不切换悬浮
         }
         // 拖动切换模式：固定上拖或悬浮下拖贴底，渐变框变到目标位置，满了松手即切换。
         val currentModeSwitchTarget by rememberUpdatedState(modeSwitchTarget)
@@ -488,7 +485,7 @@ internal fun KeyboardResizeOverlay(
             }
             if (splitActive && pending == null) previewState.onSplitGapCommit()
             if (floatingMode) rotationState?.let { onRotationConfirm?.invoke(it.floatValue) }
-            onConfirm(currentHeightDp.roundToInt(), previewState.bottomPaddingDp, floatingMode, opacity)
+            onConfirm(currentHeightDp.roundToInt(), previewState.bottomPaddingDp, false, 1f)
         }
         Box(Modifier.fillMaxSize().graphicsLayer {
             translationX = join?.offsetX ?: 0f
@@ -974,18 +971,6 @@ internal fun KeyboardResizeOverlay(
                 verticalArrangement = Arrangement.spacedBy((rowGap - sliderSlack).coerceAtLeast(0.dp)),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                // 滑条照外框画（用户 2026-11-01 要求跟随主题、和外面边框一致）：轨道和四边把手一样粗、一样的圆头，
-                // 走过的一段用把手的强调色，没走过的一段是强调色压在底板上的浅色；「透明度 N%」和按钮文字同字号、同颜色，
-                // 放在滑条右边，不压在细轨道中间把它截成两段。
-                val thumbSize = 18.dp * controlScale
-                val trackHeight = frameStyle.handleThicknessDp.dp
-                // 没走过的一段是主题强调色压在底板上的浅色（实心），任何主题下都带主题的颜色，不是灰线。
-                val inactiveTrackColor = accentColor.copy(alpha = 0.30f).compositeOver(panelColor)
-                val sliderBandTop = (panelInset - sliderSlack).coerceAtLeast(0.dp)
-                ResizeOpacityRow(opacity, { opacity = it; currentOnPreviewOpacity(it) }, adjustingOpacity, opacityHeight,
-                    panelInset, sliderBandTop, panelRadius, panelColor, accentColor, inactiveTrackColor, thumbSize, trackHeight,
-                    controlScale, panelText, opacityInteraction)
-
                 ResizeActionButtonsRow(
                     editingOpacity = editingOpacity,
                     adjustingOpacity = adjustingOpacity,
@@ -1399,34 +1384,6 @@ private fun ResizeActionButtonsRow(
             description = "重置",
             icon = { Icon(Icons.Default.RestartAlt, contentDescription = null, modifier = Modifier.size(controlIconSize)) },
             onClick = onReset,
-        )
-        EqualActionButton(
-            modifier = Modifier.weight(1f).testTag("keyboard-resize-floating-button"),
-            enabled = floatingEnabled,
-            text = "悬浮",
-            description = "悬浮键盘",
-            selected = floatingMode,
-            icon = { Icon(Icons.Default.OpenInNew, contentDescription = null, modifier = Modifier.size(controlIconSize)) },
-            onClick = onToggleFloating,
-        )
-        EqualActionButton(
-            modifier = Modifier.weight(1f).testTag("keyboard-resize-split-button"),
-            enabled = splitSupported,
-            text = "分体",
-            description = "分体键盘",
-            selected = splitMode,
-            icon = { Icon(Icons.Default.VerticalSplit, contentDescription = null, modifier = Modifier.size(controlIconSize)) },
-            onClick = onToggleSplit,
-        )
-        // 单手（他 12-13 加回调节面板）：和菜单「单手模式」同一条停靠规则；悬浮时先在上面「悬浮」切回固定。
-        if (oneHandedShown) EqualActionButton(
-            modifier = Modifier.weight(1f).testTag("keyboard-resize-one-handed-button"),
-            enabled = !floatingMode,
-            text = "单手",
-            description = "单手模式",
-            selected = oneHandedMode,
-            icon = { Icon(Icons.TwoTone.Smartphone, contentDescription = null, modifier = Modifier.size(controlIconSize)) },
-            onClick = onToggleOneHanded,
         )
         EqualActionButton(
             modifier = Modifier.weight(1f),

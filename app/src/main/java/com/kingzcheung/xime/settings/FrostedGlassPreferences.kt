@@ -74,24 +74,10 @@ object FrostedGlassPreferences {
     fun read(context: Context, isDark: Boolean = FrostedGlassPreferences.isDark(context)): FrostedGlassConfig =
         readProfiles(context).forAppearance(isDark)
 
-    fun readProfiles(context: Context): FrostedGlassProfiles {
-        val prefs = SettingsPreferences.getPrefsPublic(context)
-        migrateLegacy(context, prefs)
-        migrateOpacityPair(context, prefs)
-        migrateOpacitySplit(prefs)
-        val enabled = prefs.getBoolean(KEY_ENABLED, false)
-        fun readAppearance(dark: Boolean): FrostedGlassConfig {
-            val defaults = FrostedGlassConfig.defaults(dark, enabled)
-            return FrostedGlassConfig(
-                enabled,
-                prefs.getFloat(appearanceKey(KEY_BLUR_RADIUS, dark), defaults.blurRadiusDp),
-                prefs.getFloat(appearanceKey(KEY_BACKGROUND_OPACITY, dark), defaults.backgroundOpacity),
-                prefs.getFloat(appearanceKey(KEY_KEY_OPACITY, dark), defaults.keyOpacity),
-                lightPanelCustom = !dark && prefs.getBoolean(KEY_LIGHT_PANEL_CUSTOM, false),
-            ).normalized(defaults)
-        }
-        return FrostedGlassProfiles(readAppearance(false), readAppearance(true))
-    }
+    fun readProfiles(context: Context): FrostedGlassProfiles = FrostedGlassProfiles(
+        FrostedGlassConfig.defaults(false, false),
+        FrostedGlassConfig.defaults(true, false),
+    )
 
     private fun migrateLegacy(context: Context, prefs: SharedPreferences) {
         if (prefs.getBoolean(KEY_APPEARANCE_MIGRATED, false) || parameterKeys.none(prefs::contains)) return

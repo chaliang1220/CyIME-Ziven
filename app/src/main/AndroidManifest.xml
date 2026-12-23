@@ -93,6 +93,17 @@
             android:windowSoftInputMode="adjustResize"
             android:exported="false"
             android:theme="@style/Theme.Zime.Flutter" />
+        <activity
+            android:name="com.kingzcheung.xime.ui.settings.PairingScanActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <activity
+            android:name="com.kingzcheung.xime.ui.settings.PluginConfigActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize"
+            android:theme="@style/Theme.Xime" />
 
         <!-- 主Activity -->
         <activity

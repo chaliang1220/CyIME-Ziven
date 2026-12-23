@@ -72,16 +72,9 @@ class RuntimePreferencesTest {
         assertFalse(read(automatic, mapOf("selected_model" to SpeechModelCatalog.ZIPFORMER), models).voiceCorrection.value)
     }
 
-    @Test fun `motion and glow are read independently with read only legacy fallback`() {
-        for (glow in listOf(false, true)) for (animation in listOf(false, true)) {
-            val requests = read(mapOf("key_glow_enabled" to glow, "key_animation_enabled" to animation))
-            assertEquals(glow, requests.keyGlow.value)
-            assertEquals(if (animation) AnimationLevel.STANDARD else AnimationLevel.OFF, requests.animation.value)
-            assertEquals(PreferenceOrigin.SAVED_UNATTRIBUTED, requests.animation.origin)
-        }
-        val legacy = read(mapOf("key_glow_enabled" to true))
-        assertEquals(AnimationLevel.STANDARD, legacy.animation.value)
-        assertTrue(legacy.keyGlow.value)
+    @Test fun `motion and glow stay off under restrained visual defaults`() {
+        val requests = read(mapOf("key_glow_enabled" to true, "key_animation_enabled" to true))
+        assertEquals(AnimationLevel.OFF, requests.animation.value)
     }
 
     @Test fun `disabled speech or online mode never requests local correction`() {
