@@ -191,7 +191,7 @@ git push ziven main
 - [Portable backup schema](docs/portable-backup.schema.json)
 - [Packaging and versioning](docs/packaging.md) (Chinese)
 - [Credits and third-party licenses](docs/CREDITS.md)
-- [1.18.0 release notes](docs/1.18.0.md) (Chinese)
+- [1.18.3 release notes](docs/1.18.3.md) (Chinese)
 
 ## License
 

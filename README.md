@@ -196,7 +196,7 @@ git push ziven main
 - [跨端备份格式 (Portable Backup v1)](docs/portable-backup.schema.json)
 - [打包与版本规则](docs/packaging.md)
 - [鸣谢与第三方许可](docs/CREDITS.md)
-- [1.18.0 更新说明](docs/1.18.0.md)
+- [1.18.3 更新说明](docs/1.18.3.md)
 
 ## 许可证
 
