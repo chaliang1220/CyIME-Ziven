@@ -1,0 +1,76 @@
+name: Build Windows Hub
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'platforms/control-center/**'
+      - 'platforms/hub_ui/**'
+      - 'shared/core/**'
+      - '.github/workflows/windows-hub.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-hub-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows-hub:
+    name: Build ZIME Hub (Windows x64)
+    runs-on: windows-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Build Rust core (zime_core.dll)
+        run: cargo build --release --manifest-path shared/core/Cargo.toml
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.1'
+          channel: stable
+          cache: true
+
+      - name: Resolve Flutter Hub dependencies
+        working-directory: platforms/control-center
+        run: flutter pub get
+
+      - name: Build Flutter Hub (Windows Release)
+        working-directory: platforms/control-center
+        run: flutter build windows --release
+
+      - name: Assemble Windows Hub package
+        shell: pwsh
+        run: |
+          $release = "platforms/control-center/build/windows/x64/runner/Release"
+          if (-not (Test-Path "$release/zime_control_center.exe")) {
+            throw "Flutter Windows build output not found at $release"
+          }
+          Copy-Item "shared/core/target/release/zime_core.dll" "$release/zime_core.dll" -Force
+          Get-ChildItem $release -Filter *.pdb | Remove-Item -Force
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Compress-Archive -Path "$release/*" -DestinationPath "dist/ZIME-Hub-windows-x64.zip" -Force
+
+      - name: Verify package contents
+        shell: pwsh
+        run: |
+          Expand-Archive "dist/ZIME-Hub-windows-x64.zip" -DestinationPath dist/verify -Force
+          foreach ($file in @("zime_control_center.exe", "flutter_windows.dll", "zime_core.dll", "data/icudtl.dat")) {
+            if (-not (Test-Path "dist/verify/$file")) {
+              throw "Missing $file in ZIME-Hub-windows-x64.zip"
+            }
+          }
+          Get-ChildItem dist/verify | Select-Object Name, Length
+
+      - name: Upload Windows Hub package
+        uses: actions/upload-artifact@v4
+        with:
+          name: zime-hub-windows-x64
+          path: dist/ZIME-Hub-windows-x64.zip
+          retention-days: 14
