@@ -65,9 +65,10 @@ Captured from the Flutter **ZIME Hub** control center (anodized gunmetal dark th
 - **Immediate cancellation**: `Esc` / close button on macOS, or the `✕` on Android's spectrum bar, cancels recording and in-flight requests.
 - **Push-to-talk and AI rewrite HUD (macOS)**: hold a modifier key (e.g. right `⌥ Option`) to dictate and auto-commit polished text; TextRewriteHUD can rewrite or translate clipboard text from the input method menu.
 
-### 5. Rheinmetall dual-mode industrial UI
+### 5. Rheinmetall dual-mode industrial UI & macOS skin system
 - **Unified visual language**: Brushed Titanium light and Anodized Gunmetal dark modes with steel-blue highlights (`#1E40AF` / `#3B82F6`), chamfered panels and fine metal outlines.
 - **macOS**: high-contrast single-row candidate bar, chamfered mode toast and voice HUD, grid-backed AI rewrite panel, and the unified ZIME Hub settings center.
+- **macOS skin system (V1 / V2 / V3)**: shared JSON / `.zimeskin` skin packages across ZIME Hub, the native candidate window and the voice HUD; ships with built-in **Ember Sanctum** (gothic horned crest & glow) and **Wildblocks** (pixel ornament & original pixel sprites), supporting sculpted shells (inferno, rounded, hexagon, custom polygon, alpha mask), floating preedit bar, 9-slice PNG assets and per-skin voice overrides — see [macOS skin guide](platforms/macos/SKINS.md).
 - **Android**: dedicated Rheinmetall keyboard themes, Rheinmetall-styled settings, a 20-bar LED voice toolbar and redesigned quick-menu cards.
 
 ---
@@ -83,6 +84,7 @@ Captured from the Flutter **ZIME Hub** control center (anodized gunmetal dark th
 | **Cell dictionaries** | Built-in categorized dictionaries + `.dict.yaml` / `.txt` import + learned-word management | Built-in categorized dictionaries + custom import + LAN sync delivery |
 | **Sync** | LAN sync server with QR pairing + WebDAV Gzip/E2EE merge + portable JSON backup v1 | Quick entry + QR pairing + LAN / WebDAV Gzip/E2EE fallback merge + role switching |
 | **LAN transfer** | LocalSend v2.1 discovery and transfer + clipboard image service | LocalSend v2.1 discovery and transfer + send/pull clipboard images |
+| **Themes & skins** | Rheinmetall dual-mode + V1/V2/V3 custom skins (built-in Ember Sanctum & Wildblocks, sculpted candidate & voice HUDs, third-party `.json`/`.zimeskin` packs) | Rheinmetall dual-tone keyboard themes, styled settings and classic themes |
 | **Multimodal & AI** | Push-to-talk voice, online ASR + AI polish, Apple Speech fallback, Vision offline OCR, TextRewriteHUD | Online ASR + AI polish, local sherpa-onnx speech, 20-bar LED spectrum and cancellation |
 
 ---
@@ -185,6 +187,7 @@ git push ziven main
 ## Docs
 
 - [macOS client notes](platforms/macos/README.md)
+- [macOS skin guide](platforms/macos/SKINS.md) (Chinese)
 - [Contributing guide](CONTRIBUTING.md)
 - [Security policy](SECURITY.md)
 - [Screenshot notes](docs/Screenshot/README.md)

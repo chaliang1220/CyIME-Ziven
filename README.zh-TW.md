@@ -67,9 +67,10 @@ ZIME 是基於 [CyIME](https://github.com/Cyletix/CyIME) 深度二次開發維�
 - **任意階段即時中斷**：macOS 支援 `Esc` / 懸浮條關閉按鈕隨時終止，Android 語音音譜條點擊 `✕` 立即中斷錄音並取消在途網路請求。
 - **macOS 長按快捷鍵（Push-to-Talk）與 AI 改寫**：支援在任意輸入框長按指定修飾鍵（如右 `⌥ Option`）即刻說話，鬆開自動辨識潤色並上屏；新增 TextRewriteHUD，可從輸入法選單讀取剪貼簿文字進行改寫或翻譯。
 
-### 5. 萊茵金屬（Rheinmetall）雙模工業 UI
+### 5. 萊茵金屬（Rheinmetall）雙模工業 UI 與 macOS 皮膚系統
 - **統一精密視覺語言**：亮色拉絲鈦銀（Brushed Titanium）與暗色陽極槍灰（Anodized Gunmetal）雙模自適應，搭配精密鋼藍（`#1E40AF` / `#3B82F6`）高亮、硬朗倒角與極細金屬輪廓線。
 - **macOS 端**：高對比單行候選條（帶自造詞/學習詞微標點）、切角金屬模式提示與語音懸浮條、Industrial 網格背景的 AI 改寫面板，以及統一的 ZIME Hub 設定中心。
+- **macOS 皮膚系統（V1 / V2 / V3）**：ZIME Hub、原生候選窗與語音懸浮條共用 JSON / `.zimeskin` 皮膚包；內建 **「燼火聖殿」**（哥德魔角 + 呼吸光）與 **「方塊曠野」**（像素風 + 原創像素素材），支援魔角 / 圓角 / 六邊形 / 自訂多邊形 / 透明遮罩異形外框、懸浮拼音列、九宮格 PNG 貼圖及語音獨立配色，詳見 [macOS 皮膚開發指南](platforms/macos/SKINS.md)。
 - **Android 端**：獨立「萊茵金屬」雙色鍵盤主題（不污染原版 iOS 漸層、黑白、柔和藍等主題）、全系設定頁萊茵金屬化、20 柱 LED 語音工具列音譜條、重製的快捷選單 LED 指示卡片與工具列排序面板。
 
 ---
@@ -85,6 +86,7 @@ ZIME 是基於 [CyIME](https://github.com/Cyletix/CyIME) 深度二次開發維�
 | **細胞詞庫管理** | 內建分類細胞詞庫 + 自訂 `.dict.yaml` / `.txt` 匯入 + 已學個人詞管理 | 內建分類細胞詞庫 + 自訂詞庫匯入 + 區域網路同步下發 |
 | **跨端同步** | 區域網路同步伺服器（帶 QR Code）+ WebDAV Gzip/E2EE 自動合併 + 跨端 JSON 備份 v1 | 頂部快捷入口 + 掃碼配對 + 區域網路 / WebDAV Gzip/E2EE 自動回落合併 + 節點角色切換 |
 | **區域網路快傳** | LocalSend v2.1 發現與收發 + 剪貼簿圖片服務 | LocalSend v2.1 發現與收發 + 傳圖到電腦 / 拉取電腦截圖 |
+| **主題與皮膚** | 萊茵金屬雙模 + V1/V2/V3 自訂皮膚（內建「燼火聖殿」「方塊曠野」，支援異形候選窗、語音浮窗換膚與第三方 `.json`/`.zimeskin` 包） | 萊茵金屬雙色鍵盤主題 + 全系設定頁萊茵金屬化 + 原版多主題 |
 | **多模態與 AI** | 長按快捷鍵語音、線上 ASR + AI 潤色、Apple Speech 本機備援、Vision 離線截圖 OCR、TextRewriteHUD | 線上 ASR + AI 潤色、sherpa-onnx 本機離線語音、20 柱 LED 音譜條與即時中斷 |
 
 ---
@@ -188,6 +190,7 @@ git push ziven main
 ## 文件
 
 - [macOS 端說明](platforms/macos/README.md)
+- [macOS 皮膚開發指南](platforms/macos/SKINS.md)
 - [貢獻指南](CONTRIBUTING.md)
 - [安全策略](SECURITY.md)
 - [介面截圖說明](docs/Screenshot/README.md)
