@@ -1,0 +1,63 @@
+{
+  "version": 3,
+  "shell": {
+    "form": "polygon",
+    "cap": 30,
+    "inset": 12,
+    "points": [
+      [
+        0,
+        0
+      ],
+      [
+        100,
+        0
+      ],
+      [
+        100,
+        100
+      ],
+      [
+        0,
+        100
+      ]
+    ]
+  },
+  "candidate": {
+    "floating": false,
+    "glow": false,
+    "underline": false,
+    "preeditFont": "Menlo-Bold",
+    "spacing": 4,
+    "padding": 10,
+    "opacity": 100,
+    "orientation": "user"
+  },
+  "id": "zime.wildblocks",
+  "name": "方块旷野",
+  "author": "ZIME",
+  "ornament": "pixel",
+  "cut": 0,
+  "colors": {
+    "canvas": "141D20",
+    "panel": "303D3C",
+    "well": "202C2D",
+    "border": "586965",
+    "edge": "91D955",
+    "gold": "BBF574",
+    "accent": "51ECDA",
+    "ink": "F6F9E9",
+    "muted": "C0CEC4",
+    "selection": "356433",
+    "selectionEnd": "224B26",
+    "selectedInk": "F4FFDB"
+  },
+  "images": {
+    "left": "iVBORw0KGgoAAAANSUhEUgAAABoAAAAgCAYAAAAMq2gFAAACK0lEQVR4nNWWvUoDQRSFfQQrEbERg5ZGSQoLMTZioaKFBAsRIXY2CqIIVqK9WBm0trEVtJC8ha2Vne8wciZ8y3F/NJJN4cJhfnbmfvfcGdgdGurxea1PBVev+/78hOujgAYCCs2lEGWgZK65VB7Qg4b3ja7+NYgnfRmGR8fKhyhoGtR+W42wUoAE2r6ZjYGrO+Oh/bEWx43Tkai+gGw8eJgN86cTiQBddBYTkKCS5noGsvDkpZFszgPt3k9GaY3WypVaSckVAnmhwJIW+0YF8tKRCPO+TvvZmwFqwCLPEqXPCFDRWmCU8xvo6bOVLGKDZ+0ufY49anEFRDEzoPP1WnwheWAP5AmQEOXmvfYRp1mfzgdt39TC/l01WegloKWvgDjCKftWZiph+WwqthnQ7d5COHzugjpXW3HMRtypBUb2lEiqtypRAqi93JzLgh6PVxIYfUHdobtygLJXYFoBVLZckEon4UZ9HEoqK4EdICkoEPVbje5c7hkpuCAORMA4R0pE9jgQQGVTX23hGSkoZXMQl0QgtZwBDjQGolZgxrlnJCmYQA5mjjGlIbA7wRkuC0GUj3PCIWO1nrn6BKXvrnIvg7ui72cHLF0qXABwcOGtcxc+9tazRxz+r6XzQF4qd4I7AgP04K7c0nFOfvMA+5zkGTsIV+7mx+8SDrjeXlaNPfuiK/2nLy2OvIRS+mZxIfr+d6B0uPMScQ6l/g3hyK/uwP7vXKUDyni+ANoTX1/Aai5BAAAAAElFTkSuQmCC",
+    "right": "iVBORw0KGgoAAAANSUhEUgAAABoAAAAgCAYAAAAMq2gFAAABzElEQVR4nO2WsUrEQBCGr7U7EFR8DkvhsPJAsbHQRrASLMXe6sDC7gqb01ewUbCwE7HQzlLxCawFu5VZ/eTPZJJTL7EyMCS3mfzf/rOzyXU6/8dfHd1eP1m0DnlObzlagwHZSS85ph/umocpxAAWU0cnORqBdefmU45eP4QAIu/XgNOzy68wwQgyGB6n8+vbj5zvAkm0hwEgAkwhjCvMriuB3NDkSpHP9mZc72lu6JAyAbBkvebMONf8jiqg5SyAbp4ewxmqQJ24f9bOplkCbe3u5xsKrANFwgQ6K+vbMWgwHJWAKoATv4YesLS6mSGVIGB7B4cFYLR+ClQHxMLicjXIAAqKHCpQHVhcpNc0c3+VZtc2MsiiBDJxC00GxCQQVgfM3MKeGwvCgSbjkHu49eVhTewZgvFKR5qs5VQQAHVP+SxwE66RCuo1pfOivlQ4BAS0BAJAI2gHWqhoVCpc+AmFIErFWbtQRQFRHnXgXdaCgOnsFIqwXycb9xMK10i7y3egdh8uLHxJtRFCR7pOgHR2upERM2G/Tv6tUPtdit4Qvr2ZPfsFOJv0h1/aUaH7+K2b1O+Zif47+FeRvjwnAowD4qYxQBWwNUATxzu6oaFQ3P0b2QAAAABJRU5ErkJggg==",
+    "frame": "iVBORw0KGgoAAAANSUhEUgAAADAAAAAoCAYAAAC4h3lxAAABCklEQVR4nO2QOwoCQRBE9wiG4glMDBRzP5GBmSBobiKm4gEELyAoeAHxCEbewtSjjNRgSTvuLmyw28zSBcV013zfJI1my8XsRDa31zIK/wGc1+PoAPjmH4DNtesWx667PKe+hvePgdvdhz5DDaOGsRY9R6yDsY9nYI653CPXYI4575E518LI6g/Qn7W90wA4V6ZDAGSFAJKP0PNQAiQViJ9HAGZwIQBskLXsyxYBwjtzAap+ZJ6y3oIsE0DnqcVlANoyAG0ZgLYMQFsGoC0D0JYBaMsAtGUA2jIAbRmAtgxAWwagrUyA7aTjfZj3UsfTavQ1MjmmGXPyjLDnmWEd7pV3I6sfQMyOHuANx2AI1UAvFjEAAAAASUVORK5CYII=",
+    "selection": "iVBORw0KGgoAAAANSUhEUgAAACgAAAAYCAYAAACIhL/AAAAAXUlEQVR4nGMQVhT4P5gxA4joeR44KDGKA8t2eP2PnmUyaPDQdKBpivGgwaMOHHXgQONRB45MB2oEqg8aPOrAUQcONB514Mh0oJK32qDBGA4caAcRdOBgxHAHDmYMAErpzl6lkCyVAAAAAElFTkSuQmCC",
+    "previous": "iVBORw0KGgoAAAANSUhEUgAAAAwAAAAMCAYAAABWdVznAAAAG0lEQVR4nGNgoCa493/efxgelorJ0jBcNaEDAP/IaE0kn2THAAAAAElFTkSuQmCC",
+    "next": "iVBORw0KGgoAAAANSUhEUgAAAAwAAAAMCAYAAABWdVznAAAAG0lEQVR4nGNgIBfc+z/vPwyPWE0kaRiKikkBAKEWaE2QCjR2AAAAAElFTkSuQmCC"
+  }
+}

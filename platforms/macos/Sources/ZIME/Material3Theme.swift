@@ -5,12 +5,15 @@ import SwiftUI
 /// steel-blue active state and signal-amber telemetry accents.
 struct M3Palette {
     let isDark: Bool
+    var skin: CandidateSkin? = nil
 
     var primary: Color {
-        isDark ? Color(hex: 0x4D8DFF) : Color(hex: 0x1F4FAD)
+        if let color = skin?.colors["gold"] { return color }
+        return isDark ? Color(hex: 0x4D8DFF) : Color(hex: 0x1F4FAD)
     }
     var onPrimary: Color {
-        Color.white
+        if let color = skin?.colors["canvas"] { return color }
+        return Color.white
     }
     var primaryContainer: Color {
         isDark ? Color(hex: 0x16263D) : Color(hex: 0xDCE7F8)
@@ -20,19 +23,23 @@ struct M3Palette {
     }
     /// Candidate highlight plate: high-contrast anodized gunmetal in light mode, machined titanium in dark mode.
     var candidateHighlightBg: Color {
-        isDark ? Color(hex: 0x2A3644) : Color(hex: 0x1C2128)
+        if let color = skin?.colors["selection"] { return color }
+        return isDark ? Color(hex: 0x2A3644) : Color(hex: 0x1C2128)
     }
     var candidateHighlightFg: Color {
-        Color.white
+        if let color = skin?.colors["selectedInk"] { return color }
+        return Color.white
     }
     var candidateHighlightBorder: Color {
-        isDark ? Color(hex: 0x4D6078) : Color(hex: 0x1C2128)
+        if let color = skin?.colors["edge"] { return color }
+        return isDark ? Color(hex: 0x4D6078) : Color(hex: 0x1C2128)
     }
     var secondaryContainer: Color {
         isDark ? Color(hex: 0x1B2530) : Color(hex: 0xDFE5EC)
     }
     var onSecondaryContainer: Color {
-        isDark ? Color(hex: 0xE8EEF4) : Color(hex: 0x10151B)
+        if let color = skin?.colors["ink"] { return color }
+        return isDark ? Color(hex: 0xE8EEF4) : Color(hex: 0x10151B)
     }
     var surface: Color {
         isDark ? Color(hex: 0x0B0E12) : Color(hex: 0xE4E8EE)
@@ -44,34 +51,43 @@ struct M3Palette {
         isDark ? Color(hex: 0x11161C) : Color(hex: 0xEEF2F6)
     }
     var surfaceContainer: Color {
-        isDark ? Color(hex: 0x1B232C) : Color(hex: 0xE7ECF2)
+        if let color = skin?.colors["panel"] { return color }
+        return isDark ? Color(hex: 0x1B232C) : Color(hex: 0xE7ECF2)
     }
     var surfaceContainerHigh: Color {
-        isDark ? Color(hex: 0x222C38) : Color(hex: 0xDDE3EB)
+        if let color = skin?.colors["well"] { return color }
+        return isDark ? Color(hex: 0x222C38) : Color(hex: 0xDDE3EB)
     }
     var onSurface: Color {
-        isDark ? Color(hex: 0xE8EEF4) : Color(hex: 0x10151B)
+        if let color = skin?.colors["ink"] { return color }
+        return isDark ? Color(hex: 0xE8EEF4) : Color(hex: 0x10151B)
     }
     var onSurfaceVariant: Color {
-        isDark ? Color(hex: 0x8B97A5) : Color(hex: 0x53606E)
+        if let color = skin?.colors["muted"] { return color }
+        return isDark ? Color(hex: 0x8B97A5) : Color(hex: 0x53606E)
     }
     var outlineVariant: Color {
-        isDark ? Color(hex: 0x2B3541) : Color(hex: 0xB6C0CC)
+        if let color = skin?.colors["border"] { return color }
+        return isDark ? Color(hex: 0x2B3541) : Color(hex: 0xB6C0CC)
     }
     var steelHighlight: Color {
         isDark ? Color.white.opacity(0.10) : Color.white.opacity(0.85)
     }
     var error: Color {
-        isDark ? Color(hex: 0xF47067) : Color(hex: 0xC62828)
+        if let color = skin?.colors["error"] { return color }
+        return isDark ? Color(hex: 0xF47067) : Color(hex: 0xC62828)
     }
     var success: Color {
-        isDark ? Color(hex: 0x3FB950) : Color(hex: 0x238636)
+        if let color = skin?.colors["success"] { return color }
+        return isDark ? Color(hex: 0x3FB950) : Color(hex: 0x238636)
     }
     var amber: Color {
-        isDark ? Color(hex: 0xF2A33A) : Color(hex: 0xD9820B)
+        if let color = skin?.colors["accent"] { return color }
+        return isDark ? Color(hex: 0xF2A33A) : Color(hex: 0xD9820B)
     }
     var amberInk: Color {
-        isDark ? Color(hex: 0xF5B45C) : Color(hex: 0x8A4B00)
+        if let color = skin?.colors["accent"] { return color }
+        return isDark ? Color(hex: 0xF5B45C) : Color(hex: 0x8A4B00)
     }
     var canvasTop: Color {
         isDark ? Color(hex: 0x0C1014) : Color(hex: 0xE7EBF1)
@@ -80,19 +96,23 @@ struct M3Palette {
         isDark ? Color(hex: 0x07090C) : Color(hex: 0xD8DEE7)
     }
     var chassisTop: Color {
-        isDark ? Color(hex: 0x171D25) : Color(hex: 0xFAFBFD)
+        if let color = skin?.colors["panel"] { return color }
+        return isDark ? Color(hex: 0x171D25) : Color(hex: 0xFAFBFD)
     }
     var chassisBottom: Color {
-        isDark ? Color(hex: 0x11161C) : Color(hex: 0xEEF2F6)
+        if let color = skin?.colors["canvas"] { return color }
+        return isDark ? Color(hex: 0x11161C) : Color(hex: 0xEEF2F6)
     }
     var chassisBorder: Color {
         isDark ? Color(hex: 0x25303C) : Color(hex: 0xB6C0CC)
     }
     var panelWell: Color {
-        isDark ? Color(hex: 0x0E1318) : Color(hex: 0xE7ECF2)
+        if let color = skin?.colors["well"] { return color }
+        return isDark ? Color(hex: 0x0E1318) : Color(hex: 0xE7ECF2)
     }
     var slot: Color {
-        isDark ? Color(hex: 0x222B35) : Color(hex: 0xCBD3DD)
+        if let color = skin?.colors["border"] { return color }
+        return isDark ? Color(hex: 0x222B35) : Color(hex: 0xCBD3DD)
     }
     var gridLine: Color {
         isDark ? Color(hex: 0xEEF3F8) : Color(hex: 0x10151B)
@@ -531,12 +551,13 @@ struct M3Card<Content: View>: View {
 }
 
 struct M3FilledButtonStyle: ButtonStyle {
+    var palette: M3Palette? = nil
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
-        let m3 = M3Palette.forScheme(colorScheme)
-        let shape = ChamferShape(cut: 4)
+        let m3 = palette ?? M3Palette.forScheme(colorScheme)
+        let shape = ChamferShape(cut: m3.skin?.pixel == true ? 0 : 4)
         configuration.label
             .font(.system(size: 12.5, weight: .semibold, design: .monospaced))
             .foregroundStyle(isEnabled ? m3.onPrimary : m3.onSurface.opacity(0.35))
@@ -568,12 +589,13 @@ struct M3FilledButtonStyle: ButtonStyle {
 }
 
 struct M3TonalButtonStyle: ButtonStyle {
+    var palette: M3Palette? = nil
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
-        let m3 = M3Palette.forScheme(colorScheme)
-        let shape = ChamferShape(cut: 4)
+        let m3 = palette ?? M3Palette.forScheme(colorScheme)
+        let shape = ChamferShape(cut: m3.skin?.pixel == true ? 0 : 4)
         configuration.label
             .font(.system(size: 12.5, weight: .medium, design: .monospaced))
             .foregroundStyle(isEnabled ? m3.onSecondaryContainer : m3.onSurface.opacity(0.35))
@@ -595,12 +617,13 @@ struct M3TonalButtonStyle: ButtonStyle {
 }
 
 struct M3OutlinedButtonStyle: ButtonStyle {
+    var palette: M3Palette? = nil
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
-        let m3 = M3Palette.forScheme(colorScheme)
-        let shape = ChamferShape(cut: 4)
+        let m3 = palette ?? M3Palette.forScheme(colorScheme)
+        let shape = ChamferShape(cut: m3.skin?.pixel == true ? 0 : 4)
         configuration.label
             .font(.system(size: 12, weight: .medium, design: .monospaced))
             .foregroundStyle(isEnabled ? m3.primary : m3.onSurface.opacity(0.35))

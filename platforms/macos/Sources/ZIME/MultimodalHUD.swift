@@ -3,10 +3,68 @@ import Combine
 import SwiftUI
 import ZIMECore
 
-/// Rheinmetall (莱茵金属) 细长精密悬浮语音遥测条：
-/// 自动适配系统日间（拉丝钛银）与夜间（阳极氧化枪灰）双色主题。
+private final class VoiceAppearance: ObservableObject {
+    private let cache = CandidateSkinCache()
+    @Published private(set) var skin: CandidateSkin?
+
+    func refresh() {
+        skin = cache.current()?.forVoice
+    }
+}
+
+private extension View {
+    @ViewBuilder func voicePlate(_ m3: M3Palette, cut: CGFloat, accent: Color) -> some View {
+        if let skin = m3.skin, let shell = skin.shell {
+            SculptedShell(skin: skin, shell: shell, palette: m3) { self }
+        } else if let skin = m3.skin {
+            self.background {
+                ZStack {
+                    LinearGradient(colors: [m3.chassisTop, m3.chassisBottom],
+                                   startPoint: .top, endPoint: .bottom)
+                    if let image = skin.images["background"] {
+                        Image(nsImage: image)
+                            .resizable()
+                            .interpolation(skin.pixel ? .none : .medium)
+                    }
+                }.opacity(Double(skin.options.opacity ?? 100) / 100)
+            }
+            .clipShape(ChamferShape(cut: skin.cut))
+            .overlay(SkinFrame(skin: skin))
+        } else {
+            self.rheinmetallPlate(m3, cut: cut, accent: accent)
+        }
+    }
+}
+
+private struct VoiceMeterBar: View {
+    let palette: M3Palette
+    let color: Color
+    let height: CGFloat
+    let level: Double
+
+    var body: some View {
+        if palette.skin?.pixel == true {
+            VStack(spacing: 1) {
+                ForEach(0..<5, id: \.self) { row in
+                    Rectangle()
+                        .fill(CGFloat(4 - row) * 3.2 < height ? color : palette.slot.opacity(0.65))
+                        .frame(width: 3, height: 2.4)
+                }
+            }
+        } else {
+            ZStack {
+                Rectangle().fill(palette.slot.opacity(0.88)).frame(width: 3, height: 16)
+                Rectangle().fill(color.opacity(0.38 + 0.62 * level))
+                    .frame(width: 3, height: height)
+            }
+        }
+    }
+}
+
 private struct VoiceHUDView: View {
     @Environment(\.colorScheme) private var colorScheme
+    @ObservedObject var appearance: VoiceAppearance
+    private var pixel: Bool { appearance.skin?.pixel == true }
     @ObservedObject var voice = VoiceInputService.shared
     let onCommit: (String) -> Void
     let onClose: () -> Void
@@ -19,7 +77,7 @@ private struct VoiceHUDView: View {
     }
 
     var body: some View {
-        let m3 = M3Palette.forScheme(colorScheme)
+        let m3 = appearance.skin.map { M3Palette(isDark: true, skin: $0) } ?? M3Palette.forScheme(colorScheme)
         VStack(spacing: 0) {
             if voice.polishPromptActive && !voice.isListening && voice.errorMessage == nil {
                 inPlacePolishBar(m3: m3)
@@ -29,6 +87,8 @@ private struct VoiceHUDView: View {
                 expandedReviewDeck(m3: m3)
             }
         }
+        .environment(\.colorScheme, appearance.skin == nil ? colorScheme : .dark)
+        .tint(m3.primary)
         .scaleEffect(appeared ? 1.0 : 0.94)
         .opacity(appeared ? 1.0 : 0.0)
         .animation(.spring(response: 0.22, dampingFraction: 0.84), value: appeared)
@@ -50,7 +110,7 @@ private struct VoiceHUDView: View {
         help: String,
         action: @escaping () -> Void
     ) -> some View {
-        let shape = ChamferShape(cut: 3)
+        let shape = ChamferShape(cut: pixel ? 0 : 3)
         return Button(action: action) {
             Image(systemName: systemName)
                 .font(.system(size: 8.5, weight: .bold))
@@ -103,12 +163,12 @@ private struct VoiceHUDView: View {
                                 .padding(.horizontal, 6)
                                 .padding(.vertical, 3.5)
                                 .background(
-                                    ChamferShape(cut: 3).fill(
+                                    ChamferShape(cut: pixel ? 0 : 3).fill(
                                         isPreferred ? m3.amber.opacity(m3.isDark ? 0.22 : 0.16) : m3.surfaceContainerHigh
                                     )
                                 )
                                 .overlay(
-                                    ChamferShape(cut: 3).strokeBorder(
+                                    ChamferShape(cut: pixel ? 0 : 3).strokeBorder(
                                         isPreferred ? m3.amber.opacity(0.75) : m3.outlineVariant.opacity(0.65),
                                         lineWidth: 0.75
                                     )
@@ -126,8 +186,8 @@ private struct VoiceHUDView: View {
                                 .foregroundStyle(m3.onSurfaceVariant)
                                 .padding(.horizontal, 5)
                                 .padding(.vertical, 3.5)
-                                .background(ChamferShape(cut: 3).fill(m3.surfaceContainerHigh))
-                                .overlay(ChamferShape(cut: 3).strokeBorder(m3.outlineVariant.opacity(0.6), lineWidth: 0.7))
+                                .background(ChamferShape(cut: pixel ? 0 : 3).fill(m3.surfaceContainerHigh))
+                                .overlay(ChamferShape(cut: pixel ? 0 : 3).strokeBorder(m3.outlineVariant.opacity(0.6), lineWidth: 0.7))
                         }
                         .buttonStyle(.plain)
                     }
@@ -146,7 +206,7 @@ private struct VoiceHUDView: View {
             .padding(.vertical, 7)
         }
         .fixedSize(horizontal: true, vertical: true)
-        .rheinmetallPlate(m3, cut: 6, accent: voice.isProcessing ? m3.amber : m3.success)
+        .voicePlate(m3, cut: 6, accent: voice.isProcessing ? m3.amber : m3.success)
         .shadow(color: Color.black.opacity(m3.isDark ? 0.45 : 0.16), radius: 10, x: 0, y: 4)
         .padding(10)
     }
@@ -221,14 +281,7 @@ private struct VoiceHUDView: View {
                                     let isPeak = voice.isListening && factor > 0.82
                                     let barColor = isPeak ? m3.amber : m3.primary
 
-                                    ZStack {
-                                        Rectangle()
-                                            .fill(m3.slot.opacity(0.88))
-                                            .frame(width: 3, height: 16)
-                                        Rectangle()
-                                            .fill(barColor.opacity(0.38 + 0.62 * factor))
-                                            .frame(width: 3, height: CGFloat(barH))
-                                    }
+                                    VoiceMeterBar(palette: m3, color: barColor, height: barH, level: factor)
                                 }
                             }
                             .frame(height: 18)
@@ -248,11 +301,11 @@ private struct VoiceHUDView: View {
                                 .padding(.horizontal, 5)
                                 .padding(.vertical, 1.5)
                                 .background(
-                                    ChamferShape(cut: 2)
+                                    ChamferShape(cut: pixel ? 0 : 2)
                                         .fill(m3.amber.opacity(m3.isDark ? 0.18 : 0.15))
                                 )
                                 .overlay(
-                                    ChamferShape(cut: 2)
+                                    ChamferShape(cut: pixel ? 0 : 2)
                                         .strokeBorder(m3.amber.opacity(0.55), lineWidth: 0.75)
                                 )
                         }
@@ -299,9 +352,9 @@ private struct VoiceHUDView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, 7)
                         .padding(.vertical, 3.5)
-                        .background(ChamferShape(cut: 3).fill(m3.panelWell))
+                        .background(ChamferShape(cut: pixel ? 0 : 3).fill(m3.panelWell))
                         .overlay(
-                            ChamferShape(cut: 3)
+                            ChamferShape(cut: pixel ? 0 : 3)
                                 .strokeBorder(m3.outlineVariant.opacity(0.7), lineWidth: 0.7)
                         )
                 }
@@ -311,7 +364,7 @@ private struct VoiceHUDView: View {
         }
         .frame(width: 296)
         .fixedSize(horizontal: false, vertical: true)
-        .rheinmetallPlate(m3, cut: 8, accent: railColor)
+        .voicePlate(m3, cut: 8, accent: railColor)
         .shadow(color: Color.black.opacity(m3.isDark ? 0.5 : 0.18), radius: 14, x: 0, y: 6)
         .padding(12)
     }
@@ -359,14 +412,14 @@ private struct VoiceHUDView: View {
                                 NSWorkspace.shared.open(url)
                             }
                         }
-                        .buttonStyle(M3OutlinedButtonStyle())
+                        .buttonStyle(M3OutlinedButtonStyle(palette: m3))
                     }
                 }
                 .padding(9)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(ChamferShape(cut: 4).fill(m3.error.opacity(0.10)))
+                .background(ChamferShape(cut: pixel ? 0 : 4).fill(m3.error.opacity(0.10)))
                 .overlay(
-                    ChamferShape(cut: 4)
+                    ChamferShape(cut: pixel ? 0 : 4)
                         .strokeBorder(m3.error.opacity(0.45), lineWidth: 0.85)
                 )
             } else {
@@ -379,9 +432,9 @@ private struct VoiceHUDView: View {
                 }
                 .padding(9)
                 .frame(height: 68)
-                .background(ChamferShape(cut: 4).fill(m3.panelWell))
+                .background(ChamferShape(cut: pixel ? 0 : 4).fill(m3.panelWell))
                 .overlay(
-                    ChamferShape(cut: 4)
+                    ChamferShape(cut: pixel ? 0 : 4)
                         .strokeBorder(m3.outlineVariant.opacity(0.85), lineWidth: 0.85)
                 )
             }
@@ -408,7 +461,7 @@ private struct VoiceHUDView: View {
                             .padding(.horizontal, 5)
                             .padding(.vertical, 3.5)
                             .background(
-                                ChamferShape(cut: 3)
+                                ChamferShape(cut: pixel ? 0 : 3)
                                     .fill(
                                         selected
                                             ? m3.amber.opacity(m3.isDark ? 0.18 : 0.15)
@@ -416,7 +469,7 @@ private struct VoiceHUDView: View {
                                     )
                             )
                             .overlay(
-                                ChamferShape(cut: 3)
+                                ChamferShape(cut: pixel ? 0 : 3)
                                     .strokeBorder(
                                         selected ? m3.amber.opacity(0.7) : m3.outlineVariant.opacity(0.6),
                                         lineWidth: 0.75
@@ -432,14 +485,14 @@ private struct VoiceHUDView: View {
                 Button("重说") {
                     voice.startListening()
                 }
-                .buttonStyle(M3TonalButtonStyle())
+                .buttonStyle(M3TonalButtonStyle(palette: m3))
                 Spacer()
                 Button("复制") {
                     guard !voice.transcript.isEmpty else { return }
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(voice.transcript, forType: .string)
                 }
-                .buttonStyle(M3OutlinedButtonStyle())
+                .buttonStyle(M3OutlinedButtonStyle(palette: m3))
                 .disabled(voice.transcript.isEmpty)
 
                 Button("上屏") {
@@ -448,13 +501,13 @@ private struct VoiceHUDView: View {
                     onCommit(text)
                 }
                 .keyboardShortcut(.return, modifiers: [])
-                .buttonStyle(M3FilledButtonStyle())
+                .buttonStyle(M3FilledButtonStyle(palette: m3))
                 .disabled(voice.transcript.isEmpty)
             }
         }
         .padding(14)
         .frame(width: 404)
-        .rheinmetallPlate(m3, cut: 8, accent: accentColor)
+        .voicePlate(m3, cut: 8, accent: accentColor)
         .shadow(color: Color.black.opacity(m3.isDark ? 0.5 : 0.18), radius: 14, x: 0, y: 6)
         .padding(12)
     }
@@ -468,6 +521,7 @@ private struct VoiceHUDView: View {
 public final class VoiceHUDController {
     public static let shared = VoiceHUDController()
 
+    private let appearance = VoiceAppearance()
     private var panel: NSPanel?
     private var hostingView: NSView?
     private var autoHideWorkItem: DispatchWorkItem?
@@ -504,6 +558,7 @@ public final class VoiceHUDController {
         p.hasShadow = false
 
         let view = VoiceHUDView(
+            appearance: appearance,
             onCommit: { [weak self] text in
                 self?.hide()
                 guard !text.isEmpty else { return }
@@ -537,6 +592,7 @@ public final class VoiceHUDController {
     public func showAndStartListening(autoCommitOnFinish: Bool = false, waitForRelease: Bool = false) {
         autoHideWorkItem?.cancel()
         autoHideWorkItem = nil
+        appearance.refresh()
         ensurePanel()
         if let panel {
             fitPanelToContent(keeping: panel.frame)

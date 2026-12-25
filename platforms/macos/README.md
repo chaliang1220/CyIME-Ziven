@@ -4,6 +4,8 @@ ZIME 的 macOS 原生客户端（Swift + InputMethodKit + `librime`），直接�
 
 ## 已实现功能
 
+- [macOS 皮肤与第三方开发指南](SKINS.md) · HUB 和候选窗共用 JSON 皮肤，内置「烬火圣殿」与「方块旷野」。
+
 ### 第一阶段（MVP 核心输入法）
 - 原生 macOS 输入法服务（`IMKServer` / `IMKInputController`），独立配置目录 `~/Library/ZIME`（不干扰鼠须管 `~/Library/Rime`）
 - 接入 `librime`（含 `librime-lua`、`librime-octagram`、`librime-predict` 插件）+ 雾凇拼音 + 7 种双拼 + ZIME 共享资产

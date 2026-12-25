@@ -26,6 +26,7 @@ private struct VisualEffectBackground: NSViewRepresentable {
 }
 
 private final class CandidateState: ObservableObject {
+    var skin: CandidateSkin?
     @Published var context: RimeContextSnapshot?
     @Published var schemaName: String = ""
 }
@@ -38,6 +39,7 @@ private struct CandidateBarView: View {
     let onPageChange: (Bool) -> Void
 
     private var colorSchemeOverride: ColorScheme? {
+        if state.skin != nil { return .dark }
         switch prefs.theme {
         case .light: return .light
         case .dark: return .dark
@@ -46,6 +48,7 @@ private struct CandidateBarView: View {
     }
 
     private var effectivePalette: M3Palette {
+        if let skin = state.skin { return M3Palette(isDark: true, skin: skin) }
         let isDark: Bool
         switch prefs.theme {
         case .light: isDark = false
@@ -57,8 +60,10 @@ private struct CandidateBarView: View {
 
     var body: some View {
         let m3 = effectivePalette
-        let cut: CGFloat = 7
-        let showHeader = (prefs.preeditPosition == .candidate) && !ctxPreeditIsEmpty
+        let cut = state.skin?.cut ?? 7
+        let horizontal = state.skin?.options.orientation == "horizontal" ||
+            (state.skin?.options.orientation != "vertical" && prefs.orientation == .horizontal)
+        let showHeader = (state.skin?.options.floating == true || prefs.preeditPosition == .candidate) && !ctxPreeditIsEmpty
         Group {
             if let ctx = state.context, !ctx.isEmpty {
                 VStack(alignment: .leading, spacing: 5) {
@@ -68,10 +73,7 @@ private struct CandidateBarView: View {
                                 .fill(m3.amber)
                                 .frame(width: 3, height: max(11, prefs.fontSize - 3))
 
-                            Text(ctx.preedit)
-                                .font(.system(size: max(12.5, prefs.fontSize - 1.5), weight: .medium))
-                                .foregroundStyle(m3.primary)
-                                .lineLimit(1)
+                            preedit(ctx, palette: m3)
 
                             Spacer(minLength: 12)
 
@@ -86,8 +88,8 @@ private struct CandidateBarView: View {
                     }
 
                     if !ctx.candidates.isEmpty {
-                        if prefs.orientation == .horizontal {
-                            HStack(spacing: 4) {
+                        if horizontal {
+                            HStack(spacing: CGFloat(state.skin?.options.spacing ?? 4)) {
                                 ForEach(ctx.candidates) { item in
                                     candidateCell(item, highlighted: item.index == ctx.highlightedIndex, m3: m3)
                                 }
@@ -100,7 +102,7 @@ private struct CandidateBarView: View {
                                 }
                             }
                         } else {
-                            VStack(alignment: .leading, spacing: 3) {
+                            VStack(alignment: .leading, spacing: CGFloat(state.skin?.options.spacing ?? 3)) {
                                 ForEach(ctx.candidates) { item in
                                     candidateCell(item, highlighted: item.index == ctx.highlightedIndex, m3: m3)
                                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -117,14 +119,70 @@ private struct CandidateBarView: View {
                     }
                 }
                 .padding(.horizontal, 8)
-                .padding(.vertical, 6)
-                .background(backgroundView(m3: m3, cut: cut))
-                .clipShape(ChamferShape(cut: cut))
-                .overlay(RheinmetallPlateBorder(m3: m3, cut: cut, accent: m3.primary))
+                .modifier(CandidateShell(skin: state.skin, palette: m3, cut: cut,
+                    legacyBackground: backgroundView(m3: m3, cut: cut)))
                 .fixedSize()
             }
         }
         .preferredColorScheme(colorSchemeOverride)
+    }
+
+    private struct CandidateShell<Background: View>: ViewModifier {
+        let skin: CandidateSkin?
+        let palette: M3Palette
+        let cut: CGFloat
+        let legacyBackground: Background
+
+        func body(content: Content) -> some View {
+            if let skin, let shell = skin.shell {
+                SculptedShell(skin: skin, shell: shell, palette: palette) {
+                    content.padding(.vertical, 7)
+                }
+            } else {
+                content
+                    .padding(.vertical, 6)
+                    .background {
+                        ZStack {
+                            legacyBackground
+                            if let image = skin?.images["background"] {
+                                Image(nsImage: image)
+                                    .resizable()
+                                    .interpolation(skin?.pixel == true ? .none : .medium)
+                            }
+                        }.opacity(Double(skin?.options.opacity ?? 100) / 100)
+                    }
+                    .clipShape(ChamferShape(cut: cut))
+                    .overlay {
+                        if let skin = skin {
+                            SkinFrame(skin: skin)
+                        } else {
+                            RheinmetallPlateBorder(m3: palette, cut: cut, accent: palette.primary)
+                        }
+                    }
+            }
+        }
+    }
+
+    private func preedit(_ ctx: RimeContextSnapshot, palette: M3Palette) -> some View {
+        let text = ctx.preedit
+        let bytes = text.utf8
+        let index = bytes.index(bytes.startIndex, offsetBy: min(bytes.count, max(0, ctx.cursorPos)))
+        let cursor = index.samePosition(in: text) ?? text.endIndex
+        let size = max(12.5, prefs.fontSize - 1.5)
+        let config = state.skin?.options
+        return HStack(spacing: 0) {
+            Text(String(text[..<cursor]))
+            if config?.floating == true {
+                Capsule().fill(palette.amber).frame(width: 1.5, height: size)
+                    .padding(.horizontal, 1)
+            }
+            Text(String(text[cursor...]))
+        }
+        .font(config?.preeditFont.map { Font.custom($0, fixedSize: size) } ?? .system(size: size, weight: .medium))
+        .foregroundStyle(palette.primary)
+        .underline(config?.underline == true)
+        .lineLimit(1)
+        .fixedSize()
     }
 
     private var ctxPreeditIsEmpty: Bool {
@@ -149,7 +207,7 @@ private struct CandidateBarView: View {
 
     @ViewBuilder
     private func backgroundView(m3: M3Palette, cut: CGFloat) -> some View {
-        switch prefs.theme {
+        switch state.skin == nil ? prefs.theme : .dark {
         case .glass:
             ZStack {
                 VisualEffectBackground(material: .underWindowBackground, blendingMode: .behindWindow)
@@ -169,7 +227,13 @@ private struct CandidateBarView: View {
     private func pagerButton(systemName: String, disabled: Bool, m3: M3Palette, action: @escaping () -> Void) -> some View {
         let shape = ChamferShape(cut: 3)
         return Button(action: action) {
-            Image(systemName: systemName)
+            Group {
+                if let image = state.skin?.images[systemName == "chevron.left" ? "previous" : "next"] {
+                    Image(nsImage: image).resizable().interpolation(state.skin?.pixel == true ? .none : .medium).scaledToFit().padding(2).opacity(disabled ? 0.3 : 1)
+                } else {
+                    Image(systemName: systemName)
+                }
+            }
                 .font(.system(size: 9.5, weight: .bold))
                 .foregroundStyle(disabled ? m3.onSurfaceVariant.opacity(0.3) : m3.onSurfaceVariant)
                 .frame(width: 20, height: 20)
@@ -185,7 +249,7 @@ private struct CandidateBarView: View {
     }
 
     private func candidateCell(_ item: RimeCandidateItem, highlighted: Bool, m3: M3Palette) -> some View {
-        let plate = ChamferShape(cut: 4)
+        let plate = ChamferShape(cut: state.skin.map { min(6, $0.cut) } ?? 4)
         return HStack(alignment: .firstTextBaseline, spacing: 5) {
             Text(item.label)
                 .font(.system(size: max(11, prefs.fontSize - 3), weight: .semibold, design: .monospaced))
@@ -194,7 +258,7 @@ private struct CandidateBarView: View {
                 .fixedSize()
 
             Text(item.text)
-                .font(.system(size: prefs.fontSize, weight: highlighted ? .medium : .regular))
+                .font(state.skin?.options.font.map { Font.custom($0, fixedSize: prefs.fontSize) } ?? .system(size: prefs.fontSize, weight: highlighted ? .medium : .regular, design: state.skin?.gothic == true ? .serif : .default))
                 .foregroundStyle(highlighted ? m3.candidateHighlightFg : m3.onSurface)
                 .lineLimit(1)
                 .fixedSize()
@@ -217,7 +281,7 @@ private struct CandidateBarView: View {
             }
         }
         .fixedSize()
-        .padding(.horizontal, 10)
+        .padding(.horizontal, CGFloat(state.skin?.options.padding ?? 10))
         .padding(.vertical, 5)
         .background(
             Group {
@@ -226,12 +290,22 @@ private struct CandidateBarView: View {
                         LinearGradient(
                             colors: [
                                 m3.candidateHighlightBg,
-                                m3.candidateHighlightBg.opacity(0.90)
+                                state.skin?.colors["selectionEnd"] ?? m3.candidateHighlightBg.opacity(0.90)
                             ],
                             startPoint: .top,
                             endPoint: .bottom
                         )
                     )
+                    .overlay {
+                        if let image = state.skin?.images["selection"] {
+                            Image(nsImage: image).resizable().interpolation(state.skin?.pixel == true ? .none : .medium).clipShape(plate)
+                        }
+                    }
+                    .overlay {
+                        if state.skin?.options.glow == true {
+                            EmberGlow(accent: m3.amber, cut: plate.cut)
+                        }
+                    }
                 } else {
                     Color.clear
                 }
@@ -268,6 +342,7 @@ public final class CandidateWindowController {
     public static let shared = CandidateWindowController()
 
     private let panel: NonActivatingPanel
+    private let skins = CandidateSkinCache()
     private let state = CandidateState()
     private var hostingView: NSHostingView<CandidateBarView>!
 
@@ -304,6 +379,11 @@ public final class CandidateWindowController {
         hostingView.layer?.backgroundColor = NSColor.clear.cgColor
         hostingView.translatesAutoresizingMaskIntoConstraints = false
         panel.contentView = hostingView
+    }
+
+    func prepareComposition() -> Bool {
+        if state.context == nil { state.skin = skins.current() }
+        return state.skin?.options.floating == true || ZIMEPreferences.shared.preeditPosition == .candidate
     }
 
     public func update(context: RimeContextSnapshot, caretRect: NSRect, schemaName: String) {

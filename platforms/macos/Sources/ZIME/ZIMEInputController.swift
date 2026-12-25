@@ -7,6 +7,7 @@ private let zimeLog = Logger(subsystem: "com.ziven.inputmethod.ZIME", category: 
 
 @objc(ZIMEInputController)
 public final class ZIMEInputController: IMKInputController {
+    private let preedit = ClientPreedit()
     private var sessionId: UInt = 0
     private var shiftPressedAlone = false
     private var voiceHoldWorkItem: DispatchWorkItem?
@@ -167,6 +168,12 @@ public final class ZIMEInputController: IMKInputController {
         TypingStatsManager.shared.flush()
         CandidateWindowController.shared.hide()
         super.deactivateServer(sender)
+        if preedit.mode == .floating {
+            if let client = sender as? IMKTextInput ?? self.client() {
+                cancelPreedit(client)
+            }
+            if sessionId != 0 { RimeEngine.shared.clearComposition(sessionId: sessionId) }
+        }
     }
 
     override public func commitComposition(_ sender: Any!) {
@@ -178,11 +185,11 @@ public final class ZIMEInputController: IMKInputController {
         if RimeEngine.shared.commitComposition(sessionId: sessionId),
            let committed = RimeEngine.shared.consumeCommitText(sessionId: sessionId),
            !committed.isEmpty {
-            client.insertText(committed, replacementRange: NSRange(location: NSNotFound, length: 0))
+            preedit.commit(committed) { client.insertText($0, replacementRange: $1) }
             TypingStatsManager.shared.recordCommit(text: committed, source: TypingSource.fromRimeSchema(schemaId))
         }
         RimeEngine.shared.clearComposition(sessionId: sessionId)
-        client.setMarkedText("", selectionRange: NSRange(location: 0, length: 0), replacementRange: NSRange(location: NSNotFound, length: 0))
+        cancelPreedit(client)
         CandidateWindowController.shared.hide()
     }
 
@@ -295,7 +302,9 @@ public final class ZIMEInputController: IMKInputController {
             return nil
         }()
         syncStateToClient(client, isFirstPick: pickedFirst)
-        return handled
+        // Suppress fallback typing only when the engine actually advanced composition.
+        let advanced = preedit.mode == .floating && ctx != preCtx && ctx?.isEmpty == false
+        return handled || advanced
     }
 
 
@@ -588,11 +597,11 @@ public final class ZIMEInputController: IMKInputController {
                 if RimeEngine.shared.commitComposition(sessionId: sessionId),
                    let committed = RimeEngine.shared.consumeCommitText(sessionId: sessionId),
                    !committed.isEmpty {
-                    client.insertText(committed, replacementRange: NSRange(location: NSNotFound, length: 0))
+                    preedit.commit(committed) { client.insertText($0, replacementRange: $1) }
                     TypingStatsManager.shared.recordCommit(text: committed, source: TypingSource.fromRimeSchema(schemaId))
                 }
                 RimeEngine.shared.clearComposition(sessionId: sessionId)
-                client.setMarkedText("", selectionRange: NSRange(location: 0, length: 0), replacementRange: NSRange(location: NSNotFound, length: 0))
+                cancelPreedit(client)
                 CandidateWindowController.shared.hide()
             }
 
@@ -609,34 +618,32 @@ public final class ZIMEInputController: IMKInputController {
         return false
     }
 
+    private func cancelPreedit(_ client: IMKTextInput) {
+        preedit.cancel { client.setMarkedText($0, selectionRange: $1, replacementRange: $2) }
+    }
+
     private func syncStateToClient(_ client: IMKTextInput, isFirstPick: Bool? = nil) {
         let status = RimeEngine.shared.status(sessionId: sessionId)
         if let committed = RimeEngine.shared.consumeCommitText(sessionId: sessionId), !committed.isEmpty {
-            client.insertText(committed, replacementRange: NSRange(location: NSNotFound, length: 0))
+            preedit.commit(committed) { client.insertText($0, replacementRange: $1) }
             let source: TypingSource = (status?.isAsciiMode == true)
                 ? .english
                 : TypingSource.fromRimeSchema(status?.schemaId ?? "")
             TypingStatsManager.shared.recordCommit(text: committed, source: source, isFirstPick: isFirstPick)
         }
         if let ctx = RimeEngine.shared.context(sessionId: sessionId), !ctx.isEmpty {
-            if ZIMEPreferences.shared.preeditPosition == .inline {
+            if !CandidateWindowController.shared.prepareComposition() {
                 let displayPreedit = ctx.preedit
                 let attrs: [NSAttributedString.Key: Any] = [
                     .underlineStyle: NSUnderlineStyle.single.rawValue
                 ]
                 let attrStr = NSAttributedString(string: displayPreedit, attributes: attrs)
                 let cursorUtf16 = utf16Offset(in: displayPreedit, utf8ByteOffset: ctx.cursorPos)
-                client.setMarkedText(
-                    attrStr,
-                    selectionRange: NSRange(location: cursorUtf16, length: 0),
-                    replacementRange: NSRange(location: NSNotFound, length: 0)
-                )
+                preedit.inline(attrStr, cursor: cursorUtf16) {
+                    client.setMarkedText($0, selectionRange: $1, replacementRange: $2)
+                }
             } else {
-                client.setMarkedText(
-                    "",
-                    selectionRange: NSRange(location: 0, length: 0),
-                    replacementRange: NSRange(location: NSNotFound, length: 0)
-                )
+                preedit.float { client.setMarkedText($0, selectionRange: $1, replacementRange: $2) }
             }
             let caretRect = queryCaretRect(client: client)
             CandidateWindowController.shared.update(
@@ -645,11 +652,7 @@ public final class ZIMEInputController: IMKInputController {
                 schemaName: status?.schemaName ?? ""
             )
         } else {
-            client.setMarkedText(
-                "",
-                selectionRange: NSRange(location: 0, length: 0),
-                replacementRange: NSRange(location: NSNotFound, length: 0)
-            )
+            cancelPreedit(client)
             CandidateWindowController.shared.hide()
         }
     }

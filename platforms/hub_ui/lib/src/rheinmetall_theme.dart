@@ -35,6 +35,8 @@ class RheinmetallColors {
 @immutable
 class RheinmetallTokens extends ThemeExtension<RheinmetallTokens> {
   const RheinmetallTokens({
+    this.gothic = false,
+    this.pixel = false,
     required this.chassis,
     required this.chassisPanel,
     required this.chassisBorder,
@@ -53,6 +55,8 @@ class RheinmetallTokens extends ThemeExtension<RheinmetallTokens> {
     required this.canvasBottom,
   });
 
+  final bool gothic;
+  final bool pixel;
   final Color chassis;
   final Color chassisPanel;
   final Color chassisBorder;
@@ -116,6 +120,8 @@ class RheinmetallTokens extends ThemeExtension<RheinmetallTokens> {
 
   @override
   RheinmetallTokens copyWith({
+    bool? gothic,
+    bool? pixel,
     Color? chassis,
     Color? chassisPanel,
     Color? chassisBorder,
@@ -134,6 +140,8 @@ class RheinmetallTokens extends ThemeExtension<RheinmetallTokens> {
     Color? canvasBottom,
   }) {
     return RheinmetallTokens(
+      gothic: gothic ?? this.gothic,
+      pixel: pixel ?? this.pixel,
       chassis: chassis ?? this.chassis,
       chassisPanel: chassisPanel ?? this.chassisPanel,
       chassisBorder: chassisBorder ?? this.chassisBorder,
@@ -157,6 +165,8 @@ class RheinmetallTokens extends ThemeExtension<RheinmetallTokens> {
   RheinmetallTokens lerp(ThemeExtension<RheinmetallTokens>? other, double t) {
     if (other is! RheinmetallTokens) return this;
     return RheinmetallTokens(
+      gothic: t < 0.5 ? gothic : other.gothic,
+      pixel: t < 0.5 ? pixel : other.pixel,
       chassis: Color.lerp(chassis, other.chassis, t)!,
       chassisPanel: Color.lerp(chassisPanel, other.chassisPanel, t)!,
       chassisBorder: Color.lerp(chassisBorder, other.chassisBorder, t)!,
@@ -177,10 +187,16 @@ class RheinmetallTokens extends ThemeExtension<RheinmetallTokens> {
   }
 }
 
-ThemeData buildRheinmetallTheme(Brightness brightness) {
+ThemeData buildRheinmetallTheme(
+  Brightness brightness, {
+  RheinmetallTokens? customTokens,
+  ColorScheme? customScheme,
+  String? fontFamily,
+}) {
   final dark = brightness == Brightness.dark;
-  final tokens = dark ? RheinmetallTokens.dark : RheinmetallTokens.light;
-  final cs = ColorScheme(
+  final tokens = customTokens ??
+      (dark ? RheinmetallTokens.dark : RheinmetallTokens.light);
+  final cs = customScheme ?? ColorScheme(
     brightness: brightness,
     primary: dark
         ? RheinmetallColors.darkPrimary
@@ -244,6 +260,7 @@ ThemeData buildRheinmetallTheme(Brightness brightness) {
 
   return ThemeData(
     useMaterial3: true,
+    fontFamily: fontFamily,
     brightness: brightness,
     colorScheme: cs,
     extensions: [tokens],
@@ -839,6 +856,8 @@ class RheinmetallBackdrop extends StatelessWidget {
             canvasTop: tokens.canvasTop,
             canvasBottom: tokens.canvasBottom,
             grid: tokens.gridLine,
+            gothic: tokens.gothic,
+            pixel: tokens.pixel,
             glow: cs.primary,
           ),
         ),
@@ -854,12 +873,16 @@ class _RheinmetallGridPainter extends CustomPainter {
     required this.canvasBottom,
     required this.grid,
     required this.glow,
+    required this.gothic,
+    required this.pixel,
   });
 
   final Color canvasTop;
   final Color canvasBottom;
   final Color grid;
   final Color glow;
+  final bool gothic;
+  final bool pixel;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -883,6 +906,60 @@ class _RheinmetallGridPainter extends CustomPainter {
             ),
           );
     canvas.drawRect(rect, glowPaint);
+
+    if (pixel) {
+      canvas.save();
+      canvas.clipRect(rect);
+      final tile = Paint()..isAntiAlias = false;
+      const unit = 12.0;
+      for (int i = 0; i * unit < size.width; i++) {
+        final x = i * unit;
+        final ridge = (5 + 3 * math.sin(i / 6) + 2 * math.cos(i / 3)).round();
+        final y = size.height - unit * ridge;
+        tile.color = grid.withValues(alpha: 0.20);
+        canvas.drawRect(Rect.fromLTWH(x, y, unit, size.height-y), tile);
+        tile.color = glow.withValues(alpha: 0.23);
+        canvas.drawRect(Rect.fromLTWH(x, y, unit, unit), tile);
+        if (i % 13 == 6) {
+          tile.color = glow.withValues(alpha: 0.10);
+          canvas.drawRect(Rect.fromLTWH(x, y-4*unit, unit, 4*unit),tile);
+          canvas.drawRect(Rect.fromLTWH(x-2*unit,y-6*unit,5*unit,3*unit),tile);
+          canvas.drawRect(Rect.fromLTWH(x-unit,y-7*unit,3*unit,unit),tile);
+        }
+        if (i % 5 == 1) {
+          tile.color = glow.withValues(alpha: 0.16);
+          canvas.drawRect(Rect.fromLTWH(x, ((i*37)%19+1)*unit, 3, 3),tile);
+        }
+      }
+      canvas.restore();
+      return;
+    }
+    if (gothic) {
+      final line = Paint()
+        ..style = PaintingStyle.stroke
+        ..color = glow.withValues(alpha: 0.11);
+      canvas.save();
+      canvas.clipRect(rect);
+      for (double x = size.width / 2 % 180 - 180; x < size.width + 90; x += 180) {
+        for (final r in [84.0, 78.0, 64.0]) {
+          final y = 160 - r * 1.65;
+          final arch = Path()
+            ..moveTo(x - r, size.height)
+            ..lineTo(x - r, 160)
+            ..quadraticBezierTo(x - r, y + 48, x, y)
+            ..quadraticBezierTo(x + r, y + 48, x + r, 160)
+            ..lineTo(x + r, size.height);
+          canvas.drawPath(arch, line);
+        }
+        canvas.drawCircle(Offset(x, 112), 20, line);
+        for (final dx in [-1, 1]) {
+          canvas.drawCircle(Offset(x + dx * 8, 117), 9, line);
+        }
+        canvas.drawCircle(Offset(x, 103), 9, line);
+      }
+      canvas.restore();
+      return;
+    }
 
     final minor = Paint()
       ..strokeWidth = 0.7
@@ -923,7 +1000,9 @@ class _RheinmetallGridPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _RheinmetallGridPainter oldDelegate) {
-    return oldDelegate.canvasTop != canvasTop ||
+    return oldDelegate.pixel != pixel ||
+        oldDelegate.gothic != gothic ||
+        oldDelegate.canvasTop != canvasTop ||
         oldDelegate.canvasBottom != canvasBottom ||
         oldDelegate.grid != grid ||
         oldDelegate.glow != glow;
