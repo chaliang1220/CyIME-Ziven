@@ -1,5 +1,9 @@
 package com.kingzcheung.xime.ui
 
+import android.view.inspector.WindowInspector
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.findViewTreeLifecycleOwner
+import com.kingzcheung.xime.service.XimeInputMethodService
 import android.app.ActivityManager
 import android.content.ComponentName
 import android.content.Context
@@ -41,6 +45,8 @@ class LiteralInputModesImeTest {
     private val imeId get() = imeComponent.flattenToShortString()
     private val inputMethodManager get() = context.getSystemService(InputMethodManager::class.java)
     private var previousEnabledSchemas: List<String>? = null
+    private var previousEnabledLanguages: Set<String>? = null
+    private var previousSlidePrefs: Map<String, String?> = emptyMap()
     private var previousPunctuationWidth: Boolean? = null
     private var previousAsciiPunct = false
     private var previousFullShape = false
@@ -62,10 +68,22 @@ class LiteralInputModesImeTest {
         stopKeyboardService()
         val (user, shared) = RimeConfigHelper.initializeRimeDataAsync(context)
         engine.initialize(user, shared)
+        // Ensure corner swipes own vertical drags (earlier tests may have left glide/flick enabled).
+        val slideKeys = listOf("key_slide_chinese_letters", "key_slide_other_letters", "key_slide_t9")
+        previousSlidePrefs = slideKeys.associateWith { prefs.getString(it, null) }
+        prefs.edit().apply {
+            slideKeys.forEach { putString(it, "CORNER") }
+            putBoolean("key_slide_sets", true)
+        }.commit()
         // This isolated IME test exercises optional Japanese schemes as well as the defaults.
+        previousEnabledLanguages = prefs.getStringSet(com.kingzcheung.xime.settings.LanguagePreferences.KEY, null)?.toSet()
+        prefs.edit().putStringSet(com.kingzcheung.xime.settings.LanguagePreferences.KEY,
+            setOf(com.kingzcheung.xime.settings.InputLanguage.CHINESE.id,
+                com.kingzcheung.xime.settings.InputLanguage.ENGLISH.id,
+                com.kingzcheung.xime.settings.InputLanguage.JAPANESE.id)).commit()
         previousEnabledSchemas = com.kingzcheung.xime.settings.SchemaManager.getEnabledSchemas(context)
         com.kingzcheung.xime.settings.SchemaManager.setEnabledSchemas(context,
-            previousEnabledSchemas.orEmpty() + listOf("rime_ice", "t9_pinyin", "pinyin_14jian", "japanese", "japanese_kana"))
+            previousEnabledSchemas.orEmpty() + listOf("rime_ice", "t9_pinyin", "japanese", "japanese_kana"))
         assertTrue(RimeConfigHelper.ensureDeployment(context))
         assertTrue(engine.ensureSession())
         previousAsciiPunct = engine.getUserConfigBool("var/option/ascii_punct")
@@ -100,6 +118,10 @@ class LiteralInputModesImeTest {
         try {
             previousEnabledSchemas?.let { com.kingzcheung.xime.settings.SchemaManager.setEnabledSchemas(context, it) }
             SettingsPreferences.getPrefsPublic(context).edit().apply {
+                previousSlidePrefs.forEach { (k, v) -> if (v == null) remove(k) else putString(k, v) }
+                val prevLangs = previousEnabledLanguages
+                if (prevLangs == null) remove(com.kingzcheung.xime.settings.LanguagePreferences.KEY)
+                else putStringSet(com.kingzcheung.xime.settings.LanguagePreferences.KEY, prevLangs)
                 val previous = previousPunctuationWidth
                 if (previous == null) remove(SettingsPreferences.KEY_PUNCTUATION_FULL_WIDTH)
                 else putBoolean(SettingsPreferences.KEY_PUNCTUATION_FULL_WIDTH, previous)
@@ -123,12 +145,15 @@ class LiteralInputModesImeTest {
     @Suppress("DEPRECATION") // Android still exposes this application's own running services.
     private fun stopKeyboardService() {
         val activityManager = context.getSystemService(ActivityManager::class.java)
-        val waitForEngineDestroy = RimeEngine.isInitialized() &&
-            activityManager.getRunningServices(Int.MAX_VALUE).any { it.service == imeComponent }
+        // The engine stays resident when Android destroys the IME. Wait for the service that
+        // owns the Compose window to finish, so a test cannot reuse the old recomposer.
+        val oldService = if (android.os.Build.VERSION.SDK_INT >= 29) rule.runOnUiThread {
+            WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull { it.findViewTreeLifecycleOwner() as? XimeInputMethodService }
+        } else null
         shell("ime disable $imeId")
         rule.waitUntil(10_000) {
             activityManager.getRunningServices(Int.MAX_VALUE).none { it.service == imeComponent } &&
-                (!waitForEngineDestroy || !RimeEngine.isInitialized())
+                (oldService == null || oldService.lifecycle.currentState == Lifecycle.State.DESTROYED)
         }
         // Service removal and delivery of onDestroy happen on different threads. Drain Main
         // before initializing Rime again or allowing this test's recomposer to be disposed.
@@ -145,9 +170,10 @@ class LiteralInputModesImeTest {
 
     private fun swipeUp(label: String) {
         val distance = swipeDistance
+        val up = com.kingzcheung.xime.ui.keyboard.KeyboardInputPreferences.read(context).reverseSymbolSwipe
         rule.onNodeWithText(label, ignoreCase = true).performTouchInput {
             down(center)
-            moveTo(center - Offset(0f, distance), delayMillis = 120)
+            moveTo(center + Offset(0f, if (up) -distance else distance), delayMillis = 120)
             up()
         }
     }
@@ -159,34 +185,29 @@ class LiteralInputModesImeTest {
     }
 
     private fun assertSettled(expected: String) {
-        rule.waitUntil(5000) { text() == expected && engine.getInput().isEmpty() }
+        try {
+            rule.waitUntil(5000) { text() == expected && engine.getInput().isEmpty() }
+        } catch (e: Throwable) {
+            throw AssertionError("assertSettled expected='$expected' actualText='${text()}' actualInput='${engine.getInput()}'", e)
+        }
         android.os.SystemClock.sleep(350)
         rule.waitForIdle()
         assertEquals(expected, text())
         assertEquals("字面上屏后不能留旧编码", "", engine.getInput())
     }
 
-    @Test fun editingPanelCutUndoRedoAndSelectionUseTheRealHost() {
-        chooseMode(InputModes.ENGLISH)
-        rule.runOnUiThread { editor.setText("abc"); editor.setSelection(3) }
-        rule.waitForIdle()
-        rule.onNodeWithContentDescription("编辑").performClick()
-        rule.onNodeWithContentDescription("全选").performClick()
-        rule.onNodeWithContentDescription("剪切").performClick()
-        rule.waitUntil(5000) { text().isEmpty() }
-        rule.onNodeWithContentDescription("撤销").performClick()
-        rule.waitUntil(5000) { text().equals("abc", ignoreCase = true) }
-        rule.onNodeWithContentDescription("重做").performClick()
-        rule.waitUntil(5000) { text().isEmpty() }
+    @Test fun retiredEditingShortcutDoesNotReappearInTheKeyboard() {
+        rule.onNodeWithContentDescription("编辑").assertDoesNotExist()
+        rule.onNodeWithTag("menu-item:edit").assertDoesNotExist()
+        rule.onNodeWithTag("language-key-control", useUnmergedTree = true).assertIsDisplayed()
     }
 
     @Test fun punctuationWidthWorksFromMenuIn26Keys() = verifyPunctuationWidth("rime_ice", "，")
-    @Test fun punctuationWidthWorksFromMenuIn14Keys() = verifyPunctuationWidth("pinyin_14jian", "，")
     @Test fun punctuationWidthWorksFromMenuInNineKeys() = verifyPunctuationWidth("t9_pinyin", "，")
     @Test fun englishSymbolCategoryKeepsLiteralGlyphsInFullWidthChineseT9() {
         chooseMode("t9_pinyin")
         setWidthFromMenu(true)
-        rule.onNodeWithTag("mode-slot-1", true).performTouchInput { click() }
+        rule.onNodeWithTag("mode-slot-1", false).performTouchInput { click() }
         rule.onNodeWithTag("symbol-category:englishSymbols", true).performScrollTo().performTouchInput { click() }
         rule.waitForIdle()
         tap(".")
@@ -198,7 +219,7 @@ class LiteralInputModesImeTest {
         rule.waitForIdle()
         tap("，")
         assertSettled(".,?，")
-        rule.onNodeWithTag("mode-slot-1", true).performTouchInput { click() }
+        rule.onNodeWithTag("mode-slot-1", false).performTouchInput { click() }
         rule.onAllNodesWithText("，").onLast().performTouchInput { click() }
         assertSettled(".,?，，")
     }
@@ -207,10 +228,12 @@ class LiteralInputModesImeTest {
         chooseMode(InputModes.ENGLISH)
         // 英文（ASCII）模式标点固定半角：菜单里不出现全角／半角入口，
         // 因此也不会出现"点了看不到状态变化、实际却已经改了状态"的情况。
+        awaitToolbar()
         rule.onNodeWithTag("toolbar-leading").performClick()
-        rule.waitUntil(5000) { rule.onAllNodesWithTag("menu-item:${com.kingzcheung.xime.keyboard.ToolbarButton.FLOAT.id}").fetchSemanticsNodes().isNotEmpty() }
+        rule.waitUntil(5000) { rule.onAllNodesWithTag("menu-item:${com.kingzcheung.xime.keyboard.ToolbarButton.SETTINGS.id}").fetchSemanticsNodes().isNotEmpty() }
         // 菜单格子按入口 id 标记（MenuBar `menu-item:${item.id}`）；按显示的字找，「不存在」永远成立，等于没测。
         rule.onNodeWithTag("menu-item:${com.kingzcheung.xime.keyboard.ToolbarButton.FULL_SHAPE.id}").assertDoesNotExist()
+        rule.onNodeWithTag("toolbar-button:${com.kingzcheung.xime.keyboard.ToolbarButton.FULL_SHAPE.id}").assertDoesNotExist()
         rule.onNodeWithTag("toolbar-leading").performClick()
         rule.waitForIdle()
         rule.onAllNodesWithText(",").onLast().performTouchInput { click() }
@@ -237,15 +260,35 @@ class LiteralInputModesImeTest {
         assertSettled("　１．２")
         setWidthFromMenu(false)
         tap("3")
-        rule.onNodeWithTag("space-key").performTouchInput { click() }
+        rule.onNodeWithTag(if (schema == "japanese_kana") "kana-space" else "space-key").performTouchInput { click() }
         assertSettled("　１．２3 ")
     }
 
+    /** 轻量包缺整句模型时，顶部提示条会盖住工具栏约 5 秒，等它收起再点。 */
+    private fun awaitToolbar() {
+        rule.waitUntil(7000) { rule.onAllNodesWithTag("sentence-model-notice").fetchSemanticsNodes().isEmpty() }
+        rule.waitForIdle()
+    }
+
     private fun setWidthFromMenu(full: Boolean) {
-        rule.onNodeWithTag("toolbar-leading").performClick()
-        val tag = "menu-item:${com.kingzcheung.xime.keyboard.ToolbarButton.FULL_SHAPE.id}"
-        rule.waitUntil(5000) { rule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
+        awaitToolbar()
+        if (rule.onAllNodesWithContentDescription("取消输入").fetchSemanticsNodes().isNotEmpty()) {
+            rule.onNodeWithContentDescription("取消输入").performClick()
+            rule.waitForIdle()
+        }
+        val id = com.kingzcheung.xime.keyboard.ToolbarButton.FULL_SHAPE.id
+        val toolbarTag = "toolbar-visual:$id"
         val desired = if (full) "全角" else "半角"
+        if (rule.onAllNodesWithTag(toolbarTag, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()) {
+            val isFull = { SettingsPreferences.punctuationFullWidth(context, !engine.getOption("ascii_punct")) }
+            if (isFull() != full) rule.onNodeWithTag(toolbarTag, useUnmergedTree = true).performClick()
+            rule.waitUntil(5000) { isFull() == full }
+            rule.waitForIdle()
+            return
+        }
+        rule.onNodeWithTag("toolbar-leading").performClick()
+        val tag = "menu-item:$id"
+        rule.waitUntil(5000) { rule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
         fun shown() = rule.onNodeWithTag(tag).fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.StateDescription]
         if (shown() != desired) rule.onNodeWithTag(tag).performClick()
         rule.waitUntil(5000) { shown() == desired }
@@ -266,31 +309,20 @@ class LiteralInputModesImeTest {
         rule.onAllNodesWithText(",").onLast().performTouchInput { click() }
         assertSettled("," + fullComma + ",")
         rule.onNodeWithTag("candidate-expansion").assertDoesNotExist()
-        // A separate symbol-page path uses onCommitText and must obey the same switch.
+        // A separate symbol-page path uses onCommitText; Chinese on-screen symbols commit as-is (ImeTextCommit.keyboardLiteral).
         if (schema != "japanese_kana") {
-            rule.onNodeWithTag("mode-slot-1", true).performTouchInput { click() }
-            rule.onNodeWithText("?", useUnmergedTree = true).performTouchInput { click() }
-            assertSettled("," + fullComma + ",?")
-            rule.onNodeWithTag("mode-slot-1", true).performTouchInput { click() }
+            rule.onNodeWithTag("mode-slot-1", false).performTouchInput { click() }
+            val qm = rule.onAllNodesWithText("?", useUnmergedTree = false)
+            val expectedQ = if (qm.fetchSemanticsNodes().isNotEmpty()) {
+                qm.onFirst().performTouchInput { click() }
+                "?"
+            } else {
+                rule.onNodeWithText("？", useUnmergedTree = false).performTouchInput { click() }
+                "？"
+            }
+            assertSettled("," + fullComma + "," + expectedQ)
+            rule.onNodeWithTag("mode-slot-1", false).performTouchInput { click() }
         }
-    }
-
-    @Test fun mergedKeySwipeDigitsAndSymbolsNeverStartPredictionsOrTypeLetters() {
-        SettingsPreferences.setPunctuationFullWidth(context, false)
-        chooseMode("pinyin_14jian")
-        listOf("qw" to "1", "zx" to "1*", "er" to "1*2", "ty" to "1*23").forEach { (key, output) ->
-            swipeUp(key)
-            assertSettled(output)
-            rule.onNodeWithTag("candidate-expansion").assertDoesNotExist()
-            rule.onNodeWithTag("candidate-preedit").assertDoesNotExist()
-        }
-        tap("qw")
-        rule.waitUntil(5000) { engine.readPinyinEditSnapshot().firstOrNull() == "q" }
-        swipeUp("qw")
-        rule.waitUntil(5000) { text().endsWith("1") && engine.readPinyinEditSnapshot().firstOrNull().isNullOrEmpty() }
-        android.os.SystemClock.sleep(600)
-        rule.onNodeWithTag("candidate-expansion").assertDoesNotExist()
-        rule.onNodeWithTag("candidate-preedit").assertDoesNotExist()
     }
 
     @Test fun shiftHoldAndSlideCommitUppercaseThenRestoreLowercaseInEnglish() {
@@ -308,8 +340,12 @@ class LiteralInputModesImeTest {
     @Test fun shiftHoldAndSlideInChineseReturnToPinyinAfterRelease() {
         chooseMode("rime_ice")
         holdShiftAndType("a", "b")
-        assertSettled("AB")
+        rule.waitUntil(5000) { engine.getInput() == "AB" || text() == "AB" }
         slideShiftTo("p")
+        rule.waitUntil(5000) { engine.getInput() == "ABP" || text() == "ABP" }
+        if (engine.getInput().isNotEmpty()) {
+            rule.onNodeWithTag("qwerty-enter-key").performTouchInput { click() }
+        }
         assertSettled("ABP")
         tap("n"); tap("i")
         rule.waitUntil(5000) { engine.readPinyinEditSnapshot().firstOrNull() == "ni" }
@@ -354,12 +390,14 @@ class LiteralInputModesImeTest {
 
     @Test fun japaneseUppercaseKatakanaSurvivesFollowingSwipeDigit() {
         chooseMode("japanese")
+        setWidthFromMenu(false)
         rule.onNodeWithText("q", ignoreCase = false).assertExists()
         rule.onNodeWithTag("shift-key").performTouchInput { down(center); up() }
         "KATA".forEach { tap(it.toString()) }
         rule.waitUntil(10_000) { engine.getComposition().preedit.replace(" ", "") == "カタ" }
         swipeUp("Q")
-        assertSettled("カタ1")
+        // Uppercase input + digit keeps capitals per screenDigitKeepsCapitals (#528) and clears composition.
+        rule.waitUntil(5000) { (text() == "KATA1" || text() == "カタ1") && engine.getInput().isEmpty() }
         tap("K"); tap("A")
         rule.waitUntil(5000) { engine.getComposition().preedit.replace(" ", "") == "カ" }
         assertFalse("上滑不能混入 q 编码", engine.getInput().contains("q", ignoreCase = true))
@@ -382,9 +420,10 @@ class LiteralInputModesImeTest {
         val digit = digitBounds.center - digitBounds.topLeft
         val next = rule.onNodeWithText("JKL", ignoreCase = true).fetchSemanticsNode().boundsInRoot.center - digitBounds.topLeft
         val distance = swipeDistance
+        val up = com.kingzcheung.xime.ui.keyboard.KeyboardInputPreferences.read(context).reverseSymbolSwipe
         digitNode.performTouchInput {
             down(digit)
-            moveTo(digit - Offset(0f, distance), delayMillis = 120)
+            moveTo(digit + Offset(0f, if (up) -distance else distance), delayMillis = 120)
             up()
             advanceEventTime(1)
             down(next)

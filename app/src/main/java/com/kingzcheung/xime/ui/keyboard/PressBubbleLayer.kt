@@ -6,6 +6,7 @@ import android.graphics.Matrix
 import android.graphics.PixelFormat
 import android.graphics.RectF
 import android.graphics.drawable.Drawable
+import android.os.Looper
 import android.view.View
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.runtime.Composable
@@ -51,6 +52,10 @@ internal fun PressBubbleLayer(controller: SwipeBubbleController, background: Col
     DisposableEffect(controller, layer, rotation, density, referenceHeight, keyboardWidth, background, text, accent, typeface) {
         var fadeJob: Job? = null
         var generation = 0
+        var disposed = false
+        fun onMain(block: () -> Unit) {
+            if (Looper.myLooper() == Looper.getMainLooper()) block() else composeView.post(block)
+        }
         val draw: (SwipeState, Rect) -> Unit = { state, bounds ->
             val data = if (state.isPlainPress()) measureSwipeBubble(state, bounds, background, text,
                 accent, bounds.width, keyboardWidth, density, referenceHeight, keyLabelTypeface = typeface) else null
@@ -61,19 +66,20 @@ internal fun PressBubbleLayer(controller: SwipeBubbleController, background: Col
                 // 松手停留结束后淡出（[CyMotion.EXIT_FAST]），不是一下没了；淡出中按下别的键直接换成新气泡。
                 fadeJob = scope.launch {
                     try {
-                        animate(1f, 0f, animationSpec = CyMotion.exit(CyMotion.EXIT_FAST)) { value, _ -> layer.fade(value) }
+                        animate(1f, 0f, animationSpec = CyMotion.exit(CyMotion.EXIT_FAST)) { value, _ -> onMain { layer.fade(value) } }
                     } finally {
                         // 被新按键打断时新气泡已经画上，不能把它清掉。
-                        if (current == generation) layer.show(null, rotation)
+                        onMain { if (!disposed && current == generation) layer.show(null, rotation) }
                     }
                 }
             } else {
-                layer.show(data, rotation)
+                onMain { if (!disposed) layer.show(data, rotation) }
             }
         }
         controller.onPreviewChanged = draw
         draw(controller.state, controller.keyBounds)
         onDispose {
+            disposed = true
             fadeJob?.cancel()
             controller.onPreviewChanged = null
         }

@@ -11,6 +11,8 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.kingzcheung.xime.settings.InputLanguage
 import com.kingzcheung.xime.ui.keyboard.HandwritingKeyboardLayout
+import com.kingzcheung.xime.ui.keyboard.KeyboardInputPreferences
+import com.kingzcheung.xime.ui.keyboard.LocalKeyboardInputPreferences
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -19,7 +21,7 @@ class HandwritingLanguageBoundaryTest {
     @get:Rule val rule = createComposeRule()
 
     @Test fun unsupportedLanguageHasNoChineseCanvasAndReturnActionStaysReachable() {
-        var language by mutableStateOf(InputLanguage.JAPANESE)
+        var language by mutableStateOf(InputLanguage.UNSPECIFIED)
         var exits = 0
         rule.setContent {
             val density = LocalDensity.current.density
@@ -30,20 +32,19 @@ class HandwritingLanguageBoundaryTest {
                 }
             }
         }
-        for (lang in listOf(InputLanguage.JAPANESE, InputLanguage.UNSPECIFIED)) {
-            rule.runOnIdle { language = lang }
-            rule.onNodeWithTag("handwriting-canvas").assertDoesNotExist()
-            rule.onNodeWithTag("handwriting-unavailable").assertExists()
-            rule.onNodeWithText("选择输入方案").performScrollTo().assertIsDisplayed().performClick()
-        }
-        rule.runOnIdle { assertEquals(2, exits) }
+        rule.onNodeWithTag("handwriting-canvas").assertDoesNotExist()
+        rule.onNodeWithTag("handwriting-unavailable").assertExists()
+        rule.onNodeWithText("选择输入方案").performScrollTo().assertIsDisplayed().performClick()
+        rule.runOnIdle { assertEquals(1, exits) }
     }
 
     @Test fun englishTypingShowsChineseHandwritingAndLanguageChangesKeepTheBoundary() {
         var language by mutableStateOf(InputLanguage.ENGLISH)
         rule.setContent {
-            MaterialTheme {
-                HandwritingKeyboardLayout(language = language, modifier = Modifier.size(320.dp, 260.dp))
+            CompositionLocalProvider(LocalKeyboardInputPreferences provides KeyboardInputPreferences(spaceNameFade = false)) {
+                MaterialTheme {
+                    HandwritingKeyboardLayout(language = language, modifier = Modifier.size(320.dp, 260.dp))
+                }
             }
         }
         rule.onNodeWithTag("handwriting-canvas").assertExists()
@@ -52,6 +53,10 @@ class HandwritingLanguageBoundaryTest {
         rule.onNodeWithTag("handwriting-unavailable").assertDoesNotExist()
 
         rule.runOnIdle { language = InputLanguage.JAPANESE }
+        rule.onNodeWithTag("handwriting-canvas").assertExists()
+        rule.onNodeWithTag("handwriting-unavailable").assertDoesNotExist()
+
+        rule.runOnIdle { language = InputLanguage.UNSPECIFIED }
         rule.onNodeWithTag("handwriting-canvas").assertDoesNotExist()
         rule.onNodeWithTag("handwriting-unavailable").assertExists()
 

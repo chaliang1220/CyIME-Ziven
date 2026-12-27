@@ -299,6 +299,8 @@ fun KeyboardView(
         instant = symbolPageSwap)
     val candidateReveal = rememberKeyboardPanelRevealState(candidatePageExpanded)
     val singleCharFilter by viewModel.singleCharFilter.collectAsStateWithLifecycle()
+    // 手写候选栏有字时整句模型提示要让开，否则提示条会盖住候选并吞掉第一次点选。
+    val handwritingRowActive = remember(state.inputSessionId, state.inputProfile.language) { mutableStateOf(false) }
 
     // 候选展开页自动收起：编码删空（无候选也无联想）时不留空页。
     // 展开态是候选栏的在位扩展（非 Overlay），删除实时更新页内候选，删空即回到键盘。
@@ -1446,10 +1448,12 @@ fun KeyboardView(
             }
             fun refreshHandwritingCandidates() {
                 handwritingCandidates = handwritingPending.candidates
+                handwritingRowActive.value = handwritingCandidates.isNotEmpty()
             }
             fun clearHandwriting() {
                 handwritingPending.clear()
                 handwritingCandidates = emptyList()
+                handwritingRowActive.value = false
                 handwritingClearSignal++
             }
             val handwritingContext = LocalContext.current
@@ -3168,7 +3172,8 @@ fun KeyboardView(
         }
         // 轻量版整句模型没装好：不打字时键盘顶上一行进度（12-14 他）。同上，单独一个函数。
         KeyboardSentenceModelNoticeLayer(candidateState, state.inputSessionId,
-            !previewLetterLayout && !inSettingsPreview && !state.isVoiceMode && state.voiceNotice == null && state.forgetUndoMessage == null,
+            !previewLetterLayout && !inSettingsPreview && !state.isVoiceMode && state.voiceNotice == null && state.forgetUndoMessage == null &&
+                !handwritingRowActive.value,
             keyTextColor, keyboardBgColor, keyboardContext)
 
         // 点了还在部署的方案：这块键盘就是那个方案在加载，和「正在加载词库」同一个样子，好了自动换上。

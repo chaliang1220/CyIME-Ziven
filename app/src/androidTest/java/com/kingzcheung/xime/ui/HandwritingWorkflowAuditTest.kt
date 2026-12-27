@@ -1,15 +1,21 @@
 package com.kingzcheung.xime.ui
 
 import android.content.Context
+import android.content.ContextWrapper
 import android.graphics.Bitmap
 import android.os.ParcelFileDescriptor
 import android.provider.Settings
+import android.view.View
+import android.view.ViewGroup
 import android.view.inputmethod.InputMethodManager
+import android.view.inspector.WindowInspector
 import android.widget.EditText
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.dp
@@ -45,6 +51,8 @@ class HandwritingWorkflowAuditTest {
         var previousSavedAscii = false
         lateinit var editor: EditText
         try {
+            rule.stopImeServiceForFreshCompose(context)
+            com.kingzcheung.xime.ui.keyboard.HandwritingFullscreenMemory.write(context, false)
             SettingsPreferences.setShowCandidateCancelButton(context, true)
             assertTrue(RimeConfigHelper.prepareEngine(context))
             assertTrue(engine.ensureSession())
@@ -54,8 +62,8 @@ class HandwritingWorkflowAuditTest {
             SettingsPreferences.setKeyboardHeightDp(context, 300)
             SettingsPreferences.setKeyboardBottomPaddingDp(context, 0)
             SettingsPreferences.setFloatingMode(context, false)
-            SettingsPreferences.setCurrentSchema(context, "pinyin_simp")
-            assertTrue(engine.switchSchema("pinyin_simp"))
+            SettingsPreferences.setCurrentSchema(context, "rime_ice")
+            assertTrue(engine.switchSchema("rime_ice"))
             engine.setOption("ascii_mode", false)
             engine.setUserConfigBool("var/option/ascii_mode", false)
             shell("ime enable $ime")
@@ -65,9 +73,21 @@ class HandwritingWorkflowAuditTest {
                     modifier = Modifier.fillMaxWidth().height(80.dp))
             }
             val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
-            rule.runOnUiThread { editor.requestFocus(); imm.showSoftInput(editor, InputMethodManager.SHOW_IMPLICIT) }
-            rule.waitUntil(30_000) { rule.onAllNodesWithContentDescription("手写").fetchSemanticsNodes().isNotEmpty() }
-            rule.onNodeWithContentDescription("手写").performClick()
+            rule.waitUntil(10_000) { editor.hasWindowFocus() }
+            rule.runOnUiThread { editor.requestFocus(); imm.restartInput(editor); imm.showSoftInput(editor, InputMethodManager.SHOW_IMPLICIT) }
+            var service: com.kingzcheung.xime.service.XimeInputMethodService? = null
+            rule.waitUntil(30_000) {
+                rule.runOnUiThread {
+                    service = WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull(::findService)
+                }
+                service?.keyboardCallbacks?.onHandwritingToggle != null &&
+                    (service?.currentEffectiveKeyboardHeight ?: 0) > 0 &&
+                    service?.inputReadiness?.ticket() != null &&
+                    service?.uiState?.value?.isDeploying == false
+            }
+            android.os.SystemClock.sleep(300)
+            rule.runOnUiThread { service!!.keyboardCallbacks!!.onHandwritingToggle!!.invoke() }
+            rule.waitUntil(10_000) { rule.onAllNodesWithTag("handwriting-canvas").fetchSemanticsNodes().isNotEmpty() }
             fun text(): String { var value = ""; rule.runOnUiThread { value = editor.text.toString() }; return value }
             fun key(action: String) { rule.onNodeWithTag("handwriting-key:$action").performTouchInput { down(center); up() } }
             fun stroke() {
@@ -79,7 +99,12 @@ class HandwritingWorkflowAuditTest {
             }
             fun recognize() {
                 stroke()
-                rule.waitUntil(20_000) { rule.onAllNodesWithContentDescription("取消输入").fetchSemanticsNodes().isNotEmpty() }
+                rule.waitUntil(20_000) {
+                    rule.onAllNodes(
+                        hasTestTag("handwriting-canvas") and
+                            SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "请选择候选"),
+                    ).fetchSemanticsNodes().isNotEmpty()
+                }
             }
             // Merely recognizing or starting the next character never writes to the editor.
             recognize()
@@ -90,14 +115,13 @@ class HandwritingWorkflowAuditTest {
             assertEquals("两字未点选都不能自动上屏", "", text())
             rule.onNodeWithText("一一").performTouchInput { click() }
             rule.waitUntil(5_000) { text() == "一一" }
-            rule.onAllNodesWithContentDescription("取消输入").assertCountEquals(0)
+            rule.waitUntil(5_000) { rule.onAllNodesWithText("一一").fetchSemanticsNodes().isEmpty() }
             // Separators explicitly confirm pending characters, but the next one stays pending.
             for (separator in listOf("space", "，", "。", "enter")) {
                 val before = text()
                 recognize()
                 assertEquals(before, text())
                 key(separator)
-                rule.waitForIdle()
                 rule.waitUntil(5_000) { text().length > before.length }
                 val prefix = text()
                 assertTrue("确认时应提交待选字", prefix.length > before.length)
@@ -129,6 +153,8 @@ class HandwritingWorkflowAuditTest {
             screenshot("failure")
             throw failure
         } finally {
+            com.kingzcheung.xime.ui.keyboard.HandwritingFullscreenMemory.write(context, false)
+            rule.stopImeServiceForFreshCompose(context)
             if (previousSchema.isNotEmpty()) {
                 engine.switchSchema(previousSchema)
                 engine.setOption("ascii_mode", previousAscii)
@@ -148,6 +174,16 @@ class HandwritingWorkflowAuditTest {
             if (!previousIme.isNullOrBlank()) shell("ime set $previousIme")
             if (!enabledBefore) shell("ime disable $ime")
         }
+    }
+
+    private fun findService(view: View): com.kingzcheung.xime.service.XimeInputMethodService? {
+        var current: Context? = view.context
+        while (current != null) {
+            if (current is com.kingzcheung.xime.service.XimeInputMethodService) return current
+            current = (current as? ContextWrapper)?.baseContext?.takeUnless { it === current }
+        }
+        if (view is ViewGroup) for (i in 0 until view.childCount) findService(view.getChildAt(i))?.let { return it }
+        return null
     }
 
     private fun shell(command: String): String {
