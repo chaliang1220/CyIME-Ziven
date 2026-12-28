@@ -52,6 +52,7 @@ data class ZimeSyncAdvert(
     val syncPort: Int = 0,
     val syncEnabled: Boolean = false,
     val role: String = "follower",
+    val meshId: String? = null,
 )
 
 @Serializable
@@ -185,8 +186,27 @@ object LocalSendService {
 
     fun alias(): String = "ZIME · ${LanUserDbSync.deviceName()}"
 
-    fun localInfo(context: Context, announce: Boolean? = null): LocalSendDeviceInfo =
-        LocalSendDeviceInfo(
+    fun meshId(pairingCode: String): String {
+        val trimmed = pairingCode.trim()
+        if (trimmed.length < 16) return ""
+        val digest = MessageDigest.getInstance("SHA-256")
+            .digest(("zime-mesh-v1:$trimmed").toByteArray(Charsets.UTF_8))
+        return digest.take(6).joinToString("") { "%02x".format(it) }
+    }
+
+    fun currentPairingCode(context: Context): String {
+        val store = com.kingzcheung.xime.plugin.PluginConfigStoreImpl(
+            context.applicationContext,
+            com.kingzcheung.xime.clipboard.sync.MacLanReconnect.PLUGIN,
+        )
+        return store.get("pairingCode")?.trim().orEmpty()
+    }
+
+    fun currentMeshId(context: Context): String = meshId(currentPairingCode(context))
+
+    fun localInfo(context: Context, announce: Boolean? = null): LocalSendDeviceInfo {
+        val mid = currentMeshId(context).takeIf { it.isNotEmpty() }
+        return LocalSendDeviceInfo(
             alias = alias(),
             version = "2.1",
             deviceModel = Build.MODEL ?: "Android",
@@ -202,8 +222,10 @@ object LocalSendService {
                 syncPort = 0,
                 syncEnabled = false,
                 role = if (LanUserDbSync.isHub(context)) "hub" else "follower",
+                meshId = mid,
             ),
         )
+    }
 
     fun start(context: Context) {
         appContext = context.applicationContext
@@ -440,6 +462,8 @@ object LocalSendService {
         }
     }
 
+    @Volatile private var lastMeshFailoverMs: Long = 0L
+
     private fun recordPeer(context: Context, info: LocalSendDeviceInfo, ip: String) {
         if (info.fingerprint == fingerprint(context)) return
         peerMap[info.fingerprint] = LocalSendPeer(
@@ -454,6 +478,43 @@ object LocalSendService {
             zimeSync = info.zimeSync,
         )
         _peers.value = peerMap.values.sortedByDescending { it.lastSeenMs }
+        // Transitive auto-mesh failover: if our primary paired host is offline and another
+        // desktop in the exact same meshId is online on LAN, auto-connect with our shared key!
+        val zs = info.zimeSync
+        val myMesh = currentMeshId(context)
+        val myCode = currentPairingCode(context)
+        if (zs != null &&
+            zs.syncPort > 0 &&
+            myMesh.isNotEmpty() &&
+            myCode.length >= 16 &&
+            zs.meshId == myMesh &&
+            LanUserDbSync.connectionState.value == LanUserDbSync.ConnectionState.OFFLINE
+        ) {
+            val now = System.currentTimeMillis()
+            if (now - lastMeshFailoverMs > 15_000L) {
+                lastMeshFailoverMs = now
+                val nextUrl = "http://$ip:${zs.syncPort}"
+                val app = context.applicationContext as? android.app.Application
+                if (app != null) {
+                    runCatching {
+                        com.kingzcheung.xime.clipboard.sync.MacLanReconnect.savePairing(app, nextUrl, myCode)
+                        com.kingzcheung.xime.settings.SettingsPreferences.authorizePluginHost(
+                            app,
+                            com.kingzcheung.xime.clipboard.sync.MacLanReconnect.PLUGIN,
+                            ip,
+                        )
+                        _lastEvent.value = "同网自动切换至在线电脑「${info.alias}」($nextUrl)"
+                    }
+                    ioPool.execute {
+                        runCatching {
+                            kotlinx.coroutines.runBlocking {
+                                LanUserDbSync.probeConnection(app)
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 
     // MARK: - Zero-QR 6-digit LAN Sync Pairing over LocalSend HTTP

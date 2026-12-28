@@ -2946,6 +2946,11 @@ class _FakeSettingsHost implements SettingsHost {
   }
 
   @override
+  Future<void> localSendDirectMeshConnect(LocalSendPeerData peer) async {
+    localSendPairPeers.add('direct:${peer.alias}');
+  }
+
+  @override
   Future<void> localSendCancelPairing() async {
     localSendCancelPairingCalls++;
   }

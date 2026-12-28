@@ -921,6 +921,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
         syncEnabled: _clipboardSyncEnabled,
         role: _syncRole,
         pairingCode: _activePairingCode,
+        hasMesh: _hasActiveMesh(),
       ),
       onEnsureSyncServerEnabled: () async {
         if (!_clipboardSyncEnabled) {
@@ -932,6 +933,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
         }
         await _applyClipboardSyncServer();
       },
+      onAdoptMeshPairingCode: (newCode) => _adoptMeshPairingCode(newCode),
     );
     _peerSub = _localSend.peersStream.listen((list) {
       if (mounted) setState(() => _peers = list);
@@ -1043,12 +1045,59 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
     client.start();
   }
 
+  String get _myMeshId => computeZimeMeshId(_activePairingCode);
+
+  bool _hasActiveMesh() =>
+      _lanPeerClient != null ||
+      widget.settings.pairedLanPeerId.trim().isNotEmpty ||
+      widget.settings.knownNetworkedPeerIds.isNotEmpty ||
+      _syncFollowers.isNotEmpty;
+
+  Future<void> _adoptMeshPairingCode(String newCode) async {
+    final trimmed = newCode.trim();
+    if (trimmed.length < 16) return;
+    if (widget.settings.syncPairingCode.trim() == trimmed &&
+        _generatedPairingCode == trimmed) {
+      return;
+    }
+    widget.settings.syncPairingCode = trimmed;
+    _generatedPairingCode = trimmed;
+    widget.settings.save(_userDir);
+    if (_native.isSupported) {
+      _native.writeString('zime.sync.pairingCode', trimmed);
+      _native.writeBool('zime.sync.enabled', true);
+      _native.writeInt('zime.sync.port', _clipboardSyncPort);
+    }
+    if (!_clipboardSyncEnabled) {
+      _clipboardSyncEnabled = true;
+    }
+    if (Platform.isMacOS) {
+      await _applyNativeSyncConfig();
+    } else {
+      await _applyClipboardSyncServer();
+    }
+    if (_lanPeerClient != null) {
+      _lanPeerClient!.pairingCode = trimmed;
+    }
+    if (mounted) setState(() {});
+    unawaited(_localSend.scanNearby());
+  }
+
   void _updatePairedLanPeerIpFromDiscovery(List<DiscoveredLocalSendPeer> list) {
+    final myMesh = _myMeshId;
     final targetId = widget.settings.pairedLanPeerId.trim();
-    if (targetId.isEmpty || _lanPeerClient == null) return;
+    DiscoveredLocalSendPeer? autoConnectCandidate;
     for (final peer in list) {
       final zs = peer.zimeSync;
-      if (zs != null && zs.deviceId == targetId && zs.syncPort > 0) {
+      if (zs == null) continue;
+      final sameMesh = myMesh.isNotEmpty && zs.meshId.isNotEmpty && zs.meshId == myMesh;
+      if (sameMesh) {
+        _recordNetworkedPeerId(zs.deviceId);
+        if (peer.isZimeSyncHost && zs.deviceId != widget.settings.syncDeviceId) {
+          autoConnectCandidate ??= peer;
+        }
+      }
+      if (targetId.isNotEmpty && zs.deviceId == targetId && zs.syncPort > 0) {
         final nextUrl = 'http://${peer.ip}:${zs.syncPort}';
         if (nextUrl != widget.settings.pairedLanPeerUrl) {
           widget.settings.pairedLanPeerUrl = nextUrl;
@@ -1056,13 +1105,48 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
           widget.settings.save(_userDir);
           _lanPeerClient?.updateEndpoint(nextUrl, newName: peer.alias);
         }
-        break;
+      }
+    }
+    // Transitive auto-mesh: if A-B and A-C share the same meshId, B and C auto-link without pairing!
+    if (autoConnectCandidate != null &&
+        widget.autoStartLocalSend &&
+        _activePairingCode.length >= 16) {
+      final client = _lanPeerClient;
+      final shouldAutoLink = client == null ||
+          (!client.isOnline &&
+              autoConnectCandidate.zimeSync!.deviceId != targetId);
+      if (shouldAutoLink) {
+        final zs = autoConnectCandidate.zimeSync!;
+        final url = 'http://${autoConnectCandidate.ip}:${zs.syncPort}';
+        final code = _activePairingCode;
+        widget.settings
+          ..pairedLanPeerId = zs.deviceId
+          ..pairedLanPeerName = autoConnectCandidate.alias
+          ..pairedLanPeerUrl = url
+          ..pairedLanPeerCode = code
+          ..pairedLanPeerPlatform = autoConnectCandidate.deviceModel;
+        widget.settings.save(_userDir);
+        _startLanPeerClient(
+          peerId: zs.deviceId,
+          peerName: autoConnectCandidate.alias,
+          peerUrl: url,
+          pairingCode: code,
+          peerPlatform: autoConnectCandidate.deviceModel,
+        );
+        if (mounted) {
+          setState(() {
+            _lanPairFeedbackOk = true;
+            _lanPairFeedback =
+                '同网自动组网：已免配对直连「${autoConnectCandidate!.alias}」';
+          });
+        }
       }
     }
   }
 
   Future<void> _startZeroQrPairing(DiscoveredLocalSendPeer peer) async {
     if (_pairingInProgress) return;
+    final hadMeshBefore = _hasActiveMesh();
     setState(() {
       _pairingInProgress = true;
       _outgoingPairCode = '';
@@ -1090,18 +1174,34 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
           }
         },
       );
+      var effectiveCode = grant.pairingCode;
+      if (hadMeshBefore && !grant.hasMesh && _activePairingCode.length >= 16) {
+        final adopted = await _localSend.adoptPeerMeshKey(
+          peer,
+          currentPairingCode: grant.pairingCode,
+          newPairingCode: _activePairingCode,
+        );
+        if (adopted) {
+          effectiveCode = _activePairingCode;
+        } else {
+          await _adoptMeshPairingCode(grant.pairingCode);
+        }
+      } else {
+        await _adoptMeshPairingCode(grant.pairingCode);
+      }
+      _recordNetworkedPeerId(grant.deviceId);
       widget.settings
         ..pairedLanPeerId = grant.deviceId
         ..pairedLanPeerName = grant.deviceName
         ..pairedLanPeerUrl = grant.serverUrl
-        ..pairedLanPeerCode = grant.pairingCode
+        ..pairedLanPeerCode = effectiveCode
         ..pairedLanPeerPlatform = grant.platform;
       widget.settings.save(_userDir);
       _startLanPeerClient(
         peerId: grant.deviceId,
         peerName: grant.deviceName,
         peerUrl: grant.serverUrl,
-        pairingCode: grant.pairingCode,
+        pairingCode: effectiveCode,
         peerPlatform: grant.platform,
       );
       if (mounted) {
@@ -1109,7 +1209,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
           _pairingInProgress = false;
           _outgoingPairCode = '';
           _lanPairFeedbackOk = true;
-          _lanPairFeedback = '已免扫码配对「${grant.deviceName}」，实时剪贴板同步已建立';
+          _lanPairFeedback = '已免扫码配对「${grant.deviceName}」并统一组网密钥，同网设备将自动互联';
         });
       }
       unawaited(_syncPairedLanPeerNow());
@@ -1156,6 +1256,11 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
   }
 
   bool _isPeerAlreadyNetworked(DiscoveredLocalSendPeer peer) {
+    final peerMesh = peer.zimeSync?.meshId.trim() ?? '';
+    final myMesh = _myMeshId;
+    if (peerMesh.isNotEmpty && myMesh.isNotEmpty && peerMesh == myMesh) {
+      return true;
+    }
     final peerId = peer.zimeSync?.deviceId.trim() ?? '';
     if (peerId.isNotEmpty) {
       if (peerId == widget.settings.pairedLanPeerId.trim()) return true;

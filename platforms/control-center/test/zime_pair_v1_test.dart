@@ -203,4 +203,82 @@ void main() {
       await server.stop();
     }
   });
+
+  test('computeZimeMeshId matches standard SHA-256 and adopt-mesh unifies A-B-C mesh keys', () async {
+    const keyA = 'a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4';
+    const keyB = '99998888777766665555444433332222';
+    expect(computeZimeMeshId(keyA), '94d8dcd0eff6');
+
+    var bKey = keyB;
+    final peerB = LocalSendHubClient(
+      alias: 'Node-B',
+      zimeSyncInfoProvider: () => ZimeSyncHostInfo(
+        deviceId: 'node-b',
+        deviceName: 'Node-B',
+        syncPort: 18740,
+        syncEnabled: true,
+        role: 'follower',
+        pairingCode: bKey,
+        hasMesh: false,
+      ),
+      onAdoptMeshPairingCode: (newCode) async {
+        bKey = newCode;
+      },
+    );
+    final peerA = LocalSendHubClient(
+      alias: 'Node-A',
+      zimeSyncInfoProvider: () => const ZimeSyncHostInfo(
+        deviceId: 'node-a',
+        deviceName: 'Node-A',
+        syncPort: 18740,
+        syncEnabled: true,
+        role: 'hub',
+        pairingCode: keyA,
+        hasMesh: true,
+      ),
+    );
+    try {
+      await peerB.start();
+      await peerA.start();
+
+      final targetB = DiscoveredLocalSendPeer(
+        fingerprint: peerB.fingerprint,
+        alias: 'Node-B',
+        ip: '127.0.0.1',
+        port: peerB.boundPort,
+        protocol: 'http',
+        deviceModel: 'Windows',
+        deviceType: 'desktop',
+        zimeSync: ZimeSyncPeerMeta(
+          deviceId: 'node-b',
+          syncPort: 18740,
+          syncEnabled: true,
+          role: 'follower',
+          meshId: computeZimeMeshId(keyB),
+        ),
+      );
+
+      // Wrong currentPairingCode must be rejected (403)
+      final rejected = await peerA.adoptPeerMeshKey(
+        targetB,
+        currentPairingCode: 'wrong-code-1234567890',
+        newPairingCode: keyA,
+      );
+      expect(rejected, isFalse);
+      expect(bKey, keyB);
+
+      // Valid currentPairingCode (granted after 6-digit approval) adopts keyA
+      final adopted = await peerA.adoptPeerMeshKey(
+        targetB,
+        currentPairingCode: keyB,
+        newPairingCode: keyA,
+      );
+      expect(adopted, isTrue);
+      expect(bKey, keyA);
+      expect(computeZimeMeshId(bKey), computeZimeMeshId(keyA));
+    } finally {
+      await peerA.dispose();
+      await peerB.dispose();
+    }
+  });
 }

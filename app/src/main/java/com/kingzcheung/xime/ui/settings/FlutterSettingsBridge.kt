@@ -2083,8 +2083,38 @@ internal class FlutterSettingsBridge(
                     scope.launch {
                         withContext(Dispatchers.IO) {
                             runCatching { PluginManager.launchPlugin(pluginId) }
+                            runCatching { LocalSendService.scanNearby(activity) }
                             runCatching { LanUserDbSync.syncNow(activity) }
                         }
+                    }
+                }
+                result.success(null)
+            }
+            "localSendDirectMeshConnect" -> {
+                val ip = call.argument<String>("ip").orEmpty().trim()
+                val syncPort = call.argument<Number>("zimeSyncPort")?.toInt() ?: 18740
+                val code = LocalSendService.currentPairingCode(activity)
+                if (ip.isEmpty() || syncPort <= 0 || code.length < 16) {
+                    result.error("UNAVAILABLE", "当前尚未加入局域网组网或目标端口无效", null)
+                    return
+                }
+                ensureClipboardSyncServices()
+                val serverUrl = "http://$ip:$syncPort"
+                val pluginId = "com.zime.plugin.windows_clipboard"
+                runCatching {
+                    val app = activity.applicationContext as Application
+                    com.kingzcheung.xime.clipboard.sync.MacLanReconnect.savePairing(app, serverUrl, code)
+                    SettingsPreferences.authorizePluginHost(activity, pluginId, ip)
+                    SettingsPreferences.setClipboardSyncPluginId(activity, pluginId)
+                    SettingsPreferences.setPluginEnabled(activity, pluginId, true)
+                    SettingsPreferences.setClipboardSyncEnabled(activity, true)
+                    LanUserDbSync.clearKicked(activity)
+                }
+                scope.launch {
+                    withContext(Dispatchers.IO) {
+                        runCatching { PluginManager.launchPlugin(pluginId) }
+                        runCatching { LanUserDbSync.probeConnection(activity) }
+                        runCatching { LanUserDbSync.syncNow(activity) }
                     }
                 }
                 result.success(null)
@@ -3557,6 +3587,7 @@ internal class FlutterSettingsBridge(
             "localSend" to mapOf(
                 "running" to LocalSendService.isRunning.value,
                 "status" to LocalSendService.status.value,
+                "meshId" to LocalSendService.currentMeshId(activity),
                 "peers" to LocalSendService.peers.value.map { peer ->
                     mapOf(
                         "fingerprint" to peer.fingerprint,
@@ -3573,6 +3604,7 @@ internal class FlutterSettingsBridge(
                                 "syncPort" to zs.syncPort,
                                 "syncEnabled" to zs.syncEnabled,
                                 "role" to zs.role,
+                                "meshId" to zs.meshId.orEmpty(),
                             )
                         },
                     )

@@ -13,6 +13,7 @@ public struct ZimeSyncAdvert: Codable, Equatable {
     public let syncPort: Int
     public let syncEnabled: Bool
     public let role: String
+    public let meshId: String?
 }
 
 public struct PendingLanPairRequest: Identifiable, Equatable {
@@ -199,11 +200,19 @@ public final class LocalSendService: ObservableObject {
 
     // MARK: - Device Info
 
+    public static func meshId(for pairingCode: String) -> String {
+        let trimmed = pairingCode.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed.count >= 16 else { return "" }
+        let digest = SHA256.hash(data: Data("zime-mesh-v1:\(trimmed)".utf8))
+        return digest.prefix(6).map { String(format: "%02x", $0) }.joined()
+    }
+
     public func currentDeviceInfo(announce: Bool? = nil) -> LocalSendDeviceInfo {
         let prefs = ZIMEPreferences.shared
         let syncPort = ClipboardSyncManager.shared.activePort > 0
             ? Int(ClipboardSyncManager.shared.activePort)
             : prefs.clipboardSyncPort
+        let mid = Self.meshId(for: prefs.clipboardPairingCode)
         return LocalSendDeviceInfo(
             alias: localAlias,
             version: "2.1",
@@ -219,7 +228,8 @@ public final class LocalSendService: ObservableObject {
                 deviceId: prefs.syncDeviceId,
                 syncPort: syncPort,
                 syncEnabled: prefs.clipboardSyncEnabled,
-                role: prefs.syncDeviceRole.rawValue
+                role: prefs.syncDeviceRole.rawValue,
+                meshId: mid.isEmpty ? nil : mid
             )
         )
     }
@@ -233,6 +243,7 @@ public final class LocalSendService: ObservableObject {
         let syncPort = ClipboardSyncManager.shared.activePort > 0
             ? Int(ClipboardSyncManager.shared.activePort)
             : prefs.clipboardSyncPort
+        let mid = Self.meshId(for: prefs.clipboardPairingCode)
         let payload: [String: Any] = [
             "status": "approved",
             "syncPort": syncPort,
@@ -241,6 +252,8 @@ public final class LocalSendService: ObservableObject {
             "deviceName": localAlias,
             "platform": "macos",
             "role": prefs.syncDeviceRole.rawValue,
+            "meshId": mid,
+            "hasMesh": !prefs.followerList().isEmpty,
         ]
         pairLock.lock()
         if var entry = pairEntries[requestId] {
@@ -454,6 +467,41 @@ public final class LocalSendService: ObservableObject {
             appendLog("收到「\(req.fromAlias)」(\(remoteIP)) 的同步配对请求，确认码 \(code)")
             let respData = (try? JSONSerialization.data(withJSONObject: ["status": "pending", "requestId": reqId])) ?? Data()
             sendHTTP(conn: conn, status: 202, text: "Accepted", body: respData)
+
+        case ("POST", "/api/zime/v1/pair/adopt-mesh"):
+            guard let json = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any],
+                  let currentCode = (json["currentPairingCode"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  let newCode = (json["newPairingCode"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  newCode.count >= 16 else {
+                sendHTTP(conn: conn, status: 400, text: "Bad Request")
+                return
+            }
+            var accepted = false
+            let sem = DispatchSemaphore(value: 0)
+            DispatchQueue.main.async {
+                let prefs = ZIMEPreferences.shared
+                if prefs.clipboardPairingCode.count >= 16 && currentCode == prefs.clipboardPairingCode {
+                    prefs.clipboardPairingCode = newCode
+                    if !prefs.clipboardSyncEnabled {
+                        prefs.clipboardSyncEnabled = true
+                    }
+                    ClipboardSyncManager.shared.applyPreferences()
+                    accepted = true
+                }
+                sem.signal()
+            }
+            sem.wait()
+            guard accepted else {
+                sendHTTP(conn: conn, status: 403, text: "Forbidden")
+                return
+            }
+            let mid = Self.meshId(for: newCode)
+            udpQueue.async { [weak self] in
+                self?.sendMulticastAnnouncement(announce: true)
+            }
+            appendLog("已同步加入统一局域网组网（meshId=\(mid)）")
+            let resp = (try? JSONSerialization.data(withJSONObject: ["status": "adopted", "meshId": mid])) ?? Data()
+            sendHTTP(conn: conn, status: 200, text: "OK", body: resp)
 
         case ("GET", "/api/zime/v1/pair/status"):
             let reqId = query["requestId"] ?? ""

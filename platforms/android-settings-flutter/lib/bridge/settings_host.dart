@@ -184,6 +184,8 @@ abstract class SettingsHost {
 
   Future<void> localSendPairPeer(LocalSendPeerData peer) async {}
 
+  Future<void> localSendDirectMeshConnect(LocalSendPeerData peer) async {}
+
   Future<void> localSendCancelPairing() async {}
 
   Future<String> localSendSendText(LocalSendPeerData peer);
@@ -1130,6 +1132,13 @@ class MethodChannelSettingsHost implements SettingsHost {
   @override
   Future<void> localSendPairPeer(LocalSendPeerData peer) =>
       _channel.invokeMethod<void>('localSendPairPeer', _localSendPeerArg(peer));
+
+  @override
+  Future<void> localSendDirectMeshConnect(LocalSendPeerData peer) =>
+      _channel.invokeMethod<void>('localSendDirectMeshConnect', {
+        ..._localSendPeerArg(peer),
+        'zimeSyncPort': peer.zimeSyncPort,
+      });
 
   @override
   Future<void> localSendCancelPairing() =>

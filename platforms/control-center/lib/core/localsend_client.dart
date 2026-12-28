@@ -6,6 +6,99 @@ import 'dart:math';
 import 'zime_control_client.dart';
 import 'zime_paths.dart';
 
+/// Computes a deterministic 12-hex public Mesh ID from the shared pairing code.
+/// Matches Swift (`CryptoKit.SHA256`) and Kotlin (`MessageDigest("SHA-256")`)
+/// over UTF-8 `"zime-mesh-v1:<pairingCode>"` so any devices sharing the same
+/// mesh key recognize each other automatically without leaking the secret.
+String computeZimeMeshId(String pairingCode) {
+  final trimmed = pairingCode.trim();
+  if (trimmed.length < 16) return '';
+  final bytes = utf8.encode('zime-mesh-v1:$trimmed');
+  final digest = _sha256Bytes(bytes);
+  final sb = StringBuffer();
+  for (var i = 0; i < 6; i++) {
+    sb.write(digest[i].toRadixString(16).padLeft(2, '0'));
+  }
+  return sb.toString();
+}
+
+List<int> _sha256Bytes(List<int> input) {
+  const k = <int>[
+    0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+    0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+    0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+    0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+    0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+    0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+    0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+    0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
+  ];
+  int rotr(int x, int n) => ((x & 0xffffffff) >>> n) | ((x << (32 - n)) & 0xffffffff);
+  final msg = List<int>.from(input)..add(0x80);
+  while (msg.length % 64 != 56) {
+    msg.add(0);
+  }
+  final bitLen = input.length * 8;
+  for (var shift = 56; shift >= 0; shift -= 8) {
+    msg.add((bitLen >>> shift) & 0xff);
+  }
+  var h0 = 0x6a09e667;
+  var h1 = 0xbb67ae85;
+  var h2 = 0x3c6ef372;
+  var h3 = 0xa54ff53a;
+  var h4 = 0x510e527f;
+  var h5 = 0x9b05688c;
+  var h6 = 0x1f83d9ab;
+  var h7 = 0x5be0cd19;
+  final w = List<int>.filled(64, 0);
+  for (var off = 0; off < msg.length; off += 64) {
+    for (var i = 0; i < 16; i++) {
+      w[i] = (msg[off + i * 4] << 24) |
+          (msg[off + i * 4 + 1] << 16) |
+          (msg[off + i * 4 + 2] << 8) |
+          msg[off + i * 4 + 3];
+    }
+    for (var i = 16; i < 64; i++) {
+      final s0 = rotr(w[i - 15], 7) ^ rotr(w[i - 15], 18) ^ (w[i - 15] >>> 3);
+      final s1 = rotr(w[i - 2], 17) ^ rotr(w[i - 2], 19) ^ (w[i - 2] >>> 10);
+      w[i] = (w[i - 16] + s0 + w[i - 7] + s1) & 0xffffffff;
+    }
+    var a = h0, b = h1, c = h2, d = h3, e = h4, f = h5, g = h6, h = h7;
+    for (var i = 0; i < 64; i++) {
+      final s1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
+      final ch = (e & f) ^ ((~e & 0xffffffff) & g);
+      final t1 = (h + s1 + ch + k[i] + w[i]) & 0xffffffff;
+      final s0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
+      final maj = (a & b) ^ (a & c) ^ (b & c);
+      final t2 = (s0 + maj) & 0xffffffff;
+      h = g;
+      g = f;
+      f = e;
+      e = (d + t1) & 0xffffffff;
+      d = c;
+      c = b;
+      b = a;
+      a = (t1 + t2) & 0xffffffff;
+    }
+    h0 = (h0 + a) & 0xffffffff;
+    h1 = (h1 + b) & 0xffffffff;
+    h2 = (h2 + c) & 0xffffffff;
+    h3 = (h3 + d) & 0xffffffff;
+    h4 = (h4 + e) & 0xffffffff;
+    h5 = (h5 + f) & 0xffffffff;
+    h6 = (h6 + g) & 0xffffffff;
+    h7 = (h7 + h) & 0xffffffff;
+  }
+  final out = <int>[];
+  for (final v in [h0, h1, h2, h3, h4, h5, h6, h7]) {
+    out.add((v >>> 24) & 0xff);
+    out.add((v >>> 16) & 0xff);
+    out.add((v >>> 8) & 0xff);
+    out.add(v & 0xff);
+  }
+  return out;
+}
+
 /// Optional ZIME LAN sync metadata attached to LocalSend v2.1 announcements.
 /// Official LocalSend apps ignore unknown top-level keys cleanly.
 class ZimeSyncPeerMeta {
@@ -14,6 +107,7 @@ class ZimeSyncPeerMeta {
   final int syncPort;
   final bool syncEnabled;
   final String role;
+  final String meshId;
 
   const ZimeSyncPeerMeta({
     this.version = 1,
@@ -21,6 +115,7 @@ class ZimeSyncPeerMeta {
     required this.syncPort,
     required this.syncEnabled,
     this.role = 'follower',
+    this.meshId = '',
   });
 
   static ZimeSyncPeerMeta? fromJson(dynamic raw) {
@@ -35,6 +130,7 @@ class ZimeSyncPeerMeta {
       syncPort: port,
       syncEnabled: m['syncEnabled'] == true,
       role: (m['role'] ?? 'follower').toString(),
+      meshId: (m['meshId'] ?? '').toString().trim(),
     );
   }
 
@@ -44,6 +140,7 @@ class ZimeSyncPeerMeta {
         'syncPort': syncPort,
         'syncEnabled': syncEnabled,
         'role': role,
+        if (meshId.isNotEmpty) 'meshId': meshId,
       };
 }
 
@@ -105,6 +202,8 @@ class ZimePairGrant {
   final String platform;
   final String role;
   final String ip;
+  final String meshId;
+  final bool hasMesh;
 
   const ZimePairGrant({
     required this.serverUrl,
@@ -115,6 +214,8 @@ class ZimePairGrant {
     required this.platform,
     required this.role,
     required this.ip,
+    this.meshId = '',
+    this.hasMesh = false,
   });
 }
 
@@ -125,6 +226,7 @@ class ZimeSyncHostInfo {
   final bool syncEnabled;
   final String role;
   final String pairingCode;
+  final bool hasMesh;
 
   const ZimeSyncHostInfo({
     required this.deviceId,
@@ -133,7 +235,10 @@ class ZimeSyncHostInfo {
     required this.syncEnabled,
     required this.role,
     required this.pairingCode,
+    this.hasMesh = false,
   });
+
+  String get meshId => computeZimeMeshId(pairingCode);
 }
 
 class LocalSendLogEntry {
@@ -212,6 +317,7 @@ class LocalSendHubClient {
   final ZimeControlClient? remoteControl;
   final ZimeSyncHostInfo Function()? zimeSyncInfoProvider;
   final Future<void> Function()? onEnsureSyncServerEnabled;
+  final Future<void> Function(String newPairingCode)? onAdoptMeshPairingCode;
 
   RawDatagramSocket? _udp;
   HttpServer? _server;
@@ -245,7 +351,8 @@ class LocalSendHubClient {
     this.remoteControl,
     this.zimeSyncInfoProvider,
     this.onEnsureSyncServerEnabled,
-  })  : alias = (alias == null || alias.trim().isEmpty) ? 'ZIME Hub' : alias.trim(),
+    this.onAdoptMeshPairingCode,
+  }) : alias = (alias == null || alias.trim().isEmpty) ? 'ZIME Hub' : alias.trim(),
         downloadDir = (downloadDir == null || downloadDir.trim().isEmpty)
             ? _defaultDownloadDir()
             : downloadDir.trim(),
@@ -318,6 +425,7 @@ class LocalSendHubClient {
           syncPort: sync.syncPort,
           syncEnabled: sync.syncEnabled,
           role: sync.role,
+          meshId: sync.meshId,
         ).toJson(),
     };
   }
@@ -628,7 +736,8 @@ class LocalSendHubClient {
         existing.port == peer.port &&
         existing.zimeSync?.deviceId == peer.zimeSync?.deviceId &&
         existing.zimeSync?.syncPort == peer.zimeSync?.syncPort &&
-        existing.zimeSync?.syncEnabled == peer.zimeSync?.syncEnabled) {
+        existing.zimeSync?.syncEnabled == peer.zimeSync?.syncEnabled &&
+        existing.zimeSync?.meshId == peer.zimeSync?.meshId) {
       return;
     }
     _peers[peer.fingerprint] = peer;
@@ -672,6 +781,8 @@ class LocalSendHubClient {
               ? 'windows'
               : 'linux',
       'role': host.role,
+      'meshId': host.meshId,
+      'hasMesh': host.hasMesh,
     };
     _log('已同意「${state.request.fromAlias}」的局域网同步配对（确认码 ${state.request.code}）');
     _change();
@@ -776,12 +887,47 @@ class LocalSendHubClient {
             platform: (data['platform'] ?? peer.deviceModel).toString(),
             role: (data['role'] ?? 'hub').toString(),
             ip: peer.ip,
+            meshId: (data['meshId'] ?? computeZimeMeshId(pairingCode)).toString(),
+            hasMesh: data['hasMesh'] == true,
           );
           _log('配对成功：已连接到「${grant.deviceName}」(${grant.serverUrl})');
           return grant;
         }
       }
       throw Exception('等待对方确认超时（120 秒），请在对方弹窗中点击「同意配对」');
+    } finally {
+      client.close(force: true);
+    }
+  }
+
+  /// After peer approved pairing and granted [currentPairingCode], asks peer to adopt
+  /// our existing mesh key [newPairingCode] so all devices in the mesh share one key.
+  Future<bool> adoptPeerMeshKey(
+    DiscoveredLocalSendPeer peer, {
+    required String currentPairingCode,
+    required String newPairingCode,
+  }) async {
+    if (currentPairingCode.trim().length < 16 || newPairingCode.trim().length < 16) {
+      return false;
+    }
+    final scheme = peer.protocol.toLowerCase() == 'https' ? 'https' : 'http';
+    final base = '$scheme://${peer.ip}:${peer.port}';
+    final client = HttpClient();
+    client.findProxy = (_) => 'DIRECT';
+    client.badCertificateCallback = (_, _, _) => true;
+    client.connectionTimeout = const Duration(seconds: 6);
+    try {
+      final req = await client.postUrl(Uri.parse('$base/api/zime/v1/pair/adopt-mesh'));
+      req.headers.contentType = ContentType.json;
+      req.add(utf8.encode(jsonEncode({
+        'currentPairingCode': currentPairingCode.trim(),
+        'newPairingCode': newPairingCode.trim(),
+      })));
+      final resp = await req.close().timeout(const Duration(seconds: 6));
+      await resp.drain<void>();
+      return resp.statusCode == 200;
+    } catch (_) {
+      return false;
     } finally {
       client.close(force: true);
     }
@@ -833,6 +979,30 @@ class LocalSendHubClient {
         _log('收到「${pending.fromAlias}」($cleanIp) 的同步配对请求，确认码 $code');
         _change();
         await _sendJson(request.response, 202, {'status': 'pending', 'requestId': reqId});
+        return;
+      }
+      if (method == 'POST' && path == '/api/zime/v1/pair/adopt-mesh') {
+        final body = await _readBody(request);
+        final map = _tryJsonMap(body);
+        final currentCode = (map?['currentPairingCode'] ?? '').toString().trim();
+        final newCode = (map?['newPairingCode'] ?? '').toString().trim();
+        final host = zimeSyncInfoProvider?.call();
+        if (host == null ||
+            host.pairingCode.trim().length < 16 ||
+            currentCode != host.pairingCode.trim() ||
+            newCode.length < 16) {
+          await _sendJson(request.response, 403, {'error': 'forbidden'});
+          return;
+        }
+        if (onAdoptMeshPairingCode != null) {
+          await onAdoptMeshPairingCode!(newCode);
+        }
+        _sendMulticast(announce: true);
+        _log('已同步加入统一局域网组网（meshId=${computeZimeMeshId(newCode)}）');
+        await _sendJson(request.response, 200, {
+          'status': 'adopted',
+          'meshId': computeZimeMeshId(newCode),
+        });
         return;
       }
       if (method == 'GET' && path == '/api/zime/v1/pair/status') {

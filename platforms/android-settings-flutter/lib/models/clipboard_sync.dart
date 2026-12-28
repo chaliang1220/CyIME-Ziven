@@ -177,6 +177,7 @@ class LocalSendPeerData {
     this.zimeSyncPort = 0,
     this.zimeSyncEnabled = false,
     this.zimeSyncRole = '',
+    this.zimeSyncMeshId = '',
   });
 
   final String fingerprint;
@@ -190,6 +191,7 @@ class LocalSendPeerData {
   final int zimeSyncPort;
   final bool zimeSyncEnabled;
   final String zimeSyncRole;
+  final String zimeSyncMeshId;
 
   bool get isZimeSyncHost => zimeSyncDeviceId.isNotEmpty && zimeSyncPort > 0;
 
@@ -222,6 +224,7 @@ class LocalSendPeerData {
       zimeSyncPort: zs['syncPort'] is num ? (zs['syncPort'] as num).toInt() : 0,
       zimeSyncEnabled: zs['syncEnabled'] == true,
       zimeSyncRole: zs['role'] is String ? zs['role'] as String : '',
+      zimeSyncMeshId: zs['meshId'] is String ? zs['meshId'] as String : '',
     );
   }
 }
@@ -304,6 +307,7 @@ class ClipboardSyncData {
     required this.localSendPeers,
     required this.localSendEvent,
     required this.localSendAlias,
+    this.localSendMeshId = '',
     this.localSendLanPairing,
     required this.hostEnabled,
     required this.hostDevices,
@@ -354,6 +358,7 @@ class ClipboardSyncData {
   final List<LocalSendPeerData> localSendPeers;
   final String? localSendEvent;
   final String localSendAlias;
+  final String localSendMeshId;
   final LanPairingStatusData? localSendLanPairing;
   final bool hostEnabled;
   final List<DeviceHostDeviceData> hostDevices;
@@ -484,6 +489,9 @@ class ClipboardSyncData {
           : null,
       localSendAlias: localSend['alias'] is String
           ? localSend['alias'] as String
+          : '',
+      localSendMeshId: localSend['meshId'] is String
+          ? localSend['meshId'] as String
           : '',
       localSendLanPairing: LanPairingStatusData.fromMap(localSend['lanPairing']),
       hostEnabled: host['enabled'] == true,

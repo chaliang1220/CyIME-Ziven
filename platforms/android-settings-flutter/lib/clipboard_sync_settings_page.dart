@@ -832,13 +832,41 @@ class _ClipboardSyncSettingsPageState extends State<ClipboardSyncSettingsPage>
     return parsedHost.isNotEmpty && parsedHost == host.ip;
   }
 
+  bool _isSameMesh(ClipboardSyncData data, LocalSendPeerData host) =>
+      data.localSendMeshId.isNotEmpty &&
+      host.zimeSyncMeshId.isNotEmpty &&
+      host.zimeSyncMeshId == data.localSendMeshId;
+
   List<Widget> _buildNearbyDesktopSection(ClipboardSyncData data) {
     final cs = Theme.of(context).colorScheme;
+    final tokens = RheinmetallTokens.of(context);
     final pairing = data.localSendLanPairing;
     final hosts = data.localSendPeers.where((p) => p.isZimeSyncHost).toList();
     final isConnected = data.connectionState == 'ONLINE';
+    final sameMeshHosts = hosts.where((h) => _isSameMesh(data, h)).toList();
     final otherHosts = hosts.where((h) => !_isHostConnected(data, h)).toList();
     final widgets = <Widget>[];
+    if (sameMeshHosts.isNotEmpty) {
+      widgets.add(
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Icon(Icons.hub_rounded, size: 15, color: tokens.success),
+              Text(
+                '同网已组网电脑：',
+                style: TextStyle(fontSize: 11.5, color: cs.onSurfaceVariant),
+              ),
+              for (final h in sameMeshHosts)
+                RheinmetallStatusTag(label: '${h.alias} (${h.deviceModel})'),
+            ],
+          ),
+        ),
+      );
+    }
     if (pairing != null) {
       final code = pairing.code.length == 6
           ? '${pairing.code.substring(0, 3)} ${pairing.code.substring(3)}'
@@ -955,6 +983,7 @@ class _ClipboardSyncSettingsPageState extends State<ClipboardSyncSettingsPage>
       );
       for (final host in displayHosts) {
         final alreadyCurrent = _isHostConnected(data, host);
+        final sameMesh = _isSameMesh(data, host);
         widgets.add(
           Container(
             margin: const EdgeInsets.only(bottom: 8),
@@ -985,7 +1014,7 @@ class _ClipboardSyncSettingsPageState extends State<ClipboardSyncSettingsPage>
                         ),
                       ),
                       Text(
-                        '${host.deviceModel} · ${host.ip}:${host.zimeSyncPort}',
+                        '${host.deviceModel} · ${host.ip}:${host.zimeSyncPort}${sameMesh ? ' · 同网已组网' : ''}',
                         style: TextStyle(
                           fontFamily: 'monospace',
                           fontSize: 10.5,
@@ -997,6 +1026,14 @@ class _ClipboardSyncSettingsPageState extends State<ClipboardSyncSettingsPage>
                 ),
                 if (alreadyCurrent && isConnected)
                   const RheinmetallStatusTag(label: '已连接')
+                else if (sameMesh)
+                  OutlinedButton(
+                    onPressed: () => _run(
+                      () => widget.host.localSendDirectMeshConnect(host),
+                      failureMessage: '同网切换连接失败',
+                    ),
+                    child: const Text('免密切换', style: TextStyle(fontSize: 12)),
+                  )
                 else
                   FilledButton(
                     onPressed: pairing?.status == 'pending'

@@ -383,13 +383,17 @@ public final class ZimeControlServer {
                     "lastSeenMs": Int(peer.lastSeen.timeIntervalSince1970 * 1000),
                 ]
                 if let zs = peer.zimeSync {
-                    item["zimeSync"] = [
+                    var zm: [String: Any] = [
                         "v": zs.v,
                         "deviceId": zs.deviceId,
                         "syncPort": zs.syncPort,
                         "syncEnabled": zs.syncEnabled,
                         "role": zs.role,
                     ]
+                    if let mid = zs.meshId, !mid.isEmpty {
+                        zm["meshId"] = mid
+                    }
+                    item["zimeSync"] = zm
                 }
                 return item
             },
