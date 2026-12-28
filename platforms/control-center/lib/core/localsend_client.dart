@@ -423,6 +423,10 @@ class LocalSendHubClient {
       await start();
       return;
     }
+    if (_peers.isNotEmpty) {
+      _peers.clear();
+      _peersController.add(peers);
+    }
     _sendMulticast(announce: true);
     _log('已广播发现包 $multicastAddr:$multicastPort');
   }

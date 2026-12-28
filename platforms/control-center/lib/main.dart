@@ -22,6 +22,7 @@ import 'core/file_picker.dart';
 import 'core/lan_sync_qr.dart';
 import 'core/learned_words.dart';
 import 'core/localsend_client.dart';
+import 'widgets/peer_radar.dart';
 import 'core/native_bridge.dart';
 import 'core/native_preferences.dart';
 import 'core/schema_repository.dart';
@@ -186,6 +187,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
   late SyncOverview _sync;
   late String _generatedPairingCode;
 
+  int _scanGeneration = 0;
   List<DiscoveredLocalSendPeer> _peers = [];
   String _localSendFeedback = '';
   String _receivedText = '';
@@ -3459,6 +3461,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
             children: [
               OutlinedButton.icon(
                 onPressed: () {
+                  setState(() => _scanGeneration++);
                   unawaited(_localSend.scanNearby());
                 },
                 icon: const Icon(Icons.radar_rounded, size: 15),
@@ -3484,6 +3487,11 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
             ],
           ),
           children: [
+            PeerRadar(
+              peers: _peers,
+              running: _localSend.isRunning,
+              scan: _scanGeneration,
+            ),
             _kvRow(cs, '服务状态', _localSend.statusText),
             _kvRow(
               cs,

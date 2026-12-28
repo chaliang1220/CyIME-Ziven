@@ -157,6 +157,7 @@ public final class LocalSendService: ObservableObject {
     }
 
     public func scanNearby() {
+        peers.removeAll()
         if !isRunning { start() }
         udpQueue.async { [weak self] in
             self?.sendMulticastAnnouncement(announce: true)
