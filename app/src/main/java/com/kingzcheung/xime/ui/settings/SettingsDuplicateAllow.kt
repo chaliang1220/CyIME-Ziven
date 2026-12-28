@@ -9,10 +9,7 @@ package com.kingzcheung.xime.ui.settings
  */
 internal object SettingsDuplicateAllow {
     /** 一个开关同时存两个值：「字段 + 字段」→ 理由。 */
-    val doubleStores: Map<String, String> = mapOf(
-        "strokeMergeZeroIntoEnter + t9MergeZeroIntoEnter" to
-            "待修（12-14 重复清单）：「去掉 0 键，回车加高」一个开关存九键、笔画两份，按键技巧页只读九键那份；建议并成一个值",
-    )
+    val doubleStores: Map<String, String> = emptyMap()
 
     /** 主代码里没人调用、只剩测试在用的界面函数：「文件 函数名」→ 理由。 */
     val uncalledComposables: Map<String, String> = mapOf(

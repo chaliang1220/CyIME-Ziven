@@ -2,12 +2,17 @@ import Foundation
 import CoreGraphics
 import CoreText
 import Network
+import CryptoKit
 import ZIMECore
 
 @main
 struct ZIMESmokeTest {
     static func main() {
         let args = CommandLine.arguments
+        if args.dropFirst().first == "--clipboard-only" {
+            testClipboardSyncProtocol()
+            return
+        }
         guard args.count >= 3 else {
             fputs("Usage: ZIMESmokeTest <shared_data_dir> <user_data_dir>\n", stderr)
             exit(2)
@@ -210,6 +215,15 @@ struct ZIMESmokeTest {
         }
         assertCondition(isReady, "ClipboardSyncServer failed to start")
 
+        let verify = URL(string: "http://127.0.0.1:18749/api/lan/verify")!
+        let nonce = String(repeating: "ab", count: 32)
+        let (status, headers, _) = syncHTTP(method: "GET", url: verify, headers: ["X-ZIME-Nonce": nonce])
+        let proof = HMAC<SHA256>.authenticationCode(for: Data("zime-lan-v1\n\(nonce)\n127.0.0.1:18749".utf8),
+                                                    using: SymmetricKey(data: Data(pairingCode.utf8)))
+        assertCondition(status == 200 && headers["x-zime-proof"] == Data(proof).base64EncodedString(),
+                        "Endpoint verification failed (HTTP \(status))")
+        assertCondition(syncHTTP(method: "GET", url: verify, headers: ["X-ZIME-Nonce": "bad"]).0 == 400,
+                        "Malformed challenge accepted")
         let url = URL(string: "http://127.0.0.1:18749/api/clipboard")!
         let authHeader = "Basic " + Data("zime:\(pairingCode)".utf8).base64EncodedString()
 

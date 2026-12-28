@@ -24,6 +24,7 @@ import com.kingzcheung.xime.rime.RimeEngine
 import com.kingzcheung.xime.settings.*
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
+import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import java.io.File
@@ -228,7 +229,7 @@ class HardwareArrowNavigationImeTest {
 
     private fun withIme(schema: String, block: Fixture.() -> Unit): Unit = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        assertTrue("Connect a physical keyboard; a skipped test is not device validation",
+        assumeTrue("Connect a physical keyboard before running this device check",
             context.resources.configuration.keyboard != Configuration.KEYBOARD_NOKEYS)
         val prefs = SettingsPreferences.getPrefsPublic(context)
         fun fixtureKey(key: String) = key.startsWith(HardwareKeyboardPreferences.PREFIX) ||

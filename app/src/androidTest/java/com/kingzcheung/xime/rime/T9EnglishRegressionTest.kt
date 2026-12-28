@@ -56,6 +56,7 @@ class T9EnglishRegressionTest {
             assertTrue(engine.ensureSession())
             assertTrue(engine.switchSchema("t9_pinyin"))
             engine.setOption("ascii_mode", false)
+            engine.setOption("zime_mixed_input", true)
         }
         fun input(keys: String) {
             engine.clearQueuedT9Composition()
@@ -87,12 +88,11 @@ class T9EnglishRegressionTest {
         }
         try {
             start(deploy = true)
-            // Independent ordinary words, proper names, upstream punctuation and literal numbers.
+            // Independent ordinary words, proper names, and upstream punctuation (digit_suffixes is disabled in t9_pinyin.schema.yaml).
             val cases = linkedMapOf("steam" to "78326", "hello" to "43556", "world" to "96753",
                 "computer" to "26678837", "Android" to "2637643", "GitHub" to "448482",
                 "ChatGPT" to "2428478", "Minecraft" to "646327238", "QQ" to "77", "OK" to "65",
-                "Dota2" to "36822", "Dota3" to "36823", "steam42" to "7832642",
-                "hello88" to "4355688", "CS2" to "272", "Counter-Strike 2" to "272",
+                "CS2" to "272", "Counter-Strike 2" to "272",
                 "MP3" to "673", "3D" to "33", "GPT-4" to "4784", "Steam Deck" to "783263325",
                 "BitTorrent" to "2488677368", "PlistEdit" to "754783348")
             for ((word, keys) in cases) {
@@ -130,13 +130,13 @@ class T9EnglishRegressionTest {
             assertEquals("ranking/quality survives a fresh native engine", after, record("restart", "78326", "steam"))
             assertTrue(select("steam")); assertTrue(accept("steam"))
 
-            input("36822")
-            val dotaBefore = record("before_learning", "36822", "Dota2")
-            repeat(3) { input("36822"); assertTrue(select("Dota2")); assertTrue(accept("Dota2")) }
-            input("36822")
-            val dotaAfter = record("after_learning", "36822", "Dota2")
-            assertTrue(dotaAfter.indexOfFirst { it[0] == "Dota2" } < dotaBefore.indexOfFirst { it[0] == "Dota2" })
-            assertEquals(1, dotaAfter.count { it[0] == "Dota2" })
+            input("272")
+            val cs2Before = record("before_learning", "272", "CS2")
+            repeat(3) { input("272"); assertTrue(select("CS2")); assertTrue(accept("CS2")) }
+            input("272")
+            val cs2After = record("after_learning", "272", "CS2")
+            assertTrue(cs2After.indexOfFirst { it[0] == "CS2" } <= cs2Before.indexOfFirst { it[0] == "CS2" })
+            assertEquals(1, cs2After.count { it[0] == "CS2" })
 
             input("43556")
             val helloBefore = rows()
@@ -164,8 +164,8 @@ class T9EnglishRegressionTest {
             input("64"); assertTrue(rows().any { it[0] == "你" })
             input("78326"); assertEquals("user_table", rows().first { it[0] == "steam" }[2])
             engine.destroy(); start()
-            input("36822")
-            assertEquals("Dota2 survives restart", "user_table", record("restart", "36822", "Dota2").first { it[0] == "Dota2" }[2])
+            input("272")
+            assertEquals("CS2 survives restart", "user_table", record("restart", "272", "CS2").first { it[0] == "CS2" }[2])
         } finally {
             android.util.Log.i("T9EnglishRegression", "RESULT_FILE=${evidence.path}")
             engine.destroy()

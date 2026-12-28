@@ -287,7 +287,7 @@ class _LanguageSettingsPageState extends State<LanguageSettingsPage>
     }
   }
 
-  Future<void> _openNativeRoute(String route) async {
+  Future<void> _openInputPage(String route) async {
     if (route == 'chinese_input') {
       await Navigator.of(context).push(
         MaterialPageRoute<void>(
@@ -330,11 +330,6 @@ class _LanguageSettingsPageState extends State<LanguageSettingsPage>
         ),
       );
       return;
-    }
-    try {
-      await widget.host.openNativeRoute(route);
-    } catch (_) {
-      _showMessage('打开设置页失败');
     }
   }
 
@@ -1099,7 +1094,7 @@ class _LanguageSettingsPageState extends State<LanguageSettingsPage>
       title: Text(title),
       subtitle: Text(subtitle),
       trailing: Icon(Icons.chevron_right, size: 18, color: cs.onSurfaceVariant),
-      onTap: () => _openNativeRoute(route),
+      onTap: () => _openInputPage(route),
     );
   }
 

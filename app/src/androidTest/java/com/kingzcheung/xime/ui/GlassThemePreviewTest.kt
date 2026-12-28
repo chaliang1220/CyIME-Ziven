@@ -23,7 +23,6 @@ import com.kingzcheung.xime.settings.FrostedGlassConfig
 import com.kingzcheung.xime.settings.FrostedGlassPreferences
 import com.kingzcheung.xime.settings.SettingsPreferences
 import com.kingzcheung.xime.ui.settings.ThemePreviewSheet
-import com.kingzcheung.xime.ui.settings.ThemeSettingsContent
 import com.kingzcheung.xime.viewmodel.ThemeSettingsViewModel
 import com.kingzcheung.xime.ui.settings.FrostedThemeControls
 import com.kingzcheung.xime.ui.theme.KeyboardThemes
@@ -113,84 +112,8 @@ class GlassThemePreviewTest {
         image.recycle()
     }
 
-    @Test fun settingsEntryOpensTouchEditableDraftWithoutChangingAppearanceOrColour() {
-        SettingsPreferences.setDarkMode(context, 1)
-        SettingsPreferences.setKeyboardTheme(context, "pure_black")
-        FrostedGlassPreferences.save(context, FrostedGlassConfig(true, 12f, 0.64f, 0.27f), true)
-        val original = FrostedGlassPreferences.readProfiles(context)
-        val owner = object : ViewModelStoreOwner { override val viewModelStore = ViewModelStore() }
-        val application = object : Application() { override fun getApplicationContext(): Context = context }
-        rule.runOnIdle {
-            ViewModelProvider(owner, object : ViewModelProvider.Factory {
-                @Suppress("UNCHECKED_CAST")
-                override fun <T : ViewModel> create(modelClass: Class<T>): T = ThemeSettingsViewModel(application) as T
-            })[ThemeSettingsViewModel::class.java]
-        }
-        rule.setContent {
-            CompositionLocalProvider(LocalContext provides context, LocalViewModelStoreOwner provides owner) {
-                MaterialTheme { ThemeSettingsContent(onBack = {}) }
-            }
-        }
-        rule.onNodeWithText("透明度与模糊").performScrollTo()
-        saveScreen("theme-settings")
-        rule.onNodeWithContentDescription("背景不透明度").assertDoesNotExist()
-        rule.onNodeWithText("透明度与模糊").performClick()
-        rule.onNodeWithTag("theme-preview-glass-switch").assertDoesNotExist()
-        assertEquals(0.64f, sliderValue("背景不透明度"))
-        val changedDark = changeSlider("背景不透明度", 0.48f)
-        assertNotEquals(0.64f, changedDark)
-        assertEquals(0.27f, sliderValue("按键不透明度"))
-        selectAppearance(false)
-        assertEquals(0.27f, sliderValue("背景不透明度"))
-        assertEquals(changedDark, sliderValue("按键不透明度"))
-        val changedLight = changeSlider("背景不透明度", 0.71f)
-        selectAppearance(true)
-        assertEquals(changedLight, sliderValue("按键不透明度"))
-        assertEquals(changedDark, sliderValue("背景不透明度"))
-        rule.runOnIdle { assertEquals(original, FrostedGlassPreferences.readProfiles(context)) }
-        rule.onNodeWithText("取消").performScrollTo().performClick()
-        rule.runOnIdle { assertEquals(original, FrostedGlassPreferences.readProfiles(context)) }
-        rule.onNodeWithText("透明度与模糊").performScrollTo().performClick()
-        assertEquals(0.64f, sliderValue("背景不透明度")) // canceled draft is discarded
-        assertEquals(0.27f, sliderValue("按键不透明度"))
-        val background = changeSlider("背景不透明度", 0.73f)
-        val key = changeSlider("按键不透明度", 0.43f)
-        rule.onNodeWithContentDescription("按键不透明度").assertIsDisplayed()
-        saveScreen("glass-settings")
-        rule.onNodeWithText("应用").performScrollTo().performClick()
-        rule.runOnIdle {
-            assertEquals(1, SettingsPreferences.getDarkMode(context))
-            assertEquals("pure_black", SettingsPreferences.getKeyboardTheme(context))
-            assertEquals(background, FrostedGlassPreferences.read(context).backgroundOpacity)
-            assertEquals(key, FrostedGlassPreferences.read(context).keyOpacity)
-            assertEquals(key, FrostedGlassPreferences.read(context, false).backgroundOpacity)
-            assertEquals(background, FrostedGlassPreferences.read(context, false).keyOpacity)
-            assertEquals(original.light.blurRadiusDp, FrostedGlassPreferences.read(context, false).blurRadiusDp)
-            assertEquals(original.dark.blurRadiusDp, FrostedGlassPreferences.read(context, true).blurRadiusDp)
-            owner.viewModelStore.clear()
-        }
-    }
-
-    @Test fun unavailableSystemBlurPreservesValueAndLeavesOpacityEditable() {
-        var config by mutableStateOf(FrostedGlassConfig(true, 17f, 0.4f, 0.3f))
-        rule.setContent { MaterialTheme {
-            FrostedThemeControls(config, isDark = true, blurAvailable = false) { config = it }
-        } }
-        rule.onNodeWithContentDescription("模糊强度").assertIsNotEnabled()
-        rule.onNodeWithText("17 dp · 当前系统不可用").assertIsDisplayed()
-        rule.onNodeWithContentDescription("背景不透明度").assertIsEnabled()
-            .performTouchInput {
-                swipe(Offset(width * 0.25f, centerY), Offset(width * 0.7f, centerY), durationMillis = 250)
-            }
-        rule.runOnIdle {
-            assertEquals(17f, config.blurRadiusDp)
-            assertTrue(config.backgroundOpacity > 0.6f)
-            assertEquals(0.3f, config.keyOpacity)
-        }
-    }
-
     @Test fun catalogueIncludesFixedIosGradientWithOriginalPalette() {
-        assertEquals(listOf("transparent_glass", "pure_black", "lavender_purple", "soft_blue"),
+        assertEquals(listOf("rheinmetall", "transparent_glass", "pure_black", "dynamic"),
             KeyboardThemes.themes.take(4).map { it.id })
         val gradient = KeyboardThemes.getThemeById(TransparentGlassTheme.ID)
         assertEquals(TransparentGlassTheme.ID, gradient.id)
@@ -201,7 +124,7 @@ class GlassThemePreviewTest {
         val blackWhite = KeyboardThemes.getThemeById("pure_black")
         assertNotEquals(blackWhite.keyboardBackground, gradient.keyboardBackground)
         assertEquals(blackWhite.keyBgLight, gradient.keyBgLight)
-        assertEquals(blackWhite.keyBgDark, gradient.keyBgDark)
+        assertEquals(androidx.compose.ui.graphics.Color(0xFF55555A), gradient.keyBgDark)
         assertEquals(blackWhite.keyTextColorLight, gradient.keyTextColorLight)
         assertEquals(blackWhite.keyTextColorDark, gradient.keyTextColorDark)
     }

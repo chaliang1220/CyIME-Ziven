@@ -24,7 +24,6 @@ import com.kingzcheung.xime.ui.keyboard.AppFonts
 import com.kingzcheung.xime.ui.keyboard.MenuBar
 import com.kingzcheung.xime.ui.keyboard.MenuBarState
 import com.kingzcheung.xime.ui.settings.SettingsRoutes
-import com.kingzcheung.xime.ui.settings.SettingsScreen
 import com.kingzcheung.xime.ui.theme.KeyboardThemes
 import com.kingzcheung.xime.ui.theme.XimeTheme
 import com.kingzcheung.xime.viewmodel.KeyboardViewModel
@@ -54,21 +53,6 @@ class MenuSwipeBackTest {
     private fun TouchInjectionScope.edgeSwipe() = swipe(
         Offset(width * .87f, centerY), Offset(width * .32f, centerY - 5f), 380)
 
-    @Test fun deliberateLeftSwipeReturnsFromSettingsButVerticalPagingStaysOnThePage() {
-        rule.setContent { XimeTheme { SettingsScreen(initialRoute = SettingsRoutes.KeyEffect) } }
-        rule.onNodeWithText("启用按键音").assertIsDisplayed()
-        rule.onRoot().performTouchInput {
-            swipe(Offset(width * .86f, height * .8f), Offset(width * .79f, height * .3f), 400)
-        }
-        rule.onNodeWithText("按键效果").assertIsDisplayed()
-        shot("settings-scrolled")
-        rule.onRoot().performTouchInput { edgeSwipe() }
-        rule.onNodeWithText(rule.activity.getString(R.string.settings_title)).assertIsDisplayed()
-        shot("settings-returned")
-        rule.onRoot().performTouchInput { edgeSwipe() }
-        rule.onNodeWithText(rule.activity.getString(R.string.settings_title)).assertIsDisplayed()
-    }
-
     @Test fun slidersOwnTheirHorizontalDragAndAnInitiallyVerticalGestureCannotBecomeBack() {
         var backs = 0
         var value by mutableFloatStateOf(0.9f)
@@ -92,16 +76,6 @@ class MenuSwipeBackTest {
             assertEquals(0, backs)
             assertTrue("list offset ${scroll.value}, max ${scroll.maxValue}", scroll.value > 0)
         }
-    }
-
-    @Test fun swipeInAnEditedSettingsFormUsesItsExistingBackConfirmation() {
-        rule.setContent { XimeTheme { SettingsScreen(initialRoute = SettingsRoutes.DoublePinyin) } }
-        rule.onNodeWithTag("double-pinyin-new").performScrollTo().performClick()
-        rule.onAllNodes(hasSetTextAction())[0].performTextReplacement("保留这份方案")
-        rule.onRoot().performTouchInput { edgeSwipe() }
-        rule.onNodeWithText("放弃未保存的修改？").assertIsDisplayed()
-        rule.onNodeWithText("继续编辑").performClick()
-        rule.onNodeWithText("保留这份方案").assertExists()
     }
 
     @Test fun shortDiagonalRightwardReversedHeldAndMultitouchSwipesDoNotReturn() {

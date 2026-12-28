@@ -18,7 +18,7 @@ import androidx.compose.ui.text.withLink
 /**
  * 设置页说明里的指路（用户 11-01「设置页面内相关设置的跳转」）：「按键与手势 › 长按空格」这样写在「」里的设置，
  * 点一下就跳过去并高亮那一项，和设置搜索、键盘菜单长按走同一条路（[SettingsSearchFocus] + 导航到 [SettingsSearchEntry.target]）。
- * 由 [SettingsScreen] 提供；不在设置导航图里的页面拿到 null，照旧显示成普通文字。
+ * 未提供跳转回调的独立工具只显示普通文字。
  */
 internal val LocalSettingsJump = staticCompositionLocalOf<((SettingsSearchEntry) -> Unit)?> { null }
 
@@ -43,15 +43,6 @@ internal fun settingsJumpEntry(label: String, index: List<SettingsSearchEntry> =
         }
     }
     return null
-}
-
-/** 当前在 [pattern]（带 {参数} 的导航路由）、参数为 [arg] 的页面时，[target] 是不是就是这一页（只需高亮，不再压一层）。 */
-internal fun settingsPageMatches(pattern: String?, arg: (String) -> String?, target: String): Boolean {
-    if (pattern == null || pattern.substringBefore('?') != target.substringBefore('?')) return false
-    val wanted = target.substringAfter('?', "").split('&').filter { it.isNotEmpty() }
-        .associate { it.substringBefore('=') to it.substringAfter('=', "") }
-    val names = Regex("\\{(\\w+)\\}").findAll(pattern).map { it.groupValues[1] }.toList()
-    return names.all { arg(it) == wanted[it] }
 }
 
 /**

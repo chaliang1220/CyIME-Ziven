@@ -15,7 +15,6 @@ import androidx.compose.ui.unit.dp
 import com.kingzcheung.xime.keyboard.ToolbarButton
 import com.kingzcheung.xime.ui.keyboard.*
 import com.kingzcheung.xime.ui.settings.SettingsRoutes
-import com.kingzcheung.xime.ui.settings.SettingsScreen
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -23,7 +22,7 @@ import org.junit.Test
 class MenuSettingsShortcutTest {
     @get:Rule val rule = createComposeRule()
 
-    @Test fun documentOcrAndSettingsAreOnTheFirstPage() {
+    @Test fun defaultMenuOffersSettingsWithoutRetiredOcr() {
         val opened = mutableListOf<ToolbarButton>()
         rule.setContent {
             CompositionLocalProvider(LocalDensity provides Density(1f, 1f)) {
@@ -33,13 +32,13 @@ class MenuSettingsShortcutTest {
                 }
             }
         }
-        rule.onNodeWithTag("menu-item:ocr").assertIsDisplayed().performClick()
+        rule.onNodeWithTag("menu-item:ocr").assertDoesNotExist()
         rule.onNodeWithTag("menu-item:settings").assertIsDisplayed().performClick()
-        rule.runOnIdle { assertEquals(listOf(ToolbarButton.OCR, ToolbarButton.SETTINGS), opened) }
-        rule.assertGeometry("menu-host", "OCR 首屏入口")
+        rule.runOnIdle { assertEquals(listOf(ToolbarButton.SETTINGS), opened) }
+        rule.assertGeometry("menu-host", "设置首屏入口")
     }
 
-    @Test fun eightDefaultItemsFitOnePageAtMinimumNormalFontHeight() {
+    @Test fun defaultItemsFitOnePageAtMinimumNormalFontHeight() {
         rule.setContent {
             CompositionLocalProvider(LocalDensity provides Density(1f, 1f)) {
                 Box(Modifier.requiredSize(320.dp, 144.dp).testTag("menu-host")) {
@@ -48,15 +47,7 @@ class MenuSettingsShortcutTest {
             }
         }
         ToolbarButton.DEFAULT_MENU.forEach { rule.onNodeWithTag("menu-item:${it.id}").assertIsDisplayed() }
-        rule.assertGeometry("menu-host", "八项菜单单页")
-    }
-
-    @Test fun themeShortcutOpensRealPageAndBackReturnsToSettingsHome() {
-        rule.setContent {
-            androidx.compose.material3.MaterialTheme { SettingsScreen(initialRoute = SettingsRoutes.Theme) }
-        }
-        rule.onNodeWithContentDescription("返回").performClick()
-        rule.onNodeWithText("ZIME 设置").assertIsDisplayed()
+        rule.assertGeometry("menu-host", "默认菜单单页")
     }
 
     @Test fun everyEntryStaysReachableAcrossMinimumPhoneAndTabletPanels() {

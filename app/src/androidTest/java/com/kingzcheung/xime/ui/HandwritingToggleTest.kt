@@ -60,7 +60,7 @@ class HandwritingToggleTest {
     }
 
     @Test fun handwritingOpenedFromToolOverlayReturnsToKeyboard() {
-        for (route in listOf(OverlayRoute.Clipboard(0), OverlayRoute.Edit)) {
+        for (route in listOf(OverlayRoute.Clipboard(0))) {
             val vm = model()
             vm.setKeyboardState(KeyboardLayoutState.T9Pinyin)
             vm.showOverlay(route)
@@ -112,7 +112,7 @@ class HandwritingToggleTest {
     }
 
     @Test fun otherToolsStillKeepHandwritingAndClipboardKeepsVoice() {
-        for (route in listOf(OverlayRoute.Emoji, OverlayRoute.SchemaList, OverlayRoute.Edit)) {
+        for (route in listOf(OverlayRoute.Emoji, OverlayRoute.SchemaList)) {
             val vm = model()
             vm.enterTemporaryHandwriting()
             vm.showOverlay(route)

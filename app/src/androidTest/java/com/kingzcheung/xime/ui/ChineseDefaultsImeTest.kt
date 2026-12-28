@@ -31,7 +31,7 @@ class ChineseDefaultsImeTest {
         val context = i.targetContext
         val engine = RimeEngine.getInstance()
         lateinit var editor: EditText
-        assertEquals("soft_blue", SettingsPreferences.getKeyboardTheme(context))
+        assertEquals(SettingsPreferences.defaultKeyboardTheme, SettingsPreferences.getKeyboardTheme(context))
         assertEquals(1, SettingsPreferences.getDarkMode(context))
         assertTrue(KeyboardThemes.getThemeById("dynamic").isDynamic)
         val (user, shared) = RimeConfigHelper.initializeRimeDataAsync(context)
@@ -43,7 +43,6 @@ class ChineseDefaultsImeTest {
         assertFalse(initiallyEnabled.any { it in com.kingzcheung.xime.settings.BuiltinLetterLayouts.ids })
         val discovered = SchemaManager.discoverSchemas(context).associateBy { it.schemaId }
         assertEquals("中文26键", discovered["rime_ice"]?.name)
-        assertEquals("中文14键", discovered["pinyin_14jian"]?.name)
         ZimeInputDefaults.recommended.forEach { assertTrue("$it 已编译", SchemaManager.isSchemaCompiled(context, it)) }
         shell("ime enable ${context.packageName}/com.kingzcheung.xime.service.XimeInputMethodService")
         shell("ime set ${context.packageName}/com.kingzcheung.xime.service.XimeInputMethodService")
@@ -87,30 +86,6 @@ class ChineseDefaultsImeTest {
             rule.waitUntil(5000) { rule.onAllNodesWithText("n", ignoreCase = true).fetchSemanticsNodes().isNotEmpty() }
             assertEquals(26, KeysConfigHelper.getKeyRows(false).flatten().count { it.length == 1 && it[0].isLetter() })
             typeAndCommit(listOf("n","i","h","a","o"), "chinese-26-default")
-            SchemaManager.setEnabledSchemas(context, initiallyEnabled + "pinyin_14jian")
-            assertTrue(RimeConfigHelper.ensureDeployment(context))
-            chooseMode("pinyin_14jian")
-            rule.waitUntil(5000) { rule.onAllNodesWithText("bn", ignoreCase = true).fetchSemanticsNodes().isNotEmpty() }
-            assertEquals("qwerty_14", KeysConfigHelper.mergedSectionForSchema("pinyin_14jian"))
-            typeAndCommit(listOf("bn","ui","gh","as","op"), "chinese-14-default")
-            listOf("qw", "er", "ty", "ui", "op", "as", "df", "gh", "jk", "l").forEachIndexed { index, label ->
-                swipeDigit(label, ((index + 1) % 10).toString())
-            }
-            rule.onNodeWithText("qw", ignoreCase = true).performTouchInput { down(center); up() }
-            rule.waitUntil(5000) { engine.getInput() == "q" && engine.getCandidates().isNotEmpty() }
-            val previousCandidate = engine.getCandidates().first()
-            rule.onNodeWithText("er", ignoreCase = true).performTouchInput {
-                down(center); moveTo(Offset(center.x, center.y - 85f * context.resources.displayMetrics.density), delayMillis = 120); up()
-            }
-            rule.waitUntil(5000) {
-                var text = ""
-                rule.runOnUiThread { text = editor.text.toString() }
-                text == previousCandidate + "2" && engine.getInput().isEmpty()
-            }
-            rule.onNodeWithText("ty", ignoreCase = true).performTouchInput { down(center); up() }
-            rule.waitUntil(5000) { engine.getInput() == "t" }
-            android.os.SystemClock.sleep(350)
-            assertEquals("数字之后不得复活旧 q 或附加上滑键的 e", "t", engine.getInput())
         } finally {
             engine.clearQueuedComposition()
             SchemaManager.setEnabledSchemas(context, initiallyEnabled)

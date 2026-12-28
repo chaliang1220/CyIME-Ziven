@@ -8,7 +8,6 @@ import com.kingzcheung.xime.ui.menubar.ConnectedClipboardBoard
 import org.junit.Assert.assertTrue
 import org.junit.Assert.assertEquals
 import com.kingzcheung.xime.ui.theme.XimeTheme
-import com.kingzcheung.xime.ui.settings.ClipboardGroupSettingsContent
 import androidx.compose.ui.test.onNodeWithText
 import com.kingzcheung.xime.clipboard.clipboardTabs
 import com.kingzcheung.xime.clipboard.ClipboardGroupStore
@@ -83,35 +82,6 @@ class ClipboardGroupRenderTest {
         members = mapOf("text:1" to "g1", "text:2" to "g1", "text:3" to "g2"),
         hidden = setOf(ClipboardFilter.EMAIL),
     )
-
-    @Test fun dragGroupAheadOfTextThenRenameAndDeleteByButton() {
-        val store = ClipboardGroupStore.getInstance(rule.activity)
-        store.add("收藏", listOf("text:7"))
-        val id = store.state.value.groups.single().id
-        rule.setContent { XimeTheme(darkTheme = true) { ClipboardGroupSettingsContent(onBack = {}) } }
-        val from = rule.onNodeWithTag("clipboard-order:group:$id").fetchSemanticsNode().boundsInRoot.center
-        val to = rule.onNodeWithTag("clipboard-order:TEXT").fetchSemanticsNode().boundsInRoot.center
-        rule.onRoot().performTouchInput {
-            down(from)
-            advanceEventTime(viewConfiguration.longPressTimeoutMillis + 50)
-            for (i in 1..12) moveTo(from + (to - from) * (i / 12f))
-            up()
-        }
-        rule.waitForIdle()
-        assertEquals(listOf("ALL", "group:$id", "TEXT"), clipboardTabs(store.state.value).take(3).map { it.key })
-        rule.onNodeWithContentDescription("改名").performClick()
-        rule.onNodeWithTag("clipboard-group-name").performTextReplacement("常用")
-        rule.onNodeWithTag("clipboard-group-name-save").performClick()
-        assertEquals("常用", clipboardTabs(store.state.value)[1].label)
-        assertEquals(id, store.state.value.members["text:7"])
-        rule.onNodeWithContentDescription("删除").performClick()
-        rule.onNodeWithText("取消").performClick()
-        assertEquals(id, store.state.value.groups.single().id)
-        rule.onNodeWithContentDescription("删除").performClick()
-        rule.onNodeWithTag("clipboard-group-delete-confirm").performClick()
-        rule.waitForIdle()
-        assertEquals("TEXT", clipboardTabs(store.state.value)[1].key)
-    }
 
     @Test fun boardShowsAnInterleavedGroupAheadOfBuiltInFilters() {
         KeyboardThemes.initFromConfig(rule.activity)

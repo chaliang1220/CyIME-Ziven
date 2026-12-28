@@ -6,6 +6,11 @@ class ModelLocalModelData {
     required this.detail,
     required this.canDelete,
     required this.deleteNote,
+    this.installed = true,
+    this.role = '',
+    this.purpose = '',
+    this.tracked = false,
+    this.lastResult = 0,
   });
 
   final String id;
@@ -14,6 +19,11 @@ class ModelLocalModelData {
   final String detail;
   final bool canDelete;
   final String? deleteNote;
+  final bool installed;
+  final String role;
+  final String purpose;
+  final bool tracked;
+  final int lastResult;
 
   static ModelLocalModelData? fromMap(Object? raw) {
     if (raw is! Map) return null;
@@ -27,7 +37,12 @@ class ModelLocalModelData {
           ? raw['categoryLabel'] as String
           : '',
       detail: raw['detail'] is String ? raw['detail'] as String : '',
-      canDelete: raw['canDelete'] == true,
+      installed: raw['installed'] != false,
+      role: raw['role'] as String? ?? '',
+      purpose: raw['purpose'] as String? ?? '',
+      tracked: raw['tracked'] == true,
+      lastResult: (raw['lastResult'] as num?)?.toInt() ?? 0,
+      canDelete: raw['installed'] != false && raw['canDelete'] == true,
       deleteNote: deleteNote is String && deleteNote.isNotEmpty
           ? deleteNote
           : null,

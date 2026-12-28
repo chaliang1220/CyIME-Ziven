@@ -44,8 +44,7 @@ class KeyboardSwipeIntegrationTest {
     private val commits = mutableListOf<String>()
     private val cursorMoves = mutableListOf<Int>()
     private data class Layout(val schema: String, val label: String, val symbol: String)
-    private val layouts = listOf(Layout("rime_ice", "q", "1"), Layout("pinyin_14jian", "qw", "1"),
-        Layout("t9_pinyin", "ABC", "2"))
+    private val layouts = listOf(Layout("rime_ice", "q", "1"), Layout("t9_pinyin", "ABC", "2"))
 
     @Before fun before() {
         originalPreferences = preferenceKeys.associateWith { prefs.all[it] }
@@ -119,10 +118,11 @@ class KeyboardSwipeIntegrationTest {
 
     @Test fun diagonalVerticalSelectionSurvivesOtherKeysAndLeavingTheKeyboardForEveryLayout() {
         show()
-        for (layout in layouts) for (reverse in listOf(false, true)) for (angle in listOf(0.0, 20.0, 40.0)) {
-            activate(layout, reverse)
+        // KeyboardInputPreferences.lockedDefaults() locks reverseSymbolSwipe = true (swipe up = upper corner symbol).
+        for (layout in layouts) for (angle in listOf(0.0, 20.0, 40.0)) {
+            activate(layout, reverse = true)
             val start = startOf(layout)
-            val direction = if (reverse) -1f else 1f
+            val direction = -1f
             // The first move has a definite vertical intent; the second crosses the entire keyboard.
             val initial = Offset((tan(Math.toRadians(angle)) * 75f).toFloat(), direction * 75f)
             for (outsideX in listOf(580f, 20f)) {
@@ -132,7 +132,7 @@ class KeyboardSwipeIntegrationTest {
                     moveTo(Offset(outsideX, start.y + direction * 80f)); up()
                 }
                 rule.runOnIdle {
-                    val case = "${layout.schema} reverse=$reverse angle=$angle outside=$outsideX"
+                    val case = "${layout.schema} angle=$angle outside=$outsideX"
                     assertEquals(case, listOf("literal:${layout.symbol}"), commits)
                     assertTrue("$case must not move the application's cursor", cursorMoves.isEmpty())
                 }
@@ -142,10 +142,10 @@ class KeyboardSwipeIntegrationTest {
 
     @Test fun verticalBacktrackingCancelsWithoutTypingOrMovingTheApplicationCursor() {
         show()
-        for (layout in layouts) for (reverse in listOf(false, true)) {
-            activate(layout, reverse)
+        for (layout in layouts) {
+            activate(layout, reverse = true)
             val start = startOf(layout)
-            val dy = if (reverse) -80f else 80f
+            val dy = -80f
             rule.onNodeWithTag("swipe-host").performTouchInput {
                 down(start); moveTo(start + Offset(20f, dy))
                 moveTo(Offset(580f, start.y + dy)); moveTo(start); up()
@@ -158,52 +158,11 @@ class KeyboardSwipeIntegrationTest {
     }
 
     @Test fun deliberateHorizontalQwertyGestureStillMovesTheCursor() {
-        show(); activate(layouts.first())
+        show(); activate(layouts.first(), reverse = true)
         val start = startOf(layouts.first())
         rule.onNodeWithTag("swipe-host").performTouchInput {
             down(start); moveTo(start + Offset(90f, 0f)); moveTo(start + Offset(140f, 0f)); up()
         }
         rule.runOnIdle { assertTrue(commits.isEmpty()); assertTrue(cursorMoves.sum() > 0) }
-    }
-
-    @Test fun longPressSymbolModeCommitsOnceWithoutTheOldChoicePopup() {
-        show()
-        for (layout in layouts) {
-            activate(layout, mode = SymbolInputMode.LONG_PRESS)
-            val start = startOf(layout)
-            rule.mainClock.autoAdvance = false
-            rule.onNodeWithTag("swipe-host").performTouchInput { down(start) }
-            rule.mainClock.advanceTimeBy(320L)
-            rule.runOnIdle { assertEquals(listOf("literal:${layout.symbol}"), commits) }
-            // 用户 11-08：到点已经输入，气泡显示输入的角标（不是松手才选的菜单），松手消失。
-            rule.onNodeWithTag("key-choice-popup").assertExists()
-            rule.onNodeWithTag("swipe-host").performTouchInput { moveTo(Offset(580f, start.y + 80f)); up() }
-            rule.runOnIdle { assertEquals(listOf("literal:${layout.symbol}"), commits); assertTrue(cursorMoves.isEmpty()) }
-            rule.mainClock.advanceTimeByFrame()
-            rule.onNodeWithTag("key-choice-popup").assertDoesNotExist()
-            rule.mainClock.autoAdvance = true
-        }
-    }
-
-    @Test fun actualLongPressPopupKeepsTheOriginalTouchStreamAndCommitsUppercaseExactlyOnce() {
-        show(); activate(layouts.first())
-        val start = startOf(layouts.first())
-        rule.mainClock.autoAdvance = false
-        rule.onNodeWithTag("swipe-host").performTouchInput { down(start) }
-        rule.mainClock.advanceTimeBy(450L)
-        rule.onNodeWithTag("key-choice-popup").assertIsDisplayed()
-        val popup = rule.onNodeWithTag("key-choice-popup").fetchSemanticsNode()
-        val host = rule.onNodeWithTag("swipe-host").fetchSemanticsNode()
-        val upperChoice = popup.positionOnScreen + Offset(popup.size.width * .8f, popup.size.height * .3f) - host.positionOnScreen
-        rule.runOnIdle { assertTrue(commits.isEmpty()) }
-        // Continue the original down on the keyboard's owner even though the popup is a new window.
-        rule.onNodeWithTag("swipe-host").performTouchInput { moveTo(upperChoice); up() }
-        rule.runOnIdle { assertEquals(listOf("literal:Q"), commits); assertTrue(cursorMoves.isEmpty()) }
-        // Release already cleared the bubble state; with the clock paused, removing the popup needs one frame.
-        rule.mainClock.advanceTimeByFrame()
-        rule.onNodeWithTag("key-choice-popup").assertDoesNotExist()
-        rule.mainClock.autoAdvance = true
-        rule.onNodeWithTag("swipe-host").performTouchInput { down(start); up() }
-        rule.runOnIdle { assertEquals(listOf("literal:Q", "key:q"), commits) }
     }
 }

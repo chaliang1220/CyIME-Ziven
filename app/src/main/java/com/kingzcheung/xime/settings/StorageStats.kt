@@ -30,7 +30,6 @@ object StorageStats {
     const val ID_PLUGINS = "plugins"
     const val ID_SCHEMAS = "schemas"
     const val ID_MARKET_PACKAGES = "market_packages"
-    const val ID_OCR_MODELS = "ocr_models"
     const val ID_SPEECH_TUNING = "speech_tuning"
     const val ID_PERSONAL_HANDWRITING = "personal_handwriting"
     const val ID_HANDWRITING_SAMPLES = "handwriting_samples"
@@ -133,7 +132,6 @@ object StorageStats {
         val counter = SizeCounter()
         // 顺序决定硬链接归属：模型在前，rime/ 里指向同一份模型的链接不再计入方案。
         val modelsSize = counter.count(modelsDir(context)) + counter.count(legacyAsrModelsDir(context))
-        val ocrSize = counter.count(context.noBackupFilesDir)
         val buildSize = rimeBuildDirs(context).sumOf { counter.count(it) } + counter.count(rimeLogsDir(context))
         val builtinMarketSize = counter.count(File(marketDir(context), BUILTIN_PACKAGE_ID))
         val schemasSize = counter.count(rimeDir(context)) + builtinMarketSize
@@ -245,13 +243,6 @@ object StorageStats {
                     description = "图片与临时下载缓存，可安全清理",
                     sizeBytes = cacheSize,
                     clearable = true,
-                ),
-                Category(
-                    id = ID_OCR_MODELS,
-                    title = "文字识别模型",
-                    description = "随包解出的本地文字识别引擎资源",
-                    sizeBytes = ocrSize,
-                    clearable = false,
                 ),
                 Category(
                     id = ID_OTHER,

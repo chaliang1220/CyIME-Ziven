@@ -2,6 +2,7 @@ package com.kingzcheung.xime.ui.settings
 
 import com.kingzcheung.xime.MainActivity
 import com.kingzcheung.xime.keyboard.ToolbarButtonItem
+import com.kingzcheung.xime.keyboard.ToolbarButton
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -24,5 +25,13 @@ class PluginPageRouteTest {
     @Test fun retiredPluginsOpenTheDetailPage() {
         assertEquals("plugin_detail/$retired", pluginPageRoute(retired))
         assertEquals("plugin_detail/$retired", MainActivity.pluginLaunchRoute(retired, settings = true))
+    }
+    @Test fun longPressUsesStableRoutes() {
+        fun target(button: ToolbarButton) = menuSettingsEntry(ToolbarButtonItem.Builtin(button))?.target
+        assertEquals("theme", target(ToolbarButton.DAY_NIGHT))
+        assertEquals("languages", target(ToolbarButton.SCHEMA))
+        assertEquals("clipboard_sync", target(ToolbarButton.CLIPBOARD))
+        assertEquals("keyboard_resize", target(ToolbarButton.ONE_HANDED))
+        assertEquals("speech_to_text", target(ToolbarButton.VOICE))
     }
 }

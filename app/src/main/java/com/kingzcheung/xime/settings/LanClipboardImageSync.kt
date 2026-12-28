@@ -1,11 +1,12 @@
 package com.kingzcheung.xime.settings
 
+import com.kingzcheung.xime.clipboard.sync.MacLanReconnect
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.ContentValues
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
+import android.graphics.ImageDecoder
 import android.net.Uri
 import android.provider.MediaStore
 import android.util.Base64
@@ -29,17 +30,17 @@ internal object LanClipboardImageSync {
         runCatching {
             val (serverUrl, pairingCode) = LanUserDbSync.configuredEndpoint(context)
                 ?: error("尚未配对电脑，请先扫码连接")
-            val rawBytes = context.contentResolver.openInputStream(imageUri)?.use { it.readBytes() }
-                ?: error("无法读取所选图片")
-            val payload = compressIfNeeded(rawBytes)
+            val (payload, mime) = encodeImage(context, imageUri)
             val auth = "Basic " + Base64.encodeToString("zime:$pairingCode".toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
+            check(MacLanReconnect.checkEndpoint(context, serverUrl, pairingCode)) { "正在重新连接已配对的电脑" }
             val conn = (URL("$serverUrl/api/clipboard/image").openConnection() as HttpURLConnection).apply {
+                instanceFollowRedirects = false
                 requestMethod = "PUT"
                 connectTimeout = 4000
                 readTimeout = 15000
                 doOutput = true
                 setRequestProperty("Authorization", auth)
-                setRequestProperty("Content-Type", "image/jpeg")
+                setRequestProperty("Content-Type", mime)
                 setFixedLengthStreamingMode(payload.size)
             }
             try {
@@ -61,7 +62,9 @@ internal object LanClipboardImageSync {
             val (serverUrl, pairingCode) = LanUserDbSync.configuredEndpoint(context)
                 ?: error("尚未配对电脑，请先扫码连接")
             val auth = "Basic " + Base64.encodeToString("zime:$pairingCode".toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
+            check(MacLanReconnect.checkEndpoint(context, serverUrl, pairingCode)) { "正在重新连接已配对的电脑" }
             val conn = (URL("$serverUrl/api/clipboard/image").openConnection() as HttpURLConnection).apply {
+                instanceFollowRedirects = false
                 requestMethod = "GET"
                 connectTimeout = 4000
                 readTimeout = 15000
@@ -100,24 +103,29 @@ internal object LanClipboardImageSync {
         }
     }
 
-    private fun compressIfNeeded(raw: ByteArray): ByteArray {
-        if (raw.size <= 1_200_000) return raw
-        val bmp = BitmapFactory.decodeByteArray(raw, 0, raw.size) ?: return raw
-        val scale = minOf(1f, MAX_DIMENSION.toFloat() / maxOf(bmp.width, bmp.height).coerceAtLeast(1))
-        val target = if (scale < 0.99f) {
-            Bitmap.createScaledBitmap(bmp, (bmp.width * scale).toInt(), (bmp.height * scale).toInt(), true)
-        } else {
-            bmp
+    // Decode at the target size and apply EXIF rotation before sending. Never forward
+    // arbitrary bytes from an exported share target, even if the sender claims image/*.
+    private fun encodeImage(context: Context, uri: Uri): Pair<ByteArray, String> {
+        val source = ImageDecoder.createSource(context.contentResolver, uri)
+        val bitmap = ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+            val size = info.size
+            val scale = minOf(1.0, MAX_DIMENSION.toDouble() / maxOf(size.width, size.height))
+            decoder.setTargetSize((size.width * scale).toInt().coerceAtLeast(1),
+                (size.height * scale).toInt().coerceAtLeast(1))
         }
-        val out = ByteArrayOutputStream()
-        var quality = 88
-        do {
-            out.reset()
-            target.compress(Bitmap.CompressFormat.JPEG, quality, out)
-            quality -= 12
-        } while (out.size() > MAX_BYTES && quality >= 40)
-        if (target !== bmp) target.recycle()
-        bmp.recycle()
-        return out.toByteArray()
+        try {
+            val out = ByteArrayOutputStream()
+            if (bitmap.hasAlpha() && bitmap.compress(Bitmap.CompressFormat.PNG, 100, out) && out.size() <= MAX_BYTES)
+                return out.toByteArray() to "image/png"
+            for (quality in 90 downTo 42 step 12) {
+                out.reset()
+                if (bitmap.compress(Bitmap.CompressFormat.JPEG, quality, out) && out.size() <= MAX_BYTES)
+                    return out.toByteArray() to "image/jpeg"
+            }
+            error("图片过大，请缩小后重试")
+        } finally {
+            bitmap.recycle()
+        }
     }
 }

@@ -17,23 +17,23 @@ class ChineseAssetInstallTest {
     private val target get() = File(directory, "rime")
     @Before fun before() { target.mkdirs() }
     @After fun after() { directory.deleteRecursively() }
-    private fun old14() = context.assets.open("rime_chinese/pinyin_14jian.schema.yaml").bufferedReader().use { it.readText() }
-        .replace("dictionary: rime_ice", "dictionary: pinyin_simp")
+    private fun oldNineKey() = context.assets.open("rime/t9_pinyin.schema.yaml").bufferedReader().use { it.readText() }
 
-    @Test fun unmodifiedLegacy14MovesToSharedDictionaryWhileMissingResourcesInstall() {
-        val schema = File(target, "pinyin_14jian.schema.yaml")
-        schema.writeText(old14())
+
+    @Test fun unmodifiedLegacyNineKeyMovesToSharedDictionaryWhileMissingResourcesInstall() {
+        val schema = File(target, "t9_pinyin.schema.yaml")
+        schema.writeText(oldNineKey())
         ChineseSchemas.installAssets(context, target)
-        assertTrue(schema.readText().contains("dictionary: rime_ice"))
+        assertEquals(context.assets.open("rime_chinese/t9_pinyin.schema.yaml").bufferedReader().use { it.readText() }, schema.readText())
         assertTrue(File(target, "cn_dicts/tencent.dict.yaml").length() > 10_000_000)
     }
 
     @Test fun marketOwnershipProtectsEvenAnExactCopyOfTheOldBuiltinSchema() {
-        val schema = File(target, "pinyin_14jian.schema.yaml")
-        val content = old14()
+        val schema = File(target, "t9_pinyin.schema.yaml")
+        val content = oldNineKey()
         schema.writeText(content)
         SchemaManifestManager.getRegistryFile(context).writeText(
-            """{"version":1,"files":{"pinyin_14jian.schema.yaml":{"claimedBy":["market-14"]}}}"""
+            """{"version":1,"files":{"t9_pinyin.schema.yaml":{"claimedBy":["market-nine"]}}}"""
         )
         ChineseSchemas.installAssets(context, target)
         assertEquals(content, schema.readText())
@@ -41,18 +41,13 @@ class ChineseAssetInstallTest {
 
     @Test fun repeatedInstallRetainsMarketDictionaryAndRepairsOnlyMissingResources() {
         ChineseSchemas.installAssets(context, target)
-        val flypy14 = SchemaManager.discoverSchemas(context).first { it.schemaId == "double_pinyin_flypy_14jian" }
-        assertEquals(InputScheme.DOUBLE_PINYIN, flypy14.scheme)
-        assertEquals(InputLanguage.CHINESE, flypy14.language)
-        assertTrue(ZimeInputDefaults.visibleSchema(flypy14.schemaId, setOf(flypy14.schemaId)))
-        assertEquals(InputLayout.MERGED14, InputProfiles.describe(flypy14.schemaId).layout)
         val dictionary = File(target, "cn_dicts/tencent.dict.yaml")
         val market = "# personal dictionary replacement\n"
         dictionary.writeText(market)
-        val schema = File(target, "pinyin_14jian.schema.yaml")
+        val schema = File(target, "t9_pinyin.schema.yaml")
         assertTrue(schema.delete())
         ChineseSchemas.installAssets(context, target)
         assertEquals(market, dictionary.readText())
-        assertTrue(schema.readText().contains("dictionary: rime_ice"))
+        assertEquals(context.assets.open("rime_chinese/t9_pinyin.schema.yaml").bufferedReader().use { it.readText() }, schema.readText())
     }
 }

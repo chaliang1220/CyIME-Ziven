@@ -23,8 +23,9 @@ class KeyboardMenuTest {
         var sound by mutableStateOf(true)
         var resized = 0
         var settings = 0
+        val menuButtons = (ToolbarButton.DEFAULT_MENU + listOf(ToolbarButton.FLOAT, ToolbarButton.SOUND, ToolbarButton.SETTINGS)).distinct()
         rule.setContent {
-            val actions = ToolbarButton.DEFAULT_MENU.map { button ->
+            val actions = menuButtons.map { button ->
                 ToolbarAction(ToolbarButtonItem.Builtin(button), active = button == ToolbarButton.SOUND && sound) {
                     when (button) {
                         ToolbarButton.SOUND -> sound = !sound
@@ -38,7 +39,7 @@ class KeyboardMenuTest {
                 keyBgColor = Color(0xFF525252), keyTextColor = Color.White),
                 actions, Modifier.width(360.dp).height(260.dp))
         }
-        ToolbarButton.DEFAULT_MENU.forEach { rule.onNodeWithTag("menu-item:${it.id}").assertIsDisplayed() }
+        menuButtons.forEach { rule.onNodeWithTag("menu-item:${it.id}").assertIsDisplayed() }
         rule.onNodeWithTag("menu-item:float").performClick()
         rule.onNodeWithTag("menu-item:settings").performClick()
         assertEquals(1, resized); assertEquals(1, settings)

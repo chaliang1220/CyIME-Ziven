@@ -12,10 +12,12 @@ class SchemaSettingsPage extends StatefulWidget {
     super.key,
     required this.host,
     this.startImport = false,
+    this.onBack,
   });
 
   final SettingsHost host;
   final bool startImport;
+  final VoidCallback? onBack;
 
   @override
   State<SchemaSettingsPage> createState() => _SchemaSettingsPageState();
@@ -506,7 +508,7 @@ class _SchemaSettingsPageState extends State<SchemaSettingsPage>
     return RheinmetallPageScaffold(
       title: '已安装的方案',
       code: 'ZIME // SCHEMA SETTINGS',
-      onBack: () => Navigator.of(context).pop(),
+      onBack: widget.onBack ?? () => Navigator.of(context).pop(),
       trailing: TextButton(
         key: const ValueKey('schema-import'),
         onPressed: _busy ? null : _requireImportWarning,

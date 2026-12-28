@@ -225,12 +225,12 @@ class _AboutSettingsPageState extends State<AboutSettingsPage> {
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
       children: [
         _AboutHero(data: data),
-        if (update != null) ...[
-          const SizedBox(height: 14),
-          RheinmetallCard(
-            title: '版本更新',
-            code: 'MODULE // UPDATE',
-            children: [
+        const SizedBox(height: 14),
+        RheinmetallCard(
+          title: '版本更新',
+          code: 'MODULE // UPDATE',
+          children: [
+            if (update != null) ...[
               RheinmetallSettingRow(
                 contentPadding: const EdgeInsets.symmetric(vertical: 4),
                 title: const Text('检查更新'),
@@ -254,21 +254,21 @@ class _AboutSettingsPageState extends State<AboutSettingsPage> {
                 onChanged: _setAutoCheck,
               ),
               const RheinmetallRuleDivider(),
-              RheinmetallSettingRow(
-                key: const ValueKey('about-release-notes'),
-                contentPadding: const EdgeInsets.symmetric(vertical: 4),
-                title: const Text('更新内容'),
-                subtitle: const Text('查看安装包里各版本的更新说明'),
-                trailing: Icon(
-                  Icons.chevron_right,
-                  size: 18,
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-                onTap: () => _push(ReleaseNotesPage(host: widget.host)),
-              ),
             ],
-          ),
-        ],
+            RheinmetallSettingRow(
+              key: const ValueKey('about-release-notes'),
+              contentPadding: const EdgeInsets.symmetric(vertical: 4),
+              title: const Text('更新内容'),
+              subtitle: const Text('查看安装包里各版本的更新说明'),
+              trailing: Icon(
+                Icons.chevron_right,
+                size: 18,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+              onTap: () => _push(ReleaseNotesPage(host: widget.host)),
+            ),
+          ],
+        ),
         const SizedBox(height: 14),
         RheinmetallCard(
           title: '项目与源码',

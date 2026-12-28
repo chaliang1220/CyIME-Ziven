@@ -222,7 +222,7 @@ internal fun HardwareKeyboardToolbar(
 
         val vertical = hardwareToolbarIsVertical(maxWidth.value, maxHeight.value, position, dockAtEdge)
         val essentialStacked = !vertical && usableWidth < 96.dp
-        val hasHandle = usableWidth >= 88.dp && !essentialStacked
+        val hasHandle = usableWidth >= 112.dp && !essentialStacked
         val padding = if (hasHandle || usableWidth >= 104.dp) HARDWARE_CAPSULE_PADDING_DP.dp else 0.dp
         val capsuleButtonSize = minOf(HARDWARE_CAPSULE_BUTTON_DP.dp, usableWidth).coerceAtLeast(0.dp)
         val naturalCapsuleDp = hardwareToolbarCapsuleLengthDp(

@@ -45,7 +45,7 @@ class KeyboardDeleteGestureIntegrationTest {
     private val actions = mutableListOf<String>()
     private val cursorMoves = mutableListOf<Int>()
     private var activeCallbacks: KeyboardCallbacks? = null
-    private val layouts = listOf("rime_ice", "pinyin_14jian", "t9_pinyin")
+    private val layouts = listOf("rime_ice", "t9_pinyin")
 
     @Before fun before() {
         originalPreferences = preferenceKeys.associateWith { prefs.all[it] }
@@ -124,16 +124,16 @@ class KeyboardDeleteGestureIntegrationTest {
 
     @Test fun actualClearUndoDirectionLabelsAndColorsFollowPreferenceAndCommitOnlyOnRelease() {
         show()
-        for (layout in layouts) for (reverse in listOf(false, true)) for (clear in listOf(true, false)) {
-            activate(layout, reverse)
+        // Delete swipe direction is independent of reverseSymbolSwipe and locked to pull-down=清空 / push-up=撤回.
+        for (layout in layouts) for (clear in listOf(true, false)) {
+            activate(layout, reverse = false)
             val origin = start()
-            // Default: pull the top clear label down; reverse: push up. Undo uses the other direction.
-            val dy = if (clear == reverse) -95f else 95f
+            val dy = if (clear) 95f else -95f
             rule.onNodeWithTag("delete-host").performTouchInput { down(origin); moveTo(origin + Offset(0f, dy)) }
             rule.onNodeWithTag("key-flick-preview").assertTextEquals(if (clear) "清空" else "撤回")
             val pixels = deleteKey().captureToImage().toPixelMap()
             val color = pixels[pixels.width / 4, pixels.height / 4]
-            val case = "$layout reverse=$reverse clear=$clear"
+            val case = "$layout clear=$clear"
             assertTrue("$case must show the action's semantic color",
                 if (clear) color.red > color.blue + .1f else color.blue > color.red + .1f)
             rule.runOnIdle { assertTrue("$case must wait for release", actions.isEmpty()); assertTrue(cursorMoves.isEmpty()) }

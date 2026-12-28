@@ -27,7 +27,6 @@ import com.kingzcheung.xime.ui.keyboard.LocalKeyboardInputPreferences
 import com.kingzcheung.xime.ui.keyboard.NumberKeyboardLayout
 import com.kingzcheung.xime.ui.settings.KeyGestureSettingsSections
 import androidx.compose.foundation.verticalScroll
-import com.kingzcheung.xime.ui.settings.LayoutInputSettingsContent
 import com.kingzcheung.xime.ui.settings.LayoutInputCategory
 import com.kingzcheung.xime.ui.theme.KeyboardThemes
 import com.kingzcheung.xime.ui.theme.XimeTheme
@@ -69,17 +68,6 @@ class GlideSettingsInteractionTest {
         // 12-18：选中的键盘一项一个开关，滑行输入只出现一次。
         rule.onAllNodesWithText("滑行输入").assertCountEquals(1)
         capture("gesture-switches")
-    }
-
-    @Test fun glidePageContainsTheThreeLayoutSwitches() {
-        setup()
-        rule.setContent {
-            XimeTheme(darkTheme = false, themeId = "soft_blue") {
-                LayoutInputSettingsContent(LayoutInputCategory.Glide, onBack = {})
-            }
-        }
-        for (title in listOf("英文滑行", "中文滑行", "九键滑行")) rule.onNodeWithText(title).assertExists()
-        capture("glide-settings")
     }
 
     /**

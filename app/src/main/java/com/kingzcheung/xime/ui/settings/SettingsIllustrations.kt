@@ -1,6 +1,5 @@
 package com.kingzcheung.xime.ui.settings
 
-import com.kingzcheung.xime.ui.keyboard.planKeyGestures
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -18,11 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -34,7 +29,6 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -43,8 +37,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.kingzcheung.xime.settings.CandidateCommentMode
-import com.kingzcheung.xime.ui.theme.liquidGlassSample
 
 /**
  * 一排 [IllustratedChoiceCard] 的高度：至少 [min]；示意图和标题放不下（字多一行、系统字号调大）时按内容长高，
@@ -185,82 +177,6 @@ internal fun SettingsKeyFace(
             fontSize = cornerSize * 0.9f, color = primary)
     }
 }
-
-@Composable
-private fun CandidateStrip(withComments: Boolean, narrow: Boolean = false) {
-    val onSurface = MaterialTheme.colorScheme.onSurface
-    val hint = onSurface.copy(alpha = 0.55f)
-    Row(
-        Modifier.then(if (narrow) Modifier.width(70.dp) else Modifier.fillMaxWidth())
-            .clip(RoundedCornerShape(4.dp)).background(MaterialTheme.colorScheme.surface)
-            .padding(horizontal = 6.dp, vertical = 3.dp),
-        verticalAlignment = Alignment.Bottom,
-    ) {
-        Text("你好", fontSize = 13.sp, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Medium, maxLines = 1)
-        if (withComments) Text(" nǐ hǎo", fontSize = 9.sp, color = hint, maxLines = 1, overflow = TextOverflow.Clip)
-        if (!narrow) {
-            Spacer(Modifier.width(8.dp))
-            Text("拟好", fontSize = 13.sp, color = onSurface, maxLines = 1)
-            if (withComments) Text(" nǐ hǎo", fontSize = 9.sp, color = hint, maxLines = 1, overflow = TextOverflow.Clip)
-        }
-    }
-}
-
-/** 候选旁的拼音／编码：显示、按宽度自动、隐藏。 */
-@Composable
-internal fun CandidateCommentIllustration(mode: CandidateCommentMode) {
-    when (mode) {
-        CandidateCommentMode.SHOW -> CandidateStrip(withComments = true)
-        CandidateCommentMode.HIDE -> CandidateStrip(withComments = false)
-        CandidateCommentMode.AUTO -> Column(verticalArrangement = Arrangement.spacedBy(4.dp),
-            horizontalAlignment = Alignment.Start, modifier = Modifier.fillMaxWidth()) {
-            CandidateStrip(withComments = true)
-            CandidateStrip(withComments = false, narrow = true)
-        }
-    }
-}
-
-
-/** 候选注释内容：拼音／编码、中英释义，或辅助码（#910）。 */
-@Composable
-internal fun CandidateCommentContentIllustration(content: com.kingzcheung.xime.settings.CandidateCommentContent) {
-    val hint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
-    val pairs = when (content) {
-        com.kingzcheung.xime.settings.CandidateCommentContent.PINYIN -> listOf("你好" to " nǐ hǎo", "苹果" to " píng guǒ")
-        com.kingzcheung.xime.settings.CandidateCommentContent.GLOSS -> listOf("你好" to " hello", "apple" to " 苹果")
-        com.kingzcheung.xime.settings.CandidateCommentContent.AUX_CODE -> listOf("好" to " nz", "我" to " pd")
-    }
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
-        pairs.forEachIndexed { index, (word, note) ->
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp)).background(MaterialTheme.colorScheme.surface)
-                .padding(horizontal = 6.dp, vertical = 3.dp), verticalAlignment = Alignment.Bottom) {
-                androidx.compose.material3.Text(word, fontSize = 13.sp, maxLines = 1, fontWeight = if (index == 0) FontWeight.Medium else null,
-                    color = if (index == 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
-                Text(note, fontSize = 9.sp, color = hint, maxLines = 1, overflow = TextOverflow.Clip)
-            }
-        }
-    }
-}
-
-/** 振动反馈：跟随系统、始终振动、关闭。 */
-@Composable
-internal fun HapticModeIllustration(mode: String) {
-    val primary = MaterialTheme.colorScheme.primary
-    val muted = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
-    val (mark, caption) = when (mode) {
-        "enabled" -> "〰▮〰" to "按键振动"
-        "disabled" -> "▮" to "不振动"
-        else -> "⚙→▮" to "系统设置"
-    }
-    // 行高写明，不继承正文 24sp 行高；卡片高度按同样的行高算（见 [HAPTIC_CARD_TEXT_HEIGHT]）。
-    // 窄屏三张卡并排时图示不换行，否则会把下面的小字挤出卡片。
-    Text(mark, fontSize = 20.sp, lineHeight = 24.sp, color = if (mode == "disabled") muted else primary, maxLines = 1, softWrap = false)
-    Spacer(Modifier.height(4.dp))
-    Text(caption, fontSize = 12.sp, lineHeight = 16.sp, color = if (mode == "disabled") muted else primary, maxLines = 1)
-}
-
-/** [HapticModeIllustration] 两行文字的行高之和，随系统字号缩放。 */
-internal val HAPTIC_CARD_TEXT_HEIGHT = 40.sp
 
 /** 三行字母错位示意：按真实单位画出 10/9/7 键，突出 s 与 z 看是否对齐。 */
 @Composable
@@ -551,119 +467,6 @@ internal fun KeyFaceHintsLegend(up: Boolean, down: Boolean, doublePinyin: Boolea
     }
 }
 
-/**
- * 「液态玻璃强度」三选一（主题与外观 › 材质效果，液态玻璃开着才显示）：标准／加强／最强，标准是原来的样子。
- * 卡片里的两个键用键盘上同一段代码画这一档的亮边、厚度和高光；图片背景的折射画不进示意图，写在下面那行说明里。
- */
-@Composable
-internal fun LiquidGlassStrengthChoice(
-    current: com.kingzcheung.xime.ui.theme.LiquidGlassStrength,
-    onChoose: (com.kingzcheung.xime.ui.theme.LiquidGlassStrength) -> Unit,
-) {
-    Column(Modifier.settingsSearchAnchor("液态玻璃强度").fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("液态玻璃强度", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-        Row(Modifier.fillMaxWidth().choiceCardRowHeight(92.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            com.kingzcheung.xime.ui.theme.LiquidGlassStrength.entries.forEach { level ->
-                IllustratedChoiceCard(level.label, current == level, onClick = { onChoose(level) },
-                    modifier = Modifier.weight(1f), tag = "liquid-glass-strength:${level.id}", illustrationPadding = 6.dp) {
-                    LiquidGlassStrengthIllustration(level)
-                }
-            }
-        }
-        Column {
-            Text(when (current) {
-                com.kingzcheung.xime.ui.theme.LiquidGlassStrength.STANDARD -> "原来的样子：按键一道细亮边。"
-                com.kingzcheung.xime.ui.theme.LiquidGlassStrength.STRONG -> "按键边缘像透镜，带一点彩虹色。"
-                com.kingzcheung.xime.ui.theme.LiquidGlassStrength.STRONGEST -> "透镜更宽，彩虹色和高光更明显。"
-            } + "模糊和透明度不跟着变。", style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-            when (current) {
-                com.kingzcheung.xime.ui.theme.LiquidGlassStrength.STANDARD -> Unit
-                com.kingzcheung.xime.ui.theme.LiquidGlassStrength.STRONG ->
-                    PerformanceCostNote(com.kingzcheung.xime.settings.PerformanceCosts.Item.LIQUID_GLASS_STRONG)
-                com.kingzcheung.xime.ui.theme.LiquidGlassStrength.STRONGEST ->
-                    PerformanceCostNote(com.kingzcheung.xime.settings.PerformanceCosts.Item.LIQUID_GLASS_STRONGEST)
-            }
-        }
-    }
-}
-
-/**
- * 「学习标记」三选一（智能预测）：笔／点／关，默认点（用户 11-27）。
- * 卡片里用键盘上同一个候选画一个学过的词，标记的大小、位置和键盘上一样。
- */
-@Composable
-internal fun LearnedMarkChoice(
-    current: com.kingzcheung.xime.settings.LearnedMarkStyle,
-    onChoose: (com.kingzcheung.xime.settings.LearnedMarkStyle) -> Unit,
-) {
-    Column(Modifier.settingsSearchAnchor("学习标记").fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("学习标记", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-        Row(Modifier.fillMaxWidth().choiceCardRowHeight(72.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            com.kingzcheung.xime.settings.LearnedMarkStyle.entries.forEach { style ->
-                IllustratedChoiceCard(style.label, current == style, onClick = { onChoose(style) },
-                    modifier = Modifier.weight(1f), tag = "learned-mark-style:${style.id}", illustrationPadding = 6.dp) {
-                    androidx.compose.runtime.CompositionLocalProvider(com.kingzcheung.xime.ui.keyboard.LocalLearnedMarkPen provides
-                        (style == com.kingzcheung.xime.settings.LearnedMarkStyle.PEN)) {
-                        com.kingzcheung.xime.ui.keyboard.CandidateItem("加群", 0, {}, MaterialTheme.colorScheme.onSurface,
-                            accentColor = MaterialTheme.colorScheme.primary, fontSize = 18.sp,
-                            learned = style != com.kingzcheung.xime.settings.LearnedMarkStyle.OFF, interactive = false)
-                    }
-                }
-            }
-        }
-        Text("学过的词在候选右上角做个记号，只是显示，照常学习。", style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
-/** [LiquidGlassStrengthChoice] 卡片里的两个键。键色取图例的键色（当前主题的真键盘），深浅跟着它。 */
-@Composable
-internal fun LiquidGlassStrengthIllustration(strength: com.kingzcheung.xime.ui.theme.LiquidGlassStrength) {
-    val key = MaterialTheme.colorScheme.surface
-    val dark = key.luminance() < .5f
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        for (label in listOf("A", "S")) {
-            Box(Modifier.weight(1f).height(38.dp).clip(RoundedCornerShape(7.dp)).background(key)
-                .liquidGlassSample(7.dp, dark, strength), contentAlignment = Alignment.Center) {
-                Text(label, fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
-            }
-        }
-    }
-}
-
-/** 键盘顶部样式三选一：上面一块是应用界面，下面是固定键盘，看两者交界处。 */
-@Composable
-internal fun KeyboardTopStyleIllustration(style: com.kingzcheung.xime.ui.keyboard.KeyboardTopStyle) {
-    val keyboard = MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)
-    val app = MaterialTheme.colorScheme.surface
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp)).background(app)) {
-        // 应用界面里的几行字
-        Column(Modifier.padding(horizontal = 6.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Box(Modifier.fillMaxWidth(0.8f).height(3.dp).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.25f)))
-            Box(Modifier.fillMaxWidth(0.55f).height(3.dp).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.25f)))
-        }
-        val shape = if (style == com.kingzcheung.xime.ui.keyboard.KeyboardTopStyle.ROUNDED)
-            RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp) else RoundedCornerShape(0.dp)
-        val fill = if (style == com.kingzcheung.xime.ui.keyboard.KeyboardTopStyle.SOFT)
-            Modifier.background(androidx.compose.ui.graphics.Brush.verticalGradient(
-                0f to keyboard.copy(alpha = 0f), 0.35f to keyboard, 1f to keyboard))
-        else Modifier.background(keyboard)
-        Column(Modifier.fillMaxWidth().height(36.dp).clip(shape).then(fill).padding(start = 5.dp, end = 5.dp, top = 9.dp),
-            verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            repeat(2) {
-                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                    repeat(6) {
-                        Box(Modifier.weight(1f).height(9.dp).clip(RoundedCornerShape(2.dp)).background(app))
-                    }
-                }
-            }
-        }
-    }
-}
-
 /** 「长音键」三选一的图例：L 右下两排各取一端，强调色画 ー 在哪个键上。 */
 @Composable
 internal fun JapaneseLongVowelIllustration(mode: com.kingzcheung.xime.ui.keyboard.JapaneseLongVowelKey) {
@@ -700,4 +503,3 @@ internal fun JapaneseLongVowelIllustration(mode: com.kingzcheung.xime.ui.keyboar
         }
     }
 }
-

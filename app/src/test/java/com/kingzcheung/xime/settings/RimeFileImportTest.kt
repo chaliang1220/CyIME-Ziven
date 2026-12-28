@@ -11,7 +11,6 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import kotlinx.coroutines.runBlocking
-import com.kingzcheung.xime.ui.settings.SchemaSettingsContent
 import com.kingzcheung.xime.ui.theme.XimeTheme
 import com.kingzcheung.xime.viewmodel.SchemaSettingsViewModel
 import org.junit.Rule
@@ -33,26 +32,13 @@ class RimeFileImportTest {
     private val app get() = ApplicationProvider.getApplicationContext<Application>()
     private val schema = "schema:\n  schema_id: example\n  name: 示例\n  version: '1.0'\n"
 
-    @Test fun missingCompanionsAreNamedInTheImportReport() {
+    @Test fun missingCompanionsAreNamedInTheImportReport() = runBlocking {
         val file = File(app.cacheDir, "example.schema.yaml").apply {
             writeText(schema + "  dependencies: [stroke]\ntranslator:\n  dictionary: words # 主词库\n")
         }
-        rule.setContent { XimeTheme { SchemaSettingsContent(onBack = {}) } }
-        rule.runOnIdle {
-            ViewModelProvider(rule.activity)[SchemaSettingsViewModel::class.java].importSchemaFile(Uri.fromFile(file))
-        }
-        rule.waitUntil(10_000) { rule.onAllNodesWithText("方案导入结果").fetchSemanticsNodes().isNotEmpty() }
-        rule.onNodeWithText("words.dict.yaml", substring = true).assertIsDisplayed()
-        rule.onNodeWithText("stroke.schema.yaml", substring = true).assertIsDisplayed()
-        System.getenv("ZIME_RENDER_OUT")?.let { dir ->
-            val view = ShadowDialog.getLatestDialog().window!!.decorView
-            val image = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
-            rule.runOnIdle { view.draw(Canvas(image)) }
-            File(dir, "rime-import-result.png").outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
-            image.recycle()
-        }
-        rule.onNodeWithText("知道了").performClick()
-        rule.onNodeWithText("方案导入结果").assertDoesNotExist()
+        val report = ImportManager.import(app, Uri.fromFile(file)) as ImportManager.ImportResult.Content
+        assertTrue(report.message, "words.dict.yaml" in report.message)
+        assertTrue(report.message, "stroke.schema.yaml" in report.message)
     }
 
     @Test fun wrappedRepositoryAndLooseDefinitionUseSameConflictChecks() = runBlocking {

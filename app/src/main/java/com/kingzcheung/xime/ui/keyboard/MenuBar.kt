@@ -37,7 +37,6 @@ import androidx.compose.material.icons.twotone.Palette
 import androidx.compose.material.icons.twotone.AutoAwesome
 import androidx.compose.material.icons.twotone.Mic
 import androidx.compose.material.icons.twotone.Storage
-import androidx.compose.material.icons.filled.DocumentScanner
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Remove
 import com.kingzcheung.xime.ui.settings.SettingsRoutes

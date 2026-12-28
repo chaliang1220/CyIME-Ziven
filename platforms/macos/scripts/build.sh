@@ -37,7 +37,10 @@ if [ -z "$FLUTTER_BIN" ] || [ ! -x "$FLUTTER_BIN" ]; then
   echo "Error: flutter not found. ZIME.app requires the bundled ZIME Hub helper." >&2
   exit 1
 fi
-(cd "$REPO_ROOT/platforms/control-center" && "$FLUTTER_BIN" build macos --release)
+MAC_VERSION=$(plutil -extract CFBundleShortVersionString raw "$MACOS_DIR/Resources/Info.plist")
+MAC_BUILD=$(plutil -extract CFBundleVersion raw "$MACOS_DIR/Resources/Info.plist")
+(cd "$REPO_ROOT/platforms/control-center" && "$FLUTTER_BIN" build macos --release \
+    --dart-define="ZIME_MAC_VERSION=$MAC_VERSION" --dart-define="ZIME_MAC_BUILD=$MAC_BUILD")
 HUB_SOURCE_APP="$REPO_ROOT/platforms/control-center/build/macos/Build/Products/Release/zime_control_center.app"
 if [ ! -d "$HUB_SOURCE_APP" ]; then
   echo "Error: Flutter Hub bundle not found at $HUB_SOURCE_APP" >&2

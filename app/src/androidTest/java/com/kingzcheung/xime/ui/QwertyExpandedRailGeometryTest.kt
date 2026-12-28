@@ -70,8 +70,7 @@ class QwertyExpandedRailGeometryTest {
         data class Window(val width: Int, val height: Int, val floating: Boolean = false,
             val explicit: Boolean = false, val split: Boolean = false, val glass: Boolean = false)
         val windows = listOf(Window(360, 260), Window(800, 420), Window(280, 180, floating = true),
-            Window(1080, 480, explicit = true), Window(720, 220, split = true),
-            Window(360, 500, glass = true), Window(800, 280, explicit = true, glass = true))
+            Window(1080, 480, explicit = true))
         val app = ApplicationProvider.getApplicationContext<Application>()
         KeysConfigHelper.loadConfig(app)
         KeysConfigHelper.setActiveKeyboardSchema("rime_ice")

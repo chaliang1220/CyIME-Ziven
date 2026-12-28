@@ -75,7 +75,6 @@ internal fun ConnectedClipboardBoard(
     onImageSelect: (ClipboardImage) -> Unit, onImageShare: (ClipboardImage, String?) -> Unit,
     onSystemPaste: () -> Unit, onPullRemote: (() -> Unit)?, modifier: Modifier = Modifier,
     onAddPinned: (() -> Unit)? = null, onEditText: ((Long, String, String) -> Unit)? = null,
-    onRecognizeDocument: (() -> Unit)? = null,
     onOpenSearch: (() -> Unit)? = null,
     /** 长按菜单的「翻译」：打开输入法自带的独立翻译面板；null 时不显示这一项。 */
     onTranslateText: ((String) -> Unit)? = null,
@@ -235,7 +234,7 @@ internal fun ConnectedClipboardBoard(
             .putExtra("pick_image", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) },
         onSystemPaste = onSystemPaste, onShare = onImageShare, onPullRemote = onPullRemote, modifier = modifier,
         onAddPinned = onAddPinned, onEditText = onEditText, onDismissFailure = store::clearPasteFailure,
-        onRecognizeDocument = onRecognizeDocument, onTranslateText = onTranslateText,
+        onTranslateText = onTranslateText,
         unpinnedTextTotal = unpinnedTotal, onLoadMore = { if (searchResults == null) manager.loadMoreHistory() },
         onClearUnpinned = { images ->
             // Clearing means all unfixed history in the database, not only the pages read so far.
@@ -397,7 +396,6 @@ internal fun ClipboardBoardView(
     onShare: (ClipboardImage, String?) -> Unit, onPullRemote: (() -> Unit)?, modifier: Modifier = Modifier,
     onAddPinned: (() -> Unit)? = null, onEditText: ((Long, String, String) -> Unit)? = null,
     onDismissFailure: () -> Unit = {},
-    onRecognizeDocument: (() -> Unit)? = null,
     /** 长按菜单的「翻译」；null 不显示。密码记录没有这一项。 */
     onTranslateText: ((String) -> Unit)? = null,
     /** Unfixed text records in the whole history; -1 when only [textItems] is known. */
@@ -1121,8 +1119,6 @@ internal fun ClipboardBoardView(
                 })
                 // 「新增固定内容」顶栏已有 + 按钮，菜单里不再重复一条（12-07 菜单走查）。
                 add(CompactActionMenuEntry(Icons.Default.Image, "添加图片", tag = "clipboard-pick", onClick = onPick))
-                onRecognizeDocument?.let { action -> add(CompactActionMenuEntry(Icons.Default.DocumentScanner,
-                    "拍照识别", tag = "clipboard-ocr", onClick = action)) }
                 add(CompactActionMenuEntry(Icons.Default.PhotoLibrary, if (photoAccess) "关闭最近截图" else "启用最近截图",
                     tag = "clipboard-photos", onClick = onPhotoAccess))
                 onPullRemote?.let { action -> add(CompactActionMenuEntry(Icons.Default.Sync, "同步", tag = "clipboard-sync", onClick = action)) }

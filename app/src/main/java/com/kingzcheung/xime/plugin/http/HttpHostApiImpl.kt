@@ -1,5 +1,6 @@
 package com.kingzcheung.xime.plugin.http
 
+import com.kingzcheung.xime.clipboard.sync.MacLanReconnect
 import android.content.Context
 import android.net.Uri
 import android.util.Log
@@ -84,6 +85,14 @@ class HttpHostApiImpl(
             )
             return null
         }
+        if (pluginId == MacLanReconnect.PLUGIN) {
+            val saved = com.kingzcheung.xime.settings.LanUserDbSync.configuredEndpoint(context)
+            if (saved == null || !url.startsWith(saved.first + "/") ||
+                !MacLanReconnect.checkEndpoint(context, saved.first, saved.second)) {
+                lastErrorMsg = "正在重新连接已配对的电脑"
+                return null
+            }
+        }
         lastErrorMsg = null
 
         return try {
@@ -107,7 +116,7 @@ class HttpHostApiImpl(
                 "PROPFIND" -> requestBuilder.method("PROPFIND", null)
                 else -> requestBuilder.get()
             }
-            val authorizedClient = client.newBuilder()
+            val authorizedClient = if (pluginId == MacLanReconnect.PLUGIN) client else client.newBuilder()
                 .addInterceptor(AuthorizedRedirectInterceptor { target ->
                     NetworkPolicy.check(target, emptySet(), declaredHosts, authorizedHosts, customHosts)
                 }).build()

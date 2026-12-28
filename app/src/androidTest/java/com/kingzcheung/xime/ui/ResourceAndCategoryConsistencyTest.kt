@@ -56,7 +56,7 @@ class ResourceAndCategoryConsistencyTest {
         rule.setContent { CompositionLocalProvider(LocalDensity provides Density(1f)) {
             MaterialTheme(darkColorScheme()) {
                 Column(Modifier.width(360.dp).background(MaterialTheme.colorScheme.surface).testTag("resource-comparison")) {
-                    listOf("double_pinyin_flypy" to "小鹤双拼", "double_pinyin_flypy_14jian" to "小鹤双拼",
+                    listOf("double_pinyin_flypy" to "小鹤双拼",
                         "custom_pinyin_fixture" to "Cyletix10", "pinyin_cyletix10" to "Cyletix10（实验）")
                         .forEachIndexed { index, (id, name) ->
                             SchemaToggleItem(SchemaMeta(id, name), enabled = index % 2 == 0,
@@ -65,7 +65,7 @@ class ResourceAndCategoryConsistencyTest {
                 }
             }
         } }
-        for (name in listOf("小鹤双拼 · 26键", "小鹤双拼 · 14键", "Cyletix10 · 自定义", "Cyletix10（实验） · 内置"))
+        for (name in listOf("小鹤双拼 · 26键", "Cyletix10 · 自定义", "Cyletix10（实验） · 内置"))
             rule.onNodeWithText(name).assertIsDisplayed()
         saveUiEvidence("resources-distinct-layout-source", rule.onNodeWithTag("resource-comparison"))
     }
@@ -94,7 +94,7 @@ class ResourceAndCategoryConsistencyTest {
     }
     @Test fun quickActionEditorShowsOneClipboardAndDragsAcrossTheMenuDivider() {
         val layout = mutableStateOf(com.kingzcheung.xime.keyboard.QuickActionLayout(
-            listOf("clipboard", "copy", "voice"), listOf("settings", "sound")))
+            listOf("clipboard", "emoji", "voice"), listOf("settings", "sound")))
         rule.setContent { CompositionLocalProvider(LocalDensity provides Density(1f)) {
             MaterialTheme(darkColorScheme()) {
                 Box(Modifier.requiredSize(360.dp, 520.dp).testTag("toolbar-customize")) {
@@ -119,27 +119,10 @@ class ResourceAndCategoryConsistencyTest {
             up()
         }
         rule.runOnIdle {
-            assertEquals(listOf("clipboard", "copy"), layout.value.toolbar)
+            assertEquals(listOf("clipboard", "emoji"), layout.value.toolbar)
             assertEquals("voice", layout.value.menu.first())
         }
     }
 
-    @Test fun fourteenPreviewShowsSingleLettersAsFullKeys() {
-        val context = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
-        com.kingzcheung.xime.settings.KeysConfigHelper.loadConfig(context)
-        rule.setContent { CompositionLocalProvider(LocalDensity provides Density(1f)) {
-            MaterialTheme(darkColorScheme()) {
-                Box(Modifier.requiredSize(360.dp, 180.dp).background(Color(0xFF202028)).testTag("fourteen-preview")) {
-                    com.kingzcheung.xime.ui.settings.LayoutPreviewChoices(
-                        listOf(com.kingzcheung.xime.settings.InputLayout.MERGED14),
-                        com.kingzcheung.xime.settings.InputLanguage.CHINESE, "qwerty_14", "fourteen-list",
-                        Color(0xFF303038), Color.White, Color(0xFFCEC0FF), rowHeight = 160.dp, onSelect = {})
-                }
-            }
-        } }
-        rule.onNodeWithTag("layout-preview:qwerty_14", true).assertContentDescriptionContains(
-            "按键排列：qw er ty ui op / as df gh jk l / zx cv bn m")
-        saveUiEvidence("fourteen-preview-balanced", rule.onNodeWithTag("fourteen-preview"))
-    }
 
 }

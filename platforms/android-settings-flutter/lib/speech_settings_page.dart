@@ -663,6 +663,14 @@ class _SpeechSettingsPageState extends State<SpeechSettingsPage>
     );
   }
 
+  Future<void> _openSetupGuide() async {
+    try {
+      await widget.host.openNativeTool('setup_guide');
+    } catch (error) {
+      _showFailure(error, '无法打开按设备推荐配置');
+    }
+  }
+
   Widget _setupGuideCard(BuildContext context) {
     return RheinmetallCard(
       title: '不知道怎么选',
@@ -673,7 +681,7 @@ class _SpeechSettingsPageState extends State<SpeechSettingsPage>
           icon: Icons.tune,
           title: '按设备推荐配置',
           subtitle: '回答几个问题，选好语音模型',
-          onTap: () {},
+          onTap: _busy ? null : _openSetupGuide,
         ),
       ],
     );

@@ -1,27 +1,5 @@
 package com.kingzcheung.xime.ui.settings
 
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.OpenInNew
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import com.kingzcheung.xime.ui.i18n.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.unit.dp
-
 /** 鸣谢里的一项：名称、作者（不清楚时留空）、用在哪里、许可证（设计参考没有许可证），点开是项目主页。 */
 data class CreditItem(
     val name: String,
@@ -71,7 +49,6 @@ object Credits {
                 "https://github.com/FunAudioLLM/SenseVoice"),
             CreditItem("Paraformer", "阿里巴巴达摩院 FunASR", "边说边出字的语音识别", "Apache-2.0",
                 "https://github.com/modelscope/FunASR"),
-            CreditItem("PP-OCRv5", "PaddlePaddle；RapidAI", "拍照识字", "Apache-2.0", "https://github.com/PaddlePaddle/PaddleOCR"),
             CreditItem("ochwpro", "bikeand(ModelScope)", "中文手写识别",
                 "MIT", "https://www.modelscope.cn/models/bikeand/ochwpro"),
             CreditItem("Firefox 翻译模型", "Mozilla", "离线翻译（中英互译）", "MPL-2.0", "https://github.com/mozilla/translations"),
@@ -89,57 +66,4 @@ object Credits {
             CreditItem("Xime", "Kingz Cheung", "上游 CyIME 的基础", "GPL-3.0", "https://github.com/ximeiorg/Xime"),
         ),
     )
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun CreditsContent(onBack: () -> Unit) {
-    val uriHandler = LocalUriHandler.current
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.surface,
-        topBar = {
-            TopAppBar(
-                title = { Text("鸣谢") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    titleContentColor = MaterialTheme.colorScheme.onSurface
-                ),
-            )
-        }
-    ) { padding ->
-        Column(
-            modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp).settingsVerticalScroll(),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            Credits.groups.forEach { (title, items) ->
-                SettingsSection(title = title) {
-                    items.forEachIndexed { index, item ->
-                        if (index > 0) SettingsRowDivider()
-                        val detail = listOfNotNull(item.author, item.use, item.license).filter { it.isNotBlank() }.joinToString(" · ")
-                        SettingsListRow(item.name, detail, Modifier.clickable { uriHandler.openUri(item.url) }) {
-                            Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(end = 12.dp).size(18.dp))
-                        }
-                    }
-                }
-            }
-            Column {
-                SettingsSection(title = "完整清单") {
-                    SettingsListRow("GitHub 上的完整鸣谢清单", "每个依赖、语料、模型的作者、用途和许可证",
-                        Modifier.clickable { uriHandler.openUri(Credits.README_URL) }) {
-                        Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(end = 12.dp).size(18.dp))
-                    }
-                }
-                SettingsNote("点一项打开它的主页。")
-            }
-        }
-    }
 }

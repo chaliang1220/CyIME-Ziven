@@ -39,6 +39,7 @@ internal fun ComposeContentTestRule.geometryIssues(rootTag: String, allowViewpor
     }
     fun walk(node: SemanticsNode, scrolling: Boolean) {
         val config = node.config
+        if (config.isClearingSemantics && node.id != root.id) return
         val label = config.getOrNull(SemanticsProperties.TestTag)
             ?: config.getOrNull(SemanticsProperties.Text)?.joinToString { it.text }
             ?: config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString()

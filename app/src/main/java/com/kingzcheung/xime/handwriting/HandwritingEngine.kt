@@ -147,6 +147,12 @@ object HandwritingEngine {
         }
     }
 
+    private fun recordHandwriting() {
+        val context = appContext ?: return
+        val id = if (personalModelFile(context).isFile) "ochwpro-personal" else "ochwpro"
+        com.kingzcheung.xime.model.ModelUsage.result(context, id)
+    }
+
     fun isInitialized(): Boolean = initialized
 
     /**
@@ -221,6 +227,7 @@ object HandwritingEngine {
             release()
             return emptyList()
         }
+        if (candidates.isNotEmpty()) recordHandwriting()
         return candidates
     }
 
@@ -240,6 +247,7 @@ object HandwritingEngine {
         }
         val raw = runBlocking { client.recognizeHandwritingRaw(points, counts, n) }
         if (!client.isBound()) { release(); return emptyList() }
+        if (raw.isNotEmpty()) recordHandwriting()
         return raw
     }
 

@@ -153,13 +153,13 @@ class ClipboardPanelDragTest {
     @Test fun quickShortHeaderFlickExpandsAndSlowSubThresholdDragReturns() {
         show()
         rule.onNodeWithTag("drag-host").performTouchInput {
-            swipe(Offset(100f, 324f), Offset(100f, 304f), 40)
+            swipe(Offset(100f, 324f), Offset(100f, 294f), 40)
         }
         rule.waitForIdle()
         rule.runOnIdle { assertTrue(expanded.value); assertEquals(300f, panel!!.height, 1f); expanded.value = false }
         rule.waitForIdle()
         rule.onNodeWithTag("drag-host").performTouchInput {
-            swipe(Offset(100f, 324f), Offset(100f, 304f), 400)
+            swipe(Offset(100f, 324f), Offset(100f, 294f), 400)
         }
         rule.waitForIdle()
         rule.runOnIdle { assertFalse(expanded.value); assertEquals(140f, panel!!.height, 1f); assertEquals(0, clicks) }
@@ -171,13 +171,13 @@ class ClipboardPanelDragTest {
             down(Offset(100f, 324f)); moveTo(Offset(100f, 274f))
         }
         rule.runOnIdle { assertEquals(190f, panel!!.height, 1f); assertFalse(expanded.value) }
-        rule.onNodeWithTag("drag-host").performTouchInput { moveTo(Offset(100f, 214f)) }
-        rule.runOnIdle { assertEquals(250f, panel!!.height, 1f) }
-        rule.onNodeWithTag("drag-host").performTouchInput { up() }
+        rule.onNodeWithTag("drag-host").performTouchInput { moveTo(Offset(100f, 184f)) }
+        rule.runOnIdle { assertEquals(280f, panel!!.height, 1f) }
+        rule.onNodeWithTag("drag-host").performTouchInput { moveBy(Offset.Zero, delayMillis = 120); up() }
         rule.waitForIdle()
         rule.runOnIdle { assertTrue(expanded.value); assertEquals(300f, panel!!.height, 1f); assertEquals(0, clicks) }
         rule.onNodeWithTag("drag-host").performTouchInput {
-            down(Offset(100f, 164f)); moveTo(Offset(100f, 274f)); up()
+            down(Offset(100f, 164f)); moveTo(Offset(100f, 314f)); moveBy(Offset.Zero, delayMillis = 120); up()
         }
         rule.waitForIdle()
         rule.runOnIdle { assertFalse(expanded.value); assertEquals(140f, panel!!.height, 1f) }

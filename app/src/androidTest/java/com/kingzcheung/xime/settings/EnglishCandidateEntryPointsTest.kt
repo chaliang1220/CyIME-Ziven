@@ -17,6 +17,7 @@ class EnglishCandidateEntryPointsTest {
         RimeEngine.rimeLock.lock()
         val previous = engine.getCurrentSchema()
         val ascii = engine.getOption("ascii_mode")
+        val savedMixed = engine.getOption("zime_mixed_input")
         val savedSchema = engine.getUserConfigString("var/previously_selected_schema").orEmpty()
         val savedAscii = engine.getUserConfigBool("var/option/ascii_mode")
         val report = mutableListOf<String>()
@@ -31,6 +32,7 @@ class EnglishCandidateEntryPointsTest {
                 engine.clearComposition()
                 assertTrue(engine.switchSchema(schema))
                 engine.setOption("ascii_mode", false)
+                engine.setOption("zime_mixed_input", true)
                 for (word in listOf("fuck", "hello", "thanks", "world", "please", "computer")) {
                     val result = word.map { engine.processQueuedKeyAndGetResult(it.code, 0) }.last()
                     val candidates = engine.getAllCandidates(200).map { it.text }
@@ -52,6 +54,7 @@ class EnglishCandidateEntryPointsTest {
             engine.clearComposition()
             engine.switchSchema(previous)
             engine.setOption("ascii_mode", ascii)
+            engine.setOption("zime_mixed_input", savedMixed)
             engine.setUserConfigString("var/previously_selected_schema", savedSchema)
             engine.setUserConfigBool("var/option/ascii_mode", savedAscii)
             RimeEngine.rimeLock.unlock()

@@ -121,12 +121,16 @@ class JapaneseLayoutActionsTest {
     @Test fun fourEqualRowsWithConversionFlickAndContextModifier() {
         val actions = mutableListOf<String>()
         var composing by mutableStateOf(false)
-        rule.setContent { MaterialTheme { JapaneseKanaKeyboardLayout(
-            onKanaAction = { if (it is JapaneseKanaAction.Modify) actions += "modify" },
-            onKeyPress = { actions += it }, keyBackgroundColor = Color.DarkGray,
-            keyTextColor = Color.White, specialKeyBackgroundColor = Color.Blue,
-            modifier = Modifier.size(360.dp, 260.dp), hasKanaInput = composing,
-        ) } }
+        rule.setContent {
+            CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(1f)) {
+                MaterialTheme { JapaneseKanaKeyboardLayout(
+                    onKanaAction = { if (it is JapaneseKanaAction.Modify) actions += "modify" },
+                    onKeyPress = { actions += it }, keyBackgroundColor = Color.DarkGray,
+                    keyTextColor = Color.White, specialKeyBackgroundColor = Color.Blue,
+                    modifier = Modifier.size(360.dp, 260.dp), hasKanaInput = composing,
+                ) }
+            }
+        }
         val left = listOf(rule.onNodeWithTag("kana-convert"), rule.onNodeWithTag("kana-left"), rule.onNodeWithTag("kana-number"), rule.onNodeWithTag("kana-symbol"))
         val right = listOf(rule.onNodeWithTag("kana-delete"), rule.onNodeWithTag("kana-right"), rule.onNodeWithTag("kana-space"), rule.onNodeWithTag("kana-enter"))
         left.zip(right).forEach { (a, b) ->

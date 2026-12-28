@@ -23,8 +23,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.kingzcheung.xime.settings.FrostedGlassPreferences
 import com.kingzcheung.xime.settings.SettingsPreferences
 import com.kingzcheung.xime.ui.settings.HandwritingSettingsContent
-import com.kingzcheung.xime.ui.settings.KeyEffectSettingsContent
-import com.kingzcheung.xime.ui.settings.SettingsMainContent
 import com.kingzcheung.xime.ui.theme.KeyboardThemes
 import com.kingzcheung.xime.ui.theme.XimeTheme
 import org.junit.Assume.assumeTrue
@@ -50,26 +48,16 @@ class SettingsHandwritingRenderTest {
     private val themes = listOf(Triple("soft_blue", false, "浅色"), Triple("soft_blue", true, "深色"),
         Triple("pure_black", false, "纯白"), Triple("pure_black", true, "纯黑"))
     private val widths = listOf(360, 600, 900)
-    private val pages = (System.getenv("ZIME_RENDER_PAGES") ?: "home,handwriting,keyeffect").split(",").map { it.trim() }
+    private val pages = (System.getenv("ZIME_RENDER_PAGES") ?: "handwriting,resize,arrange").split(",").map { it.trim() }
 
     @Composable
     private fun Page(page: String) = when (page) {
-        "home" -> SettingsMainContent(onNavigateToSchema = {}, onNavigateToTheme = {}, onNavigateToKeyEffect = {},
-            onNavigateToLayoutDisplay = {}, onNavigateToDictionary = {}, onNavigateToPlugins = {},
-            onNavigateToSmartPrediction = {}, onNavigateToSpeechToText = {}, onNavigateToAbout = {})
         "handwriting" -> HandwritingSettingsContent(onBack = {}, devTools = true)
-        "gestures" -> com.kingzcheung.xime.ui.settings.LayoutDisplaySettingsContent(onBack = {}, initialPage = "gestures")
-        "clipboard" -> com.kingzcheung.xime.ui.settings.ClipboardSyncSettingsContent(onBack = {}, onNavigateToPlugins = {})
-        "clipboard-groups" -> com.kingzcheung.xime.ui.settings.ClipboardGroupSettingsContent(onBack = {})
-        "clipboard-panel" -> com.kingzcheung.xime.ui.settings.ClipboardPanelSettingsContent(onBack = {}, onNavigateToGroups = {})
         "plugins" -> com.kingzcheung.xime.ui.settings.PluginsSettingsContent(onBack = {})
         "extension-plugins" -> com.kingzcheung.xime.ui.settings.MarketHubContent(onBack = {}, initialTab = 2)
-        "speech" -> com.kingzcheung.xime.ui.settings.SpeechToTextSettingsContent(onBack = {})
-        "layout" -> com.kingzcheung.xime.ui.settings.LayoutDisplaySettingsContent(onBack = {})
         "resize" -> com.kingzcheung.xime.ui.settings.KeyboardPanelSettingsContent(com.kingzcheung.xime.keyboard.KeyboardPanelLaunch.Panel.RESIZE) {}
         "arrange" -> com.kingzcheung.xime.ui.settings.KeyboardPanelSettingsContent(com.kingzcheung.xime.keyboard.KeyboardPanelLaunch.Panel.ARRANGE) {}
-        "smart" -> com.kingzcheung.xime.ui.settings.SmartPredictionSettingsContent(onBack = {})
-        else -> KeyEffectSettingsContent(onBack = {})
+        else -> error("Unknown native tool: $page")
     }
 
     @Test fun renderComparisons() {

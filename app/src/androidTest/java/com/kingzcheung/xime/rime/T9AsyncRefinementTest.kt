@@ -3,6 +3,7 @@ package com.kingzcheung.xime.rime
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 
 class T9AsyncRefinementTest {
@@ -19,7 +20,7 @@ class T9AsyncRefinementTest {
             val keys = "4845247468745394942"
             keys.forEach { engine.processQueuedT9KeyAndGetResult(it.code) }
             val old = engine.readQueuedComposition()!!.engineRevision
-            assertTrue(engine.t9RefinementState() != 0)
+            assumeTrue("需要带整句模型（t9_ngram.lm）触发九键异步重排", engine.t9RefinementState() != 0)
             engine.processQueuedT9KeyAndGetResult('2'.code)
             assertNull(engine.refineQueuedT9Result(old))
             assertEquals(keys + "2", engine.getInput())

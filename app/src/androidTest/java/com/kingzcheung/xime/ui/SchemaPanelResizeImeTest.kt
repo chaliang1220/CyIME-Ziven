@@ -2,6 +2,8 @@ package com.kingzcheung.xime.ui
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.os.ParcelFileDescriptor
+import android.provider.Settings
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import androidx.activity.ComponentActivity
@@ -32,8 +34,13 @@ class SchemaPanelResizeImeTest {
         val suffix = if (landscape) "_landscape" else ""
         val keys = listOf("keyboard_height_dp$suffix", "floating_mode$suffix", "toolbar_buttons", "keyboard_bottom_padding_dp")
         val saved = (keys + bottomCalibrationFixtureKeys).associateWith { prefs.all[it] }
+        val previousIme = Settings.Secure.getString(context.contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD)
+        val ime = "${context.packageName}/com.kingzcheung.xime.service.XimeInputMethodService"
+        val enabledBefore = shell("ime list -s").lineSequence().any { it.trim() == ime }
         lateinit var editor: EditText
         try {
+            shell("ime enable $ime")
+            shell("ime set $ime")
             SettingsPreferences.setFloatingMode(context, false, landscape)
             SettingsPreferences.setKeyboardBottomPaddingDp(context, 0)
             SettingsPreferences.setToolbarButtons(context, listOf("schema", "float"))
@@ -84,6 +91,12 @@ class SchemaPanelResizeImeTest {
                     is String -> edit.putString(key, value)
                 } }
             }.commit()
+            if (!previousIme.isNullOrBlank()) shell("ime set $previousIme")
+            if (!enabledBefore) shell("ime disable $ime")
         }
     }
+
+    private fun shell(command: String): String = ParcelFileDescriptor.AutoCloseInputStream(
+        InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(command)
+    ).bufferedReader().use { it.readText() }
 }

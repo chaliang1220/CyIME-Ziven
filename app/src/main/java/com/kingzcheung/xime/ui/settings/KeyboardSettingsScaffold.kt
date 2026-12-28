@@ -33,7 +33,6 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.kingzcheung.xime.keyboard.KeyboardPanelLaunch
@@ -56,11 +55,6 @@ internal val SHOW_KEYBOARD_BUTTON_MARGIN = 12.dp
 
 /** 有悬浮「显示键盘」按钮时列表末尾空出的高度：按钮 48dp、上下各 12dp，最后一项能滚到按钮上方。 */
 internal val SHOW_KEYBOARD_BUTTON_SPACE = 48.dp + SHOW_KEYBOARD_BUTTON_MARGIN * 2
-
-/** 设置列表的内边距：原有的上下边距，再加上预览键盘盖住的那段（或悬浮「显示键盘」按钮占的那段）。 */
-@Composable
-internal fun keyboardPreviewContentPadding(top: Dp = 0.dp, bottom: Dp = 0.dp): PaddingValues =
-    PaddingValues(top = top, bottom = bottom + LocalKeyboardPreviewInset.current)
 
 /** 给真实输入法提供窗口连接，没有文本缓冲区，也不会把 Enter、Tab 等键转发给设置页。 */
 internal class StylePreviewEditor(context: Context) : View(context) {

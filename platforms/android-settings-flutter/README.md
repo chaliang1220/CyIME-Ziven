@@ -4,7 +4,7 @@ ZIME Android 设置首页的 Flutter add-to-app 模块，由宿主 `:app` 通过
 
 ## 接入方式
 
-- 宿主入口：`app/src/main/java/com/kingzcheung/xime/ui/settings/SettingsScreen.kt` 顶栏按钮打开 `FlutterSettingsActivity`。
+- 宿主由 `MainActivity.kt` 分发入口。常规设置统一交给 `FlutterSettingsActivity`，页面路由见 `lib/settings_app.dart`。首次引导、权限请求和独立原生工具由 Android 处理，工具列表见 `NativeSettingsTool.kt`。
 - 桥接通道：`com.ziven.zime/settings`，见 `FlutterSettingsBridge.kt` 和 `lib/bridge/settings_host.dart`。
 - 共享主题与控件：`platforms/hub_ui`（`zime_hub_ui`）。
 

@@ -51,6 +51,9 @@ class HardwareBarStylesTest {
                 }
             }
         }
+        if (rule.onAllNodesWithTag("hardware-toolbar-more").fetchSemanticsNodes().isNotEmpty()) {
+            rule.onNodeWithTag("hardware-toolbar-more").performClick()
+        }
         rule.onNodeWithTag("hardware-toolbar-voice").assertExists()
         save("dock-current")
         rule.runOnIdle { samsung.value = true }

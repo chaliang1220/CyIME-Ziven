@@ -206,6 +206,8 @@ abstract class SettingsHost {
 
   Future<void> openPluginConfig(String pluginId);
 
+  Future<void> openNativeTool(String route);
+
   Future<void> setClipboardSyncPullInterval(int seconds);
 
   Future<void> setClipboardSyncKeepPulling(bool keep);
@@ -615,8 +617,6 @@ abstract class SettingsHost {
   Future<void> openReleasePage();
 
   Future<void> openExternalUrl(String url);
-
-  Future<void> openNativeRoute(String route);
 
   Future<void> openSystemAction(String action);
 
@@ -1208,6 +1208,11 @@ class MethodChannelSettingsHost implements SettingsHost {
     return _channel.invokeMethod<void>('openPluginConfig', {
       'pluginId': pluginId,
     });
+  }
+
+  @override
+  Future<void> openNativeTool(String route) {
+    return _channel.invokeMethod<void>('openNativeTool', {'route': route});
   }
 
   @override
@@ -2269,11 +2274,6 @@ class MethodChannelSettingsHost implements SettingsHost {
   @override
   Future<void> openExternalUrl(String url) {
     return _channel.invokeMethod<void>('openExternalUrl', {'url': url});
-  }
-
-  @override
-  Future<void> openNativeRoute(String route) {
-    return _channel.invokeMethod<void>('openNativeRoute', {'route': route});
   }
 
   @override

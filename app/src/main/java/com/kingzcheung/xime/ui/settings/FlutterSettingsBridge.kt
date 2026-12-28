@@ -1,5 +1,6 @@
 package com.kingzcheung.xime.ui.settings
 
+import com.kingzcheung.xime.model.ModelUsage
 import android.app.Activity
 import android.app.Application
 import android.content.ClipData
@@ -90,7 +91,6 @@ import com.kingzcheung.xime.clipboard.sync.WindowsPeer
 import com.kingzcheung.xime.localsend.LocalSendPeer
 import com.kingzcheung.xime.localsend.LocalSendService
 import com.kingzcheung.xime.plugin.ExtensionManager
-import com.kingzcheung.xime.plugin.PluginConfigStoreImpl
 import com.kingzcheung.xime.plugin.core.model.PluginCategory
 import com.kingzcheung.xime.plugin.core.runtime.PluginManager
 import com.kingzcheung.xime.plugin.core.lua.ws.NetworkPolicy
@@ -391,11 +391,12 @@ internal class FlutterSettingsBridge(
                             if (call.method == "addPhrase") {
                                 PersonalDictManager.saveCustomPhrases(activity, null, current + entry)
                             } else {
-                                if (index!! >= current.size) {
+                                val targetIndex = index ?: throw IllegalArgumentException("短语不存在")
+                                if (targetIndex >= current.size) {
                                     throw IllegalArgumentException("短语不存在")
                                 }
-                                val old = current[index]
-                                val updated = current.toMutableList().also { it[index] = entry }
+                                val old = current[targetIndex]
+                                val updated = current.toMutableList().also { it[targetIndex] = entry }
                                 PersonalDictManager.saveCustomPhrases(activity, null, updated)
                                 PersonalDictManager.applyCustomPhrases(activity, null)
                                 applyPhrasePlace(old, entry, place)
@@ -1905,9 +1906,7 @@ internal class FlutterSettingsBridge(
                             runCatching {
                                 val pluginId = "com.zime.plugin.windows_clipboard"
                                 val app = activity.applicationContext as Application
-                                val configStore = PluginConfigStoreImpl(app, pluginId)
-                                configStore.set("serverUrl", lan.serverUrl)
-                                configStore.set("pairingCode", lan.pairingCode)
+                                com.kingzcheung.xime.clipboard.sync.MacLanReconnect.savePairing(app, lan.serverUrl, lan.pairingCode)
                                 NetworkPolicy.extractHttpHost(lan.serverUrl)?.let { host ->
                                     SettingsPreferences.authorizePluginHost(activity, pluginId, host)
                                 }
@@ -2952,7 +2951,7 @@ internal class FlutterSettingsBridge(
                 }
                 val (hasAmplitude, primitives) = keyEffectVibrationCapabilities()
                 val (duration, amplitude) = VibrationStrength.values(
-                    level.coerceIn(0, VibrationStrength.LEVELS.last),
+                    level.coerceIn(0, VibrationStrength.LEVELS.last), // p0-ok: LEVELS 为固定常量 0..20
                     primitives,
                     hasAmplitude,
                 )
@@ -3337,17 +3336,15 @@ internal class FlutterSettingsBridge(
                 if (opened) result.success(null)
                 else result.error("OPEN_FAILED", "无法打开链接", null)
             }
-            "openNativeRoute" -> {
-                val route = call.argument<String>("route")
-                if (route == null || route !in ALLOWED_ROUTES) {
-                    result.error("INVALID_ROUTE", "Unknown settings route: $route", null)
+            "openNativeTool" -> {
+                val route = call.argument<String>("route")?.trim().orEmpty()
+                if (route.isEmpty() || !isNativeTool(route)) {
+                    result.error("INVALID_ARGUMENT", "Unsupported native tool route: $route", null)
                     return
                 }
                 activity.startActivity(
                     Intent(activity, MainActivity::class.java)
-                        .putExtra("open_fragment", route)
-                        .putExtra(MainActivity.EXTRA_FROM_FLUTTER_SETTINGS, true)
-                        .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+                        .putExtra("open_fragment", route),
                 )
                 result.success(null)
             }
@@ -4997,7 +4994,7 @@ internal class FlutterSettingsBridge(
 
     private suspend fun buildModelLocalSettings(): Map<String, Any?> = withContext(Dispatchers.IO) {
         val packaged = com.kingzcheung.xime.model.packagedPacks(activity)
-        val allModels = ModelManager.getAllModels().filterNot { it.id in packaged }
+        val allModels = ModelManager.getAllModels()
         val versions = MarketVersionStore.getAllModelVersions(activity)
         data class LocalModelEntry(
             val model: com.kingzcheung.xime.model.ModelInfo,
@@ -5021,10 +5018,28 @@ internal class FlutterSettingsBridge(
                 installedVersion = installedVersion,
             )
         }
-        val localModels = entries.filter { it.isDownloaded }.map { entry ->
-            val updateNote = ModelAutoUpdater.updateNote(activity, entry.model, entry.installedVersion)
-            val keeps = SentenceModelGuarantee.keepsTier(entry.model.id)
+        val installed = entries.filter { it.isDownloaded }.map { it.model.id }.toSet() + packaged
+        val roles = ModelUsage.speechRoles(activity, installed)
+        val personal = com.kingzcheung.xime.handwriting.HandwritingEngine.personalModelFile(activity)
+        val localModels = entries.sortedByDescending { it.model.id in installed }.map { entry ->
+            val id = entry.model.id
+            val bundled = id in packaged
+            val present = id in installed
+            val legacy = id == "t9-sentence" || id == "t9-grammar"
+            val role = when {
+                legacy -> "已停用 · 由整句模型替代"
+                id == "ochwpro" && personal.isFile -> "个人手写模型优先"
+                id in roles -> roles.getValue(id) + if (OnlineSpeechApi.isActive(activity)) "（在线优先）" else ""
+                id.startsWith("qwen3-asr") -> "录音精修，非键盘听写"
+                entry.model.category == com.kingzcheung.xime.model.ModelCategory.ASR ->
+                    if (!SettingsPreferences.isSttEnabled(activity)) "语音输入已关闭" else "未列入当前听写方案"
+                else -> ""
+            }
+            val updateNote = if (entry.isDownloaded) ModelAutoUpdater.updateNote(activity, entry.model, entry.installedVersion) else null
+            val keeps = entry.isDownloaded && SentenceModelGuarantee.keepsTier(entry.model.id)
             val detail = buildString {
+                if (bundled) append("随应用内置")
+                if (!present) append(if (entry.unknownFiles.isEmpty()) "未安装" else "文件待检查")
                 entry.installedVersion?.let { append("版本 $it") }
                 if (entry.diskSize > 0) {
                     if (isNotEmpty()) append(" · ")
@@ -5038,10 +5053,21 @@ internal class FlutterSettingsBridge(
                 "name" to entry.model.name,
                 "categoryLabel" to modelCategoryLabel(entry.model.category),
                 "detail" to detail,
-                "canDelete" to !keeps,
-                "deleteNote" to modelDeleteNote(activity, entry.model.id),
+                "installed" to present,
+                "purpose" to entry.model.description.substringBefore("。"),
+                "role" to role,
+                "lastResult" to ModelUsage.lastResult(activity, id),
+                "tracked" to (id.startsWith("translate-") || id == "ochwpro" || id == "handwriting-formula" ||
+                    entry.model.category == com.kingzcheung.xime.model.ModelCategory.ASR),
+                "canDelete" to (entry.isDownloaded && !bundled && !keeps),
+                "deleteNote" to if (entry.isDownloaded) modelDeleteNote(activity, id) else null,
             )
-        }
+        } + if (personal.isFile) listOf(mapOf(
+            "id" to "ochwpro-personal", "name" to "个人手写模型", "categoryLabel" to "手写",
+            "purpose" to "手写识别优先加载的个人模型", "detail" to modelFormatSize(personal.length()),
+            "installed" to true, "canDelete" to false, "tracked" to true,
+            "lastResult" to ModelUsage.lastResult(activity, "ochwpro-personal"),
+        )) else emptyList()
         val unknownItems = entries
             .filter { it.unknownFiles.isNotEmpty() }
             .distinctBy { it.unknownFiles }
@@ -6674,36 +6700,5 @@ internal class FlutterSettingsBridge(
             "handwriting_formula_delimiter",
         )
 
-        private val ALLOWED_ROUTES = setOf(
-            SettingsRoutes.TypingStats,
-            SettingsRoutes.ClipboardSync,
-            SettingsRoutes.Theme,
-            SettingsRoutes.LayoutDisplay,
-            "layout_input_qwerty",
-            "layout_input_nine",
-            "layout_input_glide",
-            SettingsRoutes.KeyboardResize,
-            SettingsRoutes.ToolbarArrange,
-            SettingsRoutes.Dictionary,
-            SettingsRoutes.CellDictionaries,
-            SettingsRoutes.SpeechToText,
-            SettingsRoutes.ClipboardPanel,
-            SettingsRoutes.WebDav,
-            SettingsRoutes.Backup,
-            SettingsRoutes.About,
-            SettingsRoutes.StorageSpace,
-            SettingsRoutes.LogViewer,
-            SettingsRoutes.Privacy,
-            SettingsRoutes.Licenses,
-            SettingsRoutes.Credits,
-            SettingsRoutes.ModelLocal,
-            "languages",
-            SettingsRoutes.ChineseInput,
-            SettingsRoutes.EnglishInput,
-            SettingsRoutes.JapaneseInput,
-            SettingsRoutes.DoublePinyin,
-            SettingsRoutes.Schema,
-            SettingsRoutes.SchemaImport,
-        )
     }
 }

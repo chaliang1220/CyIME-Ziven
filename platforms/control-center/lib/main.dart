@@ -16,6 +16,8 @@ import 'core/dictionary_repository.dart';
 import 'core/mac_dictionary_service.dart';
 import 'core/mac_skin.dart';
 import 'widgets/mac_skin_picker.dart';
+import 'widgets/mac_about.dart';
+import 'widgets/mac_models.dart';
 import 'core/file_picker.dart';
 import 'core/lan_sync_qr.dart';
 import 'core/learned_words.dart';
@@ -948,7 +950,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
     super.dispose();
   }
 
-  static const _destinations = [
+  static final _destinations = [
     (
       label: '输入统计',
       icon: Icons.bar_chart_rounded,
@@ -985,12 +987,28 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
       subtitle: '输入法、外观与多模态参数',
     ),
     (
-      label: '核心与关于',
+      label: Platform.isMacOS ? '核心诊断' : '核心与关于',
       icon: Icons.memory_rounded,
       code: '06',
       tag: 'DIAGNOSTICS',
       subtitle: 'Rust 核心、架构与运行诊断',
     ),
+    if (Platform.isMacOS)
+      (
+        label: '本地模型',
+        icon: Icons.memory_rounded,
+        code: '07',
+        tag: 'MODELS',
+        subtitle: '听写、词库与实际使用记录',
+      ),
+    if (Platform.isMacOS)
+      (
+        label: '关于 ZIME',
+        icon: Icons.info_outline_rounded,
+        code: '08',
+        tag: 'ABOUT',
+        subtitle: 'Mac 版信息与更新记录',
+      ),
   ];
 
   @override
@@ -1008,6 +1026,9 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
         _buildSyncTab(cs),
         _buildSettingsTab(cs),
         _buildAboutTab(cs),
+        if (Platform.isMacOS)
+          _selectedIndex == 6 ? const MacModels() : const SizedBox.shrink(),
+        if (Platform.isMacOS) const MacAbout(),
       ],
     );
 

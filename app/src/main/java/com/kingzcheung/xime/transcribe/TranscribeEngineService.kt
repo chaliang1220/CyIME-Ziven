@@ -1109,6 +1109,8 @@ class TranscribeEngineService : Service() {
             out
         }
         val raw = qwen.decode(pcm) // decode 已截掉结束符并清理
+        if (raw.isNotBlank()) com.kingzcheung.xime.model.ModelUsage.result(applicationContext,
+            com.kingzcheung.xime.speech.SpeechModelCatalog.QWEN3_ASR_06B)
         val pieces = RefineWindows.splitByDrafts(drafts, raw)
         val decisions = drafts.indices.map { gate.refine(drafts[it], pieces[it]) }.toMutableList()
         val rejected = decisions.indices.filter { i ->

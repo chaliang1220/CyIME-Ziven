@@ -26,7 +26,7 @@ class VoiceRecordingLifecycleTest {
         SettingsPreferences.setSttUseLocal(context, true)
         lateinit var editor: EditText
         lateinit var handler: VoiceRecognitionHandler
-        var state = InputUIState(inputSessionId = 1)
+        var state = InputUIState(inputSessionId = 1, currentSchemaId = "rime_ice")
         var completed = 0
         var initialized = false
         rule.setContent { AndroidView(factory = { EditText(it).also { view -> editor = view } }) }

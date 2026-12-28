@@ -85,7 +85,8 @@ class ToolbarUiTest {
             assertEquals(8f, left.left - bar.left, 0.1f)
             assertEquals(8f, bar.right - right.right, 0.1f)
             buttons.forEach {
-                val bounds = rule.onNodeWithContentDescription(it.label).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+                val label = if (it == ToolbarButton.FULL_SHAPE) "半角" else it.label
+                val bounds = rule.onNodeWithContentDescription(label).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
                 assertTrue("${it.label} must fit without scrolling at $size", bounds.width >= 22f && bounds.left >= left.right && bounds.right <= right.left)
             }
         }
@@ -93,7 +94,7 @@ class ToolbarUiTest {
 
     @Test
     fun aFewToolbarButtonsSpreadAcrossTheBar() {
-        val buttons = listOf(ToolbarButton.CLIPBOARD, ToolbarButton.EDIT, ToolbarButton.SCHEMA)
+        val buttons = listOf(ToolbarButton.CLIPBOARD, ToolbarButton.VOICE, ToolbarButton.SCHEMA)
         rule.setContent {
             MaterialTheme {
                 CandidateBar(
@@ -142,28 +143,31 @@ class ToolbarUiTest {
             MaterialTheme {
                 CandidateBar(
                     state = CandidateBarState.Idle,
-                    toolbarActions = listOf(ToolbarAction(ToolbarButtonItem.Builtin(ToolbarButton.EDIT)) {}),
+                    toolbarActions = listOf(ToolbarAction(ToolbarButtonItem.Builtin(ToolbarButton.VOICE)) {}),
                     visuals = CandidateBarVisuals(Color.White, Color.Black, Color.Gray),
                     callbacks = CandidateBarCallbacks(onCandidateSelect = {}),
                     modifier = Modifier.width(320.dp),
                 )
             }
         }
-        val button = rule.onNodeWithContentDescription(ToolbarButton.EDIT.label)
+        val button = rule.onNodeWithContentDescription(ToolbarButton.VOICE.label)
+        val visual = rule.onNodeWithTag("toolbar-visual:${ToolbarButton.VOICE.id}", useUnmergedTree = true)
         fun edgeBrightness(): Float {
-            val image = button.captureToImage().toPixelMap()
+            val image = visual.captureToImage().toPixelMap()
             return image[(image.width * 0.16f).toInt(), image.height / 2].red
         }
         rule.mainClock.autoAdvance = false
+        val resting = edgeBrightness()
         button.performTouchInput { down(center) }
         rule.mainClock.advanceTimeBy(200L)
         val held = edgeBrightness()
+        assertTrue("Pressed pill should darken ($held < $resting)", held < resting - 0.02f)
         button.performTouchInput { up() }
         rule.mainClock.advanceTimeBy(120L)
         val fading = edgeBrightness()
-        assertTrue("Circle should remain visible while fading", fading > held && fading < 0.995f)
+        assertTrue("Circle should remain visible while fading (held=$held fading=$fading resting=$resting)", fading > held && fading < resting - 0.005f)
         rule.mainClock.advanceTimeBy(240L)
-        assertEquals(1f, edgeBrightness(), 0.01f)
+        assertEquals(resting, edgeBrightness(), 0.01f)
     }
 
     @Test
@@ -249,7 +253,11 @@ class ToolbarUiTest {
         rule.runOnIdle { assertEquals(listOf(0, 1), pasted) }
         for (tag in listOf("clipboard-extracted-pill", "clipboard-preview-scroll")) {
             val scroll = rule.onNodeWithTag(tag, useUnmergedTree = true)
-            scroll.performTouchInput { swipeLeft() }
+            scroll.performTouchInput {
+                down(androidx.compose.ui.geometry.Offset(width * 0.85f, centerY))
+                moveTo(androidx.compose.ui.geometry.Offset(width * 0.15f, centerY), delayMillis = 120L)
+                up()
+            }
             assertTrue("$tag 可以左右拖", scroll.fetchSemanticsNode().config[SemanticsProperties.HorizontalScrollAxisRange].value() > 0f)
         }
         // 拖动不算点选。
@@ -292,8 +300,9 @@ class ToolbarUiTest {
         rule.runOnIdle { assertEquals(listOf(ToolbarButton.CLIPBOARD.id), saved) }
     }
 
-    @Test fun voiceKeepsAllToolbarButtonsAndHighlightsOnlyMicrophone() {
+    @Test fun voiceShowsSpectrumBarWhileListening() {
         var clicks = 0
+        var cancelled = 0
         rule.setContent {
             MaterialTheme {
                 CandidateBar(
@@ -304,32 +313,13 @@ class ToolbarUiTest {
                         ToolbarAction(ToolbarButtonItem.Builtin(button), active = button == ToolbarButton.VOICE) { clicks++ }
                     },
                     visuals = CandidateBarVisuals(Color.Black, Color.White, Color.Gray),
-                    callbacks = CandidateBarCallbacks(onCandidateSelect = {}),
+                    callbacks = CandidateBarCallbacks(onCandidateSelect = {}, onCancelVoice = { cancelled++ }),
                     modifier = Modifier.width(360.dp),
                 )
             }
         }
-        ToolbarButton.DEFAULT_VISIBLE.forEach { rule.onNodeWithContentDescription(it.label).assertIsDisplayed() }
-        rule.onNodeWithContentDescription("语音").assertIsSelected().performClick()
-        rule.runOnIdle { assertEquals(1, clicks) }
-    }
-
-    @Test fun handwritingToggleRemainsReachableAlongsideRecognitionCandidates() {
-        var clicks = 0
-        rule.setContent {
-            MaterialTheme {
-                CandidateBar(
-                    state = CandidateBarState.AssociationOnly(listOf("你", "好")),
-                    toolbarActions = listOf(ToolbarAction(ToolbarButtonItem.Builtin(ToolbarButton.HANDWRITING_LOOKUP), true) { clicks++ }),
-                    visuals = CandidateBarVisuals(Color.Black, Color.White, Color.Gray),
-                    callbacks = CandidateBarCallbacks(onCandidateSelect = {}),
-                    modifier = Modifier.width(360.dp),
-                )
-            }
-        }
-        rule.onNodeWithText("你").assertIsDisplayed()
-        rule.onNodeWithContentDescription("手写").assertIsSelected().performClick()
-        rule.runOnIdle { assertEquals(1, clicks) }
+        rule.onNodeWithContentDescription("中断语音识别").assertIsDisplayed().performClick()
+        rule.runOnIdle { assertEquals(1, cancelled) }
     }
     @Test fun compositionCancelArrowPrecedesCandidatesAndDoesNotSelectOne() {
         val context = object : ContextWrapper(InstrumentationRegistry.getInstrumentation().targetContext) {
@@ -354,7 +344,7 @@ class ToolbarUiTest {
     }
 
     @Test fun twoSecondToolbarHoldReordersWithoutOpeningTools() {
-        val buttons = listOf(ToolbarButton.CLIPBOARD, ToolbarButton.EDIT, ToolbarButton.SCHEMA)
+        val buttons = listOf(ToolbarButton.CLIPBOARD, ToolbarButton.VOICE, ToolbarButton.SCHEMA)
         val clicks = mutableListOf<String>()
         var saved = buttons.map { it.id }
         rule.setContent {
@@ -383,25 +373,24 @@ class ToolbarUiTest {
     }
 
     @Test fun activeModesRemainReachableWithCandidates() {
-        val clicked = mutableListOf<String>()
+        val selected = mutableListOf<Int>()
         rule.setContent {
             MaterialTheme {
                 CandidateBar(
                     state = CandidateBarState.AssociationOnly(listOf("一", "二")),
-                    toolbarActions = listOf(ToolbarButton.HANDWRITING_LOOKUP, ToolbarButton.VOICE).map {
-                        ToolbarAction(ToolbarButtonItem.Builtin(it), active = true) { clicked += it.id }
+                    toolbarActions = listOf(ToolbarButton.VOICE).map {
+                        ToolbarAction(ToolbarButtonItem.Builtin(it), active = true) {}
                     },
                     visuals = CandidateBarVisuals(Color.White, Color.Black, Color.Gray),
-                    callbacks = CandidateBarCallbacks(onCandidateSelect = {}, onCancelInput = {}),
+                    callbacks = CandidateBarCallbacks(onCandidateSelect = {}, onAssociationSelect = { selected += it }, onCancelInput = {}),
                     modifier = Modifier.width(280.dp),
                 )
             }
         }
-        for (button in listOf(ToolbarButton.HANDWRITING_LOOKUP, ToolbarButton.VOICE)) {
-            rule.onNodeWithContentDescription(button.label).assertIsDisplayed().assertIsSelected().performClick()
-        }
-        rule.onNodeWithText("一").assertIsDisplayed()
-        rule.runOnIdle { assertEquals(listOf(ToolbarButton.HANDWRITING_LOOKUP.id, ToolbarButton.VOICE.id), clicked) }
+        // 打字/联想时候选栏只放候选，不再把亮着的工具开关挤进候选行。
+        rule.onNodeWithContentDescription(ToolbarButton.VOICE.label).assertDoesNotExist()
+        rule.onNodeWithText("一").assertIsDisplayed().performClick()
+        rule.runOnIdle { assertEquals(listOf(0), selected) }
     }
 
 }

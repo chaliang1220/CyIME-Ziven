@@ -4,12 +4,6 @@ import com.kingzcheung.xime.ui.theme.LocalSelectedCandidateWeight
 import com.kingzcheung.xime.ui.theme.KeyShapes
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.saveable.listSaver
-import com.kingzcheung.xime.settings.FrostedGlassConfig
 import com.kingzcheung.xime.settings.FrostedGlassProfiles
 import com.kingzcheung.xime.settings.FrostedGlassPreferences
 import com.kingzcheung.xime.ui.keyboard.LocalKeyboardInputPreferences
@@ -91,30 +85,6 @@ fun ThemePreviewSheet(
     val context = LocalContext.current
     val glass = remember(theme.id) { FrostedGlassPreferences.readProfiles(context) }
     AppearancePreviewSheet(theme.name, theme, glass, onApply, onDismiss)
-}
-
-@Composable
-internal fun FrostedGlassSettingsSheet(
-    theme: KeyboardColorScheme,
-    onApply: (FrostedGlassProfiles) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val context = LocalContext.current
-    var glass by rememberSaveable(theme.id, stateSaver = listSaver<FrostedGlassProfiles, Any>(
-        save = { listOf(it.dark.enabled, it.light.blurRadiusDp, it.light.backgroundOpacity, it.light.keyOpacity,
-            it.dark.blurRadiusDp, it.dark.backgroundOpacity, it.dark.keyOpacity, it.light.lightPanelCustom) },
-        restore = { FrostedGlassProfiles(
-            light = FrostedGlassConfig(it[0] as Boolean, it[1] as Float, it[2] as Float, it[3] as Float,
-                lightPanelCustom = it.getOrNull(7) as? Boolean ?: false),
-            dark = FrostedGlassConfig(it[0] as Boolean, it[4] as Float, it[5] as Float, it[6] as Float),
-        ) },
-    )) { mutableStateOf(FrostedGlassPreferences.readProfiles(context)) }
-    AppearancePreviewSheet("透明度与模糊", theme, glass, { onApply(glass) }, onDismiss) { isDark ->
-        Spacer(Modifier.height(12.dp))
-        FrostedThemeControls(glass.forAppearance(isDark), isDark, themeId = theme.id) {
-            glass = glass.withAppearance(it, isDark)
-        }
-    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

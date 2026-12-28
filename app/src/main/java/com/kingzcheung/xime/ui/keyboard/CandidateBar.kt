@@ -84,7 +84,6 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.automirrored.filled.FormatListBulleted
 import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardDoubleArrowDown
 import androidx.compose.material.icons.outlined.HighlightOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -1040,7 +1039,7 @@ fun CandidateBar(
                         }
                     } else if (callbacks.onHideKeyboard != null) {
                         Spacer(modifier = Modifier.width(4.dp))
-                        HideKeyboardButton(callbacks.onHideKeyboard, iconButtonContainer, isVoiceSticky,
+                        HideKeyboardButton(callbacks.onHideKeyboard, iconButtonContainer,
                             protectedVisuals.textColor, toolbarSlot)
                     }
                 }
@@ -1113,8 +1112,8 @@ fun CandidateBar(
                     KeyboardToolbarButton(callbacks.onHideKeyboard, edgePressedFill,
                         modifier = Modifier.testTag("candidate-hide"), restingFill = edgeButtonFill,
                         slotWidth = edgeSlot, cornerRadius = edgeCorner, continuousPill = true) {
-                        Icon(if (isVoiceSticky) Icons.Default.KeyboardDoubleArrowDown else Icons.Default.KeyboardArrowDown,
-                            contentDescription = if (isVoiceSticky) "收起成悬浮条" else "收起键盘",
+                        Icon(Icons.Default.KeyboardArrowDown,
+                            contentDescription = "收起键盘",
                             tint = protectedVisuals.textColor, modifier = Modifier.size(24.dp * LocalCandidateSizeFactor.current))
                     }
                 }
@@ -1172,18 +1171,17 @@ private fun AuxCodeBarChip(
     }
 }
 
-/** 收起键盘；语音听写中收起成底部悬浮条，语音继续。 */
+/** 收起键盘并结束听写。 */
 @Composable
 private fun HideKeyboardButton(
     onHide: () -> Unit,
     background: Color,
-    isVoiceSticky: Boolean,
     tint: Color,
     slotWidth: androidx.compose.ui.unit.Dp?,
 ) {
     KeyboardToolbarButton(onHide, background, modifier = Modifier.testTag("toolbar-hide"), slotWidth = slotWidth) {
-        Icon(if (isVoiceSticky) Icons.Default.KeyboardDoubleArrowDown else Icons.Default.KeyboardArrowDown,
-            contentDescription = if (isVoiceSticky) "收起成悬浮条" else "收起键盘",
+        Icon(Icons.Default.KeyboardArrowDown,
+            contentDescription = "收起键盘",
             tint = tint, modifier = Modifier.size(24.dp * LocalCandidateSizeFactor.current))
     }
 }
@@ -1437,9 +1435,9 @@ private fun VoiceToolbarSpectrumBar(
             val totalWidth = size.width
             val totalHeight = size.height
             if (totalWidth <= 0f || totalHeight <= 0f) return@Canvas
-            val barWidth = (totalWidth / (barCount * 2f - 1f)).coerceIn(2.dp.toPx(), 3.2.dp.toPx())
+            val barWidth = (totalWidth / (barCount * 2f - 1f)).coerceIn(2.dp.toPx(), 3.2.dp.toPx()) // p0-ok: 2dp <= 3.2dp
             val gap = if (barCount > 1) (totalWidth - barWidth * barCount) / (barCount - 1) else 0f
-            val minBarH = 3.dp.toPx()
+            val minBarH = 3.dp.toPx().coerceAtMost(totalHeight)
             val maxBarH = totalHeight
             val centerY = totalHeight / 2f
             val specSize = spectrum.size
@@ -1450,7 +1448,7 @@ private fun VoiceToolbarSpectrumBar(
                 val normPos = i.toFloat() / (barCount - 1).coerceAtLeast(1)
                 val envelope = 0.42f + 0.58f * sin(normPos * PI).toFloat()
                 val specEnergy = if (specSize > 0) {
-                    val idx = ((normPos * (specSize - 1)).roundToInt()).coerceIn(0, specSize - 1)
+                    val idx = ((normPos * (specSize - 1)).roundToInt()).coerceIn(0, (specSize - 1).coerceAtLeast(0)) // p0-ok: specSize > 0
                     spectrum[idx].coerceIn(0f, 1f)
                 } else 0f
 
@@ -1465,7 +1463,7 @@ private fun VoiceToolbarSpectrumBar(
                     (idleRipple + voiceBoost).coerceIn(0.12f, 1f)
                 }
 
-                val h = (minBarH + (maxBarH - minBarH) * wave * envelope).coerceIn(minBarH, maxBarH)
+                val h = (minBarH + (maxBarH - minBarH) * wave * envelope).coerceIn(minBarH, maxBarH) // p0-ok: minBarH <= maxBarH
                 val x = i * (barWidth + gap)
                 // 凹槽轨道
                 drawRoundRect(

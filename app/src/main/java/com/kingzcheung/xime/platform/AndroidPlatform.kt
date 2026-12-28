@@ -64,6 +64,7 @@ enum class PlatformFeature(val minSdk: Int, val label: String) {
     BATCH_COMPONENT_STATE(Build.VERSION_CODES.TIRAMISU, "一次切换多个启动图标"),
     TILE_PENDING_INTENT(Build.VERSION_CODES.UPSIDE_DOWN_CAKE, "快捷开关用 PendingIntent 打开页面"),
     INSTALL_SOURCE(Build.VERSION_CODES.R, "读安装来源（F-Droid 装的不在应用里更新）"),
+    NSD_HOST_ADDRESSES(Build.VERSION_CODES.UPSIDE_DOWN_CAKE, "局域网服务的全部地址"),
     CURRENT_INPUT_METHOD(Build.VERSION_CODES.UPSIDE_DOWN_CAKE, "默认输入法设置读不到时问系统当前输入法"),
     FOREGROUND_SERVICE_TYPE(Build.VERSION_CODES.Q, "前台服务声明类型（首次准备词库的 dataSync 服务）"),
     FOREGROUND_SERVICE_MICROPHONE(Build.VERSION_CODES.R, "前台服务声明麦克风类型（录音转文字锁屏继续录音）"),
@@ -220,6 +221,8 @@ object AndroidPlatform {
     val tilePendingIntent: Boolean = has(PlatformFeature.TILE_PENDING_INTENT)
     @get:ChecksSdkIntAtLeast(api = Build.VERSION_CODES.R)
     val installSource: Boolean = has(PlatformFeature.INSTALL_SOURCE)
+    @get:ChecksSdkIntAtLeast(api = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    val nsdHostAddresses: Boolean = has(PlatformFeature.NSD_HOST_ADDRESSES)
     @get:ChecksSdkIntAtLeast(api = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
     val currentInputMethod: Boolean = has(PlatformFeature.CURRENT_INPUT_METHOD)
     @get:ChecksSdkIntAtLeast(api = Build.VERSION_CODES.Q)

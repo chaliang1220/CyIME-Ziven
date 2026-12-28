@@ -82,11 +82,10 @@ class KeyColorRolesTest {
         val layout: KeyboardLayoutState? = null, val split: Boolean = false, val handwriting: Boolean = false)
 
     @Test fun allInputModesUseNormalSpaceAndSeparateEnterColor() = verifyModes(true, listOf(
-        Mode("english", ascii = true), Mode("pinyin26"), Mode("pinyin14", "pinyin_14jian"),
+        Mode("english", ascii = true), Mode("pinyin26"),
         Mode("t9", "t9_pinyin"), Mode("japanese26", "japanese"), Mode("kana", "japanese_kana"),
         Mode("stroke", "stroke"), Mode("number", layout = KeyboardLayoutState.Number),
-        Mode("symbols", layout = KeyboardLayoutState.CommonSymbol), Mode("handwriting", handwriting = true),
-        Mode("split", ascii = true, split = true)))
+        Mode("symbols", layout = KeyboardLayoutState.CommonSymbol), Mode("handwriting", handwriting = true)))
 
     @Test fun customPaletteRetainsExplicitColorsInLightSystemMode() = verifyModes(false,
         listOf(Mode("light-english", ascii = true), Mode("light-kana", "japanese_kana")))
@@ -145,8 +144,8 @@ class KeyColorRolesTest {
             val spaces = rule.onAllNodesWithContentDescription("空格", useUnmergedTree = true).fetchSemanticsNodes()
             assertTrue("${mode.name} has no space control", spaces.isNotEmpty())
             spaces.forEach { assertColorNear(bitmap, it.boundsInRoot.center - origin, palette.key.toArgb(), "${mode.name} space") }
-            val enterText = if (mode.layout is KeyboardLayoutState.Number || mode.schema == "stroke") "确定" else "回车"
-            val enter = rule.onNodeWithContentDescription(enterText, useUnmergedTree = true).fetchSemanticsNode()
+            val enter = rule.onAllNodesWithContentDescription("回车", useUnmergedTree = true).fetchSemanticsNodes().firstOrNull()
+                ?: rule.onNodeWithContentDescription("确定", useUnmergedTree = true).fetchSemanticsNode()
             assertColorNear(bitmap, enter.boundsInRoot.center - origin, palette.enter.toArgb(), "${mode.name} enter")
             listOf(enter, spaces.first()).forEach { node ->
                 val bounds = node.boundsInRoot.translate(-origin)

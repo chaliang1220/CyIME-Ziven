@@ -54,7 +54,7 @@ class HandwritingTrainingEraserTest {
         waitForPrompt()
         val b = rule.onNodeWithTag("training-board").fetchSemanticsNode().boundsInWindow
         val y = b.top + b.height / 2
-        val next = rule.onNodeWithText("下一题")
+        val next = rule.onNodeWithText("重写")
 
         // 手指写一横
         stroke(b.left + 40, y, b.right - 40, y, MotionEvent.TOOL_TYPE_FINGER, source = InputDevice.SOURCE_TOUCHSCREEN)
@@ -94,7 +94,7 @@ class HandwritingTrainingEraserTest {
         waitForPrompt()
         val b = rule.onNodeWithTag("training-board").fetchSemanticsNode().boundsInWindow
         val y = b.top + b.height / 2
-        val next = rule.onNodeWithText("下一题")
+        val next = rule.onNodeWithText("重写")
         val cx = b.left + b.width / 2
         stroke(cx, y - 300, cx, y + 300, MotionEvent.TOOL_TYPE_STYLUS)  // 一竖
         next.assertIsEnabled()
@@ -140,7 +140,7 @@ class HandwritingTrainingEraserTest {
         waitForPrompt()
         val b = rule.onNodeWithTag("training-board").fetchSemanticsNode().boundsInWindow
         val y = b.top + b.height / 2
-        val next = rule.onNodeWithText("下一题")
+        val next = rule.onNodeWithText("重写")
         val xs = (1..4).map { b.left + b.width * it / 5 }
         for (x in xs) stroke(x, y - 200, x, y + 200, MotionEvent.TOOL_TYPE_STYLUS)
         next.assertIsEnabled()

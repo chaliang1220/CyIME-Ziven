@@ -27,7 +27,6 @@ import com.kingzcheung.xime.settings.FrostedGlassPreferences
 import com.kingzcheung.xime.settings.InputModes
 import com.kingzcheung.xime.settings.LetterLayouts
 import com.kingzcheung.xime.settings.SchemaMeta
-import com.kingzcheung.xime.ui.settings.LanguageSettingsContent
 import com.kingzcheung.xime.ui.settings.SchemaToggleItem
 import com.kingzcheung.xime.ui.settings.SettingsSection
 import com.kingzcheung.xime.ui.settings.SettingsToggleItem
@@ -69,7 +68,6 @@ class SettingsSwitchStatesRenderTest {
             val (_, mode) = variants[shown.intValue]
             XimeTheme(darkTheme = mode.first) {
                 Row {
-                    Box(Modifier.width(420.dp).fillMaxHeight()) { LanguageSettingsContent(onBack = {}) }
                     Spacer(Modifier.width(40.dp))
                     Surface(Modifier.width(420.dp).fillMaxHeight(), color = MaterialTheme.colorScheme.surface) {
                         Column(Modifier.padding(16.dp)) {

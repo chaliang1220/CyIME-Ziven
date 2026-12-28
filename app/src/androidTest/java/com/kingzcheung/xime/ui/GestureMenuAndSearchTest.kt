@@ -21,7 +21,6 @@ import com.kingzcheung.xime.ui.keyboard.MenuBarState
 import com.kingzcheung.xime.ui.keyboard.flipGesture
 import com.kingzcheung.xime.ui.keyboard.gestureOn
 import com.kingzcheung.xime.ui.keyboard.rememberKeyboardInputPreferences
-import com.kingzcheung.xime.ui.settings.SettingsMainContent
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -58,23 +57,6 @@ class GestureMenuAndSearchTest {
         } finally {
             prefs.edit().putBoolean("t9_flick_letters", saved).commit()
         }
-    }
-
-    @Test fun searchFindsFlickAndOpensItsPage() {
-        var opened: String? = null
-        rule.setContent {
-            MaterialTheme {
-                SettingsMainContent(onNavigateToSchema = {}, onNavigateToTheme = {}, onNavigateToKeyEffect = {},
-                    onNavigateToLayoutDisplay = {}, onNavigateToDictionary = {}, onNavigateToPlugins = {},
-                    onNavigateToSmartPrediction = {}, onNavigateToSpeechToText = {}, onNavigateToAbout = {},
-                    onNavigateToRoute = { opened = it })
-            }
-        }
-        rule.onNodeWithTag("settings-search").performTextInput("长按")
-        rule.onNodeWithTag("settings-search-result:拂动选字母").assertIsDisplayed()
-        save("search-long-press")
-        rule.onNodeWithTag("settings-search-result:拂动选字母").performClick()
-        rule.runOnIdle { assertEquals("layout_input_nine", opened) }
     }
 
     private fun save(name: String) {

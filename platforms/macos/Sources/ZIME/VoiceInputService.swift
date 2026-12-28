@@ -77,6 +77,14 @@ public final class VoiceInputService: ObservableObject {
     private var realtimeSession: DashScopeRealtimeSession?
     private var realtimeHasPartial = false
 
+    private var lastUsage: [String: TimeInterval] = [:]
+    private func recordSpeechUse(_ key: String, text: String) {
+        let now = Date().timeIntervalSince1970
+        guard !text.isEmpty, now - (lastUsage[key] ?? 0) >= 60 else { return }
+        lastUsage[key] = now
+        UserDefaults.standard.set(Int(now * 1000), forKey: key)
+    }
+
     private init() {
         let saved = ZIMEPreferences.shared.aiPolishStyle
         self.activePolishStyle = AIPolishStyle(rawValue: saved) ?? .smooth
@@ -367,13 +375,15 @@ public final class VoiceInputService: ObservableObject {
             }
             self.recognitionRequest = req
             liveReq = req
+            let usageKey = req.requiresOnDeviceRecognition ? "zime.usage.speech" : "zime.usage.system"
             self.recognitionTask = recognizer.recognitionTask(with: req) { [weak self] result, _ in
                 DispatchQueue.main.async {
                     guard let self, self.isListening else { return }
                     if let result {
                         let draft = result.bestTranscription.formattedString
                         if !draft.isEmpty {
-                            self.localLiveDraft = draft
+                            self.recordSpeechUse(usageKey, text: draft)
+                        self.localLiveDraft = draft
                             if !self.realtimeHasPartial {
                                 self.transcript = draft
                             }
@@ -662,11 +672,13 @@ public final class VoiceInputService: ObservableObject {
         isListening = true
         startDurationTimer()
         let generation = sessionGeneration
+        let usageKey = request.requiresOnDeviceRecognition ? "zime.usage.speech" : "zime.usage.system"
         recognitionTask = recognizer.recognitionTask(with: request) { [weak self] result, error in
             DispatchQueue.main.async {
                 guard let self, self.sessionGeneration == generation, self.isListening else { return }
                 if let result {
                     self.rawTranscript = result.bestTranscription.formattedString
+                    self.recordSpeechUse(usageKey, text: self.rawTranscript)
                     self.transcript = self.rawTranscript
                     if result.isFinal {
                         if !self.waitForRelease { self.stopListening() }

@@ -76,23 +76,24 @@ class ToolbarSlotSizingTest {
         val leading = bounds("toolbar-leading")
         val hide = bounds("toolbar-hide")
         val slots = rule.onAllNodesWithTag("toolbar-slot", useUnmergedTree = true).fetchSemanticsNodes()
-        // 菜单、收起与中间每一格同宽。
+        // 菜单与收起同宽；中间每一格之间同宽（#263：窄屏两端锚定边缘槽，中间工具均分余宽）。
         assertEquals("menu and hide share the slot width", leading.width, hide.width, 1f)
-        // 取布局宽度：放不下时工具行横向滚动，可见范围会裁掉最后一格。
-        slots.forEach { assertEquals("middle icons use the same slot width", leading.width, it.size.width.toFloat(), 1f) }
+        assertTrue("middle toolbar slots must be present", slots.isNotEmpty())
+        val middleWidth = slots.first().size.width.toFloat()
+        slots.forEach { assertEquals("middle icons use the same slot width", middleWidth, it.size.width.toFloat(), 1f) }
         // 键盘在宿主里居中，左右各留 10dp：收起按钮的格子不能伸出键盘面板。
         assertTrue("toolbar stays inside the panel: ${hide.right} > ${width + 10}", hide.right <= width + 10.5f)
         assertTrue("menu stays inside the panel", leading.left >= 9.5f)
         save("$name-idle")
-        // 长按两秒进入拖动：外框与按钮胶囊同尺寸。
+        // 长按两秒进入拖动：外框与中间按钮胶囊同尺寸。
+        val firstPill = bounds("toolbar-visual:voice")
         rule.mainClock.autoAdvance = false
-        rule.onNodeWithTag("toolbar-order-row").performTouchInput { down(centerLeft.copy(x = leading.width / 2f)) }
+        rule.onNodeWithTag("toolbar-order-row").performTouchInput { down(centerLeft.copy(x = middleWidth / 2f)) }
         rule.mainClock.advanceTimeBy(2100L)
         rule.waitForIdle()
         val outline = bounds("toolbar-drag-outline")
-        val pill = toolbarPillSize(leading.width.dp)
-        assertEquals(pill.width.value, outline.width, 1f)
-        assertEquals(pill.height.value, outline.height, 1f)
+        assertEquals(firstPill.width, outline.width, 2f)
+        assertEquals(firstPill.height, outline.height, 2f)
         save("$name-dragging")
         rule.onNodeWithTag("toolbar-order-row").performTouchInput { up() }
         rule.mainClock.autoAdvance = true

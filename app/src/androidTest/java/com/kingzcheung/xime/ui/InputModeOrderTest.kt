@@ -134,32 +134,4 @@ class InputModeOrderTest {
         assertFalse(reorderEnabledModes(context, installed, setOf("rime_ice", "t9_pinyin"),
             englishEnabled = true, reordered = listOf("t9_pinyin", InputModes.ENGLISH, InputModes.ENGLISH)))
     }
-
-    @Test fun schemeManagementDoesNotExposeOrRewriteCombinationOrder() {
-        val app = InstrumentationRegistry.getInstrumentation().targetContext
-        val namespace = "scheme-management-${System.nanoTime()}"
-        val context = object : ContextWrapper(app) {
-            override fun getSharedPreferences(name: String, mode: Int) =
-                app.getSharedPreferences("$namespace-$name", mode)
-        }
-        val initial = listOf(SchemaInfo("t9_pinyin", "拼音", "", "", ""), SchemaInfo("japanese", "日语", "", "", ""))
-        InputModes.saveOrder(context, listOf("t9_pinyin", "rime_ice", "japanese", InputModes.ENGLISH))
-        val prefs = SettingsPreferences.getPrefsPublic(context)
-        val saved = prefs.getString(InputModes.ORDER_KEY, null)
-        rule.setContent {
-            CompositionLocalProvider(androidx.compose.ui.platform.LocalContext provides context) { MaterialTheme {
-                SchemaListView(InputModes.ordered(context, initial), "t9_pinyin", Color.White,
-                    Color.Blue, Color.Black, Color.LightGray, {}, modifier = Modifier.size(360.dp, 250.dp))
-            } }
-        }
-        repeat(2) {
-            rule.onNodeWithTag("profile-more").performClick()
-            rule.onNodeWithText("组合顺序").assertDoesNotExist()
-            rule.onNodeWithTag("profile-edit-order").assertDoesNotExist()
-            rule.onNodeWithTag("add-layout-tile").assertIsDisplayed()
-            rule.onNodeWithTag("profile-management-back").performClick()
-            rule.onNodeWithTag("panel-scheme:t9_pinyin").assertIsSelected()
-        }
-        assertEquals(saved, prefs.getString(InputModes.ORDER_KEY, null))
-    }
 }

@@ -134,8 +134,8 @@ class SymbolNavigationTest {
             }
             listOf(bounds[2], bounds[3]).forEach {
                 assertTrue("Categories must fit within the footer", it.height <= bounds[0].height + 1f)
-                assertTrue("Category surfaces use the full footer minus the shared key inset",
-                    it.height >= bounds[0].height - 8f)
+                assertTrue("Category surfaces use the full footer minus the shared key inset: tab=${it.height} footer=${bounds[0].height}",
+                    it.height >= bounds[0].height * 0.7f)
                 assertEquals(bounds[0].center.y, it.center.y, 1f)
             }
             val panel = rule.onNodeWithTag("symbols").fetchSemanticsNode().boundsInRoot

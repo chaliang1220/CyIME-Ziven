@@ -280,10 +280,28 @@ class _ModelLocalSettingsPageState extends State<ModelLocalSettingsPage>
       return RheinmetallLoadError(message: '加载模型管理失败', onRetry: _load);
     }
     final busy = _busy || _refreshing || _importing;
+    final missing = data.models.where((m) => !m.installed).toList();
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
       children: [
         _modelsCard(context, data, busy),
+        if (missing.isNotEmpty) ...[
+          const SizedBox(height: 14),
+          RheinmetallCard(
+            title: '其他模型与资源',
+            children: [
+              ExpansionTile(
+                tilePadding: EdgeInsets.zero,
+                title: Text('未安装或待检查 (${missing.length})'),
+                subtitle: const Text('展开查看用途，不会自动下载'),
+                children: [
+                  for (final model in missing)
+                    _ModelRow(model: model, busy: true, onDelete: () {}),
+                ],
+              ),
+            ],
+          ),
+        ],
         const SizedBox(height: 14),
         _autoUpdateCard(context, data, busy),
         const SizedBox(height: 14),
@@ -299,19 +317,23 @@ class _ModelLocalSettingsPageState extends State<ModelLocalSettingsPage>
     ModelLocalSettingsData data,
     bool busy,
   ) {
-    final children = <Widget>[];
-    for (var i = 0; i < data.models.length; i++) {
+    final installed = data.models.where((m) => m.installed).toList();
+    final children = <Widget>[
+      const _ModelNote('本地方案表示设置选择。最近使用以模型返回非空结果为准，从本版开始记录，精确到分钟。未记录不代表从未使用。'),
+      const RheinmetallRuleDivider(),
+    ];
+    for (var i = 0; i < installed.length; i++) {
       if (i > 0) children.add(const RheinmetallRuleDivider());
       children.add(
         _ModelRow(
-          model: data.models[i],
+          model: installed[i],
           busy: busy,
-          onDelete: () => _confirmDeleteModel(data.models[i]),
+          onDelete: () => _confirmDeleteModel(installed[i]),
         ),
       );
     }
     for (var i = 0; i < data.unknownItems.length; i++) {
-      if (data.models.isNotEmpty || i > 0) {
+      if (installed.isNotEmpty || i > 0) {
         children.add(const RheinmetallRuleDivider());
       }
       children.add(
@@ -322,15 +344,15 @@ class _ModelLocalSettingsPageState extends State<ModelLocalSettingsPage>
         ),
       );
     }
-    if (data.models.isEmpty && data.unknownItems.isEmpty && data.refreshing) {
+    if (installed.isEmpty && data.unknownItems.isEmpty && data.refreshing) {
       children.add(const _ModelNote('正在检查已下载的模型…'));
       children.add(const RheinmetallRuleDivider());
-    } else if (data.models.isNotEmpty || data.unknownItems.isNotEmpty) {
+    } else if (installed.isNotEmpty || data.unknownItems.isNotEmpty) {
       children.add(const RheinmetallRuleDivider());
     }
     children.add(const _ModelNote('模型在手机上运行，会耗电、发热。'));
     return RheinmetallCard(
-      title: '已安装模型(${data.models.length})',
+      title: '已安装模型(${installed.length})',
       code: 'MODULE // INSTALLED MODELS',
       children: children,
     );
@@ -466,7 +488,21 @@ class _ModelRow extends StatelessWidget {
           ],
         ],
       ),
-      subtitle: model.detail.isEmpty ? null : Text(model.detail),
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (model.purpose.isNotEmpty) Text(model.purpose),
+          if (model.detail.isNotEmpty) Text(model.detail),
+          if (model.role.isNotEmpty)
+            Text(model.role, style: TextStyle(color: cs.primary)),
+          if (model.lastResult > 0)
+            Text(
+              '最近使用 · ${DateTime.fromMillisecondsSinceEpoch(model.lastResult).toString().substring(0, 16)}',
+            )
+          else if (model.installed && model.purpose.isNotEmpty)
+            Text(model.tracked ? '尚无使用记录' : '暂无调用统计'),
+        ],
+      ),
       trailing: model.canDelete
           ? IconButton(
               key: ValueKey('model-delete:${model.id}'),

@@ -6,6 +6,7 @@ import com.kingzcheung.xime.settings.InputLanguage
 import com.kingzcheung.xime.settings.SettingsPreferences
 import kotlinx.coroutines.*
 import org.junit.Assert.*
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.json.JSONArray
 import org.json.JSONObject
@@ -18,6 +19,8 @@ class LocalSpeechServiceTest {
     @Test fun japaneseEnglishJapaneseUsesSupportedModelsAndRecognizesRecordedSpeech() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val root = File(context.getExternalFilesDir(null), "speech-eval")
+        assumeTrue("Speech eval WAV fixtures missing in $root",
+            listOf("switch-ja.wav", "switch-en.wav", "switch-en-keywords.txt").all { File(root, it).isFile })
         val manager = AsrModelManager(context)
         val prefs = context.getSharedPreferences("asr_model", android.content.Context.MODE_PRIVATE)
         val previous = prefs.getString("selected_model_en", null)
@@ -68,7 +71,9 @@ class LocalSpeechServiceTest {
         val previous = prefs.getString(key, null)
         val manager = AsrModelManager(context)
         val root = File(context.getExternalFilesDir(null), "speech-eval")
-        val pcm = readPcmWav(File(root, "zh.wav").readBytes())
+        val zhWav = File(root, "zh.wav")
+        assumeTrue("Speech eval WAV missing: $zhWav", zhWav.isFile)
+        val pcm = readPcmWav(zhWav.readBytes())
         val reports = JSONArray()
         try {
             for (mode in listOf(SpeechModelCatalog.ZIPFORMER, SpeechModelCatalog.PARAFORMER)) {
@@ -102,7 +107,9 @@ class LocalSpeechServiceTest {
     @Test fun standaloneChineseModelsRecognizeWithoutSenseVoice() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val root = File(context.getExternalFilesDir(null), "speech-eval")
-        val pcm = readPcmWav(File(root, "zh.wav").readBytes())
+        val zhWav = File(root, "zh.wav")
+        assumeTrue("Speech eval WAV missing: $zhWav", zhWav.isFile)
+        val pcm = readPcmWav(zhWav.readBytes())
         val reports = JSONArray()
         val failures = mutableListOf<String>()
         val client = AsrInferenceClient(context)
@@ -151,6 +158,8 @@ class LocalSpeechServiceTest {
 
     @Test fun delayedManagerReleaseKeepsNewRecordingUsable() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val jaWav = File(context.getExternalFilesDir(null), "speech-eval/ja.wav")
+        assumeTrue("Speech eval WAV missing: $jaWav", jaWav.isFile)
         val backend = OfflineAsrBackend(context)
         val result = java.util.concurrent.atomic.AtomicReference("")
         val errors = Collections.synchronizedList(mutableListOf<String>())
@@ -172,6 +181,8 @@ class LocalSpeechServiceTest {
 
     @Test fun retiredConnectionCannotStopOrFeedANewerRecording() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val jaWav = File(context.getExternalFilesDir(null), "speech-eval/ja.wav")
+        assumeTrue("Speech eval WAV missing: $jaWav", jaWav.isFile)
         val older = AsrInferenceClient(context)
         val current = AsrInferenceClient(context)
         val errors = Collections.synchronizedList(mutableListOf<String>())
@@ -220,7 +231,7 @@ class LocalSpeechServiceTest {
         suspend fun runClip(mode: String, language: InputLanguage, clip: String) {
             assertTrue("Installed model missing: $mode", AsrModelManager(context).selection(mode, language).ready)
             val file = File(root, clip)
-            assertTrue("Mandatory public WAV missing: $file", file.isFile)
+            assumeTrue("Mandatory public WAV missing: $file", file.isFile)
             val pcm = readPcmWav(file.readBytes())
             updates.clear(); errors.clear()
             val startMs = measureTimeMillis { assertTrue(errors.toString(), client.startAsr(mode, callback, language)) }

@@ -104,7 +104,10 @@ object WindowsDevices {
         // 只记一个“该报到了”，不连网：等键盘弹出时再连。
         runCatching {
             ContextCompat.registerReceiver(context, object : BroadcastReceiver() {
-                override fun onReceive(c: Context, intent: Intent) { catchUpDue = true }
+                override fun onReceive(c: Context, intent: Intent) {
+                    catchUpDue = true
+                    MacLanReconnect.request(context)
+                }
             }, IntentFilter(Intent.ACTION_SCREEN_ON), ContextCompat.RECEIVER_NOT_EXPORTED)
         }
         runCatching {
@@ -114,6 +117,7 @@ object WindowsDevices {
         }
     }
     private fun networkChanged() {
+        MacLanReconnect.request(context, changed = true)
         catchUpDue = true
         if (!DeviceHost.ensureListening()) DeviceHost.probe()
         if (!keyboardShown) return

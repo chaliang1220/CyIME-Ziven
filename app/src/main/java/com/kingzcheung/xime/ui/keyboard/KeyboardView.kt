@@ -287,8 +287,9 @@ fun KeyboardView(
     overlayVisibility.targetState = page is KeyboardPage.Overlay
     val overlayVisible = overlayVisibility.currentState || overlayVisibility.targetState || !overlayVisibility.isIdle
     // The same host also retains the toolbar and panel throughout the closing animation.
-    var retainedOverlay by remember { mutableStateOf<KeyboardPage.Overlay?>(null) }
-    (page as? KeyboardPage.Overlay)?.let { if (retainedOverlay != it) retainedOverlay = it }
+    val retainedOverlayRef = remember { arrayOfNulls<KeyboardPage.Overlay>(1) }
+    (page as? KeyboardPage.Overlay)?.let { retainedOverlayRef[0] = it }
+    val retainedOverlay = (page as? KeyboardPage.Overlay) ?: retainedOverlayRef[0]
     val textLayout by viewModel.lastMainLayout.collectAsStateWithLifecycle()
     val candidatePageExpanded by viewModel.candidatePageExpanded.collectAsStateWithLifecycle()
     var candidatePageOpening by remember { mutableIntStateOf(0) }

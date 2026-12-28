@@ -30,7 +30,7 @@ class PinyinSyllableRailTest {
         val app = ApplicationProvider.getApplicationContext<Application>()
         KeysConfigHelper.loadConfig(app)
         val vm = KeyboardViewModel(app)
-        val schema = mutableStateOf("pinyin_14jian")
+        val schema = mutableStateOf("double_pinyin_flypy")
         val candidate = mutableStateOf(CandidateState(candidates = listOf("你", "里"),
             inputText = "NI", preeditText = "ni", isComposing = true, engineRevision = 7))
         var requests = 0
@@ -66,7 +66,7 @@ class PinyinSyllableRailTest {
         }
         rule.waitForIdle()
         assertEquals("do not enumerate prism on ordinary key renders", 0, requests)
-        for (current in listOf("pinyin_14jian", "double_pinyin_flypy_14jian", "double_pinyin_flypy")) {
+        for (current in listOf("double_pinyin_flypy")) {
             rule.runOnIdle { vm.setCandidatePageExpanded(false); schema.value = current; selected = -1 }
             rule.waitForIdle()
             rule.runOnIdle { vm.setCandidatePageExpanded(true) }

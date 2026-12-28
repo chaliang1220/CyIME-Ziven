@@ -53,6 +53,7 @@ class ClipboardSyncBridge(
     /** 上次和对方成功来往（推出去或拉回来）的时间。 */
     private var lastContactAt = Long.MIN_VALUE
     private var visibilityGeneration = 0L
+    private val mac = pluginId == MacLanReconnect.PLUGIN
     private val mesh = pluginId == WindowsDevices.ID
     /** 对端都会推送时不再定时拉取；只有旧版对端还要按老办法每 2 秒拉一次（键盘显示时）。 */
     private val polling get() = pollInterval > 0 && (!mesh || WindowsDevices.needsPolling.value)
@@ -117,6 +118,7 @@ class ClipboardSyncBridge(
                 val msg = transfer?.message ?: LanSyncDiagnostics.toastMessage(error, WindowsDevices.paired.value?.origin)
                 Toast.makeText(appContext, msg, Toast.LENGTH_LONG).show()
             }
+            if (mac) MacLanReconnect.request(appContext)
             failing = true
         }, maxTextBytes = maxTextBytes.takeIf { it > 0 } ?: Int.MAX_VALUE,
             allowPush = { (plugin as? WindowsSecureTransport)?.let { it.sendAllowed || it.hasOthers } != false },
@@ -124,6 +126,10 @@ class ClipboardSyncBridge(
             // 推送失败只在 30 秒、2 分钟、10 分钟后各重试一次，之后等下次亮屏打开键盘或复制新内容。
             retryDelaysMs = if (mesh) longArrayOf(30_000, 120_000, 600_000) else null)
         systemClipboard.addPrimaryClipChangedListener(listener)
+        if (mac) {
+            MacLanReconnect.onConnected = { pullOnce() }
+            MacLanReconnect.request(appContext)
+        }
         if (mesh) {
             // 收起键盘时也要能收到对方推来的内容。先开接收端口：后面网盘那一步出错也不能让局域网同步跟着停。
             DeviceHost.setReceiving(true)
@@ -160,6 +166,7 @@ class ClipboardSyncBridge(
         visible = shown
         visibilityGeneration++
         if (shown) {
+            if (mac && failing) MacLanReconnect.request(appContext)
             val now = SystemClock.elapsedRealtime()
             // 键盘收起时系统常把输入法冻住，复制的监听可能没送到（#360「平时不咋同步」）。
             // 打开键盘时补看一眼：只看复制时间，换了才读内容；已经看过的同一条不会重复推。
@@ -186,6 +193,7 @@ class ClipboardSyncBridge(
         // 同步关掉或重建：键盘显示的标记一并清掉，免得之后在后台一直找电脑。
         if (visible && mesh) { visible = false; WindowsDevices.setKeyboardShown(false) }
         if (mesh && worker != null) { WindowsDevices.onCatchUp = null; DeviceHost.setReceiving(false); ClipboardRelayChannel.detach() }
+        if (mac) MacLanReconnect.onConnected = null
         pollingWatch?.cancel()
         pollingWatch = null
         session?.close()

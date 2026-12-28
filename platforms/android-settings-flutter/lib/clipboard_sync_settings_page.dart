@@ -533,7 +533,7 @@ class _ClipboardSyncSettingsPageState extends State<ClipboardSyncSettingsPage>
       accent = tokens.amber;
       badge = '已配对 · 未连通';
       headline = '暂未连接到电脑';
-      subline = '请确认手机与电脑在同一 Wi-Fi，且电脑 ZIME 同步服务已开启';
+      subline = '已保留配对。请让两端连接同一 Wi-Fi 并开启 Mac 同步，换网后手机会自动重连';
     } else {
       accent = cs.outline;
       badge = '未连接';

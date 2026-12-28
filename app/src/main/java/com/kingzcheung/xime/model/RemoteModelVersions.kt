@@ -21,7 +21,7 @@ internal object RemoteModelVersions {
 
     /**
      * [remote] 里 [builtin] 没有的版本放到最前面（目录里越靠前越新）；不认识的模型、没写全校验值的版本不要。
-     * 网上目录只给数据（#498）：带程序库的模型（拍照识别引擎、日语引擎）只用 App 里写死的版本，
+     * 网上目录只给数据（#498）：带程序库的模型（日语引擎）只用 App 里写死的版本，
      * 网上的版本里有程序文件的也不要。下载哪份原生代码不能由服务器决定。
      */
     fun merge(builtin: List<ModelInfo>, remote: List<ModelInfo>): List<ModelInfo> {

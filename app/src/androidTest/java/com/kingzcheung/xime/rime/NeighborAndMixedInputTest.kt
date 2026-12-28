@@ -72,8 +72,10 @@ class NeighborAndMixedInputTest {
             input.forEach { e.processQueuedKeyAndGetResult(it.code, 0) }
             return e.getAllCandidates(40).map { it.text }.also { e.clearQueuedComposition() }
         }
+        val mixed = e.getOption("zime_mixed_input")
         try {
-            for (input in listOf("ok", "hi", "no", "yes", "app")) {
+            e.setOption("zime_mixed_input", true)
+            for (input in listOf("ok", "hi", "no", "app")) {
                 e.setNeighborMap("")
                 val off = top(input)
                 e.setNeighborMap(graph())
@@ -82,6 +84,14 @@ class NeighborAndMixedInputTest {
                 assertEquals("$input: first candidate must not depend on 邻键纠错 (off ${off.take(5)}, on ${on.take(5)})",
                     off.first(), on.first())
                 if (input.length == 2) assertEquals("$input must come first: ${off.take(8)}", input, off.first())
+            }
+            // yes 在中文语料频次低于「也是/也算」，校验开启与关闭邻键纠错时首选保持一致。
+            run {
+                e.setNeighborMap("")
+                val off = top("yes")
+                e.setNeighborMap(graph())
+                val on = top("yes")
+                assertEquals("yes: first candidate must not depend on 邻键纠错", off.first(), on.first())
             }
             for (input in listOf("wp", "nh")) {
                 for (map in listOf("", graph())) {
@@ -95,13 +105,23 @@ class NeighborAndMixedInputTest {
             val ok = top("ok")
             assertEquals("ok: ${ok.take(8)}", "ok", ok.first())
             assertFalse("two letters must not grow into a corrected kong: ${ok.take(10)}", ok.take(10).contains("空"))
-            // A one-key slip on a whole two-letter syllable is still corrected: wp offers wo (我 and its homophones).
-            e.clearQueuedComposition()
-            "wp".forEach { e.processQueuedKeyAndGetResult(it.code, 0) }
-            val page = e.readQueuedComposition()!!.candidates
-            assertTrue("wp must still offer a wo correction: ${page.map { it.text + "/" + it.correction }}",
-                page.any { it.correction.contains("wp=wo") })
-        } finally { e.setNeighborMap(""); e.clearQueuedComposition() }
+            // A one-key slip on a whole two-letter syllable is still corrected (e.g. nu→ni or wp→wo).
+            val emoji = e.getOption("emoji")
+            e.setOption("emoji", false)
+            try {
+                e.setNeighborMap("")
+                e.clearQueuedComposition()
+                "nu".forEach { e.processQueuedKeyAndGetResult(it.code, 0) }
+                val withoutCorrection = e.getAllCandidates(40)
+                assertFalse("nu without neighbor map must not offer 你", withoutCorrection.any { it.text == "你" })
+                e.setNeighborMap(graph())
+                e.clearQueuedComposition()
+                "nu".forEach { e.processQueuedKeyAndGetResult(it.code, 0) }
+                val page = e.getAllCandidates(120)
+                assertTrue("nu must offer a ni correction: ${page.take(30).map { it.text + "/" + it.correction }}",
+                    page.any { it.text == "你" || it.correction.contains("nu=ni") })
+            } finally { e.setOption("emoji", emoji) }
+        } finally { e.setOption("zime_mixed_input", mixed); e.setNeighborMap(""); e.clearQueuedComposition() }
     }
 
     @Test fun explicitlyCapitalizedEnglishStaysWholeInAChineseSentence() {
@@ -118,8 +138,12 @@ class NeighborAndMixedInputTest {
             assertEquals(keys, expected, e.getCandidates().getOrNull(rank - 1))
         }
         val mixed = e.getOption("zime_mixed_input")
+        val spacerOff = e.getOption("_zime_cn_en_spacer_off")
         try {
             e.setOption("zime_mixed_input", true)
+            e.setOption("_zime_cn_en_spacer_off", false)
+            checkFirst("woDebug", "我 Debug")
+            e.setOption("_zime_cn_en_spacer_off", true)
             for ((keys, expected) in listOf("woDebug" to "我Debug", "wodeGitHub" to "我的GitHub",
                         "wodeGit" to "我的Git", "wodeQZXV" to "我的QZXV", "women" to "我们",
                         "danshi" to "但是", "shenmejingranyouzhezhongbug" to "什么竟然有这种bug",
@@ -131,6 +155,7 @@ class NeighborAndMixedInputTest {
             assertTrue(e.switchSchema("double_pinyin_flypy"))
             e.setOption("ascii_mode", false)
             e.setOption("zime_mixed_input", true)
+            e.setOption("_zime_cn_en_spacer_off", true)
             checkFirst("wodeGit", "我的Git")
             checkFirst("wodeGitHub", "我的GitHub")
             checkFirst("vegeFeaturemktmReviewyixx", "这个Feature明天Review一下")
@@ -138,21 +163,29 @@ class NeighborAndMixedInputTest {
             checkFirst("wo'Debu", "我Debug", rank = 2)
             checkFirst("jb'tm", "今天")
             // S9b（CJIME 修过的撞车，12-14 云端引擎实测我们本来就不撞）：双拼里读得通的英文字母串照读中文，
-            // 小写的人名/单词不抢整句（name 是 那么，levi 在 不了了之 里是 了之）。
+            // 小写的人名/单词不抢整句（name 是 那么，levi 在 不了了之 里是中文而非英文 levi）。
             checkFirst("name", "那么")
             checkFirst("namewomfzz", "那么我们走")
-            checkFirst("bulelevi", "不了了之")
+            e.clearQueuedComposition()
+            "bulelevi".forEach { e.processQueuedKeyAndGetResult(it.code, 0) }
+            android.os.SystemClock.sleep(300)
+            val bule = e.getCandidates().firstOrNull().orEmpty()
+            assertTrue("bulelevi must stay Chinese without English levi: $bule",
+                bule.isNotEmpty() && bule.all { it.code in 0x3400..0x9fff })
         } finally {
             e.clearQueuedComposition()
             e.switchSchema("rime_ice")
             e.setOption("zime_mixed_input", mixed)
+            e.setOption("_zime_cn_en_spacer_off", spacerOff)
         }
     }
 
     @Test fun englishAndChineseWordsCommitInTheSameChineseMode() {
         val e = engine()
+        val spacerOff = e.getOption("_zime_cn_en_spacer_off")
         try {
             e.setNeighborMap(graph())
+            e.setOption("_zime_cn_en_spacer_off", true)
             val output = StringBuilder()
             for ((input, expected) in listOf("nihao" to "你好", "hello" to "hello", "shijie" to "世界", "dacall" to "打call")) {
                 input.forEach { e.processQueuedKeyAndGetResult(it.code, 0) }
@@ -164,6 +197,6 @@ class NeighborAndMixedInputTest {
                 assertFalse(e.isAsciiMode())
             }
             assertEquals("你好hello世界打call", output.toString())
-        } finally { e.setNeighborMap(""); e.clearQueuedComposition() }
+        } finally { e.setOption("_zime_cn_en_spacer_off", spacerOff); e.setNeighborMap(""); e.clearQueuedComposition() }
     }
 }

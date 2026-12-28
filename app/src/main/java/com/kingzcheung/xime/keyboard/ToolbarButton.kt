@@ -9,7 +9,6 @@ import androidx.compose.material.icons.twotone.LastPage
 import androidx.compose.material.icons.twotone.Paid
 import androidx.compose.material.icons.filled.Computer
 import androidx.compose.material.icons.filled.Create
-import androidx.compose.material.icons.filled.DocumentScanner
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.twotone.Tune
 import androidx.compose.material.icons.twotone.Draw

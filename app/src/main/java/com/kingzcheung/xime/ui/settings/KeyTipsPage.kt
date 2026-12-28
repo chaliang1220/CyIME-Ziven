@@ -1,17 +1,5 @@
 package com.kingzcheung.xime.ui.settings
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.MaterialTheme
-import com.kingzcheung.xime.ui.i18n.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 import com.kingzcheung.xime.ui.keyboard.KeyboardInputPreferences
 import com.kingzcheung.xime.ui.keyboard.SymbolInputMode
 
@@ -86,26 +74,4 @@ internal fun keyTipGroups(settings: KeyboardInputPreferences): List<KeyTipGroup>
             KeyTip("长按候选", "确认后将删除该词的学习记录。"),
         )),
     )
-}
-
-/** 「按键技巧」页：按 [keyTipGroups] 分组列出，每条一行「怎么按」加一行「会怎样」。 */
-@Composable
-internal fun KeyTipsSettings() {
-    val settings = com.kingzcheung.xime.ui.keyboard.rememberKeyboardInputPreferences()
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        keyTipGroups(settings).forEach { group ->
-            SettingsSection(title = group.title, content = {
-                group.tips.forEachIndexed { index, tip ->
-                    if (index > 0) HorizontalDivider(Modifier.padding(start = 16.dp), thickness = 0.5.dp,
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-                    Column(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 10.dp)) {
-                        Text(tip.how, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium,
-                            color = MaterialTheme.colorScheme.onSurface)
-                        SettingsJumpText(tip.what, tip.jumps, style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-            })
-        }
-    }
 }

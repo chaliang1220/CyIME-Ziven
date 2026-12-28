@@ -19,7 +19,6 @@ import com.kingzcheung.xime.clipboard.sync.PairingQrDecoder
 import com.kingzcheung.xime.clipboard.sync.WindowsPairingProtocol
 import com.kingzcheung.xime.ui.saveUiEvidence
 import com.kingzcheung.xime.ui.settings.WindowsPairingScanner
-import com.kingzcheung.xime.ocr.OcrCameraPanel
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -28,32 +27,37 @@ class PairingQrScannerTest {
     @get:Rule val rule = createComposeRule()
     @get:Rule val camera = GrantPermissionRule.grant(Manifest.permission.CAMERA)
 
-    @Test fun readsWindowsQRCoderOutputWithTheAndroidDecoder() {
-        // Dummy protocol fixture rendered using Windows QRCoder 1.8.0, ECC M, 4 pixels/module.
+    @Test fun retiredSchemeDoesNotInitiatePairing() {
         val assets = InstrumentationRegistry.getInstrumentation().context.assets
         val bitmap = assets.open("qr/windows-compact.png").use { BitmapFactory.decodeStream(it) }
         try {
             val pixels = IntArray(bitmap.width * bitmap.height)
             bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
-            val start = SystemClock.elapsedRealtime()
-            val result = PairingQrDecoder.scan(RGBLuminanceSource(bitmap.width, bitmap.height, pixels))
-            println("Windows fixture QR decode: ${SystemClock.elapsedRealtime() - start}ms, ${bitmap.width}x${bitmap.height}")
-            assertTrue(result is PairingQrDecoder.Result.PairingCode)
-            val offer = WindowsPairingProtocol.offer((result as PairingQrDecoder.Result.PairingCode).text)
-            assertEquals("00112233-4455-6677-8899-aabbccddeeff", offer.getString("server_id"))
-            assertEquals("https://192.168.1.2:18740", offer.getJSONArray("endpoints").getString(0))
+            assertEquals(PairingQrDecoder.Result.OtherCode,
+                PairingQrDecoder.scan(RGBLuminanceSource(bitmap.width, bitmap.height, pixels)))
         } finally { bitmap.recycle() }
+    }
+
+    @Test fun readsCurrentCompactWindowsOffer() {
+        // Synthetic v2 vector shared with WindowsPairingProtocolTest.
+        val uri = "zime://pair?v=2&c=AgHAqAECSTQAESIzRFVmd4iZqrvM3e7_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8RIjNEVWZ3iJmqu8zd7v8AAAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8AAAAAdzWUAA"
+        val matrix = com.google.zxing.qrcode.QRCodeWriter().encode(uri,
+            com.google.zxing.BarcodeFormat.QR_CODE, 360, 360)
+        val pixels = IntArray(matrix.width * matrix.height) { i ->
+            if (matrix[i % matrix.width, i / matrix.width]) android.graphics.Color.BLACK else android.graphics.Color.WHITE
+        }
+        val result = PairingQrDecoder.scan(RGBLuminanceSource(matrix.width, matrix.height, pixels))
+        assertEquals(PairingQrDecoder.Result.PairingCode(uri), result)
+        val offer = WindowsPairingProtocol.offer((result as PairingQrDecoder.Result.PairingCode).text)
+        assertEquals("00112233-4455-6677-8899-aabbccddeeff", offer.getString("server_id"))
+        assertEquals("https://192.168.1.2:18740", offer.getJSONArray("endpoints").getString(0))
     }
 
     @Test fun cameraStreamsInsideScannerAndReleasesForReopening() {
         val visible = mutableStateOf(true)
-        val ocr = mutableStateOf(false)
         var connections = 0
         rule.setContent { MaterialTheme {
             if (visible.value) WindowsPairingScanner(onDismiss = { visible.value = false }) { connections++ }
-            if (ocr.value) Box(Modifier.requiredSize(500.dp, 260.dp)) {
-                OcrCameraPanel(true, Color.Black, Color.White, Color.Cyan, { ocr.value = false }, {})
-            }
         } }
         repeat(2) { round ->
             rule.waitUntil(15000) { rule.onAllNodesWithTag("pairing-camera-ready").fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
@@ -66,13 +70,5 @@ class PairingQrScannerTest {
             if (round == 0) rule.runOnIdle { visible.value = true }
         }
         rule.runOnIdle { assertEquals(0, connections) }
-        rule.runOnIdle { ocr.value = true }
-        rule.waitUntil(15000) {
-            rule.onAllNodesWithTag("ocr-capture").fetchSemanticsNodes(atLeastOneRootRequired = false).any {
-                !it.config.contains(androidx.compose.ui.semantics.SemanticsProperties.Disabled)
-            }
-        }
-        saveUiEvidence("ocr-camera-after-scanner", rule.onNodeWithTag("ocr-camera-panel"))
-        rule.onNodeWithText("取消").performClick()
     }
 }

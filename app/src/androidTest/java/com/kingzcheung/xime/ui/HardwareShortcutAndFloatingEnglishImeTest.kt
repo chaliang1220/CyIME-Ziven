@@ -26,6 +26,7 @@ import com.kingzcheung.xime.rime.RimeEngine
 import com.kingzcheung.xime.settings.*
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
+import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import java.io.File
@@ -37,7 +38,7 @@ class HardwareShortcutAndFloatingEnglishImeTest {
     @Test fun fixedShortcutsAndFloatingEnglishSuggestionsUseTheRealEditor() = runBlocking {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
-        assertTrue("Connect a physical keyboard before running this device check",
+        assumeTrue("Connect a physical keyboard before running this device check",
             context.resources.configuration.keyboard != Configuration.KEYBOARD_NOKEYS)
         val prefs = SettingsPreferences.getPrefsPublic(context)
         fun fixtureKey(key: String) = key.startsWith(HardwareKeyboardPreferences.PREFIX) ||

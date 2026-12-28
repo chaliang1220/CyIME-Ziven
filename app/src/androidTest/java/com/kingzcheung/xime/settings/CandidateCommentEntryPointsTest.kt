@@ -21,7 +21,7 @@ class CandidateCommentEntryPointsTest {
         val savedAscii = engine.getUserConfigBool("var/option/ascii_mode")
         try {
             for (batched in listOf(false, true)) {
-                for ((schema, input) in listOf("rime_ice" to "nihao", "pinyin_14jian" to "bugao", "t9_pinyin" to "64426")) {
+                for ((schema, input) in listOf("rime_ice" to "nihao", "t9_pinyin" to "64426")) {
                     engine.clearComposition()
                     assertTrue(engine.switchSchema(schema))
                     engine.setOption("ascii_mode", false)

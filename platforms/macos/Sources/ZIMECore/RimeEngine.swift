@@ -64,6 +64,7 @@ public final class RimeEngine {
     private let queue = DispatchQueue(label: "com.ziven.zime.rime")
     private let stateLock = NSLock()
     private var api: UnsafeMutablePointer<RimeApi>?
+    private var lastRecordedKey: TimeInterval = 0
     private var isStarted = false
     private var _isReady = false
     private var _cachedSchemas: [RimeSchemaItem] = []
@@ -204,7 +205,13 @@ public final class RimeEngine {
         guard sessionId != 0, isReady else { return false }
         return queue.sync {
             guard isStarted, let rimeApi = api else { return false }
-            return rimeApi.pointee.process_key(sessionId, keyCode, mask) != 0
+            let processed = rimeApi.pointee.process_key(sessionId, keyCode, mask) != 0
+            let now = Date().timeIntervalSince1970
+            if processed && now - lastRecordedKey >= 60 {
+                lastRecordedKey = now
+                UserDefaults.standard.set(Int(now * 1000), forKey: "zime.usage.rime")
+            }
+            return processed
         }
     }
 

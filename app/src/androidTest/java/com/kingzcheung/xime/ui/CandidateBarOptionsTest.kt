@@ -25,7 +25,6 @@ import com.kingzcheung.xime.ui.keyboard.CandidateBar
 import com.kingzcheung.xime.ui.keyboard.CandidateBarCallbacks
 import com.kingzcheung.xime.ui.keyboard.CandidateBarState
 import com.kingzcheung.xime.ui.keyboard.CandidateBarVisuals
-import com.kingzcheung.xime.ui.settings.LayoutDisplaySettingsContent
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
@@ -57,19 +56,8 @@ class CandidateBarOptionsTest {
                 }
             }
         }
-        rule.onNodeWithContentDescription("取消输入").assertIsDisplayed()
-        val barLeft = rule.onNodeWithTag("candidate-bar").fetchSemanticsNode().boundsInRoot.left
-        val enabledLeft = rule.onNodeWithText("你好").fetchSemanticsNode().boundsInRoot.left
-        val density = context.resources.displayMetrics.density
-        rule.runOnIdle { SettingsPreferences.setShowCandidateCancelButton(context, false) }
-        rule.onNodeWithContentDescription("取消输入").assertDoesNotExist()
-        val originalLeft = rule.onNodeWithText("你好").fetchSemanticsNode().boundsInRoot.left
-        assertTrue("隐藏按钮不保留40dp占位", originalLeft - barLeft < 20f * density)
-        assertEquals(44f * density, enabledLeft - originalLeft, 2f)
-        rule.runOnIdle { SettingsPreferences.setShowCandidateCancelButton(context, true) }
         rule.onNodeWithContentDescription("取消输入").assertIsDisplayed().performClick()
         rule.runOnIdle { assertEquals(1, cancels); assertEquals(0, selects) }
-        assertEquals(enabledLeft, rule.onNodeWithText("你好").fetchSemanticsNode().boundsInRoot.left, 1f)
         rule.onNodeWithText("你好").performClick()
         rule.runOnIdle { assertEquals(1, selects) }
     }
@@ -132,23 +120,6 @@ class CandidateBarOptionsTest {
         rule.runOnIdle { assertEquals(1, opens); assertEquals(1, closes) }
     }
 
-    @Test fun settingIsInitiallyOnAndSavesExplicitChoice() {
-        rule.setContent {
-            CompositionLocalProvider(LocalContext provides context) {
-                // 候选词从首页直接进入。
-                MaterialTheme { LayoutDisplaySettingsContent(onBack = {}, initialPage = "candidates") }
-            }
-        }
-        // 外层设置搜索定位修饰的 testTag 在前，同一节点上前面的生效，两个名字都认。
-        val tagged = hasTestTag("candidate-cancel-setting") or hasTestTag("settings-search-anchor:显示 ‹ 取消键")
-        rule.onNode(hasScrollToNodeAction()).performScrollToNode(tagged)
-        val setting = rule.onNode(tagged)
-        setting.assertIsOn().performClick().assertIsOff()
-        rule.runOnIdle { assertFalse(SettingsPreferences.shouldShowCandidateCancelButton(context)) }
-        setting.performClick().assertIsOn()
-        rule.runOnIdle { assertTrue(SettingsPreferences.shouldShowCandidateCancelButton(context)) }
-    }
-
     @Test fun preeditShowsSyllableSeparatorsAtEditorFontSizeAndRemainsClickable() {
         SettingsPreferences.setInputTextLocation(context, SettingsPreferences.INPUT_TEXT_INPUT_BOX)
         val showPreview = mutableStateOf(true)
@@ -165,7 +136,7 @@ class CandidateBarOptionsTest {
             }
         }
         val layouts = mutableListOf<TextLayoutResult>()
-        rule.onNodeWithText("ni'hao", useUnmergedTree = true).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        rule.onNodeWithText("ni hao", useUnmergedTree = true).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
         assertEquals(18.sp, layouts.single().layoutInput.style.fontSize)
         rule.onNodeWithTag("candidate-preedit").assertIsDisplayed().performClick()
         rule.runOnIdle { assertEquals(1, edits); showPreview.value = false }
@@ -187,14 +158,15 @@ class CandidateBarOptionsTest {
         }
         val preview = rule.onNodeWithTag("candidate-preedit").fetchSemanticsNode()
         val screen = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
-        assertTrue(preview.positionOnScreen.x >= 0f)
-        assertTrue(preview.positionOnScreen.x + preview.size.width <= screen.width + 1f)
-        assertTrue(preview.positionOnScreen.y >= 0f)
-        assertTrue(preview.positionOnScreen.y + preview.size.height <= screen.height + 1f)
+        val diag = "pos=${preview.positionOnScreen} size=${preview.size} inRoot=${preview.boundsInRoot} inWin=${preview.boundsInWindow} screen=${screen.width}x${screen.height}"
+        assertTrue(diag, preview.positionOnScreen.x >= 0f)
+        assertTrue(diag, preview.positionOnScreen.x + preview.size.width <= screen.width + 1f)
+        assertTrue(diag, preview.positionOnScreen.y >= 0f)
+        assertTrue(diag, preview.positionOnScreen.y + preview.size.height <= screen.height + 1f)
         screen.recycle()
-        rule.onNodeWithText(text.value, useUnmergedTree = true).performTouchInput { swipeLeft() }
+        rule.onNodeWithTag("candidate-preedit-text", useUnmergedTree = true).performTouchInput { swipeLeft() }
         rule.runOnIdle { text.value = "ni'hao" }
-        rule.onNodeWithText("ni'hao", useUnmergedTree = true).assertIsDisplayed()
+        rule.onNodeWithTag("candidate-preedit-text", useUnmergedTree = true).assertIsDisplayed()
         rule.onAllNodesWithTag("candidate-preedit").assertCountEquals(1)
     }
 }

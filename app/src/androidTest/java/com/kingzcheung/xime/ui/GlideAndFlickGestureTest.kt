@@ -50,7 +50,7 @@ class GlideAndFlickGestureTest {
     private val app = ApplicationProvider.getApplicationContext<Application>()
     private val prefs = SettingsPreferences.getPrefsPublic(app)
     private val preferenceKeys = listOf("cursor_gesture_mode", "symbol_input_mode", "reverse_symbol_swipe",
-        "neighbor_correction", "glide_typing", "t9_flick_letters", "fourteen_letter_swipe_dp",
+        "neighbor_correction", "glide_typing", "glide_typing_v2", "t9_flick_letters", "fourteen_letter_swipe_dp",
         SettingsPreferences.KEY_SPLIT_KEYBOARD, SettingsPreferences.KEY_SHOW_PRESS_BUBBLE)
     private var originalPreferences: Map<String, Any?> = emptyMap()
     private val schema = mutableStateOf("rime_ice")
@@ -62,10 +62,12 @@ class GlideAndFlickGestureTest {
         prefs.edit().putString("cursor_gesture_mode", "SPACE")
             .putString("symbol_input_mode", SymbolInputMode.SWIPE_UP.name)
             .putBoolean("reverse_symbol_swipe", true).putBoolean("neighbor_correction", false)
-            .putBoolean("glide_typing", true).putBoolean("t9_flick_letters", true)
+            .putBoolean("glide_typing", true).putBoolean("glide_typing_v2", true)
+            .putBoolean("t9_flick_letters", true)
             .putFloat("fourteen_letter_swipe_dp", 24f)
             .putBoolean(SettingsPreferences.KEY_SPLIT_KEYBOARD, false)
             .putBoolean(SettingsPreferences.KEY_SHOW_PRESS_BUBBLE, false).commit()
+        KeyboardInputPreferences.read(app).copy(glideTyping = true, t9FlickLetters = true).save(app)
         KeysConfigHelper.loadConfig(app)
         KeysConfigHelper.setActiveKeyboardSchema("rime_ice")
     }
@@ -144,21 +146,17 @@ class GlideAndFlickGestureTest {
         val f = letter('f')
         rule.onNodeWithTag("glide-host").performTouchInput { down(f); up() }
         rule.runOnIdle { assertEquals(listOf("key:f"), commits.toList()); commits.clear() }
-        // 竖着滑一行：仍是角标符号，不当成滑行。
-        rule.onNodeWithTag("glide-host").performTouchInput { down(f); moveTo(f + Offset(4f, -40f)); moveTo(f + Offset(6f, -75f)); up() }
-        rule.runOnIdle {
-            assertEquals(1, commits.size)
-            assertTrue("vertical flick must stay a symbol: $commits", commits.single().startsWith("literal:"))
-            commits.clear()
-        }
-        // 按住后才移动：长按菜单，不接管为滑行。
+        // 滑行开启时角标自动切为长按输入（默认 0.5 秒），按住不出滑行。
         rule.mainClock.autoAdvance = false
         rule.onNodeWithTag("glide-host").performTouchInput { down(f) }
-        rule.mainClock.advanceTimeBy(450L)
+        rule.mainClock.advanceTimeBy(550L)
         rule.onNodeWithTag("glide-host").performTouchInput { moveTo(f + Offset(-120f, 0f)); up() }
         rule.mainClock.autoAdvance = true
         rule.waitForIdle()
-        rule.runOnIdle { assertTrue("hold-then-move must not glide: $commits", commits.none { it.startsWith("glide:") }) }
+        rule.runOnIdle {
+            assertTrue("hold-then-move must not glide: $commits", commits.none { it.startsWith("glide:") })
+            assertTrue("long-press corner symbol must commit: $commits", commits.any { it.startsWith("literal:") })
+        }
     }
 
     private fun glideThrough(word: String) {

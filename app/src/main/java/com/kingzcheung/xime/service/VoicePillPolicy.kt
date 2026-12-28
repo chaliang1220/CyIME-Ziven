@@ -6,10 +6,10 @@ import android.view.inputmethod.InputConnection
 
 /**
  * 输入框再次请求弹出键盘（用户点了输入框）时，语音悬浮条是否换回完整键盘。
- * 输入法自己请求弹出悬浮条的那次、旋转屏幕重建都不算用户请求。
+ * 旋转屏幕重建不算用户请求。
  */
-internal fun voicePillExpandsOnShowRequest(voiceCollapsed: Boolean, selfShow: Boolean, configChange: Boolean): Boolean =
-    voiceCollapsed && !selfShow && !configChange
+internal fun voicePillExpandsOnShowRequest(voiceCollapsed: Boolean, configChange: Boolean): Boolean =
+    voiceCollapsed && !configChange
 
 /** 听写进行中、键盘界面要离开的各种情况。 */
 internal enum class VoiceSessionEnd {
@@ -36,13 +36,6 @@ internal enum class VoiceSessionEnd {
     ROTATION,
     SWITCH_KEYBOARD,
 }
-
-/**
- * 只有用户自己点收起按钮，听写才继续并显示悬浮条。点别处让应用收起键盘也算离开：
- * 听写结束、立即释放麦克风，不能再自己弹出悬浮条把焦点拉回输入框（用户 11-02）。
- */
-internal fun voiceKeepsListeningAfter(end: VoiceSessionEnd): Boolean =
-    end == VoiceSessionEnd.COLLAPSE_BUTTON
 
 /** 听写中输入框从有字变成空（读不到时不算）。 */
 internal fun voiceFieldCleared(hadText: Boolean, textNow: CharSequence?): Boolean =

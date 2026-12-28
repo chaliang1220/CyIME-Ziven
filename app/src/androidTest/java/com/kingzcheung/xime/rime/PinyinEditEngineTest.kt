@@ -11,12 +11,24 @@ import org.junit.Test
 
 class PinyinEditEngineTest {
     companion object {
+        // Only install missing fixtures. Never overwrite or remove an existing user schema.
+        private val fixtures = mutableListOf<java.io.File>()
         private var originalSchemas: List<String>? = null
 
         @BeforeClass @JvmStatic fun deployTestSchemas(): Unit = runBlocking {
             val context = InstrumentationRegistry.getInstrumentation().targetContext
             assertTrue(RimeConfigHelper.prepareEngine(context))
             originalSchemas = SchemaManager.getEnabledSchemas(context)
+            val assets = InstrumentationRegistry.getInstrumentation().context.assets
+            for (name in listOf("pinyin_14jian", "zime_k14_english")) {
+                val file = java.io.File(SchemaManager.getRimeDir(context), "$name.schema.yaml")
+                if (file.createNewFile()) {
+                    fixtures.add(file)
+                    assets.open("legacy-rime/${file.name}").use { input ->
+                        file.outputStream().use { input.copyTo(it) }
+                    }
+                }
+            }
             // Fourteen-key and double-pinyin are opt-in: tests must install their fixtures.
             SchemaManager.setEnabledSchemas(context,
                 (originalSchemas!! + listOf("pinyin_14jian", "double_pinyin_flypy")).distinct())
@@ -29,6 +41,8 @@ class PinyinEditEngineTest {
         @AfterClass @JvmStatic fun restoreSchemas(): Unit = runBlocking {
             originalSchemas?.let { previous ->
                 val context = InstrumentationRegistry.getInstrumentation().targetContext
+                fixtures.forEach { it.delete() }
+                fixtures.clear()
                 SchemaManager.setEnabledSchemas(context, previous)
                 assertTrue(RimeConfigHelper.redeploy(context))
             }
@@ -73,33 +87,6 @@ class PinyinEditEngineTest {
         assertEquals(candidates, engine.getCandidates().toList())
         assertTrue(engine.processKey(0xff08, 0)); engine.t9FlushRimeInput()
         assertEquals(digits.dropLast(1), engine.t9GetRemainingDigits())
-    }
-
-    @Test fun fourteenKeyRepresentativeCodeDisplaysCandidateReading() {
-        mode("pinyin_14jian"); engine.setInput("qeb")
-        val snapshot = engine.readPinyinEditSnapshot()
-        assertEquals("qeb", snapshot[0])
-        assertEquals("wen; candidates=${engine.getCandidatesWithComments().toList()}", "wen", snapshot[4])
-        assertEquals("wen", engine.getComposition().preedit)
-        assertEquals("wen", engine.getProcessResult(true).preeditText)
-        assertTrue(engine.getCandidates().any { it in listOf("问", "文", "温") })
-        assertEquals("", engine.commit())
-        engine.clearQueuedComposition()
-    }
-
-    @Test fun fourteenKeyCaretDoesNotExposeRepresentativeKeysAfterTheCursor() {
-        mode("pinyin_14jian")
-        assertTrue(engine.setInput("QOGAO"))
-        val before = engine.readPinyinEditSnapshot()
-        val reading = before[4]
-        assertTrue(reading.isNotBlank() && reading.none(Char::isUpperCase))
-        assertTrue(engine.applyPinyinEdit(before[0], before[0], 2, expectedSchema = "pinyin_14jian", visibleReading = reading))
-        val middle = engine.readPinyinEditSnapshot()
-        assertEquals("2", middle[1])
-        assertEquals(before[0], middle[0])
-        assertEquals(reading.replace(' ', '\''), middle[4].replace(' ', '\''))
-        assertEquals("", engine.commit())
-        engine.clearQueuedComposition()
     }
 
     @Test fun fullPinyinEditPreservesHostCommitAndSetsRealCaret() {

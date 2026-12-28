@@ -2,7 +2,6 @@ package com.kingzcheung.xime.rime
 
 import android.util.Log
 import androidx.test.platform.app.InstrumentationRegistry
-import com.kingzcheung.xime.keyboard.FOURTEEN_KEY_NEIGHBORS
 import com.kingzcheung.xime.keyboard.LetterKeyRect
 import com.kingzcheung.xime.keyboard.encodeLetterNeighbors
 import com.kingzcheung.xime.keyboard.letterNeighborsForEngine
@@ -11,7 +10,7 @@ import org.junit.Assert.*
 import org.junit.Test
 
 /**
- * 26 键全拼、14 键、小鹤按下先算（真引擎），同 [T9SpeculationEquivalenceTest]：先算只能省时间，不能改结果。
+ * 26 键全拼、小鹤按下先算（真引擎），同 [T9SpeculationEquivalenceTest]：先算只能省时间，不能改结果。
  * 逐键比编码、拼音、上屏、翻页和候选；按下又取消、抬手是另一个键、接着退格，也要和没先算过一样。
  */
 class KeySpeculationEquivalenceTest {
@@ -21,7 +20,6 @@ class KeySpeculationEquivalenceTest {
     private fun rects(rows: List<String>) = rows.flatMapIndexed { y, row ->
         row.mapIndexed { x, c -> c to LetterKeyRect(x + y * .5f, y.toFloat(), 1f, 1f) } }.toMap()
     private val letters = encodeLetterNeighbors(rects(listOf("qwertyuiop", "asdfghjkl", "zxcvbnm")))
-    private val merged = FOURTEEN_KEY_NEIGHBORS.encode(rects(listOf("QETUO", "ADGJl", "ZCBm")))
 
     private val full = listOf("jintianwanshangyiqichifanba", "womenmingtianzaishuo", "xianzaichufadehuadagaiyaoduojiu",
         "nihao", "shurufa", "zhege", "zhungguo", "xianshi")
@@ -41,9 +39,7 @@ class KeySpeculationEquivalenceTest {
         try {
             assertTrue("没有方案 $schema", engine.switchSchema(schema))
             engine.setOption("ascii_mode", false)
-            val codes = texts.map { text -> text.map { c ->
-                if (schema != "pinyin_14jian") c.code
-                else engine.mergedLetterKeyCode(MergedLetterInput.groups.firstOrNull { c in it }?.first() ?: c) } }
+            val codes = texts.map { text -> text.map { it.code } }
             for (context in listOf(null, "今天晚上")) compare(schema, neighbors, codes, context)
         } finally {
             engine.clearQueuedComposition()
@@ -108,7 +104,6 @@ class KeySpeculationEquivalenceTest {
     }
 
     @Test fun fullPinyin() = check("rime_ice", letters, full)
-    @Test fun fourteenKeys() = check("pinyin_14jian", merged, full)
     @Test fun flypy() = check("double_pinyin_flypy",
         letterNeighborsForEngine(letters, neighborCorrection = true, doublePinyin = true, doublePinyinCorrection = false), flypy)
 }

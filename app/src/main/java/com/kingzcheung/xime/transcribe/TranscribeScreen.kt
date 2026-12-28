@@ -10,24 +10,31 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -45,6 +52,7 @@ import androidx.compose.material.icons.twotone.GraphicEq
 import androidx.compose.material.icons.twotone.Mic
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -61,8 +69,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -77,11 +83,22 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.kingzcheung.xime.model.ModelDownloadState
 import com.kingzcheung.xime.model.ModelManager
@@ -211,97 +228,110 @@ fun TranscribeScreen(
         filePicker.launch(arrayOf("audio/*", "video/*"))
     }
 
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text(
-                            text = selectedTask?.title ?: "录音转文字",
-                            style = MaterialTheme.typography.titleMedium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(
-                            text = if (qwenReady) "先出初稿，再用 Qwen3-ASR 0.6B 精修"
-                            else "SenseVoice 初稿（下载 Qwen3-ASR 0.6B 后错字更少）",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                },
-                navigationIcon = {
+    val palette = rememberTranscribePalette()
+    TranscribeBackdrop(palette = palette) {
+        Scaffold(
+            containerColor = Color.Transparent,
+            topBar = {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .statusBarsPadding()
+                        .padding(start = 4.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     IconButton(
                         onClick = {
                             if (selectedTask != null) selectedTaskId = null else onBack()
                         },
                     ) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "返回",
+                            tint = palette.ink,
+                        )
                     }
-                },
-                actions = {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = selectedTask?.title ?: "录音转文字",
+                            color = palette.ink,
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = if (selectedTask == null) "ZIME // TRANSCRIBE" else "ZIME // TRANSCRIBE DETAIL",
+                            color = palette.primary,
+                            fontSize = 9.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = FontFamily.Monospace,
+                            letterSpacing = 1.3.sp,
+                            maxLines = 1,
+                        )
+                    }
                     if (selectedTask != null) {
                         IconButton(
                             onClick = { copyFullText(context, selectedTask) },
                             enabled = selectedTask.segments.any { it.text.isNotBlank() },
                         ) {
-                            Icon(Icons.Default.ContentCopy, contentDescription = "复制全文")
+                            Icon(
+                                Icons.Default.ContentCopy,
+                                contentDescription = "复制全文",
+                                tint = palette.ink,
+                            )
                         }
                     }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    titleContentColor = MaterialTheme.colorScheme.onSurface,
-                ),
-            )
-        },
-    ) { padding ->
-        if (selectedTask == null) {
-            TranscribeHomeContent(
-                modifier = Modifier.fillMaxSize().padding(padding),
-                tasks = tasks,
-                paraReady = paraReady,
-                senseReady = senseReady,
-                qwenReady = qwenReady,
-                qwenDownloadState = downloads[SpeechModelCatalog.QWEN3_ASR_06B],
-                senseDownloadState = downloads[SpeechModelCatalog.SENSEVOICE],
-                onStartRecord = ::startRecordingWithCheck,
-                onImportFile = ::startImportWithCheck,
-                onDownloadModel = { id ->
-                    ModelManager.getModel(id)?.let { ModelManager.downloadModelInBackground(context, it) }
-                },
-                onOpenTask = { selectedTaskId = it.id },
-                onRequestDelete = { deleteConfirmTask = it },
-            )
-        } else {
-            TranscribeDetailContent(
-                modifier = Modifier.fillMaxSize().padding(padding),
-                task = selectedTask,
-                qwenReady = qwenReady,
-                qwenDownloadState = downloads[SpeechModelCatalog.QWEN3_ASR_06B],
-                onStopRecording = { TranscribeEngineService.stopLiveRecording(context, selectedTask.id) },
-                onDownloadQwen = {
-                    ModelManager.getModel(SpeechModelCatalog.QWEN3_ASR_06B)?.let {
-                        ModelManager.downloadModelInBackground(context, it)
-                    }
-                },
-                onEditSegment = { seg ->
-                    editingSegment = seg
-                    editingText = seg.text
-                },
-                onCopyAll = { copyFullText(context, selectedTask) },
-                onExportTxt = {
-                    pendingExportContent = TranscribeStore.formatTxt(selectedTask)
-                    exportDocLauncher.launch("${selectedTask.title}.txt")
-                },
-                onExportSrt = {
-                    pendingExportContent = TranscribeStore.formatSrt(selectedTask)
-                    exportDocLauncher.launch("${selectedTask.title}.srt")
-                },
-            )
+                }
+            },
+        ) { padding ->
+            if (selectedTask == null) {
+                TranscribeHomeContent(
+                    modifier = Modifier.fillMaxSize().padding(padding),
+                    palette = palette,
+                    tasks = tasks,
+                    paraReady = paraReady,
+                    senseReady = senseReady,
+                    qwenReady = qwenReady,
+                    qwenDownloadState = downloads[SpeechModelCatalog.QWEN3_ASR_06B],
+                    senseDownloadState = downloads[SpeechModelCatalog.SENSEVOICE],
+                    onStartRecord = ::startRecordingWithCheck,
+                    onImportFile = ::startImportWithCheck,
+                    onDownloadModel = { id ->
+                        ModelManager.getModel(id)?.let { ModelManager.downloadModelInBackground(context, it) }
+                    },
+                    onOpenTask = { selectedTaskId = it.id },
+                    onRequestDelete = { deleteConfirmTask = it },
+                )
+            } else {
+                TranscribeDetailContent(
+                    modifier = Modifier.fillMaxSize().padding(padding),
+                    palette = palette,
+                    task = selectedTask,
+                    qwenReady = qwenReady,
+                    qwenDownloadState = downloads[SpeechModelCatalog.QWEN3_ASR_06B],
+                    onStopRecording = { TranscribeEngineService.stopLiveRecording(context, selectedTask.id) },
+                    onDownloadQwen = {
+                        ModelManager.getModel(SpeechModelCatalog.QWEN3_ASR_06B)?.let {
+                            ModelManager.downloadModelInBackground(context, it)
+                        }
+                    },
+                    onEditSegment = { seg ->
+                        editingSegment = seg
+                        editingText = seg.text
+                    },
+                    onCopyAll = { copyFullText(context, selectedTask) },
+                    onExportTxt = {
+                        pendingExportContent = TranscribeStore.formatTxt(selectedTask)
+                        exportDocLauncher.launch("${selectedTask.title}.txt")
+                    },
+                    onExportSrt = {
+                        pendingExportContent = TranscribeStore.formatSrt(selectedTask)
+                        exportDocLauncher.launch("${selectedTask.title}.srt")
+                    },
+                )
+            }
         }
     }
 
@@ -381,6 +411,7 @@ fun TranscribeScreen(
 @Composable
 private fun TranscribeHomeContent(
     modifier: Modifier,
+    palette: TranscribePalette,
     tasks: List<TranscribeTask>,
     paraReady: Boolean,
     senseReady: Boolean,
@@ -395,16 +426,27 @@ private fun TranscribeHomeContent(
 ) {
     LazyColumn(
         modifier = modifier.padding(horizontal = 16.dp),
-        contentPadding = PaddingValues(vertical = 16.dp),
+        contentPadding = PaddingValues(top = 6.dp, bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         item {
+            Text(
+                text = if (qwenReady) "先出初稿，再用 Qwen3-ASR 0.6B 精修 · 全程本机离线处理"
+                else "SenseVoice 初稿（下载 Qwen3-ASR 0.6B 后错字更少）",
+                color = palette.muted,
+                fontSize = 12.sp,
+                modifier = Modifier.padding(horizontal = 2.dp),
+            )
+        }
+
+        item {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 TranscribeActionHeroCard(
-                    modifier = Modifier.weight(1f).testTag("transcribe-start-record"),
+                    modifier = Modifier.weight(1f).fillMaxHeight().testTag("transcribe-start-record"),
+                    palette = palette,
                     icon = Icons.TwoTone.Mic,
                     title = "开始录音",
                     subtitle = "边录边转写，停顿自动修正",
@@ -417,11 +459,12 @@ private fun TranscribeHomeContent(
                     onClick = onStartRecord,
                 )
                 TranscribeActionHeroCard(
-                    modifier = Modifier.weight(1f).testTag("transcribe-import-file"),
+                    modifier = Modifier.weight(1f).fillMaxHeight().testTag("transcribe-import-file"),
+                    palette = palette,
                     icon = Icons.TwoTone.AudioFile,
                     title = "导入音视频",
                     subtitle = "音频、视频文件转成文字",
-                    modelCaption = if (qwenReady) "SenseVoice → Qwen3-ASR 0.6B" else "SenseVoice · 可加装 Qwen3",
+                    modelCaption = if (qwenReady) "SenseVoice → Qwen3-ASR" else "SenseVoice · 可加装 Qwen3",
                     emphasized = false,
                     onClick = onImportFile,
                 )
@@ -431,6 +474,7 @@ private fun TranscribeHomeContent(
         if (!senseReady || !qwenReady) {
             item {
                 ModelReadinessBanner(
+                    palette = palette,
                     senseReady = senseReady,
                     qwenReady = qwenReady,
                     senseDownloadState = senseDownloadState,
@@ -440,57 +484,72 @@ private fun TranscribeHomeContent(
             }
         }
 
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = "最近转写",
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                Spacer(Modifier.weight(1f))
-                Text(
-                    text = "全程本机离线处理 · 不上传录音",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-
         if (tasks.isEmpty()) {
             item {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                TranscribeSectionCard(
+                    palette = palette,
+                    title = "最近转写",
+                    code = "MODULE // HISTORY",
+                    trailingText = "全程本机离线 · 不上传录音",
                 ) {
                     Column(
-                        modifier = Modifier.fillMaxWidth().padding(24.dp),
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Icon(
-                            Icons.TwoTone.GraphicEq,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(32.dp),
+                        Box(
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(palette.primary.copy(alpha = 0.10f)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                Icons.TwoTone.GraphicEq,
+                                contentDescription = null,
+                                tint = palette.primary,
+                                modifier = Modifier.size(26.dp),
+                            )
+                        }
+                        Text(
+                            "还没有转写记录",
+                            color = palette.ink,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold,
                         )
-                        Text("还没有转写记录", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
                         Text(
                             "点击上方「开始录音」记录课堂/会议，或「导入音视频」转写本地 MP3、M4A、WAV、MP4 文件。",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = palette.muted,
+                            fontSize = 12.5.sp,
+                            lineHeight = 18.sp,
+                            textAlign = TextAlign.Center,
                         )
                     }
                 }
             }
         } else {
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 2.dp, start = 2.dp, end = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "最近转写",
+                        color = palette.ink,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Spacer(Modifier.weight(1f))
+                    Text(
+                        text = "全程本机离线处理 · 不上传录音",
+                        color = palette.muted,
+                        fontSize = 11.5.sp,
+                    )
+                }
+            }
             items(tasks, key = { it.id }) { task ->
                 TranscribeTaskSummaryCard(
+                    palette = palette,
                     task = task,
                     onClick = { onOpenTask(task) },
                     onDelete = { onRequestDelete(task) },
@@ -503,6 +562,7 @@ private fun TranscribeHomeContent(
 @Composable
 private fun TranscribeActionHeroCard(
     modifier: Modifier,
+    palette: TranscribePalette,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     title: String,
     subtitle: String,
@@ -510,61 +570,65 @@ private fun TranscribeActionHeroCard(
     emphasized: Boolean,
     onClick: () -> Unit,
 ) {
-    val containerColor = if (emphasized) {
-        MaterialTheme.colorScheme.primaryContainer
-    } else {
-        MaterialTheme.colorScheme.surface
-    }
-    val contentColor = if (emphasized) {
-        MaterialTheme.colorScheme.onPrimaryContainer
-    } else {
-        MaterialTheme.colorScheme.onSurface
-    }
-    Card(
-        modifier = modifier.clip(RoundedCornerShape(18.dp)).clickable(onClick = onClick),
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = containerColor, contentColor = contentColor),
-        border = BorderStroke(
-            width = 1.dp,
-            color = if (emphasized) MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
-            else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f),
-        ),
+    val topColor = if (emphasized) palette.primarySoftTop else palette.panelTop
+    val bottomColor = if (emphasized) palette.primarySoftBottom else palette.panelBottom
+    val borderColor = if (emphasized) palette.primary.copy(alpha = 0.55f) else palette.border
+    val accentColor = if (emphasized) palette.primary else palette.border
+    TranscribeChamferBox(
+        modifier = modifier,
+        topColor = topColor,
+        bottomColor = bottomColor,
+        borderColor = borderColor,
+        highlightColor = palette.panelHighlight,
+        accentColor = accentColor,
+        onClick = onClick,
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            modifier = Modifier.fillMaxSize().padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Box(
                 modifier = Modifier
                     .size(40.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(10.dp))
                     .background(
-                        if (emphasized) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
-                        else MaterialTheme.colorScheme.secondaryContainer,
+                        if (emphasized) palette.primary.copy(alpha = 0.16f)
+                        else palette.well,
                     ),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = if (emphasized) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSecondaryContainer,
-                    modifier = Modifier.size(22.dp),
+                    tint = if (emphasized) palette.primary else palette.ink,
+                    modifier = Modifier.size(21.dp),
                 )
             }
-            Spacer(Modifier.height(2.dp))
-            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(4.dp))
             Text(
-                subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = contentColor.copy(alpha = 0.82f),
-                maxLines = 2,
+                title,
+                color = palette.ink,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
+                subtitle,
+                color = palette.muted,
+                fontSize = 12.sp,
+                lineHeight = 17.sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.weight(1f, fill = true))
+            Text(
                 modelCaption,
-                style = MaterialTheme.typography.labelSmall,
-                color = contentColor.copy(alpha = 0.68f),
-                maxLines = 1,
+                color = if (emphasized) palette.primary else palette.muted,
+                fontSize = 11.sp,
+                fontWeight = if (emphasized) FontWeight.SemiBold else FontWeight.Medium,
+                lineHeight = 15.sp,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
         }
@@ -573,37 +637,39 @@ private fun TranscribeActionHeroCard(
 
 @Composable
 private fun ModelReadinessBanner(
+    palette: TranscribePalette,
     senseReady: Boolean,
     qwenReady: Boolean,
     senseDownloadState: ModelDownloadState?,
     qwenDownloadState: ModelDownloadState?,
     onDownloadModel: (String) -> Unit,
 ) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
+    TranscribeSectionCard(
+        palette = palette,
+        title = "离线语音模型",
+        code = "MODULE // MODELS",
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (!senseReady) {
                 SingleModelDownloadBar(
+                    palette = palette,
                     title = "初稿模型还没下载",
-                    modelSmall = "SenseVoice · 中英日粤韩 · 228 MB",
+                    modelSmall = "SenseVoice · 中英日粤韩 · 228\u00A0MB",
                     state = senseDownloadState,
                     onDownload = { onDownloadModel(SpeechModelCatalog.SENSEVOICE) },
                 )
             }
             if (!senseReady && !qwenReady) {
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                HorizontalDivider(color = palette.border.copy(alpha = 0.45f))
             }
             if (!qwenReady) {
                 SingleModelDownloadBar(
+                    palette = palette,
                     title = "精修模型（推荐）",
-                    modelSmall = "Qwen3-ASR 0.6B · 再听一遍改错字 · 838 MB",
+                    modelSmall = "Qwen3-ASR 0.6B · 再听一遍改错字 · 838\u00A0MB",
                     state = qwenDownloadState,
                     onDownload = { onDownloadModel(SpeechModelCatalog.QWEN3_ASR_06B) },
                 )
@@ -614,6 +680,7 @@ private fun ModelReadinessBanner(
 
 @Composable
 private fun SingleModelDownloadBar(
+    palette: TranscribePalette,
     title: String,
     modelSmall: String,
     state: ModelDownloadState?,
@@ -625,35 +692,63 @@ private fun SingleModelDownloadBar(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(
-            Icons.TwoTone.AutoAwesome,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(20.dp),
-        )
-        Column(
-            modifier = Modifier.weight(1f).padding(horizontal = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
+        Box(
+            modifier = Modifier
+                .size(36.dp)
+                .clip(RoundedCornerShape(9.dp))
+                .background(palette.primary.copy(alpha = 0.10f)),
+            contentAlignment = Alignment.Center,
         ) {
-            Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-            Text(modelSmall, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Icon(
+                Icons.TwoTone.AutoAwesome,
+                contentDescription = null,
+                tint = palette.primary,
+                modifier = Modifier.size(19.dp),
+            )
+        }
+        Column(
+            modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            Text(title, color = palette.ink, fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold)
+            Text(modelSmall, color = palette.muted, fontSize = 11.5.sp, lineHeight = 16.sp)
             if (error != null) {
-                Text(error, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
+                Text(error, color = MaterialTheme.colorScheme.error, fontSize = 11.sp)
             }
         }
         if (progress != null) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                CircularProgressIndicator(progress = { progress }, modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-                Text("${(progress * 100).toInt()}%", style = MaterialTheme.typography.labelSmall)
+                CircularProgressIndicator(
+                    progress = { progress },
+                    modifier = Modifier.size(20.dp),
+                    strokeWidth = 2.dp,
+                    color = palette.primary,
+                )
+                Text(
+                    "${(progress * 100).toInt()}%",
+                    color = palette.primary,
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    fontFamily = FontFamily.Monospace,
+                )
             }
         } else {
             FilledTonalButton(
                 onClick = onDownload,
+                shape = RoundedCornerShape(4.dp),
+                colors = ButtonDefaults.filledTonalButtonColors(
+                    containerColor = palette.primary.copy(alpha = 0.12f),
+                    contentColor = palette.primary,
+                ),
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
             ) {
                 Icon(Icons.TwoTone.Download, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(4.dp))
-                Text(if (error != null) "重试" else "下载", style = MaterialTheme.typography.labelMedium)
+                Text(
+                    if (error != null) "重试" else "下载",
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
             }
         }
     }
@@ -661,35 +756,40 @@ private fun SingleModelDownloadBar(
 
 @Composable
 private fun TranscribeTaskSummaryCard(
+    palette: TranscribePalette,
     task: TranscribeTask,
     onClick: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    Card(
-        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+    TranscribeChamferBox(
+        modifier = Modifier.fillMaxWidth(),
+        topColor = palette.panelTop,
+        bottomColor = palette.panelBottom,
+        borderColor = palette.border,
+        highlightColor = palette.panelHighlight,
+        accentColor = palette.primary,
+        onClick = onClick,
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(14.dp),
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = task.title,
-                    style = MaterialTheme.typography.bodyLarge,
+                    color = palette.ink,
+                    fontSize = 15.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
-                PhaseStatusChip(task)
+                PhaseStatusChip(task, palette)
                 IconButton(onClick = onDelete, modifier = Modifier.size(32.dp)) {
                     Icon(
                         Icons.Default.DeleteOutline,
                         contentDescription = "删除",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        tint = palette.muted,
                         modifier = Modifier.size(18.dp),
                     )
                 }
@@ -698,8 +798,9 @@ private fun TranscribeTaskSummaryCard(
             if (snippet.isNotEmpty()) {
                 Text(
                     text = snippet,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = palette.muted,
+                    fontSize = 12.5.sp,
+                    lineHeight = 18.sp,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -711,15 +812,15 @@ private fun TranscribeTaskSummaryCard(
                     append(" · 共 ").append(task.segments.size).append(" 段")
                     if (refinedCount > 0) append(" · Qwen3-ASR 精修 ").append(refinedCount).append(" 段")
                 },
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+                color = palette.muted.copy(alpha = 0.85f),
+                fontSize = 11.5.sp,
             )
         }
     }
 }
 
 @Composable
-private fun PhaseStatusChip(task: TranscribeTask) {
+private fun PhaseStatusChip(task: TranscribeTask, palette: TranscribePalette) {
     val label = when (task.phase) {
         TaskPhase.DRAFTING -> "初稿 ${task.completedDrafts}/${task.totalSegments.coerceAtLeast(1)}"
         TaskPhase.REFINING -> "精修 ${task.refinedCount}/${task.totalSegments.coerceAtLeast(1)}"
@@ -727,13 +828,14 @@ private fun PhaseStatusChip(task: TranscribeTask) {
     }
     val highlight = task.phase == TaskPhase.RECORDING || task.phase == TaskPhase.REFINING || task.phase == TaskPhase.DRAFTING
     Surface(
-        shape = RoundedCornerShape(8.dp),
-        color = if (highlight) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.secondaryContainer,
+        shape = RoundedCornerShape(4.dp),
+        color = if (highlight) palette.primary.copy(alpha = 0.14f) else palette.well,
     ) {
         Text(
             text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = if (highlight) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSecondaryContainer,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = if (highlight) palette.primary else palette.muted,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
         )
     }
@@ -743,6 +845,7 @@ private fun PhaseStatusChip(task: TranscribeTask) {
 @Composable
 private fun TranscribeDetailContent(
     modifier: Modifier,
+    palette: TranscribePalette,
     task: TranscribeTask,
     qwenReady: Boolean,
     qwenDownloadState: ModelDownloadState?,
@@ -809,18 +912,20 @@ private fun TranscribeDetailContent(
 
     Column(modifier = modifier) {
         // 顶部状态进度与播放器卡片
-        Card(
+        TranscribeChamferBox(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
+            topColor = palette.panelTop,
+            bottomColor = palette.panelBottom,
+            borderColor = palette.border,
+            highlightColor = palette.panelHighlight,
+            accentColor = palette.primary,
         ) {
             Column(
                 modifier = Modifier.fillMaxWidth().padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    PhaseStatusChip(task)
+                    PhaseStatusChip(task, palette)
                     Spacer(Modifier.width(8.dp))
                     Text(
                         text = when (task.phase) {
@@ -966,6 +1071,7 @@ private fun TranscribeDetailContent(
             // 精修判为噪声、文字清空的段不显示（导出时同样跳过）。
             items(task.segments.filter { it.text.isNotBlank() }, key = { "${it.index}:${it.stage}" }) { seg ->
                 TranscribeSegmentCard(
+                    palette = palette,
                     segment = seg,
                     canSeek = audioFile != null && task.phase != TaskPhase.RECORDING,
                     onSeek = { seekAndPlay(seg.startMs) },
@@ -978,6 +1084,7 @@ private fun TranscribeDetailContent(
 
 @Composable
 private fun TranscribeSegmentCard(
+    palette: TranscribePalette,
     segment: TranscribeSegment,
     canSeek: Boolean,
     onSeek: () -> Unit,
@@ -985,15 +1092,14 @@ private fun TranscribeSegmentCard(
 ) {
     val isRefined = segment.stage == SegmentStage.REFINED
     val isEdited = segment.stage == SegmentStage.EDITED
-    Card(
+    TranscribeChamferBox(
         modifier = Modifier.fillMaxWidth().testTag("transcribe-segment:${segment.index}"),
-        shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(
-            width = 1.dp,
-            color = if (isRefined) MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
-            else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-        ),
+        topColor = palette.panelTop,
+        bottomColor = palette.panelBottom,
+        borderColor = if (isRefined) palette.primary.copy(alpha = 0.45f) else palette.border,
+        highlightColor = palette.panelHighlight,
+        accentColor = if (isRefined) palette.primary else palette.border,
+        cut = 7.dp,
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(12.dp),
@@ -1001,23 +1107,23 @@ private fun TranscribeSegmentCard(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Surface(
-                    shape = RoundedCornerShape(6.dp),
-                    color = MaterialTheme.colorScheme.secondaryContainer,
-                    modifier = if (canSeek) Modifier.clip(RoundedCornerShape(6.dp)).clickable(onClick = onSeek) else Modifier,
+                    shape = RoundedCornerShape(4.dp),
+                    color = palette.well,
+                    modifier = if (canSeek) Modifier.clip(RoundedCornerShape(4.dp)).clickable(onClick = onSeek) else Modifier,
                 ) {
                     Text(
                         text = "${TranscribeStore.formatTimestamp(segment.startMs)} - ${TranscribeStore.formatTimestamp(segment.endMs)}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        fontSize = 11.sp,
+                        fontFamily = FontFamily.Monospace,
+                        color = palette.ink,
                         modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
                     )
                 }
                 Spacer(Modifier.width(8.dp))
                 Text(
                     text = "${segment.stage.label} · ${segment.modelBadge}",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = if (isRefined || isEdited) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 11.sp,
+                    color = if (isRefined || isEdited) palette.primary else palette.muted,
                     modifier = Modifier.weight(1f),
                 )
                 if (segment.stage != SegmentStage.STREAMING) {
@@ -1025,7 +1131,7 @@ private fun TranscribeSegmentCard(
                         Icon(
                             Icons.Default.Edit,
                             contentDescription = "编辑此段",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            tint = palette.muted,
                             modifier = Modifier.size(16.dp),
                         )
                     }
@@ -1033,16 +1139,258 @@ private fun TranscribeSegmentCard(
             }
             Text(
                 text = segment.text.ifBlank { "（无语音文本）" },
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurface,
+                fontSize = 15.sp,
+                lineHeight = 22.sp,
+                color = palette.ink,
             )
             if (isRefined && segment.draftText.isNotBlank() && segment.draftText != segment.text) {
                 Text(
                     text = "初稿（SenseVoice）：${segment.draftText}",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
+                    fontSize = 11.5.sp,
+                    color = palette.muted.copy(alpha = 0.8f),
                 )
             }
+        }
+    }
+}
+
+private data class TranscribePalette(
+    val dark: Boolean,
+    val canvasTop: Color,
+    val canvasBottom: Color,
+    val gridLine: Color,
+    val panelTop: Color,
+    val panelBottom: Color,
+    val panelHighlight: Color,
+    val well: Color,
+    val border: Color,
+    val ink: Color,
+    val muted: Color,
+    val primary: Color,
+    val primarySoftTop: Color,
+    val primarySoftBottom: Color,
+    val amber: Color,
+)
+
+@Composable
+private fun rememberTranscribePalette(): TranscribePalette {
+    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f || isSystemInDarkTheme() &&
+        MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    return remember(dark) {
+        if (dark) {
+            TranscribePalette(
+                dark = true,
+                canvasTop = Color(0xFF0C1014),
+                canvasBottom = Color(0xFF07090C),
+                gridLine = Color(0xFF8FA2B8),
+                panelTop = Color(0xFF171D25),
+                panelBottom = Color(0xFF11161C),
+                panelHighlight = Color(0x14FFFFFF),
+                well = Color(0xFF1A222C),
+                border = Color(0xFF2B3541),
+                ink = Color(0xFFE8EEF4),
+                muted = Color(0xFF8B97A5),
+                primary = Color(0xFF4D8DFF),
+                primarySoftTop = Color(0xFF172740),
+                primarySoftBottom = Color(0xFF121D30),
+                amber = Color(0xFFF2A33A),
+            )
+        } else {
+            TranscribePalette(
+                dark = false,
+                canvasTop = Color(0xFFE7EBF1),
+                canvasBottom = Color(0xFFD8DEE7),
+                gridLine = Color(0xFF6C7B8E),
+                panelTop = Color(0xFFFAFBFD),
+                panelBottom = Color(0xFFEEF2F6),
+                panelHighlight = Color(0xFFFFFFFF),
+                well = Color(0xFFE7ECF2),
+                border = Color(0xFFB6C0CC),
+                ink = Color(0xFF10151B),
+                muted = Color(0xFF53606E),
+                primary = Color(0xFF1F4FAD),
+                primarySoftTop = Color(0xFFE8F0FC),
+                primarySoftBottom = Color(0xFFD9E5F8),
+                amber = Color(0xFFD9820B),
+            )
+        }
+    }
+}
+
+@Composable
+private fun TranscribeBackdrop(
+    palette: TranscribePalette,
+    content: @Composable () -> Unit,
+) {
+    Box(modifier = Modifier.fillMaxSize()) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            drawRect(
+                brush = Brush.verticalGradient(listOf(palette.canvasTop, palette.canvasBottom)),
+            )
+            val step = 28.dp.toPx()
+            if (step > 1f) {
+                val lineColor = palette.gridLine.copy(alpha = if (palette.dark) 0.08f else 0.11f)
+                var x = step
+                while (x < size.width) {
+                    drawLine(lineColor, Offset(x, 0f), Offset(x, size.height), strokeWidth = 1f)
+                    x += step
+                }
+                var y = step
+                while (y < size.height) {
+                    drawLine(lineColor, Offset(0f, y), Offset(size.width, y), strokeWidth = 1f)
+                    y += step
+                }
+            }
+        }
+        content()
+    }
+}
+
+@Composable
+private fun TranscribeChamferBox(
+    modifier: Modifier = Modifier,
+    topColor: Color,
+    bottomColor: Color,
+    borderColor: Color,
+    highlightColor: Color,
+    accentColor: Color,
+    cut: Dp = 9.dp,
+    onClick: (() -> Unit)? = null,
+    content: @Composable () -> Unit,
+) {
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val shape = remember(cut, density) {
+        val cutPx = with(density) { cut.toPx() }
+        GenericShape { size, _ ->
+            val c = cutPx.coerceAtMost(minOf(size.width, size.height) * 0.25f)
+            moveTo(c, 0f)
+            lineTo(size.width, 0f)
+            lineTo(size.width, size.height - c)
+            lineTo(size.width - c, size.height)
+            lineTo(0f, size.height)
+            lineTo(0f, c)
+            close()
+        }
+    }
+    Box(
+        modifier = modifier
+            .clip(shape)
+            .drawWithContent {
+                val c = cut.toPx().coerceAtMost(minOf(size.width, size.height) * 0.25f)
+                val path = Path().apply {
+                    moveTo(c, 0f)
+                    lineTo(size.width, 0f)
+                    lineTo(size.width, size.height - c)
+                    lineTo(size.width - c, size.height)
+                    lineTo(0f, size.height)
+                    lineTo(0f, c)
+                    close()
+                }
+                drawPath(
+                    path = path,
+                    brush = Brush.linearGradient(
+                        colors = listOf(topColor, bottomColor),
+                        start = Offset.Zero,
+                        end = Offset(size.width, size.height),
+                    ),
+                )
+                drawContent()
+                drawPath(path = path, color = borderColor, style = Stroke(width = 1.dp.toPx()))
+                drawLine(
+                    color = highlightColor,
+                    start = Offset(c + 1f, 1f),
+                    end = Offset(size.width - 1f, 1f),
+                    strokeWidth = 0.8.dp.toPx(),
+                )
+                val accentStroke = 1.4.dp.toPx()
+                drawLine(
+                    color = accentColor.copy(alpha = 0.85f),
+                    start = Offset(1f, c + 1f),
+                    end = Offset(c * 0.55f, 1f),
+                    strokeWidth = accentStroke,
+                )
+                drawLine(
+                    color = accentColor.copy(alpha = 0.85f),
+                    start = Offset(size.width - c * 0.55f, size.height - 1f),
+                    end = Offset(size.width - 1f, size.height - c * 0.55f),
+                    strokeWidth = accentStroke,
+                )
+            }
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
+    ) {
+        content()
+    }
+}
+
+@Composable
+private fun TranscribeSectionCard(
+    palette: TranscribePalette,
+    title: String,
+    code: String,
+    trailingText: String? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    TranscribeChamferBox(
+        modifier = Modifier.fillMaxWidth(),
+        topColor = palette.panelTop,
+        bottomColor = palette.panelBottom,
+        borderColor = palette.border,
+        highlightColor = palette.panelHighlight,
+        accentColor = palette.primary,
+    ) {
+        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 18.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.Top,
+            ) {
+                Column(
+                    modifier = Modifier.padding(top = 2.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Box(Modifier.size(width = 3.dp, height = 6.dp).background(palette.amber))
+                    Box(Modifier.size(width = 3.dp, height = 14.dp).background(palette.primary))
+                }
+                Spacer(Modifier.width(10.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = code,
+                        color = palette.primary,
+                        fontSize = 8.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = FontFamily.Monospace,
+                        letterSpacing = 1.4.sp,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = title,
+                        color = palette.ink,
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = FontFamily.Monospace,
+                    )
+                }
+                if (trailingText != null) {
+                    Text(
+                        text = trailingText,
+                        color = palette.muted,
+                        fontSize = 11.sp,
+                        modifier = Modifier.padding(top = 14.dp),
+                    )
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .height(1.dp)
+                        .background(palette.border.copy(alpha = 0.45f)),
+                )
+                Spacer(Modifier.width(8.dp))
+                Box(Modifier.width(34.dp).height(1.dp).background(palette.primary))
+            }
+            Spacer(Modifier.height(14.dp))
+            content()
         }
     }
 }

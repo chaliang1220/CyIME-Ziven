@@ -203,15 +203,12 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
     companion object {
         /** 键盘与语音悬浮条互换、悬浮条进出时内容下沉/上浮的距离。 */
         private const val CONTENT_SHIFT_DP = 24f
-        /** App 收起键盘后等这么久再弹出悬浮条：翻看时 App 可能连续收起几次。 */
-        private const val VOICE_PILL_RESHOW_DELAY_MS = 400L
         /** 收起键盘后等系统下滑动画播完再拆玻璃模糊窗口（动画约 0.2–0.4 秒）。 */
         private const val GLASS_BLUR_HIDE_DELAY_MS = 1_000L
         /** 键盘收起后多久卸载手写模型：游戏、聊天里一句一句发，收起再弹出通常在这之内。 */
         private const val HANDWRITING_RELEASE_DELAY_MS = 30_000L
         /** 收起后多久让键盘界面停下：收起动画和收起时的界面清理都在这之内做完。 */
         private const val HIDDEN_QUIET_DELAY_MS = 1_500L
-        private const val VOICE_PILL_SHOW_TIMEOUT_MS = 1500L
         /** 悬浮条出现、上一段收尾后稍等再开麦：避开键盘弹出动画和发送后输入框的重启。 */
         private const val VOICE_PILL_RESUME_DELAY_MS = 500L
         internal const val TAG = "XimeInputMethodService"
@@ -1275,14 +1272,6 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         voicePillAutoResumed.value = false
         // 连续语音：听写因发送停下、焦点还在同一个输入框，收尾完就接着听（键盘上、悬浮条上都一样）。
         if (voiceRelistenField != null) scheduleVoiceRelisten()
-        // 悬浮条是因为 App 收起键盘才出现的：听写结束就一起收起，回到 App 原来没有键盘的样子。
-        if (voicePillAuto) {
-            voicePillAuto = false
-            if (uiState.value.voiceCollapsed) {
-                uiState.value = uiState.value.copy(voiceCollapsed = false)
-                requestHideSelf(0)
-            }
-        }
     }
     
     private var sharedPrefsListener: android.content.SharedPreferences.OnSharedPreferenceChangeListener? = null
@@ -5463,8 +5452,10 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
             return true
         }
         // 返回键就是退出键盘：听写同时结束，不收成悬浮条（用户 10-24）。
-        if (keyCode == KeyEvent.KEYCODE_BACK && event?.isCanceled != true && uiState.value.isVoiceMode &&
-            !voiceKeepsListeningAfter(VoiceSessionEnd.BACK_KEY)) { stopVoicePillResume(); stopVoiceBeforeLeaving() }
+        if (keyCode == KeyEvent.KEYCODE_BACK && event?.isCanceled != true && uiState.value.isVoiceMode) {
+            stopVoicePillResume()
+            stopVoiceBeforeLeaving()
+        }
         return super.onKeyUp(keyCode, event)
     }
 
@@ -6288,19 +6279,16 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         }
         if (hardwareGamePassthrough) {
             debugLog("Game passthrough: keyboard stays hidden package=${currentInputEditorInfo?.packageName}")
-            voicePillSelfShow = false
             return false
         }
         if (hardwareNoEditorPassthrough) {
-            voicePillSelfShow = false
             return false
         }
         // 悬浮条状态下再点输入框：App 会再次请求弹出键盘，换回完整键盘；语音照常听写，与展开按钮相同。
         // 连续语音刚把悬浮条摆出来、还没开麦（约半秒）时，宿主跟着又发的弹键盘请求不算：应用回到输入框时可能再发一次，
         // 照旧处理会把悬浮条展开、把这次续听取消，看起来就是「没接着听」（11-12 核对代码发现，未在设备上复现）。
         if (!voicePillResumePending && !voicePillResumeScheduled &&
-            voicePillExpandsOnShowRequest(uiState.value.voiceCollapsed, voicePillSelfShow, configChange)) expandFromVoicePill()
-        voicePillSelfShow = false
+            voicePillExpandsOnShowRequest(uiState.value.voiceCollapsed, configChange)) expandFromVoicePill()
         return true
     }
 
@@ -6628,14 +6616,10 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         KeyboardPanelLaunch.previewVisible = false
         // 焦点离开输入框：不再弹出悬浮条，听写随输入会话一起结束（clearInputState）。
         noteVoicePillInterrupted(VoiceSessionEnd.FOCUS_LEAVES)
-        mainHandler.removeCallbacks(showVoicePillAfterHide)
-        mainHandler.removeCallbacks(stopVoiceIfStillHidden)
         // 没有输入框焦点时绝不开麦。
         cancelVoicePillResume()
         voicePillResumePending = false
         voiceRelistenField = null
-        voiceKeptAlive = false
-        voicePillSelfShow = false
         debugLog("onFinishInput page=${keyboardViewModel.page.value::class.simpleName}")
         englishEditorReadCapability.clear()
         inputStallWatchdog?.stop()
@@ -6706,11 +6690,9 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         com.kingzcheung.xime.stats.TypingStats.flush()
         com.kingzcheung.xime.report.TypoReports.onEditorEnded()
         com.kingzcheung.xime.association.AssociationManager.flushLearning()
-        // App 收起键盘（点了别处）：听写结束，不再自己弹悬浮条；只有收起按钮才出悬浮条（voiceKeepsListeningAfter）。
-        voiceKeptAlive = !finishingInput && voiceKeepsAliveOnHide()
-        if (!voiceKeptAlive) noteVoicePillInterrupted(VoiceSessionEnd.FOCUS_LEAVES)
-        cancelVoicePillResume()
-        if (!voiceKeptAlive) voiceRecognitionHandler.endInputSession()
+        // 收起键盘结束本次听写，包括发完消息后等待自动续听的间隙。
+        stopVoicePillResume()
+        voiceRecognitionHandler.endInputSession()
         // 手写模型轻量，按"用键盘时加载、键盘收起后卸载"管理：输入会话结束
         // （收起键盘/焦点离开）后 [HANDWRITING_RELEASE_DELAY_MS] 内没再弹出才释放，:inference 侧同步卸载模型；
         // 未初始化时 release() 幂等空操作。以前收起立刻卸载：游戏里发一句收一次键盘，下一句第一个字
@@ -6757,19 +6739,9 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         HeapReclaim.onKeyboardHidden()
         CpuUsageLog.onKeyboardHidden(this)
         KeyboardPanelLaunch.previewVisible = false
-        val keepVoice = voiceKeptAlive
-        voiceKeptAlive = false
-        mainHandler.removeCallbacks(showVoicePillAfterHide)
-        mainHandler.removeCallbacks(stopVoiceIfStillHidden)
-        if (keepVoice) {
-            // 不清输入会话：听写会话以它为准，清了就会被当成换了输入框而丢弃。
-            mainHandler.postDelayed(showVoicePillAfterHide, VOICE_PILL_RESHOW_DELAY_MS)
-        } else {
-            // 返回键、焦点离开、锁屏等：本次听写到此结束，麦克风立即释放。
-            voiceRecognitionHandler.endInputSession()
-            // 切去别的应用时系统缺内存就卸掉空闲的语音模型；照 AOSP 的 Android 14 起不再发缺内存的回调。
-            com.kingzcheung.xime.speech.AsrBackendFactory.keyboardHidden()
-        }
+        stopVoicePillResume()
+        voiceRecognitionHandler.endInputSession()
+        com.kingzcheung.xime.speech.AsrBackendFactory.keyboardHidden()
         // 玻璃模糊窗口晚 1 秒再拆：onWindowHidden 时系统的下滑收起动画才开始播，立刻拆掉的话，
         // 下滑那一段键盘后面没有模糊，应用的字清清楚楚透出来，看着就是「闪一下」。模糊窗口是输入法窗口的
         // 子窗口，键盘收完会跟着一起藏，晚拆不会多露一块；1 秒内又弹出来（切聊天框）就直接接着用，不重建。
@@ -6784,12 +6756,12 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         runtimeObserver?.stop()
         clipboardSyncBridge?.setKeyboardVisible(false)
         cancelKeyboardResize()
-        if (!keepVoice) clearInputState()
+        clearInputState()
         // 手动切到的数字面板只算这一次输入：收起键盘就回到主键盘，下次弹出（同一个框或别的框）不再停在数字面板（#334）。
-        // 数字框（自动数字面板）、剪贴板表情这些覆盖页、留着的语音条都不动。
+        // 数字框（自动数字面板）、剪贴板表情这些覆盖页都不动。
         // 开了「记住上次停在的数字/符号页」且这个框记着数字页时不复位（下次弹出本来就要回到它）；关着照 #334。
         // 同一个框收起再弹出不受这里影响：收起前已记下（keepKeyboardStateOnHide），弹出时放回（他 12-14）。
-        if (!keepVoice && lastStartWantedNumberPanel != true &&
+        if (lastStartWantedNumberPanel != true &&
             keyboardPageMemory.recall(keyboardPageMemoryOn()) == null && keyboardViewModel.page.value.let {
                 it is com.kingzcheung.xime.keyboard.KeyboardPage.Panel && it.type == com.kingzcheung.xime.keyboard.PanelType.NUMBER })
             keyboardViewModel.resetKeyboard(uiState.value.isAsciiMode,
@@ -7557,9 +7529,8 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
     }
     
     internal fun hideKeyboard() {
+        stopVoicePillResume()
         if (collapseScreenKeyboardToHardwareToolbar()) return
-        // 语音听写中：收起成底部悬浮条，语音继续（仿 Gboard），不结束本次听写。
-        if (collapseToVoicePill(VoiceSessionEnd.COLLAPSE_BUTTON)) return
         KeyboardPanelLaunch.closeTypingTrial?.invoke()
         // 收起按钮：先记下停在哪页，下面 clearInputState 会关掉符号面板，键盘那边也会复位成字母页、清掉大写锁定。
         keepKeyboardStateOnHide()
@@ -7568,45 +7539,13 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         requestHideSelf(0)
     }
     
-    // 键盘被 App 收起时是否继续听写：按 voiceKeepsListeningAfter，现在一律结束（用户 11-02）。
-    private var voiceKeptAlive = false
-    /** 悬浮条是 App 收起键盘后自己弹出的：听写结束时一起收起。 */
-    private var voicePillAuto = false
-    /** 自己请求弹出悬浮条：这次显示请求不能当成用户点输入框而展开键盘。 */
-    private var voicePillSelfShow = false
     /** 用户已经要求结束（返回键、输入框被清空）：随后的收起不能再续上听写。 */
     private var voiceStopRequested = false
     private var voiceFieldHadText = false
 
-    private fun voiceKeepsAliveOnHide(): Boolean = uiState.value.let {
-        it.isVoiceMode && it.voiceSticky && !it.isCompact && !voiceStopRequested && currentInputConnection != null &&
-            (getSystemService(POWER_SERVICE) as android.os.PowerManager).isInteractive &&
-            voiceKeepsListeningAfter(VoiceSessionEnd.APP_HIDES_KEYBOARD)
-    }
-
     private fun stopVoiceBeforeLeaving() {
         voiceStopRequested = true
-        mainHandler.removeCallbacks(showVoicePillAfterHide)
         endVoiceSession()
-    }
-
-    private val showVoicePillAfterHide = Runnable {
-        if (isInputViewShown || currentInputConnection == null || !uiState.value.isVoiceMode || voiceStopRequested) return@Runnable
-        // 开车连续语音：用户自己收起的悬浮条被 App 暂时收走又弹回来，听写结束后也留着。
-        voicePillAuto = !(voicePillByUser && voicePillResumeEnabled())
-        voicePillSelfShow = true
-        uiState.value = uiState.value.copy(voiceCollapsed = true, handwritingExpanded = false)
-        applyWindowBackground()
-        requestShowSelf(0)
-        // 系统不让弹出时，麦克风不能在没有任何界面的情况下一直开着。
-        mainHandler.postDelayed(stopVoiceIfStillHidden, VOICE_PILL_SHOW_TIMEOUT_MS)
-    }
-
-    private val stopVoiceIfStillHidden = Runnable {
-        if (!isInputViewShown && uiState.value.isVoiceMode) {
-            voiceRecognitionHandler.endInputSession()
-            restoreAfterVoiceFinish()
-        }
     }
 
     // ---- 开车连续语音（VoicePillResume，设置里默认关） ----
@@ -7723,28 +7662,8 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         if (uiState.value.isVoiceMode) voicePillAutoResumed.value = true
     }
 
-    private fun canCollapseToVoicePill(): Boolean = uiState.value.let {
-        it.isVoiceMode && it.voiceSticky && !it.voiceCollapsed && !it.isCompact
-    }
-
-    private fun collapseToVoicePill(end: VoiceSessionEnd): Boolean {
-        if (!voiceKeepsListeningAfter(end) || !canCollapseToVoicePill()) return false
-        keyboardViewModel.closeOverlay()
-        closeToolPanel()
-        closeClipboardSearch(openBoard = false)
-        voicePillByUser = end == VoiceSessionEnd.COLLAPSE_BUTTON
-        voicePillPackage = currentInputEditorInfo?.packageName
-        // 键盘先淡出下沉，再换成悬浮条淡入上浮（用户 10-20：收起、弹出、消失都要动效）。
-        swapKeyboardContent {
-            uiState.value = uiState.value.copy(voiceCollapsed = true, handwritingExpanded = false)
-            applyWindowBackground()
-        }
-        return true
-    }
-
     private fun expandFromVoicePill() {
         if (!uiState.value.voiceCollapsed) return
-        voicePillAuto = false
         // 展开键盘就是要自己打字：开车连续语音到此为止。
         voicePillByUser = false
         stopVoicePillResume()

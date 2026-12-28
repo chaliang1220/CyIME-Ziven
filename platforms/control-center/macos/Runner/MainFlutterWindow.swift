@@ -1,3 +1,4 @@
+import Speech
 import Cocoa
 import Carbon
 import FlutterMacOS
@@ -99,6 +100,35 @@ class MainFlutterWindow: NSWindow {
         return
       }
       switch call.method {
+      case "modelInventory":
+        let prefs = UserDefaults.standard.persistentDomain(forName: "com.ziven.inputmethod.ZIME") ?? [:]
+        func text(_ key: String) -> String {
+          (prefs[key] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        let language = text("zime.multimodal.voiceLocale")
+        let locale = language.isEmpty ? "zh-CN" : language
+        let recognizer = SFSpeechRecognizer(locale: Locale(identifier: locale))
+        let folder = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/ZIME/build")
+        let urls = (try? FileManager.default.contentsOfDirectory(at: folder,
+          includingPropertiesForKeys: [.fileSizeKey, .isRegularFileKey])) ?? []
+        let tables = urls.sorted { $0.lastPathComponent < $1.lastPathComponent }.compactMap { url -> [String: Any]? in
+          guard url.lastPathComponent.hasSuffix(".table.bin"),
+                let info = try? url.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey]),
+                info.isRegularFile == true, let bytes = info.fileSize, bytes > 0 else { return nil }
+          return ["id": String(url.lastPathComponent.dropLast(10)), "bytes": bytes]
+        }
+        var report: [String: Any] = [
+          "locale": locale, "tables": tables,
+          "supported": recognizer?.supportsOnDeviceRecognition == true,
+          "preferLocal": prefs["zime.multimodal.voiceOnDeviceOnly"] as? Bool ?? true,
+          "online": prefs["zime.ai.onlineAsrEnabled"] as? Bool == true && !text("zime.ai.onlineAsrApiKey").isEmpty,
+          "polish": prefs["zime.ai.polishEnabled"] as? Bool == true && !text("zime.ai.apiKey").isEmpty,
+          "asr": text("zime.ai.onlineAsrModel"), "ai": text("zime.ai.model")
+        ]
+        for id in ["speech", "system", "rime"] {
+          if let stamp = prefs["zime.usage." + id] as? NSNumber { report[id] = stamp }
+        }
+        result(report)
       case "showWindow":
         self.showHub()
         result(nil)

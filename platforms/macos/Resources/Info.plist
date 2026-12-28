@@ -2,6 +2,12 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+    <key>NSLocalNetworkUsageDescription</key>
+    <string>让已配对的手机在同一局域网内找到这台 Mac 并恢复同步。</string>
+    <key>NSBonjourServices</key>
+    <array>
+        <string>_zime-lan._tcp</string>
+    </array>
     <key>CFBundleDevelopmentRegion</key>
     <string>en</string>
     <key>CFBundleLocalizations</key>
@@ -25,9 +31,9 @@
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>1.18.3</string>
+    <string>1.20.0</string>
     <key>CFBundleVersion</key>
-    <string>20261645</string>
+    <string>20261647</string>
     <key>LSBackgroundOnly</key>
     <false/>
     <key>LSUIElement</key>

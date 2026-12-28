@@ -26,6 +26,20 @@ import 'package:zime_android_settings/models/storage_space.dart';
 import 'package:zime_android_settings/models/theme_settings.dart';
 import 'package:zime_android_settings/models/typing_stats.dart';
 import 'package:zime_android_settings/models/webdav_settings.dart';
+import 'package:zime_android_settings/about_settings_page.dart';
+import 'package:zime_android_settings/about_document_pages.dart';
+import 'package:zime_android_settings/backup_settings_page.dart';
+import 'package:zime_android_settings/language_settings_page.dart';
+import 'package:zime_android_settings/language_input_pages.dart';
+import 'package:zime_android_settings/clipboard_sync_settings_page.dart';
+import 'package:zime_android_settings/dictionary_settings_page.dart';
+import 'package:zime_android_settings/layout_settings_page.dart';
+import 'package:zime_android_settings/speech_settings_page.dart';
+import 'package:zime_android_settings/theme_settings_page.dart';
+import 'package:zime_android_settings/schema_settings_page.dart';
+import 'package:zime_android_settings/webdav_settings_page.dart';
+import 'package:zime_android_settings/hardware_keyboard_settings_page.dart';
+import 'package:zime_android_settings/storage_space_page.dart';
 import 'package:zime_android_settings/settings_app.dart';
 import 'package:zime_hub_ui/zime_hub_ui.dart';
 
@@ -272,7 +286,6 @@ class _FakeSettingsHost implements SettingsHost {
   int installAppUpdateCalls = 0;
   int typingStatsTextShares = 0;
   final List<(int, int, int, int)> typingStatsCardShares = [];
-  final List<String> openedRoutes = [];
   final List<String> systemActions = [];
   int meteredModelDownloads = 0;
   int appUpdateStarts = 0;
@@ -346,6 +359,7 @@ class _FakeSettingsHost implements SettingsHost {
   final List<bool> clipboardSyncEnabledWrites = [];
   final List<String> selectedClipboardPlugins = [];
   final List<String> openedPluginConfigs = [];
+  final List<String> openedNativeTools = [];
   final List<int> pullIntervalWrites = [];
   final List<bool> keepPullingWrites = [];
   int qrMatrixCalls = 0;
@@ -2066,9 +2080,7 @@ class _FakeSettingsHost implements SettingsHost {
         .where((preset) => preset.baseUrl == baseUrl)
         .map((preset) => preset.name)
         .firstOrNull;
-    final mode = ai.modes.any((item) => item.id == modeId)
-        ? modeId
-        : ai.mode;
+    final mode = ai.modes.any((item) => item.id == modeId) ? modeId : ai.mode;
     speechData = speechData.copyWith(
       voiceAi: ai.copyWith(
         enabled: enabled,
@@ -2988,6 +3000,11 @@ class _FakeSettingsHost implements SettingsHost {
   }
 
   @override
+  Future<void> openNativeTool(String route) async {
+    openedNativeTools.add(route);
+  }
+
+  @override
   Future<void> setClipboardSyncPullInterval(int seconds) async {
     pullIntervalWrites.add(seconds);
   }
@@ -3001,11 +3018,6 @@ class _FakeSettingsHost implements SettingsHost {
   Future<List<String>?> getQrMatrix(String text) async {
     qrMatrixCalls++;
     return const ['101', '010'];
-  }
-
-  @override
-  Future<void> openNativeRoute(String route) async {
-    openedRoutes.add(route);
   }
 
   @override
@@ -5048,6 +5060,93 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
   }
 
+  for (final entry in <String, Type>{
+    'theme': ThemeSettingsPage,
+    'languages': LanguageSettingsPage,
+    'chinese_input': ChineseInputSettingsPage,
+    'japanese_input': JapaneseInputSettingsPage,
+    'layout_display': LayoutSettingsPage,
+    'key_effect': LayoutSettingsPage,
+    'layout_input_nine': LayoutSettingsPage,
+    'layout_input_glide': LayoutSettingsPage,
+    'clipboard_sync': ClipboardSyncSettingsPage,
+    'clipboard_panel': ClipboardSyncSettingsPage,
+    'speech_to_text': SpeechSettingsPage,
+    'cell_dictionaries': DictionarySettingsPage,
+    'dictionary': DictionarySettingsPage,
+    'hardware_keyboard': HardwareKeyboardSettingsPage,
+    'schema': SchemaSettingsPage,
+    'schema_import': SchemaSettingsPage,
+    'backup': BackupSettingsPage,
+    'webdav_sync': WebDavSettingsPage,
+    'storage_space': StorageSpacePage,
+    'about': AboutSettingsPage,
+    'credits': CreditsSettingsPage,
+  }.entries) {
+    testWidgets('shortcut ${entry.key} opens its page and returns home', (
+      tester,
+    ) async {
+      final host = _FakeSettingsHost(_overview())..initialRoute = entry.key;
+      await tester.pumpWidget(AndroidSettingsApp(host: host));
+      await tester.pumpAndSettle();
+      expect(find.byType(entry.value), findsOneWidget);
+      if (entry.key == 'schema_import') {
+        expect(find.byType(AlertDialog), findsOneWidget);
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(find.byType(AlertDialog), findsNothing);
+        expect(find.byType(SchemaSettingsPage), findsOneWidget);
+      }
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byType(entry.value), findsNothing);
+      expect(find.text('跨端同步与快传'), findsOneWidget);
+    });
+  }
+
+  testWidgets('setup opens schema without a settings home underneath', (
+    tester,
+  ) async {
+    final host = _FakeSettingsHost(_overview())..initialRoute = 'wizard_schema';
+    await tester.pumpWidget(AndroidSettingsApp(host: host));
+    await tester.pumpAndSettle();
+    expect(find.byType(SchemaSettingsPage), findsOneWidget);
+    expect(find.text('跨端同步与快传', skipOffstage: false), findsNothing);
+  });
+
+  testWidgets('storage plugins row and speech setup guide open native tools', (
+    tester,
+  ) async {
+    final storageHost = _FakeSettingsHost(_overview())
+      ..initialRoute = 'storage_space';
+    await tester.pumpWidget(
+      AndroidSettingsApp(key: const ValueKey('storage'), host: storageHost),
+    );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('插件'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('插件'));
+    await tester.pumpAndSettle();
+    expect(storageHost.openedNativeTools, ['plugins']);
+
+    final speechHost = _FakeSettingsHost(_overview())
+      ..initialRoute = 'speech_to_text';
+    await tester.pumpWidget(
+      AndroidSettingsApp(key: const ValueKey('speech'), host: speechHost),
+    );
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('按设备推荐配置'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.ensureVisible(find.text('按设备推荐配置'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('按设备推荐配置'));
+    await tester.pumpAndSettle();
+    expect(speechHost.openedNativeTools, ['setup_guide']);
+  });
+
   Future<_FakeSettingsHost> openClipboardGroups(
     WidgetTester tester, {
     String? entry,
@@ -5168,11 +5267,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(host.typingStatsWrites, [false]);
     expect(tester.widget<RheinmetallSwitch>(toggle).value, isFalse);
-    expect(host.openedRoutes, isEmpty);
 
     await tester.tap(find.text('输入统计与热力图'));
     await tester.pumpAndSettle();
-    expect(host.openedRoutes, isEmpty);
     expect(find.text('ZIME // TYPING STATS'), findsOneWidget);
   });
 
@@ -5296,7 +5393,9 @@ void main() {
     expect(find.textContaining('常见误触'), findsNothing);
   });
 
-  testWidgets('search filters entries and opens native routes', (tester) async {
+  testWidgets('search filters entries and opens Flutter settings', (
+    tester,
+  ) async {
     useTallPhoneViewport(tester);
     final host = _FakeSettingsHost(_overview(imeEnabled: false));
     await tester.pumpWidget(AndroidSettingsApp(host: host));
@@ -5311,7 +5410,6 @@ void main() {
 
     await tester.tap(find.text('词库与短语').last);
     await tester.pumpAndSettle();
-    expect(host.openedRoutes, isEmpty);
     expect(find.text('我的短语'), findsWidgets);
   });
 
@@ -5962,7 +6060,6 @@ void main() {
       '高级设置',
       '方案市场',
       '插件',
-      '手写',
       '物理键盘',
       '性能与省电',
       '备份与恢复',
@@ -5975,6 +6072,10 @@ void main() {
       await tester.pump();
       expect(find.text('没有找到匹配的设置项'), findsOneWidget, reason: query);
     }
+    await tester.enterText(find.byType(TextField), '手写');
+    await tester.pump();
+    expect(find.text('本地模型'), findsOneWidget);
+    expect(find.text('手写设置'), findsNothing);
   });
 
   testWidgets('opens slim keyboard and feel page and writes settings', (
@@ -6123,12 +6224,12 @@ void main() {
     await tester.tap(find.text('键盘与手感'));
     await tester.pumpAndSettle();
     final english = find.byWidgetPredicate(
-      (widget) => widget is RheinmetallSwitch &&
-          widget.semanticLabel == '英文键帽显示大写',
+      (widget) =>
+          widget is RheinmetallSwitch && widget.semanticLabel == '英文键帽显示大写',
     );
     final chinese = find.byWidgetPredicate(
-      (widget) => widget is RheinmetallSwitch &&
-          widget.semanticLabel == '中文键帽显示大写',
+      (widget) =>
+          widget is RheinmetallSwitch && widget.semanticLabel == '中文键帽显示大写',
     );
     await _scrollTo(tester, english);
     expect(tester.widget<RheinmetallSwitch>(english).value, isFalse);
@@ -6529,7 +6630,6 @@ void main() {
     expect(find.text('ZIME 1.17.0'), findsOneWidget);
     expect(find.textContaining('修复问题', findRichText: true), findsOneWidget);
     expect(host.releaseNotesMarkedSeen, 1);
-    expect(host.openedRoutes, isEmpty);
 
     await tester.tap(find.byTooltip('返回'));
     await tester.pumpAndSettle();
@@ -6690,7 +6790,6 @@ void main() {
       expect(find.text('ZIME // MODEL MANAGEMENT'), findsOneWidget);
       expect(find.text('模型管理'), findsOneWidget);
       expect(find.text('整句模型'), findsOneWidget);
-      expect(host.openedRoutes, isEmpty);
     },
   );
 
@@ -7421,7 +7520,6 @@ void main() {
     expect(find.text('ZIME // DOUBLE PINYIN'), findsOneWidget);
     expect(find.text('小鹤双拼'), findsOneWidget);
     expect(host.doublePinyinSettingsCalls, 1);
-    expect(host.openedRoutes, isEmpty);
     await tester.tap(find.byTooltip('返回'));
     await tester.pumpAndSettle();
 
@@ -7436,7 +7534,6 @@ void main() {
     await tester.tap(find.text('英文输入'));
     await tester.pumpAndSettle();
     expect(find.text('MODULE // ENGLISH INPUT'), findsOneWidget);
-    expect(host.openedRoutes, isEmpty);
   });
 
   testWidgets('language page toggles both smart prediction switches', (
@@ -7548,7 +7645,6 @@ void main() {
     await tester.tap(find.text('日语输入'));
     await tester.pumpAndSettle();
     expect(find.text('假名输入'), findsOneWidget);
-    expect(host.openedRoutes, isEmpty);
   });
 
   testWidgets(
@@ -8535,51 +8631,47 @@ void main() {
     expect(find.text('已被『优先使用在线语音』锁定：仅在本地识别启用时生效'), findsNothing);
   });
 
-  testWidgets(
-    'speech page switches AI polish styles without a second config',
-    (tester) async {
-      useTallPhoneViewport(tester);
-      final host = _FakeSettingsHost(_overview());
-      host.speechData = _speechData(
-        voiceAiEnabled: false,
-        voiceAiMode: 'smooth',
-        voiceAiProvider: 'OpenAI',
-        voiceAiBaseUrl: 'https://api.openai.com/v1',
-        voiceAiApiKey: 'sk-openai',
-        voiceAiModel: 'gpt-4o-mini',
-      );
-      await _openSpeechPage(tester, host);
+  testWidgets('speech page switches AI polish styles without a second config', (
+    tester,
+  ) async {
+    useTallPhoneViewport(tester);
+    final host = _FakeSettingsHost(_overview());
+    host.speechData = _speechData(
+      voiceAiEnabled: false,
+      voiceAiMode: 'smooth',
+      voiceAiProvider: 'OpenAI',
+      voiceAiBaseUrl: 'https://api.openai.com/v1',
+      voiceAiApiKey: 'sk-openai',
+      voiceAiModel: 'gpt-4o-mini',
+    );
+    await _openSpeechPage(tester, host);
 
-      expect(find.text('AI 自动调整表述与润色'), findsNothing);
-      expect(find.text('校正等待上限'), findsNothing);
-      await _scrollPageTo(tester, find.text('口语润色'));
-      expect(find.text('口语润色'), findsOneWidget);
+    expect(find.text('AI 自动调整表述与润色'), findsNothing);
+    expect(find.text('校正等待上限'), findsNothing);
+    await _scrollPageTo(tester, find.text('口语润色'));
+    expect(find.text('口语润色'), findsOneWidget);
 
-      await _scrollPageTo(
-        tester,
-        find.byKey(const ValueKey('speech-ai-mode-formal')),
-      );
-      await tester.tap(find.byKey(const ValueKey('speech-ai-mode-formal')));
-      await tester.pumpAndSettle();
-      expect(host.speechVoiceAiWrites.last, (
-        false,
-        'https://api.openai.com/v1',
-        'sk-openai',
-        'gpt-4o-mini',
-        'formal',
-      ));
-      expect(find.text('校正等待上限'), findsNothing);
+    await _scrollPageTo(
+      tester,
+      find.byKey(const ValueKey('speech-ai-mode-formal')),
+    );
+    await tester.tap(find.byKey(const ValueKey('speech-ai-mode-formal')));
+    await tester.pumpAndSettle();
+    expect(host.speechVoiceAiWrites.last, (
+      false,
+      'https://api.openai.com/v1',
+      'sk-openai',
+      'gpt-4o-mini',
+      'formal',
+    ));
+    expect(find.text('校正等待上限'), findsNothing);
 
-      await _scrollPageTo(
-        tester,
-        _speechSwitch('语音识别后自动 AI 文本处理'),
-      );
-      await tester.tap(_speechSwitch('语音识别后自动 AI 文本处理'));
-      await tester.pumpAndSettle();
-      expect(host.speechVoiceAiWrites.last.$1, isTrue);
-      expect(host.speechVoiceAiWrites.last.$5, 'formal');
-    },
-  );
+    await _scrollPageTo(tester, _speechSwitch('语音识别后自动 AI 文本处理'));
+    await tester.tap(_speechSwitch('语音识别后自动 AI 文本处理'));
+    await tester.pumpAndSettle();
+    expect(host.speechVoiceAiWrites.last.$1, isTrue);
+    expect(host.speechVoiceAiWrites.last.$5, 'formal');
+  });
 
   testWidgets('speech page hides AI processing when unsupported', (
     tester,
@@ -8598,10 +8690,7 @@ void main() {
   ) async {
     useTallPhoneViewport(tester);
     final host = _FakeSettingsHost(_overview());
-    host.speechData = _speechData(
-      voiceAiConfigured: false,
-      voiceAiApiKey: '',
-    );
+    host.speechData = _speechData(voiceAiConfigured: false, voiceAiApiKey: '');
     await _openSpeechPage(tester, host);
 
     expect(find.text('AI 文本处理'), findsOneWidget);
@@ -9061,6 +9150,29 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('朙月拼音'), findsOneWidget);
     expect(find.text('加载方案设置失败'), findsNothing);
+  });
+
+  testWidgets('home opens the local model inventory', (tester) async {
+    useTallPhoneViewport(tester);
+    final host = _FakeSettingsHost(_overview());
+    await tester.pumpWidget(AndroidSettingsApp(host: host));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('本地模型'));
+    await tester.pumpAndSettle();
+    expect(find.text('已安装模型(2)'), findsOneWidget);
+  });
+
+  test('missing models cannot be deleted and have no inferred usage', () {
+    final model = ModelLocalModelData.fromMap({
+      'id': 'missing',
+      'installed': false,
+      'canDelete': true,
+      'role': '本地方案',
+      'purpose': '语音识别',
+    })!;
+    expect(model.canDelete, isFalse);
+    expect(model.lastResult, 0);
+    expect(model.installed, isFalse);
   });
 
   testWidgets('model local page renders models, unknown files and options', (

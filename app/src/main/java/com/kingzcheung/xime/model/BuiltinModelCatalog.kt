@@ -7,10 +7,6 @@ object BuiltinModelCatalog {
     // Firefox Translations (MPL-2.0). Files pinned to Mozilla Remote Settings translations-models-v2
     // decompressedHash/decompressedSize. DownloadMirrors also provides the domestic hf-mirror.com route.
     private const val FIREFOX = "https://huggingface.co/midudev/firefox-translations/resolve/6f6acd72c26975a06a8e61b72d1fbacbd184c23f/"
-    /** 拍照识别（PP-OCRv5 mobile）。轻量版不带，第一次拍照识别时下载；带模型的安装包仍内置在 assets/ocr/ppocr-v5。 */
-    const val OCR_MODEL = "ocr-ppocr-v5"
-    /** 拍照识别引擎（OpenCV 原生库）。轻量版不带，和拍照识别模型一起下载（ocr/OcrEngine.kt）。 */
-    const val OCR_ENGINE = "ocr-engine"
     /** 手写生僻字模板、日语手写模板（assets/handwriting 里的几份大文件）。轻量版不带，和手写模型、开日语时一起下载（handwriting/HandwritingAssets.kt）。 */
     const val HANDWRITING_RARE = "handwriting-rare"
     const val JAPANESE_HANDWRITING = "japanese-handwriting"

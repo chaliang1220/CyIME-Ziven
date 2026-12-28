@@ -26,7 +26,8 @@ class StrokeWordEngineTest {
                 return engine.processQueuedKeyAndGetResult(' '.code, 0).committedText
             }
             assertEquals("笔画", typeAndCommit("phnphnphhz") + typeAndCommit("hszhshzs"))
-            for (input in listOf("phnphnphhzhszhshzs", "phnphnphhz'hszhshzs",
+            // 7f9958705 关闭了笔画整句拼字（enable_sentence: false），多字词需通过分词号 ' 或通配符 * 输入。
+            for (input in listOf("phnphnphhz'hszhshzs",
                 "ph*phnphhzhszhshzs", "phnphnphhz'hszh*hzs")) {
                 assertEquals(input, "笔画", typeAndCommit(input))
                 assertEquals("", engine.getInput())

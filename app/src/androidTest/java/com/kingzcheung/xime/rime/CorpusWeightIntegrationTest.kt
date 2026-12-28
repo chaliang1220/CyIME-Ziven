@@ -55,8 +55,12 @@ class CorpusWeightIntegrationTest {
             val word = "甲乙甲乙"
             pack.appendText("\n$word\tjia yi jia yi\t12345\n")
             for (schema in listOf("t9_pinyin", "rime_ice")) {
-                File(fixture, "$schema.custom.yaml").writeText("patch:\n  translator/packs:\n    - zime_corpus_words\n  translator/enable_user_dict: false\n")
+                File(fixture, "$schema.custom.yaml").writeText(
+                    "patch:\n  translator/packs:\n    - zime_corpus_words\n  translator/enable_user_dict: false\n  translator/contextual_suggestions: false\n  grammar/language: ''\n  grammar/collocation_penalty: 0.0\n  grammar/non_collocation_penalty: 0.0\n  t9/word_penalty: 0.0\n"
+                )
             }
+            // Remove bundled octagram model from the synthetic fixture so OOV test word uses pure dictionary log-weight.
+            File(fixture, "wanxiang-lts-zh-hans.gram").delete()
             engine.initialize(fixture.path, fixture.path)
             assertTrue(engine.deploy()); assertTrue(engine.ensureSession())
             assertTrue(File(build, "zime_corpus_words.table.bin").length() > 0)

@@ -43,7 +43,8 @@ class ClipboardDragImePerformanceTest {
 
     @Test fun repeatedPanelDragsKeepInputAndRecordFrameCosts() = runBlocking {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
-        check(InstrumentationRegistry.getArguments().getString("realIme") == "true")
+        org.junit.Assume.assumeTrue("Pass -e realIme true to run real-IME drag benchmark",
+            InstrumentationRegistry.getArguments().getString("realIme") == "true")
         val context = instrumentation.targetContext
         val installed = context.packageManager.getPackageInfo(context.packageName, 0)
         InstrumentationRegistry.getArguments().getString("expectedVersion")?.let {

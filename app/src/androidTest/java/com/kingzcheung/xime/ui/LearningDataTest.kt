@@ -18,7 +18,6 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.kingzcheung.xime.association.*
-import com.kingzcheung.xime.ui.settings.LearningDataControls
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Rule
@@ -27,30 +26,6 @@ import java.io.File
 
 class LearningDataTest {
     @get:Rule val rule = createComposeRule()
-
-    @Test fun controlsRemainReachableAtNarrowLargeFontAndTabletSizes() {
-        val size = mutableStateOf(Triple(280, 360, 2f))
-        val clicked = mutableListOf<String>()
-        rule.setContent {
-            val (w, h, font) = size.value
-            CompositionLocalProvider(LocalDensity provides Density(1f, font)) {
-                MaterialTheme {
-                    Column(Modifier.requiredSize(w.dp,h.dp).testTag("learning-host").verticalScroll(rememberScrollState())) {
-                        LearningDataControls(190,255,50000,false,"已保存到本机",
-                            {clicked += "save"},{clicked += "refresh"},{clicked += "export"},{clicked += "import"})
-                    }
-                }
-            }
-        }
-        for (viewport in listOf(Triple(280,360,2f), Triple(360,600,1.3f), Triple(800,400,1f))) {
-            rule.runOnIdle { size.value = viewport }
-            for ((label, action) in listOf("立即保存到本机" to "save", "刷新统计" to "refresh", "导出文件" to "export", "导入学习文件" to "import")) {
-                rule.onNodeWithText(label).performScrollTo().performClick()
-                rule.runOnIdle { assertEquals(action, clicked.last()) }
-                rule.assertGeometry("learning-host", "学习数据 $viewport $label")
-            }
-        }
-    }
 
     @Test fun importExportAtomicPersistenceAndCorpusIsolation() = runBlocking {
         val base = ApplicationProvider.getApplicationContext<Context>()

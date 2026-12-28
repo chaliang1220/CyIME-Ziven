@@ -7,6 +7,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
@@ -241,12 +242,12 @@ class CandidateBarTest {
                 MaterialTheme {
                     KeyboardView(viewModel, ui.value,
                         KeyboardCallbacks(onKeyPress = { _, _ -> }, onCandidateSelect = { selected = it }),
-                        modifier = Modifier.size(360.dp, 240.dp), candidateState = candidates,
+                        modifier = Modifier.size(360.dp, 240.dp).testTag("candidate-numbers-kb"), candidateState = candidates,
                         hardwareKeyboardConnected = connected.value)
                 }
             }
         }
-        for (schema in listOf("rime_ice", "pinyin_14jian", "t9_pinyin")) {
+        for (schema in listOf("rime_ice", "t9_pinyin")) {
             composeTestRule.runOnIdle {
                 viewModel.setKeyboardState(if (schema == "t9_pinyin") KeyboardLayoutState.T9Pinyin else KeyboardLayoutState.Chinese)
                 ui.value = ui.value.copy(currentSchemaId = schema)
@@ -254,12 +255,12 @@ class CandidateBarTest {
             }
             composeTestRule.onNodeWithText("你好").assertIsDisplayed()
             composeTestRule.onNodeWithText("1 你好").assertDoesNotExist()
-            saveUiEvidence("candidate-numbers-$schema-touch", composeTestRule.onRoot())
+            saveUiEvidence("candidate-numbers-$schema-touch", composeTestRule.onNodeWithTag("candidate-numbers-kb"))
             // Physical input can coexist with the full onscreen keyboard; do not key this on compact mode.
             composeTestRule.runOnIdle { connected.value = true }
             composeTestRule.onNodeWithText("1 你好").assertIsDisplayed()
             composeTestRule.onNodeWithText("2 世界").assertIsDisplayed().performClick()
-            saveUiEvidence("candidate-numbers-$schema-hardware", composeTestRule.onRoot())
+            saveUiEvidence("candidate-numbers-$schema-hardware", composeTestRule.onNodeWithTag("candidate-numbers-kb"))
             composeTestRule.runOnIdle { assertEquals(1, selected); connected.value = false }
             composeTestRule.onNodeWithText("你好").assertIsDisplayed()
             composeTestRule.onNodeWithText("1 你好").assertDoesNotExist()

@@ -160,7 +160,9 @@ object OfflineTranslation {
             val result = runCatching {
                 runRoute(steps!!, text) { step, input ->
                     check(id == newestId && id != cancelledId) { "翻译已取消" }
-                    OfflineTranslatorNative.nativeTranslate(engineFor(app, step), input)
+                    OfflineTranslatorNative.nativeTranslate(engineFor(app, step), input).also {
+                        if (it.isNotBlank()) com.kingzcheung.xime.model.ModelUsage.result(app, step.modelId)
+                    }
                 }
             }
             idleClose = worker.schedule({ closeEngine() }, IDLE_CLOSE_MS, TimeUnit.MILLISECONDS)

@@ -29,33 +29,12 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import com.kingzcheung.xime.ui.i18n.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 
@@ -84,14 +63,6 @@ internal val JAPANESE_ONLY_SEARCH_TITLES = setOf(
 
 internal fun withJapaneseState(results: List<SettingsSearchEntry>, japaneseOn: Boolean): List<SettingsSearchEntry> =
     if (japaneseOn) results else results.filterNot { it.title in JAPANESE_ONLY_SEARCH_TITLES }
-
-/** 布局编辑器是独立的 Activity，不在设置的导航图里。 */
-internal const val SEARCH_TARGET_CUSTOM_LAYOUT = "activity:custom_layout"
-/** 「自定义按键」页（原「按键符号」，在布局编辑那个 Activity 里）；12-04 角标的输入方式和显示也搬进这一页。 */
-internal const val SEARCH_TARGET_KEY_EDITOR = "activity:key_editor"
-internal const val SEARCH_TARGET_KEY_EDITOR_T9 = "${SEARCH_TARGET_KEY_EDITOR_PREFIX}t9"
-
-private fun layoutPage(page: String) = "${SettingsRoutes.LayoutDisplay}?page=$page"
 
 internal val SettingsSearchIndex: List<SettingsSearchEntry> = run {
     val feel = "键盘与手感"
@@ -316,62 +287,6 @@ internal fun searchTextFor(
     val committed = committedSearchText(text, composition)
     if (committed == text || text.isBlank() || searchSettings(text, english = english).isNotEmpty()) return text
     return committed
-}
-
-@Composable
-internal fun SettingsSearchField(query: String, onQueryChange: (String) -> Unit, modifier: Modifier = Modifier) {
-    var field by remember { mutableStateOf(TextFieldValue(query, TextRange(query.length))) }
-    val english = com.kingzcheung.xime.ui.i18n.LocalUiTranslations.current
-    // 外面改了搜索词（点清除、返回时恢复）才同步回输入框；拼音还在拼时 query 不变，不打断输入法。
-    LaunchedEffect(query) {
-        if (searchTextFor(field.text, field.composition, english) != query) field = TextFieldValue(query, TextRange(query.length))
-    }
-    Row(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-            .padding(start = 18.dp, end = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(Icons.Default.Search, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
-        Spacer(Modifier.width(12.dp))
-        Box(Modifier.weight(1f).padding(vertical = 14.dp)) {
-            BasicTextField(value = field, onValueChange = {
-                    field = it
-                    val next = searchTextFor(it.text, it.composition, english)
-                    if (next != query) onQueryChange(next)
-                }, singleLine = true,
-                textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
-                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                modifier = Modifier.fillMaxWidth().testTag("settings-search"))
-            if (field.text.isEmpty()) Text("搜索设置，如“拂动”“长按”“字号”", style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f))
-        }
-        if (field.text.isNotEmpty()) IconButton(onClick = { field = TextFieldValue(""); onQueryChange("") }) { Icon(Icons.Default.Close, "清除搜索") }
-        else Spacer(Modifier.size(48.dp))
-    }
-}
-
-@Composable
-internal fun SettingsSearchResults(query: String, onOpen: (SettingsSearchEntry) -> Unit) {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val english = com.kingzcheung.xime.ui.i18n.LocalUiTranslations.current
-    val results = withJapaneseState(searchSettings(query, english = english),
-        com.kingzcheung.xime.settings.LanguagePreferences.japaneseOn(context))
-    if (results.isEmpty()) {
-        Text("没有找到「$query」相关的设置", style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp))
-        return
-    }
-    SettingsSection(title = "搜索结果", content = {
-        results.take(30).forEachIndexed { index, entry ->
-            if (index > 0) HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-            Column(Modifier.fillMaxWidth().clickable { SettingsSearchFocus.open(entry); onOpen(entry) }.testTag("settings-search-result:${entry.title}")
-                .padding(horizontal = 16.dp, vertical = 12.dp)) {
-                Text(entry.title, style = MaterialTheme.typography.bodyLarge)
-                Text(entry.path, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-    })
 }
 
 private fun nowMs() = System.nanoTime() / 1_000_000

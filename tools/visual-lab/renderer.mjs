@@ -74,7 +74,7 @@ export function originalIcon(resources,id,x,y,size,color) {
   return `<defs><mask id="${mask}" maskUnits="userSpaceOnUse" x="${x}" y="${y}" width="${size}" height="${size}" style="mask-type:alpha"><image x="${x}" y="${y}" width="${size}" height="${size}" href="${png}"/></mask></defs><rect data-icon="${id}" x="${x}" y="${y}" width="${size}" height="${size}" fill="${color}" mask="url(#${mask})"/>`;
 }
 export function toolbarMarkSvg(color,x=18,y=17) {
-  return `<svg data-toolbar-mark="true" x="${x}" y="${y}" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="${esc(color)}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.2,5.2 L12,8.8 L15.8,5.2 M18.8,8.2 L15.2,12 L18.8,15.8 M15.8,18.8 L12,15.2 L8.2,18.8 M5.2,15.8 L8.8,12 L5.2,8.2"/></svg>`;
+  return `<svg data-toolbar-mark="true" x="${x}" y="${y}" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="${esc(color)}" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5,5.75 H18.5 L5.5,18.25 H18.5"/></svg>`;
 }
 const svgNum=n=>Number(n.toFixed(4));
 function cap(c,style,level,x,y,w,h,r,base,t,id,label='',font=24) {

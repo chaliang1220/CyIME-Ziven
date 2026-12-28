@@ -14,7 +14,6 @@ import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.kingzcheung.xime.ui.settings.SettingsMainContent
 import com.kingzcheung.xime.ui.settings.SettingsWidthLimit
 import com.kingzcheung.xime.ui.theme.KeyboardThemes
 import com.kingzcheung.xime.ui.theme.XimeTheme
@@ -58,9 +57,7 @@ class SettingsWidthRenderTest {
                 XimeTheme(darkTheme = size.dark) {
                     Box(Modifier.requiredSize(size.width.dp, size.height.dp)) {
                         SettingsWidthLimit {
-                            SettingsMainContent(onNavigateToSchema = {}, onNavigateToTheme = {}, onNavigateToKeyEffect = {},
-                                onNavigateToLayoutDisplay = {}, onNavigateToDictionary = {}, onNavigateToPlugins = {},
-                                onNavigateToSmartPrediction = {}, onNavigateToSpeechToText = {}, onNavigateToAbout = {})
+                            com.kingzcheung.xime.ui.settings.HandwritingSettingsContent(onBack = {})
                         }
                     }
                 }

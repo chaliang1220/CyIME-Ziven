@@ -1,5 +1,6 @@
 package com.kingzcheung.xime.settings
 
+import com.kingzcheung.xime.clipboard.sync.MacLanReconnect
 import android.app.Application
 import android.content.Context
 import android.net.ConnectivityManager
@@ -125,7 +126,7 @@ internal object LanUserDbSync {
     private fun setFollowers(context: Context, list: List<WireFollower>) {
         val dedup = list.filter { it.id.isNotBlank() }
             .groupBy { it.id }
-            .map { (_, rows) -> rows.maxByOrNull { it.last_seen }!! }
+            .mapNotNull { (_, rows) -> rows.maxByOrNull { it.last_seen } }
             .sortedByDescending { it.last_seen }
         val text = json.encodeToString(dedup)
         SettingsPreferences.getPrefsPublic(context).edit().putString(PREF_FOLLOWERS, text).apply()
@@ -273,7 +274,9 @@ internal object LanUserDbSync {
         val result = withContext(Dispatchers.IO) {
             runCatching {
                 val auth = "Basic " + Base64.encodeToString("zime:$pairingCode".toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
+                check(MacLanReconnect.checkEndpoint(context, serverUrl, pairingCode)) { "正在重新连接已配对的电脑" }
                 val conn = (URL("$serverUrl/api/clipboard").openConnection() as HttpURLConnection).apply {
+                    instanceFollowRedirects = false
                     requestMethod = "GET"
                     connectTimeout = 2000
                     readTimeout = 2000
@@ -740,7 +743,9 @@ internal object LanUserDbSync {
             )
         ).toByteArray(Charsets.UTF_8)
         val auth = "Basic " + Base64.encodeToString("zime:$pairingCode".toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
+        check(MacLanReconnect.checkEndpoint(context, serverUrl, pairingCode)) { "正在重新连接已配对的电脑" }
         val conn = (URL("$serverUrl/api/userdb/sync").openConnection() as HttpURLConnection).apply {
+            instanceFollowRedirects = false
             requestMethod = "POST"
             connectTimeout = 4000
             readTimeout = 30000

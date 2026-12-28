@@ -6,7 +6,7 @@ import android.net.Uri
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 
-/** 设置首页由 Flutter add-to-app 模块承载；子页暂跳回原生设置，输入法保持原生化。 */
+/** 设置首页和子页统一由 Flutter 承载。 */
 class FlutterSettingsActivity : FlutterActivity() {
     private var bridge: FlutterSettingsBridge? = null
     private var removingTask = false
@@ -91,8 +91,7 @@ class FlutterSettingsActivity : FlutterActivity() {
                     val clip = data?.clipData
                     when {
                         clip != null -> (0 until clip.itemCount).mapNotNull { clip.getItemAt(it).uri }
-                        data?.data != null -> listOf(data.data!!)
-                        else -> emptyList()
+                        else -> listOfNotNull(data?.data)
                     }
                 } else emptyList()
                 callback?.invoke(uris)
@@ -115,7 +114,7 @@ class FlutterSettingsActivity : FlutterActivity() {
     }
 
     override fun finish() {
-        if (!removingTask) {
+        if (isTaskRoot && !removingTask) {
             removingTask = true
             finishAndRemoveTask()
             return

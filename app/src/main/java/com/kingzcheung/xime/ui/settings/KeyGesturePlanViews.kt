@@ -1,16 +1,12 @@
 package com.kingzcheung.xime.ui.settings
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -18,7 +14,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -30,9 +25,7 @@ import com.kingzcheung.xime.settings.SettingsPreferences
 import com.kingzcheung.xime.ui.i18n.Text
 import com.kingzcheung.xime.ui.keyboard.KeyGesturePlan
 import com.kingzcheung.xime.ui.keyboard.KeyGestureSample
-import com.kingzcheung.xime.ui.keyboard.KeyboardInputPreferences
 import com.kingzcheung.xime.ui.keyboard.KeyOutcome
-import com.kingzcheung.xime.ui.keyboard.KeySlide
 import com.kingzcheung.xime.ui.keyboard.SlideKeyboard
 import com.kingzcheung.xime.ui.keyboard.SlideLayout
 import com.kingzcheung.xime.ui.keyboard.defaultSchema
@@ -107,12 +100,4 @@ private fun PlanLine(gesture: String, result: String) {
         Text(result, fontSize = 11.sp, lineHeight = 13.sp, color = MaterialTheme.colorScheme.primary,
             fontWeight = FontWeight.Bold)
     }
-}
-
-/** 上下左右四个方向以外这组功能还管的手势（不写成说明句，照 [KeySlide] 的名字写一行）。 */
-internal fun extraGestures(keyboard: SlideKeyboard, slides: Set<KeySlide>): List<Pair<String, String>> = buildList {
-    if (KeySlide.CURSOR in slides) add("←→横扫" to KeySlide.CURSOR.label)
-    if (KeySlide.STROKE in slides) add("拼音时划" to KeySlide.STROKE.label)
-    if (KeySlide.GLIDE in slides) add("连划几键" to KeySlide.GLIDE.label)
-    if (KeySlide.HANDWRITING in slides) add("空闲时写" to KeySlide.HANDWRITING.label)
 }

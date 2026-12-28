@@ -40,14 +40,7 @@ class AdaptiveCandidateCommentsTest {
     @Before fun setup() { SettingsPreferences.getPrefsPublic(context).edit().clear().commit() }
     @After fun teardown() { SettingsPreferences.getPrefsPublic(context).edit().clear().commit() }
 
-    @Test fun explicitLegacyPreferenceIsPreservedInsteadOfBecomingAuto() {
-        val prefs = SettingsPreferences.getPrefsPublic(context)
-        assertEquals(com.kingzcheung.xime.settings.CandidateCommentMode.AUTO, SettingsPreferences.candidateCommentMode(context))
-        prefs.edit().putBoolean(SettingsPreferences.KEY_SHOW_CANDIDATE_COMMENTS, true).commit()
-        assertEquals(com.kingzcheung.xime.settings.CandidateCommentMode.SHOW, SettingsPreferences.candidateCommentMode(context))
-        prefs.edit().putBoolean(SettingsPreferences.KEY_SHOW_CANDIDATE_COMMENTS, false).commit()
-        assertEquals(com.kingzcheung.xime.settings.CandidateCommentMode.HIDE, SettingsPreferences.candidateCommentMode(context))
-        SettingsPreferences.setCandidateCommentMode(context, com.kingzcheung.xime.settings.CandidateCommentMode.AUTO)
+    @Test fun defaultCandidateCommentModeIsAuto() {
         assertEquals(com.kingzcheung.xime.settings.CandidateCommentMode.AUTO, SettingsPreferences.candidateCommentMode(context))
     }
 
@@ -74,14 +67,7 @@ class AdaptiveCandidateCommentsTest {
         rule.onNodeWithText("ni hao").assertIsDisplayed()
         rule.runOnIdle { fontScale.value = 2f }
         rule.onNodeWithText("ni hao").assertDoesNotExist()
-        rule.runOnIdle { fontScale.value = 1f; SettingsPreferences.setShowCandidateComments(context, false) }
-        rule.onNodeWithText("ni hao").assertDoesNotExist()
-        rule.runOnIdle { SettingsPreferences.setShowCandidateComments(context, true) }
-        rule.onNodeWithText("ni hao").assertIsDisplayed()
-        rule.runOnIdle { width.value = 320 }
-        rule.onNodeWithText("ni hao").assertIsDisplayed()
-        saveUiEvidence("candidate-comments-show-narrow", rule.onNodeWithTag("comments-strip"))
-        rule.runOnIdle { SettingsPreferences.setCandidateCommentMode(context, com.kingzcheung.xime.settings.CandidateCommentMode.AUTO) }
+        rule.runOnIdle { fontScale.value = 1f; width.value = 320 }
         rule.onNodeWithText("ni hao").assertDoesNotExist()
     }
 
@@ -99,12 +85,13 @@ class AdaptiveCandidateCommentsTest {
         val firstWithComments = rule.onNodeWithTag("expanded-candidate:100").fetchSemanticsNode().boundsInRoot
         val thirdWithComments = rule.onNodeWithTag("expanded-candidate:102").fetchSemanticsNode().boundsInRoot
         assertTrue("long annotations take additional rows", thirdWithComments.top > firstWithComments.top)
-        rule.runOnIdle { SettingsPreferences.setShowCandidateComments(context, false) }
+        rule.runOnIdle { fontScale.value = 2f }
         val firstWithout = rule.onNodeWithTag("expanded-candidate:100").fetchSemanticsNode().boundsInRoot
         val thirdWithout = rule.onNodeWithTag("expanded-candidate:102").fetchSemanticsNode().boundsInRoot
         assertEquals("hidden annotations free room in the same row", firstWithout.top, thirdWithout.top, 1f)
-        rule.runOnIdle { width.value = 320; SettingsPreferences.setShowCandidateComments(context, true) }
-        rule.onNodeWithText("候选0 hou xuan xiang mu de pin yin").assertIsDisplayed()
+        rule.runOnIdle { fontScale.value = 1f; width.value = 320 }
+        rule.onNodeWithText("候选0 hou xuan xiang mu de pin yin").assertDoesNotExist()
+        rule.onNodeWithText("候选0").assertIsDisplayed()
         rule.onNodeWithText("hou").assertIsDisplayed()
         saveUiEvidence("candidate-comments-expanded-show-narrow", rule.onRoot())
         rule.onNodeWithTag("expanded-candidate:100").performClick()

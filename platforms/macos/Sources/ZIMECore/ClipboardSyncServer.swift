@@ -1,5 +1,6 @@
 import Foundation
 import Network
+import CryptoKit
 import CZimeCore
 
 // MARK: - ZIME LAN Clipboard Sync Server (protocol/clipboard-v1)
@@ -143,6 +144,10 @@ public final class ClipboardSyncServer {
             throw NSError(domain: "ClipboardSyncServer", code: 1, userInfo: [NSLocalizedDescriptionKey: "无效端口"])
         }
         let listener = try NWListener(using: params, on: config.bindLocalhostOnly ? .any : nwPort)
+        // Bonjour follows interface changes and withdraws the service when the listener stops.
+        if !config.bindLocalhostOnly {
+            listener.service = NWListener.Service(name: "ZIME", type: "_zime-lan._tcp")
+        }
         listener.stateUpdateHandler = { [weak self] state in
             guard let self else { return }
             switch state {
@@ -266,6 +271,21 @@ public final class ClipboardSyncServer {
             if kv.count == 2 {
                 headers[kv[0].lowercased().trimmingCharacters(in: .whitespaces)] = kv[1].trimmingCharacters(in: .whitespaces)
             }
+        }
+
+        // No Basic credentials on discovery. Bind the proof to the actual socket endpoint,
+        // never a Host header supplied by the caller.
+        if path == "/api/lan/verify" {
+            guard method == "GET", let nonce = headers["x-zime-nonce"],
+                  case let .hostPort(host, port)? = conn.currentPath?.localEndpoint,
+                  let proof = Self.discoveryProof(code: config.pairingCode, nonce: nonce,
+                                                  host: String(describing: host), port: port.rawValue) else {
+                sendResponse(conn: conn, status: 400, statusText: "Bad Request")
+                return
+            }
+            sendResponse(conn: conn, status: 200, statusText: "OK",
+                         extraHeaders: ["Cache-Control": "no-store", "X-ZIME-Proof": proof])
+            return
         }
 
         guard path == "/api/clipboard"
@@ -540,6 +560,17 @@ public final class ClipboardSyncServer {
         conn.send(content: response, completion: .contentProcessed { _ in
             conn.cancel()
         })
+    }
+
+    static func discoveryProof(code: String, nonce: String, host: String, port: UInt16) -> String? {
+        guard code.count >= 16, nonce.utf8.count == 64,
+              nonce.utf8.allSatisfy({ (48...57).contains($0) || (97...102).contains($0) }) else { return nil }
+        var ip = String(host.prefix { $0 != "%" })
+        if ip.hasPrefix("::ffff:") { ip.removeFirst(7) }
+        guard IPv4Address(ip) != nil else { return nil }
+        let message = "zime-lan-v1\n\(nonce)\n\(ip):\(port)"
+        let mac = HMAC<SHA256>.authenticationCode(for: Data(message.utf8), using: SymmetricKey(data: Data(code.utf8)))
+        return Data(mac).base64EncodedString()
     }
 
     public static func generatePairingCode(length: Int = 24) -> String {

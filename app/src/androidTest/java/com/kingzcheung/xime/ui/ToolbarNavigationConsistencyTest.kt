@@ -23,7 +23,7 @@ class ToolbarNavigationConsistencyTest {
 
     @Test fun handwritingAndPanelsKeepTheToolbarSlotsAndHideButtonFrame() {
         val page = mutableStateOf<KeyboardPage>(KeyboardPage.Main(MainType.FULL))
-        val buttons = listOf(ToolbarButton.SCHEMA, ToolbarButton.EMOJI, ToolbarButton.EDIT, ToolbarButton.HANDWRITING_LOOKUP)
+        val buttons = listOf(ToolbarButton.SCHEMA, ToolbarButton.EMOJI, ToolbarButton.VOICE, ToolbarButton.HANDWRITING_LOOKUP)
         rule.setContent { MaterialTheme {
             CandidateBar(state = CandidateBarState.Idle, page = page.value,
                 toolbarActions = buttons.map { ToolbarAction(ToolbarButtonItem.Builtin(it)) {} },

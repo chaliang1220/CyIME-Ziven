@@ -19,7 +19,11 @@ class ChineseSchemasTest {
         override fun getFilesDir() = directory
         override fun getSharedPreferences(name: String, mode: Int) = super.getSharedPreferences("chinese_test_$name", mode)
     }
-    @Before fun before() { File(directory, "rime").mkdirs(); SettingsPreferences.getPrefsPublic(context).edit().clear().commit() }
+    @Before fun before() {
+        File(directory, "rime").mkdirs()
+        // Upgrade cases run after the guide, independently of APK installation timestamps.
+        SettingsPreferences.getPrefsPublic(context).edit().clear().putBoolean("setup_guide_shown", true).commit()
+    }
     @After fun after() { directory.deleteRecursively(); SettingsPreferences.getPrefsPublic(context).edit().clear().commit(); CustomKeyboardLayouts.load(base) }
 
     @Test fun freshPhoneAndTabletDefaultsLeaveSampleOptional() {
@@ -32,9 +36,7 @@ class ChineseSchemasTest {
             ChineseSchemas.installAssets(context, rime)
             assertTrue(File(rime, "${QwjrtkLayout.ID}.schema.yaml").isFile)
             File(rime, "default.custom.yaml").delete()
-            // A fresh install offers 小鹤双拼 and 14 keys too (ZimeInputDefaults.firstDefaults), and 小鹤 on 14 keys
-            // with them (companion); the second read must not change it.
-            val fresh = listOf("rime_ice", "double_pinyin_flypy", "t9_pinyin", "pinyin_14jian", "double_pinyin_flypy_14jian")
+            val fresh = listOf("rime_ice", "double_pinyin_flypy", "t9_pinyin")
             assertEquals(fresh, SchemaManager.getEnabledSchemas(context))
             assertEquals(fresh, SchemaManager.getEnabledSchemas(context))
             SchemaManager.setEnabledSchemas(context, listOf("t9_pinyin", QwjrtkLayout.ID))
@@ -53,7 +55,7 @@ class ChineseSchemasTest {
         assertEquals("个人双指", CustomKeyboardLayouts.find(QwjrtkLayout.ID)?.name)
         val old = listOf("my_custom", "japanese_kana")
         val updated = ChineseSchemas.addOnFirstUpgrade(context, old)
-        assertEquals(old + ZimeInputDefaults.recommended, updated)
+        assertEquals(old + listOf("rime_ice", "double_pinyin_flypy", "t9_pinyin"), updated)
         assertFalse(updated.contains("wubi86"))
         assertFalse(updated.contains(QwjrtkLayout.ID))
         val disabledAgain = updated - "t9_pinyin"
@@ -103,7 +105,7 @@ class ChineseSchemasTest {
         File(rime, SchemaManager.ASSET_INSTALL_MARKER).delete()
         val available = SchemaManager.discoverSchemas(context).map { it.schemaId }
         assertTrue(available.containsAll(BuiltinLetterLayouts.ids))
-        assertEquals(ZimeInputDefaults.recommended, SchemaManager.getEnabledSchemas(context))
+        assertEquals(ZimeInputDefaults.recommended + "double_pinyin_flypy", SchemaManager.getEnabledSchemas(context))
         assertFalse(SchemaManager.getEnabledSchemas(context).any {
             it in JapaneseSchemas.ids || it == "pinyin_14jian" || it in BuiltinLetterLayouts.ids
         })
@@ -114,8 +116,8 @@ class ChineseSchemasTest {
     @Test fun packagedSchemaHasClearNameAndDoesNotOverwriteMarketReplacement() {
         val target = File(directory, "rime")
         ChineseSchemas.installAssets(context, target)
-        val file = File(target, "pinyin_14jian.schema.yaml")
-        assertEquals("中文14键", SchemaManager.parseSchemaYaml(file)!!.name)
+        val file = File(target, "t9_pinyin.schema.yaml")
+        assertEquals("中文九键", SchemaManager.parseSchemaYaml(file)!!.name)
         val market = file.readText().replace("version: \"1.0\"", "version: \"market\"") + "\n# market replacement\n"
         file.writeText(market)
         ChineseSchemas.installAssets(context, target)

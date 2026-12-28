@@ -125,7 +125,7 @@ class PinyinDeletionWorkflowTest {
             type()
             val density = context.resources.displayMetrics.density
             rule.onNodeWithTag("qwerty-delete-key").performTouchInput {
-                down(center); moveTo(center - Offset(0f, 90f * density), 150); up()
+                down(center); moveTo(center + Offset(0f, 90f * density), 150); up()
             }
             rule.waitUntil(5000) { engine.getInput().isEmpty() }
             rule.waitUntil(5000) { rule.onAllNodesWithTag("candidate-preedit").fetchSemanticsNodes().isEmpty() }

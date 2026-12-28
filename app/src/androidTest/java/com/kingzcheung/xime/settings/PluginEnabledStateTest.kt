@@ -13,7 +13,10 @@ class PluginEnabledStateTest {
 
     @Before
     fun setup() {
-        context = InstrumentationRegistry.getInstrumentation().targetContext
+        context = object : android.content.ContextWrapper(InstrumentationRegistry.getInstrumentation().targetContext) {
+            override fun getSharedPreferences(name: String, mode: Int) =
+                super.getSharedPreferences("PluginEnabledStateTest_$name", mode)
+        }
         clearPluginPreferences()
     }
 
@@ -25,17 +28,17 @@ class PluginEnabledStateTest {
     }
 
     @Test
-    fun pluginEnabledStateDefaultsToFalse() {
-        val pluginId = "prediction-onnx"
+    fun unknownPluginUsesEnabledDefault() {
+        val pluginId = "fixture-prediction"
         
         val isEnabled = SettingsPreferences.isPluginEnabled(context, pluginId)
         
-        assertFalse(isEnabled)
+        assertTrue(isEnabled)
     }
 
     @Test
     fun pluginEnabledStateCanBeSetToTrue() {
-        val pluginId = "prediction-onnx"
+        val pluginId = "fixture-prediction"
         
         SettingsPreferences.setPluginEnabled(context, pluginId, true)
         
@@ -44,7 +47,7 @@ class PluginEnabledStateTest {
 
     @Test
     fun pluginEnabledStateCanBeToggled() {
-        val pluginId = "prediction-onnx"
+        val pluginId = "fixture-prediction"
         
         SettingsPreferences.setPluginEnabled(context, pluginId, true)
         assertTrue(SettingsPreferences.isPluginEnabled(context, pluginId))
@@ -55,8 +58,8 @@ class PluginEnabledStateTest {
 
     @Test
     fun differentPluginsHaveIndependentEnabledStates() {
-        val plugin1 = "prediction-onnx"
-        val plugin2 = "meme-bunny"
+        val plugin1 = "fixture-prediction"
+        val plugin2 = "fixture-meme"
         
         SettingsPreferences.setPluginEnabled(context, plugin1, true)
         SettingsPreferences.setPluginEnabled(context, plugin2, false)
@@ -71,8 +74,8 @@ class PluginEnabledStateTest {
     }
 
     @Test
-    fun pluginEnabledStatePersistsAcrossClear() {
-        val pluginId = "prediction-onnx"
+    fun clearingOverrideRestoresDefault() {
+        val pluginId = "fixture-prediction"
         
         SettingsPreferences.setPluginEnabled(context, pluginId, true)
         assertTrue(SettingsPreferences.isPluginEnabled(context, pluginId))
@@ -82,33 +85,34 @@ class PluginEnabledStateTest {
             .clear()
             .commit()
         
-        assertFalse("State should be cleared", SettingsPreferences.isPluginEnabled(context, pluginId))
+        assertFalse(SettingsPreferences.getPrefsPublic(context).contains("plugin_enabled_$pluginId"))
+        assertTrue(SettingsPreferences.isPluginEnabled(context, pluginId))
     }
 
     @Test
     fun pluginEnabledStateKeysAreIsolated() {
-        val plugin1 = "prediction-onnx"
-        val plugin2 = "kaomoji"
+        val plugin1 = "fixture-prediction"
+        val plugin2 = "fixture-kaomoji"
         
         SettingsPreferences.setPluginEnabled(context, plugin1, true)
         
         val prefs = context.getSharedPreferences("kime_settings", Context.MODE_PRIVATE)
         
-        assertTrue(prefs.getBoolean("plugin_enabled_prediction-onnx", false))
-        assertFalse(prefs.getBoolean("plugin_enabled_kaomoji", true))
-        assertFalse(prefs.getBoolean("plugin_enabled_unknown", true))
+        assertTrue(prefs.getBoolean("plugin_enabled_fixture-prediction", false))
+        assertFalse(prefs.contains("plugin_enabled_$plugin2"))
+        assertFalse(prefs.contains("plugin_enabled_unknown"))
     }
 
     @Test
     fun multiplePluginsEnabledStatesAreTrackedIndependently() {
-        val plugins = listOf("prediction-onnx", "meme-bunny", "kaomoji")
+        val plugins = listOf("fixture-prediction", "fixture-meme", "fixture-kaomoji")
         
         plugins.forEachIndexed { index, pluginId ->
             SettingsPreferences.setPluginEnabled(context, pluginId, index % 2 == 0)
         }
         
-        assertTrue(SettingsPreferences.isPluginEnabled(context, "prediction-onnx"))
-        assertFalse(SettingsPreferences.isPluginEnabled(context, "emoji-sticker"))
-        assertTrue(SettingsPreferences.isPluginEnabled(context, "kaomoji"))
+        assertTrue(SettingsPreferences.isPluginEnabled(context, "fixture-prediction"))
+        assertFalse(SettingsPreferences.isPluginEnabled(context, "fixture-meme"))
+        assertTrue(SettingsPreferences.isPluginEnabled(context, "fixture-kaomoji"))
     }
 }

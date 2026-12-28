@@ -27,6 +27,7 @@ class SpaceKeyGestureTest {
     private var voices = 0
     private var voiceEnds = 0
     private var density = 1f
+    private var cursorUnitPx = 1f
     private val moves = mutableListOf<Int>()
     private val rows = mutableListOf<Int>()
     private val cursorHoldSeconds = mutableStateOf(0.2f)
@@ -35,6 +36,7 @@ class SpaceKeyGestureTest {
         cursor: CursorGestureMode = if (mode == SpaceHoldAction.CURSOR) CursorGestureMode.SPACE else CursorGestureMode.NONE) {
         rule.setContent {
             density = LocalDensity.current.density
+            cursorUnitPx = rememberCursorUnitPx()
             CompositionLocalProvider(
                 LocalKeyboardInputPreferences provides KeyboardInputPreferences(spaceHold = mode, cursorGesture = cursor,
                     cursorStepDp = 10f, cursorHoldSeconds = cursorHoldSeconds.value),
@@ -53,11 +55,11 @@ class SpaceKeyGestureTest {
         setKey(); rule.mainClock.autoAdvance = false
         rule.onNodeWithTag("space").performTouchInput { down(center) }
         rule.mainClock.advanceTimeBy(320L)
-        rule.onNodeWithTag("space").performTouchInput { moveTo(center + Offset(0f, 40f * density)) }
+        rule.onNodeWithTag("space").performTouchInput { moveTo(center + Offset(0f, 40f * cursorUnitPx)) }
         rule.runOnIdle { assertTrue(rows.isEmpty()) }
-        rule.onNodeWithTag("space").performTouchInput { moveTo(center + Offset(0f, 52f * density)) }
+        rule.onNodeWithTag("space").performTouchInput { moveTo(center + Offset(0f, 52f * cursorUnitPx)) }
         rule.runOnIdle { assertEquals(listOf(1), rows); assertTrue(moves.isEmpty()); assertEquals(0, spaces) }
-        rule.onNodeWithTag("space").performTouchInput { moveTo(center - Offset(0f, 140f * density)); up() }
+        rule.onNodeWithTag("space").performTouchInput { moveTo(center - Offset(0f, 140f * cursorUnitPx)); up() }
         rule.runOnIdle { assertEquals(listOf(1, -1), rows); assertEquals(0, spaces) }
     }
 

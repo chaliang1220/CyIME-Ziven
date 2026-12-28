@@ -26,6 +26,14 @@ class TabletPanelRegressionTest {
     @get:Rule val rule = createComposeRule()
     @Test fun tabletMenuUsesTwoBoundedRowsAtBothOrientations() {
         var landscape by mutableStateOf(true)
+        val menuItems = listOf(
+            com.kingzcheung.xime.keyboard.ToolbarButton.SETTINGS,
+            com.kingzcheung.xime.keyboard.ToolbarButton.SOUND,
+            com.kingzcheung.xime.keyboard.ToolbarButton.INCOGNITO,
+            com.kingzcheung.xime.keyboard.ToolbarButton.FULL_SHAPE,
+            com.kingzcheung.xime.keyboard.ToolbarButton.TRADITIONAL,
+            com.kingzcheung.xime.keyboard.ToolbarButton.DAY_NIGHT,
+        )
         rule.setContent {
             val config = Configuration(LocalConfiguration.current).apply {
                 orientation = if (landscape) Configuration.ORIENTATION_LANDSCAPE else Configuration.ORIENTATION_PORTRAIT
@@ -33,14 +41,14 @@ class TabletPanelRegressionTest {
             CompositionLocalProvider(LocalConfiguration provides config, LocalDensity provides Density(1f)) {
                 MaterialTheme(colorScheme = androidx.compose.material3.darkColorScheme()) {
                     MenuBar(MenuBarState(true, true, 1, Color(0xFF211E29), Color(0xFF33303D), Color.White),
-                        quickActions(com.kingzcheung.xime.keyboard.ToolbarButton.DEFAULT_MENU),
+                        quickActions(menuItems),
                         Modifier.size(if (landscape) 1000.dp else 700.dp, 340.dp).testTag("tablet-menu"))
                 }
             }
         }
         for (wide in listOf(true, false)) {
             rule.runOnIdle { landscape = wide }
-            val cards = com.kingzcheung.xime.keyboard.ToolbarButton.DEFAULT_MENU
+            val cards = menuItems
                 .map { rule.onNodeWithTag("menu-item:${it.id}").assertIsDisplayed().fetchSemanticsNode().boundsInRoot }
             cards.forEach { assertTrue(it.width <= 145); assertTrue(it.height <= 105); assertTrue(it.width / it.height in 0.7f..1.5f) }
             assertTrue(cards[4].top > cards[0].bottom)

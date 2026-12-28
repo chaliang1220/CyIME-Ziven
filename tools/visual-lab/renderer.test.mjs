@@ -80,11 +80,12 @@ test('launcher icon keeps seven reference segments and every calibrated palette'
   assert.doesNotMatch(svg,/<rect|<image|stroke=|filter=|transform=/);
  }
 });
-test('keyboard uses the single-color 4-V vector at 22 px in its 32 px area',()=>{
+test('keyboard uses the single-color Z vector at 22 px in its 32 px area',()=>{
  const pathData=toolbarVector.match(/android:pathData="([^"]+)"/)?.[1];
  assert.ok(pathData);
  const mark=toolbarMarkSvg('#42639C');
  assert.ok(mark.includes(`d="${pathData}"`));
+ assert.ok(mark.includes(`stroke-width="${toolbarVector.match(/android:strokeWidth="([^"]+)"/)?.[1]}"`));
  assert.match(mark,/x="18" y="17" width="22" height="22" viewBox="0 0 24 24"/);
  assert.equal((mark.match(/<path /g)||[]).length,1);
  assert.doesNotMatch(mark,/linearGradient|segment-|fill="url/);

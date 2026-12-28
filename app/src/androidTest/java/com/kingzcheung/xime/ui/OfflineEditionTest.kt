@@ -33,19 +33,6 @@ import java.io.File
 class OfflineEditionTest {
     @get:Rule val rule = createComposeRule()
 
-    @Test fun languageSettingsFitNarrowScreensAndLargeText() {
-        val scale = mutableStateOf(1f)
-        rule.setContent { CompositionLocalProvider(LocalDensity provides Density(1f, scale.value)) {
-            MaterialTheme { Box(Modifier.requiredSize(280.dp, 500.dp)) {
-                com.kingzcheung.xime.ui.settings.LanguageSettingsContent {}
-            } }
-        } }
-        for (font in listOf(1f, 1.3f, 2f)) {
-            rule.runOnIdle { scale.value = font }
-            rule.assertGeometry("language-settings", "language settings font=$font")
-        }
-    }
-
     @Test fun freshLanguageSettingsOfferChineseAndRequiredEnglish() {
         val app = ApplicationProvider.getApplicationContext<Context>()
         val fresh = object : ContextWrapper(app) {
@@ -81,7 +68,7 @@ class OfflineEditionTest {
             // 设备默认不改用户存的选择（是否真用在线还要看在线接口是否测试通过）。
             assertFalse(prefs.getBoolean(SettingsPreferences.KEY_STT_USE_LOCAL, true))
             assertEquals(!glow, prefs.getBoolean("key_glow_enabled", glow))
-            assertEquals(setOf(InputLanguage.CHINESE, InputLanguage.ENGLISH), LanguagePreferences.enabled(fresh))
+            assertEquals(setOf(InputLanguage.CHINESE, InputLanguage.ENGLISH, InputLanguage.UNSPECIFIED), LanguagePreferences.enabled(fresh))
             val choices = InputModes.languageChoices(listOf(SchemaInfo("rime_ice", "中文26键", "", "", "")), "rime_ice",
                 emptyMap(), InputModes.languageOrder(fresh))
             assertEquals(listOf(InputLanguage.CHINESE, InputLanguage.ENGLISH), choices.map { it.language })
@@ -190,7 +177,7 @@ class OfflineEditionTest {
             withContext(Dispatchers.IO) { BundledModelInstaller.install(fresh) }
             val high = profile.tier == DeviceModelTier.ENHANCED
             val asr = com.kingzcheung.xime.speech.AsrModelManager(fresh)
-            assertEquals(com.kingzcheung.xime.speech.SpeechModelCatalog.ZIPFORMER, asr.getFirstPassModelId())
+            assertEquals(com.kingzcheung.xime.speech.SpeechModelCatalog.PARAFORMER, asr.getFirstPassModelId())
             assertEquals(high, asr.isRefinementEnabled())
             assertEquals(glow, SettingsPreferences.getPrefsPublic(fresh).getBoolean("key_glow_enabled", !glow))
             asr.setRefinementEnabled(!high)

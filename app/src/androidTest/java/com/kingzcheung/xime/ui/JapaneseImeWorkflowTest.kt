@@ -34,8 +34,14 @@ class JapaneseImeWorkflowTest {
         val engine = RimeEngine.getInstance()
         lateinit var editor: EditText
         try {
+            rule.stopImeServiceForFreshCompose(context)
             val (user, shared) = RimeConfigHelper.initializeRimeDataAsync(context)
             engine.initialize(user, shared); assertTrue(RimeConfigHelper.ensureDeployment(context)); assertTrue(engine.ensureSession())
+            val enabledLangs = com.kingzcheung.xime.settings.LanguagePreferences.enabled(context)
+            prefs.edit().putStringSet(com.kingzcheung.xime.settings.LanguagePreferences.KEY,
+                (enabledLangs.map { it.id } + com.kingzcheung.xime.settings.InputLanguage.JAPANESE.id).toSet()).commit()
+            val enabledSchemas = com.kingzcheung.xime.settings.SchemaManager.getEnabledSchemas(context)
+            com.kingzcheung.xime.settings.SchemaManager.setEnabledSchemas(context, enabledSchemas + "japanese_kana")
             assertTrue(engine.switchSchema("japanese_kana")); engine.setOption("ascii_mode", false)
             engine.setUserConfigBool("var/option/ascii_mode", false)
             SettingsPreferences.setCurrentSchema(context, "japanese_kana")
@@ -45,7 +51,13 @@ class JapaneseImeWorkflowTest {
             shell("ime enable ${context.packageName}/com.kingzcheung.xime.service.XimeInputMethodService")
             shell("ime set ${context.packageName}/com.kingzcheung.xime.service.XimeInputMethodService")
             rule.setContent { AndroidView(factory = { EditText(it).also { editor = it; it.hint = "日语连续流程" } }, modifier = Modifier.fillMaxWidth().height(120.dp)) }
-            rule.runOnUiThread { editor.requestFocus(); (context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).showSoftInput(editor, InputMethodManager.SHOW_IMPLICIT) }
+            rule.waitUntil(10_000) { editor.hasWindowFocus() }
+            rule.runOnUiThread {
+                editor.requestFocus()
+                val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+                imm.restartInput(editor)
+                imm.showSoftInput(editor, InputMethodManager.SHOW_IMPLICIT)
+            }
             rule.waitUntil(30000) { rule.onAllNodesWithTag("kana-key:na").fetchSemanticsNodes().isNotEmpty() }
             fun text(): String { var result = ""; rule.runOnUiThread { result = editor.text.toString() }; return result }
             fun waitText(expected: String) { rule.waitUntil(5000) { text().replace(" ", "") == expected } }
@@ -64,7 +76,8 @@ class JapaneseImeWorkflowTest {
             rule.waitUntil(5000) { text().startsWith("何") && text().endsWith("しますか") }
             screenshot("japanese-range")
             tap("kana-convert")
-            rule.onNodeWithTag("kana-convert").performTouchInput { down(center); moveTo(center + Offset(0f, 50f)); moveTo(center + Offset(0f, 100f)); up() }
+            val d = context.resources.displayMetrics.density
+            rule.onNodeWithTag("kana-convert").performTouchInput { down(center); moveTo(center - Offset(0f, 50f * d)); moveTo(center - Offset(0f, 100f * d)); up() }
             waitText("なにをしますか")
             tap("kana-convert"); tap("kana-delete")
             waitText("なにをします")
@@ -82,6 +95,7 @@ class JapaneseImeWorkflowTest {
         } catch (t: Throwable) { screenshot("japanese-failure"); throw t }
         finally {
             engine.clearComposition()
+            rule.stopImeServiceForFreshCompose(context)
             prefs.edit().clear().also { edit -> saved.forEach { (k,v) -> when(v) { is String -> edit.putString(k,v); is Int -> edit.putInt(k,v); is Float -> edit.putFloat(k,v); is Long -> edit.putLong(k,v); is Boolean -> edit.putBoolean(k,v); is Set<*> -> edit.putStringSet(k,v.filterIsInstance<String>().toSet()) } } }.commit()
             if (!previousIme.isNullOrBlank()) shell("ime set $previousIme")
         }

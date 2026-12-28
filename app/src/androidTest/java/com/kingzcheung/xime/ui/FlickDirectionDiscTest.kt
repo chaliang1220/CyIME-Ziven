@@ -33,7 +33,7 @@ import org.junit.Test
 class FlickDirectionDiscTest {
     @get:Rule val rule = createComposeRule()
 
-    @Test fun nineKeyFlickAndFourteenKeyPairShowTheDirectionDisc() {
+    @Test fun nineKeyFlickShowsTheDirectionDiscAndLongPressCommitsOnRelease() {
         val committed = mutableListOf<String>()
         rule.setContent {
             MaterialTheme(colorScheme = darkColorScheme()) {
@@ -44,11 +44,6 @@ class FlickDirectionDiscTest {
                                 textColor = Color(0xFFE8EAED), modifier = Modifier.size(110.dp, 64.dp).testTag("t9-abc"),
                                 flickLetters = listOf("A", "B", "C"), onFlickLetter = { committed += it },
                                 onFlickLongPress = { committed += "2" }, badgeText = "2")
-                            CompositionLocalProvider(LocalFourteenKeyLayout provides true) {
-                                SwipeableKeyButton("QW", onClick = { committed += "tap" }, backgroundColor = Color(0xFF3C3C3C),
-                                    textColor = Color(0xFFE8EAED), modifier = Modifier.size(70.dp, 64.dp).testTag("fourteen-qw"),
-                                    letterGroup = "qw", onLetterSelection = { committed += it }, swipeText = "1", onSwipe = { committed += it })
-                            }
                         }
                     }
                 }
@@ -62,16 +57,11 @@ class FlickDirectionDiscTest {
         rule.onNodeWithTag("t9-abc").performTouchInput { up() }
         rule.mainClock.advanceTimeBy(FLICK_DISC_HOLD_MS)
         rule.onNodeWithTag("letter-flick-preview").assertDoesNotExist()
-        // Held without moving: after a moment the disc shows every direction, none selected.
-        rule.onNodeWithTag("t9-abc").performTouchInput { down(center) }
-        rule.mainClock.advanceTimeBy(60)
-        rule.onNodeWithTag("letter-flick-preview").assertDoesNotExist()
-        rule.mainClock.advanceTimeBy(FLICK_DISC_HOLD_MS)
         rule.mainClock.autoAdvance = true
+
+        // A flick shows the disc at once and highlights the chosen direction.
+        rule.onNodeWithTag("t9-abc").performTouchInput { down(center); moveBy(Offset(-90f, 0f)) }
         rule.onNodeWithTag("letter-flick-preview").assertIsDisplayed()
-        rule.onNodeWithTag("letter-preview-choice:LEFT", useUnmergedTree = true).assertIsNotSelected()
-        save("t9-held")
-        rule.onNodeWithTag("t9-abc").performTouchInput { moveBy(Offset(-90f, 0f)) }
         rule.onNodeWithTag("letter-preview-choice:LEFT", useUnmergedTree = true).assertIsSelected()
         save("t9-left")
         rule.onNodeWithTag("t9-abc").performTouchInput { moveBy(Offset(90f, -110f)) }
@@ -79,30 +69,18 @@ class FlickDirectionDiscTest {
         rule.onNodeWithTag("t9-abc").performTouchInput { moveBy(Offset(-90f, 110f)) }
         rule.onNodeWithTag("t9-abc").performTouchInput { up() }
         rule.onNodeWithTag("letter-flick-preview").assertDoesNotExist()
-
-        // A flick shows the disc at once, without waiting for the hold delay.
-        rule.onNodeWithTag("fourteen-qw").performTouchInput { down(center); moveBy(Offset(90f, 0f)) }
-        rule.onNodeWithTag("letter-preview-choice:RIGHT", useUnmergedTree = true).assertIsSelected()
-        save("fourteen-right")
-        // Straight across to the neighbouring direction, without pausing at the centre.
-        // The corner "1" sits on the pull-down side under the default symbol direction.
-        rule.onNodeWithTag("fourteen-qw").performTouchInput { moveBy(Offset(-90f, 110f)) }
-        rule.onNodeWithTag("letter-preview-choice:DOWN", useUnmergedTree = true).assertIsSelected()
-        rule.onNodeWithTag("fourteen-qw").performTouchInput { moveBy(Offset(90f, -110f)) }
-        rule.onNodeWithTag("letter-preview-choice:RIGHT", useUnmergedTree = true).assertIsSelected()
-        rule.onNodeWithTag("fourteen-qw").performTouchInput { up() }
-        rule.runOnIdle { assertEquals("same results as before the disc", listOf("tap", "A", "w"), committed) }
+        rule.runOnIdle { assertEquals(listOf("tap", "A"), committed) }
 
         // Long press: the digit is offered, not entered, until the finger lifts; the disc gives way.
         rule.mainClock.autoAdvance = false
         rule.onNodeWithTag("t9-abc").performTouchInput { down(center) }
         rule.mainClock.advanceTimeBy(500)
         rule.onNodeWithTag("letter-flick-preview").assertDoesNotExist()
-        rule.runOnIdle { assertEquals("long press must not commit while held", listOf("tap", "A", "w"), committed) }
+        rule.runOnIdle { assertEquals("long press must not commit while held", listOf("tap", "A"), committed) }
         rule.onNodeWithTag("t9-abc").performTouchInput { up() }
         rule.mainClock.advanceTimeBy(100)
         rule.mainClock.autoAdvance = true
-        rule.runOnIdle { assertEquals(listOf("tap", "A", "w", "2"), committed) }
+        rule.runOnIdle { assertEquals(listOf("tap", "A", "2"), committed) }
         rule.onNodeWithTag("letter-flick-preview").assertDoesNotExist()
     }
 

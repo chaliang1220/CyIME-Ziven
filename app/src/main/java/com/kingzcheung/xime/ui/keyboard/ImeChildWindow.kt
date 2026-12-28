@@ -8,6 +8,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewOutlineProvider
 import android.view.WindowManager
+import android.widget.FrameLayout
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionContext
@@ -26,7 +27,7 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInWindow
-import androidx.compose.ui.platform.AbstractComposeView
+import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.popup
@@ -102,8 +103,11 @@ internal fun ImeChildWindow(
     }) { _, _ -> layout(0, 0) {} }
 }
 
-private class ImeChildWindowView(private val host: View) : AbstractComposeView(host.context) {
+private class ImeChildWindowView(private val host: View) : FrameLayout(host.context) {
     private val windowManager = host.context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+    private val composeView = ComposeView(host.context).apply {
+        clipChildren = false
+    }
     private val params = WindowManager.LayoutParams().apply {
         gravity = Gravity.START or Gravity.TOP
         type = WindowManager.LayoutParams.TYPE_APPLICATION_PANEL
@@ -112,7 +116,6 @@ private class ImeChildWindowView(private val host: View) : AbstractComposeView(h
         format = PixelFormat.TRANSLUCENT
         title = "ZIME preedit"
     }
-    private var content: @Composable () -> Unit by mutableStateOf({})
     private var positionProvider: PopupPositionProvider? = null
     private var anchor: IntRect? = null
     private var added = false
@@ -127,6 +130,7 @@ private class ImeChildWindowView(private val host: View) : AbstractComposeView(h
     init {
         // 同一个输入法窗口里可能同时有好几块（拼音气泡、编辑条、键盘本身）：可保存状态的登记键按 view id 分，id 必须各不相同。
         id = View.generateViewId()
+        composeView.id = View.generateViewId()
         setViewTreeLifecycleOwner(host.findViewTreeLifecycleOwner())
         setViewTreeViewModelStoreOwner(host.findViewTreeViewModelStoreOwner())
         setViewTreeSavedStateRegistryOwner(host.findViewTreeSavedStateRegistryOwner())
@@ -139,20 +143,33 @@ private class ImeChildWindowView(private val host: View) : AbstractComposeView(h
                 outline.alpha = 0f
             }
         }
+        addView(composeView, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
     }
 
     fun setContent(parent: CompositionContext, content: @Composable () -> Unit) {
-        setParentCompositionContext(parent)
-        this.content = content
-    }
-
-    @Composable
-    override fun Content() {
-        content()
+        composeView.setParentCompositionContext(parent)
+        composeView.setContent(content)
     }
 
     override fun setLayoutDirection(layoutDirection: Int) {
         // 方向跟外层组合走（见 parentLayoutDirection），不跟系统给窗口的。
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        // 同 Compose Popup(usePlatformDefaultWidth = false)：不让 WindowManager 把子窗限制在平台默认 320dp 宽。
+        val metrics = host.resources.displayMetrics
+        super.onMeasure(
+            MeasureSpec.makeMeasureSpec(metrics.widthPixels, MeasureSpec.AT_MOST),
+            MeasureSpec.makeMeasureSpec(metrics.heightPixels, MeasureSpec.AT_MOST),
+        )
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        if (added) {
+            place()
+            commit()
+        }
     }
 
     fun show() {
@@ -178,7 +195,7 @@ private class ImeChildWindowView(private val host: View) : AbstractComposeView(h
     fun dismiss() {
         pendingAttach?.let(host::removeOnAttachStateChangeListener)
         pendingAttach = null
-        disposeComposition()
+        composeView.disposeComposition()
         setViewTreeLifecycleOwner(null)
         if (added) {
             added = false

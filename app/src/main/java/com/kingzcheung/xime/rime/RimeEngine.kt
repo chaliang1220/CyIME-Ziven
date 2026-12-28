@@ -1337,6 +1337,7 @@ class RimeEngine {
         // 用户显式切换操作：阻塞等待锁（部署/维护持锁时排队，完成后自动切换），
         // 不静默失败；调用方保证不在主线程执行（ImeKeyRouter 的 key-process 线程）。
         return mutateLocked {
+            if (!isInitialized) return@mutateLocked false
             if (!nativeHasSession() && !createSession()) return@mutateLocked false
             nativeToggleAsciiMode().also { enforceAsciiWidth() }
         }
@@ -1345,6 +1346,7 @@ class RimeEngine {
     fun isAsciiMode(): Boolean {
         // 中英状态不随先算的字母变：不撤先算的键。
         return tryLocked(false, keepSpeculation = true) {
+            if (!isInitialized) return@tryLocked false
             if (!nativeHasSession() && !createSession()) return@tryLocked false
             nativeIsAsciiMode()
         }
@@ -1442,7 +1444,7 @@ class RimeEngine {
 
     private fun switchSchemaLocked(schemaId: String): Boolean {
         mutateLocked {
-            if (!nativeHasSession()) {
+            if (!isInitialized || !nativeHasSession()) {
                 FileLogger.w(TAG, "switchSchema($schemaId) failed: no rime session")
                 return false
             }

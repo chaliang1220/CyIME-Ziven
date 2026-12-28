@@ -2,6 +2,16 @@ import 'package:material_ui/material_ui.dart';
 import 'package:zime_hub_ui/zime_hub_ui.dart';
 
 import 'bridge/settings_host.dart';
+import 'about_document_pages.dart';
+import 'backup_settings_page.dart';
+import 'double_pinyin_settings_page.dart';
+import 'hardware_keyboard_settings_page.dart';
+import 'language_input_pages.dart';
+import 'log_viewer_page.dart';
+import 'model_local_settings_page.dart';
+import 'schema_settings_page.dart';
+import 'storage_space_page.dart';
+import 'webdav_settings_page.dart';
 import 'about_settings_page.dart';
 import 'clipboard_groups_page.dart';
 import 'clipboard_sync_settings_page.dart';
@@ -57,7 +67,10 @@ class _AndroidSettingsAppState extends State<AndroidSettingsApp> {
       final overview = await _host.getSettingsOverview();
       final route = await routeFuture;
       if (!mounted) return;
-      final rootRoute = initial && route == 'clipboard_groups' ? route : null;
+      final rootRoute =
+          initial && (route == 'clipboard_groups' || route == 'wizard_schema')
+          ? route
+          : null;
       setState(() {
         _overview = overview;
         _loadError = null;
@@ -108,113 +121,58 @@ class _AndroidSettingsAppState extends State<AndroidSettingsApp> {
   }
 
   Future<void> _handleOpenRoute(String route) async {
-    if (route == 'about') {
-      final navigator = _navigatorKey.currentState;
-      if (navigator == null) return;
-      await navigator.push(
-        MaterialPageRoute<void>(builder: (_) => AboutSettingsPage(host: _host)),
-      );
-      await _loadOverview();
+    final navigator = _navigatorKey.currentState;
+    final overview = _overview;
+    if (navigator == null || overview == null) return;
+    if (route == 'app_language') {
+      await _pickAppLanguage();
       return;
     }
-    if (route == 'theme') {
-      final navigator = _navigatorKey.currentState;
-      if (navigator == null) return;
-      await navigator.push(
-        MaterialPageRoute<void>(builder: (_) => ThemeSettingsPage(host: _host)),
-      );
-      await _loadOverview();
-      return;
-    }
-    if (route == 'clipboard_sync') {
-      final navigator = _navigatorKey.currentState;
-      if (navigator == null) return;
-      await navigator.push(
-        MaterialPageRoute<void>(
-          builder: (_) => ClipboardSyncSettingsPage(host: _host),
-        ),
-      );
-      await _loadOverview();
-      return;
-    }
-    if (route == 'clipboard_groups') {
-      final navigator = _navigatorKey.currentState;
-      if (navigator == null) return;
-      await navigator.push(
-        MaterialPageRoute<void>(
-          builder: (_) => ClipboardGroupsPage(
-            host: _host,
-            onBack: () => Navigator.of(navigator.context).pop(),
-          ),
-        ),
-      );
-      return;
-    }
-    if (route == 'layout_display') {
-      final overview = _overview;
-      final navigator = _navigatorKey.currentState;
-      if (overview == null || navigator == null) return;
-      await navigator.push(
-        MaterialPageRoute<void>(
-          builder: (_) =>
-              LayoutSettingsPage(host: _host, initial: overview.keyboardLayout),
-        ),
-      );
-      await _loadOverview();
-      return;
-    }
-    if (route == 'typing_stats') {
-      final navigator = _navigatorKey.currentState;
-      if (navigator == null) return;
-      await navigator.push(
-        MaterialPageRoute<void>(builder: (_) => TypingStatsPage(host: _host)),
-      );
-      await _loadOverview();
-      return;
-    }
-    if (route == 'languages') {
-      final navigator = _navigatorKey.currentState;
-      if (navigator == null) return;
-      await navigator.push(
-        MaterialPageRoute<void>(
-          builder: (_) => LanguageSettingsPage(host: _host),
-        ),
-      );
-      await _loadOverview();
-      return;
-    }
-    if (route == 'speech_to_text') {
-      final navigator = _navigatorKey.currentState;
-      if (navigator == null) return;
-      await navigator.push(
-        MaterialPageRoute<void>(
-          builder: (_) => SpeechSettingsPage(host: _host),
-        ),
-      );
-      await _loadOverview();
-      return;
-    }
-    if (route == 'dictionary') {
-      final navigator = _navigatorKey.currentState;
-      if (navigator == null) return;
-      await navigator.push(
-        MaterialPageRoute<void>(
-          builder: (_) => DictionarySettingsPage(host: _host),
-        ),
-      );
-      await _loadOverview();
-      return;
-    }
-    if (route == 'release_notes') {
-      final navigator = _navigatorKey.currentState;
-      if (navigator == null) return;
-      await navigator.push(
-        MaterialPageRoute<void>(builder: (_) => ReleaseNotesPage(host: _host)),
-      );
-      await _loadOverview();
-      return;
-    }
-    await _openNativeRoute(route);
+    final Widget? page = switch (route) {
+      'about' => AboutSettingsPage(host: _host),
+      'theme' => ThemeSettingsPage(host: _host),
+      'clipboard_sync' ||
+      'clipboard_panel' => ClipboardSyncSettingsPage(host: _host),
+      'clipboard_groups' => ClipboardGroupsPage(
+        host: _host,
+        onBack: () => navigator.pop(),
+      ),
+      'layout_display' ||
+      'key_effect' ||
+      'layout_input_qwerty' ||
+      'layout_input_nine' ||
+      'layout_input_glide' => LayoutSettingsPage(
+        host: _host,
+        initial: overview.keyboardLayout,
+      ),
+      'hardware_keyboard' => HardwareKeyboardSettingsPage(host: _host),
+      'typing_stats' => TypingStatsPage(host: _host),
+      'languages' || 'smart_prediction' => LanguageSettingsPage(host: _host),
+      'speech_to_text' => SpeechSettingsPage(host: _host),
+      'dictionary' ||
+      'cell_dictionaries' => DictionarySettingsPage(host: _host),
+      'release_notes' => ReleaseNotesPage(host: _host),
+      'model_local' => ModelLocalSettingsPage(host: _host),
+      'schema' || 'schema_import' => SchemaSettingsPage(
+        host: _host,
+        startImport: route == 'schema_import',
+      ),
+      'double_pinyin' => DoublePinyinSettingsPage(host: _host),
+      'chinese_input' => ChineseInputSettingsPage(host: _host),
+      'english_input' => EnglishInputSettingsPage(host: _host),
+      'japanese_input' => JapaneseInputSettingsPage(host: _host),
+      'backup' => BackupSettingsPage(host: _host),
+      'webdav_sync' => WebDavSettingsPage(host: _host),
+      'storage_space' => StorageSpacePage(host: _host),
+      'log_viewer' => LogViewerPage(host: _host),
+      'privacy' => const PrivacySettingsPage(),
+      'licenses' => LicensesSettingsPage(host: _host),
+      'credits' => CreditsSettingsPage(host: _host),
+      _ => null,
+    };
+    if (page == null) return;
+    await navigator.push(MaterialPageRoute<void>(builder: (_) => page));
+    if (mounted) await _loadOverview();
   }
 
   Future<void> _dismissReleaseNotesPrompt() async {
@@ -227,18 +185,6 @@ class _AndroidSettingsAppState extends State<AndroidSettingsApp> {
       if (!mounted) return;
       setState(() => _overview = previous);
       _showMessage('操作失败，请重试');
-    }
-  }
-
-  Future<void> _openNativeRoute(String route) async {
-    if (route == 'app_language') {
-      await _pickAppLanguage();
-      return;
-    }
-    try {
-      await _host.openNativeRoute(route);
-    } catch (_) {
-      _showMessage('打开设置页失败');
     }
   }
 
@@ -345,6 +291,8 @@ class _AndroidSettingsAppState extends State<AndroidSettingsApp> {
             )
           : _rootRoute == 'clipboard_groups'
           ? ClipboardGroupsPage(host: _host, onBack: _closeRootRoute)
+          : _rootRoute == 'wizard_schema'
+          ? SchemaSettingsPage(host: _host, onBack: _closeRootRoute)
           : _SettingsHome(
               overview: overview,
               onToggleStt: _setSttEnabled,
@@ -1069,6 +1017,14 @@ List<_SettingsSection> _buildSections(SettingsOverview overview) {
           sectionTitle: 'ZIME',
           route: 'speech_to_text',
           toggle: _EntryToggle.stt,
+        ),
+        const _SettingEntry(
+          icon: Icons.memory_rounded,
+          title: '本地模型',
+          subtitle: '查看用途、安装状态和最近调用',
+          searchKey: '本地模型 模型管理 离线 下载 手写 语音 翻译 整句 存储',
+          sectionTitle: 'ZIME',
+          route: 'model_local',
         ),
         const _SettingEntry(
           icon: Icons.menu_book,

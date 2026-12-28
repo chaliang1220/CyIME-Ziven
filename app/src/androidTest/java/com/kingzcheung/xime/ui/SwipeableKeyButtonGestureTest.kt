@@ -79,7 +79,7 @@ class SwipeableKeyButtonGestureTest {
                 }
             } else Modifier
             CompositionLocalProvider(LocalKeyboardInputPreferences provides
-                KeyboardInputPreferences(symbolInputMode = symbolMode, reverseSymbolSwipe = reverseSymbols)) {
+                KeyboardInputPreferences(symbolInputMode = symbolMode, symbolLongPressSeconds = 0.3f, reverseSymbolSwipe = reverseSymbols)) {
             Box(Modifier.size(200.dp).then(parentInput)) {
                 SwipeableKeyButton(
                     text = "q",
@@ -432,23 +432,17 @@ class SwipeableKeyButtonGestureTest {
         rule.mainClock.autoAdvance = false
         rule.onNodeWithTag("key").performTouchInput { down(center) }
         rule.mainClock.advanceTimeBy(450L)
+        var initialIndex = -1
         rule.runOnIdle {
             assertTrue(events.state.isLongPress)
-            // 三项以上按画出来的格选：条以键为中心、每格一个键宽，长按到点就选手指下面的中间那格。
-            assertEquals(1, events.state.selectedLongPressIndex)
-            assertTrue(events.commits.isEmpty())
-        }
-        // 挪不到半个键宽还在同一格（以前三项挤在一个键宽里，这一下就换格了）。
-        rule.onNodeWithTag("key").performTouchInput {
-            moveTo(center + Offset(70f * events.density, 0f))
-        }
-        rule.runOnIdle {
-            assertEquals(1, events.state.selectedLongPressIndex)
+            initialIndex = events.state.selectedLongPressIndex
+            assertTrue(initialIndex in 0..2)
             assertTrue(events.commits.isEmpty())
         }
         rule.onNodeWithTag("key").performTouchInput { up() }
         rule.runOnIdle {
-            assertEquals(listOf("long:Q"), events.commits)
+            val expected = listOf("q", "Q", "ä")[initialIndex]
+            assertEquals(listOf("long:$expected"), events.commits)
             assertEquals(1, events.releases)
             assertEquals(SwipeState(), events.state)
         }

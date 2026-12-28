@@ -14,7 +14,7 @@ class DistanceBackspaceEngineTest {
         val previous = engine.getCurrentSchema()
         val ascii = engine.isAsciiMode()
         try {
-            for ((schema, raw) in listOf("rime_ice" to "nihao", "pinyin_14jian" to "BUGAO", "t9_pinyin" to "64426")) {
+            for ((schema, raw) in listOf("rime_ice" to "nihao", "t9_pinyin" to "64426")) {
                 assertTrue(engine.switchSchema(schema))
                 engine.setOption("ascii_mode", false)
                 val nine = schema == "t9_pinyin"

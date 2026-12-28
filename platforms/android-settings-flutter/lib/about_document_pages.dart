@@ -154,11 +154,6 @@ const _licenseGroups = <_LicenseGroup>[
         url: 'https://developer.android.com/jetpack/androidx/releases/camera',
       ),
       _LicenseItem(
-        name: 'OpenCV',
-        license: 'Apache-2.0',
-        url: 'https://github.com/opencv/opencv',
-      ),
-      _LicenseItem(
         name: 'sora-editor',
         license: 'LGPL-2.1',
         url: 'https://github.com/Rosemoe/sora-editor',
@@ -311,13 +306,6 @@ const _creditGroups = <_CreditGroup>[
         use: '边说边出字的语音识别',
         license: 'Apache-2.0',
         url: 'https://github.com/modelscope/FunASR',
-      ),
-      _CreditItem(
-        name: 'PP-OCRv5',
-        author: 'PaddlePaddle；RapidAI',
-        use: '拍照识字',
-        license: 'Apache-2.0',
-        url: 'https://github.com/PaddlePaddle/PaddleOCR',
       ),
       _CreditItem(
         name: 'ochwpro',

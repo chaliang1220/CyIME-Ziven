@@ -14,13 +14,8 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,7 +29,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kingzcheung.xime.ui.i18n.Text
-import kotlin.math.roundToInt
 
 /**
  * 设置里「几档选一」的统一样子（用户 12-07：剪贴板 1 行 2 行 4 行 8 行一排单选，像工程参数，不像产品）。
@@ -102,58 +96,5 @@ internal fun <T> SettingsSegmented(
                     })
             }
         }
-    }
-}
-
-/**
- * 几档的滑条：两头放小号、大号的样字（[start]、[end]），下面是刻度尺，[default] 那一格加粗标「默认」。
- * 拖动时值就变，上面的预览跟着变；松手才存（[onCommit]），不会一拖存十几次。
- */
-@Composable
-internal fun <T> SettingsStepSlider(
-    options: List<T>,
-    value: T,
-    label: (T) -> String,
-    default: T,
-    tag: String,
-    onChange: (T) -> Unit,
-    onCommit: (T) -> Unit,
-    modifier: Modifier = Modifier,
-    start: @Composable () -> Unit = {},
-    end: @Composable () -> Unit = {},
-) {
-    val index = options.indexOf(value).coerceAtLeast(0)
-    val last = (options.size - 1).coerceAtLeast(1)
-    // Material3 Slider 点选轨道或快速松手时，onValueChange 与 onValueChangeFinished 会在重组前同步先后触发；
-    // 不能在 onValueChangeFinished 里直接读按值捕获的旧 index（同 GitHub #128）。
-    var latestIndex by remember { mutableIntStateOf(index) }
-    SideEffect { latestIndex = index }
-    val currentOptions by rememberUpdatedState(options)
-    val currentOnChange by rememberUpdatedState(onChange)
-    val currentOnCommit by rememberUpdatedState(onCommit)
-    Column(modifier.fillMaxWidth()) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            start()
-            Slider(
-                value = index.toFloat(),
-                onValueChange = { raw ->
-                    if (currentOptions.isEmpty()) return@Slider
-                    val next = raw.roundToInt().coerceIn(0, currentOptions.lastIndex)
-                    latestIndex = next
-                    currentOnChange(currentOptions[next])
-                },
-                onValueChangeFinished = {
-                    if (currentOptions.isEmpty()) return@Slider
-                    currentOnCommit(currentOptions[latestIndex.coerceIn(0, currentOptions.lastIndex)])
-                },
-                valueRange = 0f..last.toFloat(),
-                steps = (options.size - 2).coerceAtLeast(0),
-                modifier = Modifier.weight(1f).padding(horizontal = 8.dp).testTag(tag),
-            )
-            end()
-        }
-        SliderScaleMarks(0f..last.toFloat(),
-            options.mapIndexed { i, option -> SliderMark(i.toFloat(), label(option), if (option == default) "默认" else null) },
-            highlight = options.indexOf(default).toFloat(), modifier = Modifier.padding(horizontal = 32.dp))
     }
 }

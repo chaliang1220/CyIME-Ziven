@@ -48,7 +48,7 @@ import org.junit.Rule
 import org.junit.Test
 
 /**
- * Screenshots every keyboard page, tool panel and the OCR review sheet for one theme mode,
+ * Screenshots every keyboard page, tool panel for one theme mode,
  * over a striped host, inside the same XimeTheme wrapper the service uses.
  */
 class GlassPanelsSurveyTest {
@@ -115,7 +115,6 @@ class GlassPanelsSurveyTest {
             "symbol" to { vm.showOverlay(OverlayRoute.Symbol) },
             "emoji" to { vm.closeOverlay(); vm.showOverlay(OverlayRoute.Emoji) },
             "clipboard" to { vm.closeOverlay(); vm.showOverlay(OverlayRoute.Clipboard(0)) },
-            "edit" to { vm.closeOverlay(); vm.showOverlay(OverlayRoute.Edit) },
             "menu" to { vm.closeOverlay(); vm.showOverlay(OverlayRoute.Menu) },
             "schemes" to { vm.closeOverlay(); vm.showOverlay(OverlayRoute.SchemaList) },
             "number" to { vm.closeOverlay(); vm.enterPanel(PanelType.NUMBER) },

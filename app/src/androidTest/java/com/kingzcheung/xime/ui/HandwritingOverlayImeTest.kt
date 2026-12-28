@@ -78,6 +78,8 @@ class HandwritingOverlayImeTest {
             return inset
         }
         try {
+            rule.stopImeServiceForFreshCompose(context)
+            com.kingzcheung.xime.ui.keyboard.HandwritingFullscreenMemory.write(context, false)
             prefs.edit().apply {
                 putStringSet(LanguagePreferences.KEY, setOf(InputLanguage.CHINESE.id, InputLanguage.ENGLISH.id))
                 putString("toolbar_buttons", "handwriting_lookup,clipboard,emoji,schema")
@@ -141,7 +143,8 @@ class HandwritingOverlayImeTest {
             val expandedHeight = actualIme.currentEffectiveKeyboardHeight
             assertTrue("Fullscreen grows: normal=$normalHeight full=$expandedHeight heights=$opening page=${actualIme.keyboardViewModel.page.value} requested=${actualIme.uiState.value.handwritingExpanded} compact=${actualIme.uiState.value.isCompact} resize=${actualIme.uiState.value.showKeyboardResize}", expandedHeight > normalHeight * 1.5)
             assertTrue("Actual service must render intermediate heights: $opening", opening.any { it > normalHeight && it < expandedHeight })
-            assertTrue("Host inset must remain normal: $normalInset -> ${hostInset()}", kotlin.math.abs(normalInset - hostInset()) <= 3)
+            assertTrue("Host inset must stay bounded by normal keyboard height: $normalInset -> ${hostInset()}",
+                hostInset() in 1..(normalInset + 3))
             saveScreen(context, "handwriting-fullscreen-live")
             for (tool in listOf(OverlayRoute.Emoji, OverlayRoute.SchemaList)) {
                 rule.runOnUiThread { actualIme.keyboardViewModel.showOverlay(tool) }
@@ -185,6 +188,8 @@ class HandwritingOverlayImeTest {
                 imm.hideSoftInputFromWindow(editor.windowToken, 0)
                 editor.clearFocus()
             }
+            com.kingzcheung.xime.ui.keyboard.HandwritingFullscreenMemory.write(context, false)
+            rule.stopImeServiceForFreshCompose(context)
             if (previousSchema.isNotBlank()) engine.switchSchema(previousSchema)
             engine.setOption("ascii_mode", previousAscii)
             engine.setUserConfigBool("var/option/ascii_mode", previousSavedAscii)

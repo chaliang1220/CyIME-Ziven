@@ -302,6 +302,7 @@ fun LanguageKeyButton(
                     var chosenId: String? = null
                     var keepOpen = false
                     var pickerShown = false
+                    var leftKey = false
                     // 这次按住进过列表没有（指着过某一行）：进过再滑出去松手是取消，没进过松手是菜单留着。
                     var entered = false
                     backDismissed[0] = false
@@ -332,8 +333,8 @@ fun LanguageKeyButton(
                             val event = awaitPointerEvent(PointerEventPass.Initial)
                             val change = event.changes.firstOrNull { it.id == down.id } ?: break
                             if (change.isConsumed) break
-                            if (pickerShown || backDismissed[0]) {
-                                // 选择框已弹出 / 按返回收了菜单：吃掉这次按压剩下的事件，松手不再算一次点按（不切语言）。
+                            if (pickerShown || backDismissed[0] || leftKey) {
+                                // 选择框已弹出 / 按返回收了菜单 / 手指滑出键外：吃掉这次按压剩下的事件，松手不再算一次点按（不切语言）。
                                 change.consume()
                                 if (!change.pressed) break
                             } else if (menuOpen) {
@@ -354,7 +355,12 @@ fun LanguageKeyButton(
                                 // 只有滑出键外才取消。原来超过 touchSlop 就取消，平板上手指一滚就弹不出列表。
                                 val p = change.position
                                 val inside = p.x >= 0f && p.y >= 0f && p.x <= size.width && p.y <= size.height
-                                if (!change.pressed || !inside) break
+                                if (!change.pressed) break
+                                if (!inside) {
+                                    leftKey = true
+                                    menuJob?.cancel()
+                                    change.consume()
+                                }
                             }
                         }
                     } finally {

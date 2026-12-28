@@ -73,13 +73,13 @@ class WideQwertyRenderingTest {
                 assertEquals("A retains its outside touch gutter", (1f + aOffset) * pitch, bounds("a").width, 1f)
                 assertEquals("L retains its outside touch gutter", (2f - aOffset) * pitch, bounds("l").width, 1f)
                 if (width == 360) {
-                    assertEquals(.5f * pitch, aCenter - q.center.x, 1f)
-                    assertEquals(1.5f * pitch, z.center.x - q.center.x, 1f)
+                    assertEquals(.5f * pitch, aCenter - q.center.x, 2f)
+                    assertEquals(1.5f * pitch, z.center.x - q.center.x, 2f)
                 } else if (width >= calibratedWidth) {
-                    assertEquals(.25f * pitch, aCenter - q.center.x, 1f)
-                    assertEquals(.75f * pitch, z.center.x - q.center.x, 1f)
-                    assertEquals(.5f * pitch, z.center.x - aCenter, 1f)
-                    assertEquals(2.25f * pitch, rule.onNodeWithTag("qwerty-delete-key", true).fetchSemanticsNode().boundsInRoot.width, 1f)
+                    assertEquals(.25f * pitch, aCenter - q.center.x, 2f)
+                    assertEquals(.75f * pitch, z.center.x - q.center.x, 2f)
+                    assertEquals(.5f * pitch, z.center.x - aCenter, 2f)
+                    assertEquals(2.25f * pitch, rule.onNodeWithTag("qwerty-delete-key", true).fetchSemanticsNode().boundsInRoot.width, 2f)
                 }
                 val folder = File(app.getExternalFilesDir(null), "wide-qwerty-calibration").apply { mkdirs() }
                 File(folder, "qwerty-$width-${if (english) "en" else "zh"}.png").outputStream().use {

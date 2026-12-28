@@ -7,7 +7,6 @@ import android.os.Bundle
 import android.util.Log
 import android.widget.Toast
 import androidx.activity.ComponentActivity
-import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -39,10 +38,13 @@ import androidx.core.view.WindowInsetsControllerCompat
 import com.kingzcheung.xime.rime.RimeEngine
 import com.kingzcheung.xime.settings.ImportManager
 import com.kingzcheung.xime.settings.KeysConfigHelper
-import com.kingzcheung.xime.settings.SchemaManager
 import com.kingzcheung.xime.settings.SettingsPreferences
-import com.kingzcheung.xime.ui.settings.SettingsScreen
-import com.kingzcheung.xime.ui.settings.SettingsNavigationRequest
+import com.kingzcheung.xime.ui.settings.FlutterSettingsActivity
+import com.kingzcheung.xime.ui.settings.SettingsRoutes
+import com.kingzcheung.xime.ui.settings.NativeSettingsTool
+import com.kingzcheung.xime.ui.settings.isNativeTool
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.withContext
 import com.kingzcheung.xime.ui.settings.SetupWizardScreen
 import com.kingzcheung.xime.ui.theme.XimeTheme
 import com.kingzcheung.xime.util.PermissionHelper
@@ -51,44 +53,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import java.io.File
 
 class MainActivity : ComponentActivity() {
-    private var settingsNavigationRequest by mutableStateOf<SettingsNavigationRequest?>(null)
-    private var standaloneRoute by mutableStateOf(false)
-
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        standaloneRoute = intent.getBooleanExtra(EXTRA_FROM_FLUTTER_SETTINGS, false)
-        handleSharedIntent(intent)
-        com.kingzcheung.xime.platform.ImeEnableRecovery.handleRestoreShortcut(this, intent)
-        // 键盘菜单「设置」带的是首页（main），回到设置首页；长按跳转带具体页面。没带页面的不动导航。
-        // 插件授权页：冷启动走 initialPluginId，已打开时直接进该插件的详情页；面板里的「设置」直接进设置页。
-        val stylusSettingsRoute = if (intent.action == ACTION_STYLUS_HANDWRITING_SETTINGS) {
-            com.kingzcheung.xime.ui.settings.SettingsRoutes.Handwriting
-        } else null
-        val openFragment = intent.getStringExtra("open_fragment")
-        val openPluginId = intent.getStringExtra("open_plugin_id")
-        if (shouldOpenFlutterSettingsRoute(
-                openFragment,
-                openPluginId,
-                SettingsPreferences.isSetupCompleted(this),
-            )
-        ) {
-            openFlutterSettingsRoute(openFragment!!)
-            return
-        }
-        (openPluginId?.let { pluginLaunchRoute(it, intent.getBooleanExtra(EXTRA_OPEN_PLUGIN_SETTINGS, false)) }
-            ?: openFragment
-            ?: stylusSettingsRoute)?.let { route ->
-            settingsNavigationRequest = SettingsNavigationRequest(
-                route, (settingsNavigationRequest?.id ?: 0) + 1,
-            )
-        }
+        dispatch(intent)
     }
-    
+
     companion object {
         private const val TAG = "MainActivity"
         private const val ACTION_STYLUS_HANDWRITING_SETTINGS = "android.view.inputmethod.action.STYLUS_HANDWRITING_SETTINGS"
@@ -97,30 +69,19 @@ class MainActivity : ComponentActivity() {
 
         /** 插件面板「设置」：直接进插件设置页，不经过详情页（11-03 要点两次设置）。 */
         const val EXTRA_OPEN_PLUGIN_SETTINGS = "open_plugin_settings"
-        /** 从 Flutter 设置首页跳来的原生子页，返回时直接回到 Flutter，不再经过旧原生首页。 */
-        const val EXTRA_FROM_FLUTTER_SETTINGS = "from_flutter_settings"
-        /** 直接以指定页面作为根页面打开 Flutter 设置（比如键盘剪贴板面板进分组页）。 */
         const val EXTRA_FLUTTER_INITIAL_ROUTE = "flutter_initial_route"
 
-        internal fun shouldOpenFlutterSettingsRoute(
-            openFragment: String?,
-            openPluginId: String?,
-            setupCompleted: Boolean,
-        ): Boolean = setupCompleted && openPluginId == null &&
-            openFragment == com.kingzcheung.xime.ui.settings.SettingsRoutes.ClipboardGroups
-
-        internal fun shouldOpenFlutterSettingsHome(
-            intent: Intent?,
-            openFragment: String?,
-            openPluginId: String?,
-            setupCompleted: Boolean,
-        ): Boolean {
-            if (!setupCompleted || openPluginId != null) return false
-            val action = intent?.action
-            if (action == Intent.ACTION_SEND || action == Intent.ACTION_SEND_MULTIPLE) return false
-            if (action == ACTION_STYLUS_HANDWRITING_SETTINGS) return false
-            return openFragment.isNullOrEmpty() ||
-                openFragment == com.kingzcheung.xime.ui.settings.SettingsRoutes.Main
+        internal fun destination(intent: Intent): String {
+            intent.getStringExtra("open_plugin_id")?.takeIf { it.isNotBlank() }?.let {
+                return pluginLaunchRoute(it, intent.getBooleanExtra(EXTRA_OPEN_PLUGIN_SETTINGS, false))
+            }
+            if (intent.action == ACTION_STYLUS_HANDWRITING_SETTINGS) return SettingsRoutes.Handwriting
+            return when (val route = intent.getStringExtra("open_fragment")?.substringBefore('?')) {
+                null, "" -> SettingsRoutes.Main
+                "manage_dict" -> SettingsRoutes.Dictionary
+                "model_management" -> SettingsRoutes.ModelLocal
+                else -> route
+            }
         }
 
         /** 打开插件时落到哪一页：一个插件一页，联网授权也在设置页；只有已下架的进详情页。[settings] 留着兼容旧调用。 */
@@ -147,31 +108,6 @@ class MainActivity : ComponentActivity() {
                 // 设置已打开时只带 NEW_TASK 不会调 onNewIntent，停在旧页面；和 settingsActivityIntent 一样复用。
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             }
-        }
-    }
-
-    /**
-     * 设置首页再按返回：结束设置，并把最近任务里那张 ZIME 卡片一起删掉（finishAndRemoveTask）。
-     * 和讯飞一样，退出后卡片就没了，要用时从键盘工具栏的「设置」再进（11-25 ColorOS 12 用户的请求）。
-     *
-     * 为什么连卡片都要管？吐槽 OPPO 的 ColorOS（一加、realme 同一套）：
-     * - Android 12 起，返回键在桌面图标打开的首页上不再结束界面，只把任务挪到后台。这是 AOSP 的规矩，本身没毛病，
-     *   结果就是退出设置后最近任务里还挂着一张 ZIME 卡片。
-     * - 别家系统划掉这张卡片，输入法照常能用。ColorOS 偏不：划掉卡片＝把整个 ZIME 连同正在用的输入法服务一起干掉，
-     *   而且不让它自己回来（ColorOS 12 / Android 12 用户：「划掉进程就被删掉了，需要重新唤醒输入法」）。
-     *   用户只是想关个设置页，ColorOS 顺手把他的键盘也拆了。它没有任何公开接口能说「这是正在用的输入法，别动」，
-     *   我们只能自己躲：退出时不留卡片，用户就没东西可划。
-     * 所有手机都这样做：设置页的卡片本来就没用处。按 Home 键离开不受影响，最近任务里照常能切回来。
-     *
-     * 没用 excludeFromRecents：那样从浏览器复制 API Key 再切回来时，最近任务里找不到设置页。
-     * 没把设置拆成单独进程：设置页和键盘共用偏好监听和 Rime 引擎，拆开要动的地方太多。
-     *
-     * 在 onCreate 最前面注册、不绑生命周期：导航、向导里的返回处理都在它之后加，优先级比它高，
-     * 只有它们都不接（已经在设置首页）时才轮到这里。
-     */
-    private val exitSettingsTask = object : OnBackPressedCallback(true) {
-        override fun handleOnBackPressed() {
-            if (standaloneRoute) finish() else finishAndRemoveTask()
         }
     }
 
@@ -223,14 +159,21 @@ class MainActivity : ComponentActivity() {
     
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        onBackPressedDispatcher.addCallback(exitSettingsTask)
         enableEdgeToEdge()
         com.kingzcheung.xime.ui.settings.SettingsRefreshRate.apply(this)
         
         // The Application owns engine preparation, including installation and deployment.
         prewarmKeyboardConfig()
 
-        handleSharedIntent(intent)
+        dispatch(intent)
+    }
+
+    private fun dispatch(intent: Intent) {
+        if (forwardImageShare(intent)) return
+        if (intent.action == Intent.ACTION_SEND || intent.action == Intent.ACTION_SEND_MULTIPLE) {
+            importSharedFiles(intent)
+            return
+        }
         com.kingzcheung.xime.platform.ImeEnableRecovery.handleRestoreShortcut(this, intent)
         
         val requestPermission = intent?.getStringExtra("request_permission")
@@ -246,36 +189,10 @@ class MainActivity : ComponentActivity() {
             return
         }
         
-        val openFragment = intent?.getStringExtra("open_fragment")
-            ?: if (intent?.action == ACTION_STYLUS_HANDWRITING_SETTINGS) {
-                com.kingzcheung.xime.ui.settings.SettingsRoutes.Handwriting
-            } else null
-        val openPluginId = intent?.getStringExtra("open_plugin_id")
-        val openPluginSettings = intent?.getBooleanExtra(EXTRA_OPEN_PLUGIN_SETTINGS, false) == true
-        // 启动广告彩蛋（默认关）：只在正常打开设置时放，分享文件、跳到具体页面时不挡。
-        val launchAdAllowed = com.kingzcheung.xime.ui.settings.LaunchAdEgg.allowedAtLaunch(
-            BuildConfig.ELDER, intent?.action, openFragment, openPluginId)
-
         com.kingzcheung.xime.model.DefaultModelInstaller.start(applicationContext)
-
-        standaloneRoute = intent?.getBooleanExtra(EXTRA_FROM_FLUTTER_SETTINGS, false) == true
-        if (shouldOpenFlutterSettingsRoute(
-                openFragment,
-                openPluginId,
-                SettingsPreferences.isSetupCompleted(this),
-            )
-        ) {
-            openFlutterSettingsRoute(openFragment!!)
-            return
-        }
-        if (shouldOpenFlutterSettingsHome(
-                intent,
-                openFragment,
-                openPluginId,
-                SettingsPreferences.isSetupCompleted(this),
-            )
-        ) {
-            openFlutterSettingsHome()
+        val route = destination(intent)
+        if (SettingsPreferences.isSetupCompleted(this) && !isNativeTool(route)) {
+            openFlutter(route)
             return
         }
 
@@ -284,7 +201,6 @@ class MainActivity : ComponentActivity() {
             val setupCompleted = SettingsPreferences.isSetupCompleted(context)
             var showWizard by remember { mutableStateOf(!setupCompleted) }
             var showGuide by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
-            var wizardToSettings by remember { mutableStateOf(false) }
             var darkMode by remember { mutableIntStateOf(SettingsPreferences.getEffectiveDarkMode(context)) }
             var keyboardTheme by remember { mutableStateOf(SettingsPreferences.getKeyboardTheme(context)) }
 
@@ -334,220 +250,101 @@ class MainActivity : ComponentActivity() {
 
                 Box(modifier = Modifier.fillMaxSize()) {
                     com.kingzcheung.xime.ui.settings.SettingsWidthLimit {
-                    if (showWizard) {
-                        Box(modifier = Modifier.fillMaxSize()) {
-                            SetupWizardScreen(
-                                visible = !wizardToSettings,
-                                onNavigateToSchemaSettings = { wizardToSettings = true },
-                                onCompleted = {
-                                    showWizard = false
-                                    // 老人包按规格固定配置，不在首次设置后弹出推荐配置。
-                                    showGuide = !BuildConfig.ELDER && !com.kingzcheung.xime.model.SetupGuide.isShown(context)
-                                }
-                            )
-                            if (wizardToSettings) {
-                                SettingsScreen(
-                                    initialRoute = "schema",
-                                    onThemeChanged = {
-                                        darkMode = SettingsPreferences.getEffectiveDarkMode(context)
-                                        keyboardTheme = SettingsPreferences.getKeyboardTheme(context)
-                                    },
-                                    onWizardBack = { wizardToSettings = false }
-                                )
-                            }
-                        }
-                    } else if (showGuide) {
-                        com.kingzcheung.xime.ui.settings.SetupGuideScreen(firstRun = true, onDone = { showGuide = false },
-                            // 「更多配置」里的跳转：收起引导，在设置里打开那一页（返回落到设置首页）。
-                            onOpenRoute = { route ->
-                                showGuide = false
-                                settingsNavigationRequest = SettingsNavigationRequest(route, (settingsNavigationRequest?.id ?: 0) + 1)
-                            })
-                    } else if (settingsNavigationRequest == null &&
-                        shouldOpenFlutterSettingsHome(intent, openFragment, openPluginId, setupCompleted = true)
-                    ) {
-                        LaunchedEffect(Unit) { openFlutterSettingsHome() }
-                    } else {
-                        SettingsScreen(
-                            initialRoute = openFragment,
-                            initialPluginId = openPluginId,
-                            initialPluginSettings = openPluginSettings,
-                            navigationRequest = settingsNavigationRequest,
-                            standaloneRoute = standaloneRoute,
-                            onThemeChanged = {
-                                darkMode = SettingsPreferences.getEffectiveDarkMode(context)
-                                keyboardTheme = SettingsPreferences.getKeyboardTheme(context)
-                            }
+                    when {
+                        showWizard -> SetupWizardScreen(
+                            onNavigateToSchemaSettings = { openFlutter("wizard_schema", keepCaller = true) },
+                            onCompleted = {
+                                showWizard = false
+                                showGuide = !BuildConfig.ELDER && !com.kingzcheung.xime.model.SetupGuide.isShown(context)
+                            },
                         )
+                        showGuide -> com.kingzcheung.xime.ui.settings.SetupGuideScreen(
+                            firstRun = true,
+                            onDone = { showGuide = false },
+                            onOpenRoute = { target ->
+                                showGuide = false
+                                if (isNativeTool(target)) {
+                                    startActivity(Intent(context, MainActivity::class.java).putExtra("open_fragment", target))
+                                    finish()
+                                } else openFlutter(target)
+                            },
+                        )
+                        isNativeTool(route) -> androidx.compose.runtime.key(route) {
+                            NativeSettingsTool(route, onBack = { finish() }, onOpen = { target ->
+                                if (isNativeTool(target)) {
+                                    startActivity(Intent(context, MainActivity::class.java).putExtra("open_fragment", target))
+                                } else openFlutter(target, keepCaller = true)
+                            })
+                        }
+                        else -> LaunchedEffect(route) { openFlutter(route) }
                     }
                     }
-
                     Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(scrimHeight)
+                        Modifier.fillMaxWidth().height(scrimHeight)
                             .align(Alignment.BottomCenter)
                             .then(if (imeVisible) Modifier.background(androidx.compose.material3.MaterialTheme.colorScheme.surface)
                                 else Modifier.background(Brush.verticalGradient(
-                                    colors = if (isDarkTheme) {
-                                        listOf(Color.Transparent, Color.White.copy(alpha = 0.10f))
-                                    } else {
-                                        listOf(Color.Transparent, Color.Black.copy(alpha = 0.10f))
-                                    }
+                                    colors = listOf(Color.Transparent, if (isDarkTheme) Color.White.copy(alpha = 0.10f)
+                                        else Color.Black.copy(alpha = 0.10f))
                                 )))
                     )
-
-                    // 启动广告彩蛋：盖在最上面，5 秒或点「跳过」后收掉。
-                    com.kingzcheung.xime.ui.settings.LaunchAdEasterEgg(launchAdAllowed, blocked = showWizard || showGuide)
                 }
             }
         }}
     }
-    
-    private fun openFlutterSettingsHome() {
-        startActivity(Intent(this, com.kingzcheung.xime.ui.settings.FlutterSettingsActivity::class.java))
+
+    private fun openFlutter(route: String, keepCaller: Boolean = false) {
+        startActivity(Intent(this, FlutterSettingsActivity::class.java).apply {
+            if (route != SettingsRoutes.Main) putExtra(EXTRA_FLUTTER_INITIAL_ROUTE, route)
+        })
+        if (!keepCaller) finish()
+    }
+
+    // Older share shortcuts may still target MainActivity explicitly.
+    private fun forwardImageShare(source: Intent): Boolean {
+        if (!source.type.orEmpty().startsWith("image/") ||
+            (source.action != Intent.ACTION_SEND && source.action != Intent.ACTION_SEND_MULTIPLE)) return false
+        val uri = ImageShareActivity.sharedImage(source)
+        if (uri != null) {
+            startActivity(Intent(this, ImageShareActivity::class.java).apply {
+                action = Intent.ACTION_SEND
+                type = source.type
+                putExtra(Intent.EXTRA_STREAM, uri)
+                clipData = android.content.ClipData.newRawUri("image", uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            })
+        } else Toast.makeText(this, "请一次分享一张图片", Toast.LENGTH_SHORT).show()
         finish()
+        return true
     }
 
-    private fun openFlutterSettingsRoute(route: String) {
-        startActivity(
-            Intent(this, com.kingzcheung.xime.ui.settings.FlutterSettingsActivity::class.java)
-                .putExtra(EXTRA_FLUTTER_INITIAL_ROUTE, route),
-        )
-        finish()
-    }
-
-    private fun handleSharedIntent(intent: Intent?) {
-        if (intent == null) return
-        when (intent.action) {
-            Intent.ACTION_SEND -> {
-                val uri = intent.getParcelableExtra<android.net.Uri>(Intent.EXTRA_STREAM)
-                val mime = intent.type
-                if (uri != null) {
-                    if (mime?.startsWith("image/") == true) {
-                        importThemeImage(uri, mime)
-                    } else {
-                        importSchema(uri)
+    // Finish only after all streams have been consumed: the sender's grants belong to this activity.
+    private fun importSharedFiles(source: Intent) {
+        val uris = runCatching {
+            if (source.action == Intent.ACTION_SEND_MULTIPLE)
+                androidx.core.content.IntentCompat.getParcelableArrayListExtra(source, Intent.EXTRA_STREAM, android.net.Uri::class.java).orEmpty()
+            else listOfNotNull(androidx.core.content.IntentCompat.getParcelableExtra(source, Intent.EXTRA_STREAM, android.net.Uri::class.java))
+        }.getOrDefault(emptyList()).filter { it.scheme == "content" }.distinct()
+        lifecycleScope.launch {
+            var pending = false
+            val messages = uris.map { uri ->
+                val result = withContext(Dispatchers.IO) {
+                    runCatching { ImportManager.import(this@MainActivity, uri, fromOtherApp = true) }.getOrNull()
+                }
+                when (result) {
+                    is ImportManager.ImportResult.Content -> {
+                        if (result.pendingPackageId != null) pending = true
+                        result.message
                     }
+                    is ImportManager.ImportResult.Plugin -> "插件「${result.pluginInfo?.name}」已安装，尚未启用"
+                    is ImportManager.ImportResult.Failed -> "导入失败：${result.reason}"
+                    is ImportManager.ImportResult.Unsupported -> "不支持的文件类型"
+                    null -> "文件导入失败"
                 }
             }
-            Intent.ACTION_SEND_MULTIPLE -> {
-                val uris = intent.getParcelableArrayListExtra<android.net.Uri>(Intent.EXTRA_STREAM)
-                if (uris != null) {
-                    for (uri in uris) {
-                        importSchema(uri)
-                    }
-                }
-            }
+            val message = messages.distinct().joinToString("；").ifEmpty { "未收到可导入的文件" }
+            com.kingzcheung.xime.ui.i18n.UiToast.makeText(this@MainActivity, message, Toast.LENGTH_LONG).show()
+            if (pending) openFlutter(SettingsRoutes.Schema) else finish()
         }
-    }
-    
-    private fun importSchema(uri: android.net.Uri) {
-        prewarmScope.launch {
-            when (val result = ImportManager.import(this@MainActivity, uri, fromOtherApp = true)) {
-                is ImportManager.ImportResult.Content -> {
-                    launch(Dispatchers.Main) {
-                        // 同名文件确认在「已安装的方案」页；装好的方案由 ImportManager 自动应用（#340）。
-                        val msg = if (result.pendingPackageId != null) "${result.message}：到「已安装的方案」页确认"
-                            else result.message
-                        com.kingzcheung.xime.ui.i18n.UiToast.makeText(this@MainActivity, msg, Toast.LENGTH_LONG).show()
-                    }
-                }
-                is ImportManager.ImportResult.Plugin -> {
-                    // #1036：分享进来的插件装好先关着，不自动加载；到「插件」页看过再打开。
-                    launch(Dispatchers.Main) {
-                        com.kingzcheung.xime.ui.i18n.UiToast.makeText(
-                            this@MainActivity,
-                            "插件「${result.pluginInfo?.name}」已装好，还没打开：到「设置 → 插件」看过再打开",
-                            Toast.LENGTH_LONG
-                        ).show()
-                    }
-                }
-                is ImportManager.ImportResult.Failed -> {
-                    launch(Dispatchers.Main) {
-                        com.kingzcheung.xime.ui.i18n.UiToast.makeText(this@MainActivity, "导入失败：${result.reason}", Toast.LENGTH_LONG).show()
-                    }
-                }
-                is ImportManager.ImportResult.Unsupported -> {
-                    launch(Dispatchers.Main) {
-                        com.kingzcheung.xime.ui.i18n.UiToast.makeText(this@MainActivity, "不支持的文件类型", Toast.LENGTH_LONG).show()
-                    }
-                }
-            }
-        }
-    }
-
-    /** 分享图片到 Xime：保存到 rime/themes/ 并提示用户如何引用。 */
-    private fun importThemeImage(uri: android.net.Uri, mimeType: String) {
-        prewarmScope.launch {
-            val result: Pair<String?, String> = withContext(Dispatchers.IO) {
-                val themesDir = File(SchemaManager.getRimeDir(this@MainActivity), "themes")
-                themesDir.mkdirs()
-                val ext = when (mimeType) {
-                    "image/png" -> "png"
-                    "image/webp" -> "webp"
-                    else -> "jpg"
-                }
-                val name = "${com.kingzcheung.xime.settings.ThemeImageImport.PREFIX}${System.currentTimeMillis()}.$ext"
-                val target = File(themesDir, name)
-                // #1038：单张和累计都有上限，超了不写、写了一半的删掉。
-                val room = com.kingzcheung.xime.settings.ThemeImageImport.room(themesDir)
-                if (room <= 0) return@withContext null to "分享进来的背景图已经超过 200 MB，先在 rime/themes 里删掉不用的 custom_ 图片"
-                try {
-                    val copied = contentResolver.openInputStream(uri)?.use { input ->
-                        com.kingzcheung.xime.settings.ThemeImageImport.copyBounded(input, target, room)
-                    }
-                    when (copied) {
-                        true -> name to ""
-                        false -> null to if (room < com.kingzcheung.xime.settings.ThemeImageImport.MAX_FILE_BYTES)
-                            "背景图放不下了（分享进来的背景图最多一共 200 MB）" else "背景图太大（最多 30 MB）"
-                        null -> null to "背景图导入失败"
-                    }
-                } catch (e: Exception) {
-                    Log.w(TAG, "importThemeImage failed", e)
-                    target.delete()
-                    null to "背景图导入失败"
-                }
-            }
-            launch(Dispatchers.Main) {
-                val (imported, reason) = result
-                if (imported == null) {
-                    com.kingzcheung.xime.ui.i18n.UiToast.makeText(this@MainActivity, reason, Toast.LENGTH_LONG).show()
-                } else {
-                    copyThemeConfigTemplate(imported)
-                    com.kingzcheung.xime.ui.i18n.UiToast.makeText(
-                        this@MainActivity,
-                        "背景图已导入 rime/themes/$imported，配置模板已复制到剪贴板",
-                        Toast.LENGTH_LONG,
-                    ).show()
-                }
-            }
-        }
-    }
-
-    /** 生成可在 xime.custom.yaml 中使用的主题配置模板并复制到剪贴板。 */
-    private fun copyThemeConfigTemplate(fileName: String) {
-        val schemeId = fileName.substringBeforeLast('.')
-        val template = """
-            color_schemes:
-              $schemeId:
-                name: "自定义背景 ${schemeId.removePrefix("custom_")}"
-                keyboard_background:
-                  type: image
-                  src: "themes/$fileName"
-                  fit: cover
-                  overlay_alpha: 0.15
-                  overlay_alpha_dark: 0.30
-                key_bg_color: 0x8cffffff
-                key_bg_color_dark: 0x66000000
-                key_text_color: 0x232323
-                key_text_color_dark: 0xf2f2f2
-                candidate_text_color: 0x232323
-                candidate_text_color_dark: 0xf2f2f2
-                candidate_selected_text_color: 0xffffff
-                candidate_selected_text_color_dark: 0xffffff
-        """.trimIndent()
-        val clipboard = getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-        clipboard.setPrimaryClip(android.content.ClipData.newPlainText("xime theme", template))
     }
 }

@@ -47,7 +47,7 @@ class HardwareKeyboardToolbarTest {
     private val floatingSuggestions = mutableStateOf(false)
     private val candidatesPending = mutableStateOf(false)
 
-    @Test fun idleEnglishShowsLanguageAndReservesCandidateSpaceWithoutEmptyActions() {
+    @Test fun idleEnglishShowsLanguageAsCompactCapsuleUntilTyping() {
         rule.setContent {
             CompositionLocalProvider(LocalDensity provides Density(1f)) {
                 Box(Modifier.requiredSize(800.dp, 600.dp)) {
@@ -57,12 +57,12 @@ class HardwareKeyboardToolbarTest {
                 }
             }
         }
-        rule.onNodeWithTag("hardware-keyboard-toolbar").assertWidthIsEqualTo(720.dp)
+        rule.onNodeWithTag("hardware-keyboard-toolbar").assertWidthIsEqualTo(192.dp).assertHeightIsEqualTo(48.dp)
         rule.onNodeWithText("EN", useUnmergedTree = true).assertIsDisplayed()
-        rule.onNodeWithTag("hardware-docked-candidates").assertExists()
+        rule.onNodeWithTag("hardware-docked-candidates").assertDoesNotExist()
         rule.onNodeWithTag("bar-candidate:0").assertDoesNotExist()
         rule.onNodeWithTag("hardware-candidate-next").assertDoesNotExist()
-        assertHorizontalActionsEndWithLanguage()
+        assertHorizontalActionsEndWithLanguage(dockedStrip = false)
         rule.onNodeWithTag("hardware-toolbar-language").performClick()
         rule.runOnIdle { assertEquals(1, language) }
     }
@@ -109,11 +109,12 @@ class HardwareKeyboardToolbarTest {
         }
     }
 
-    private fun assertHorizontalActionsEndWithLanguage() {
+    private fun assertHorizontalActionsEndWithLanguage(dockedStrip: Boolean = false) {
         val toolbar = rule.onNodeWithTag("hardware-keyboard-toolbar").fetchSemanticsNode().boundsInRoot
         val controls = listOf("keyboard", "emoji", "clipboard", "language").map { name ->
+            val expectedSize = if (dockedStrip && (name == "keyboard" || name == "language")) 44.dp else 40.dp
             rule.onNodeWithTag("hardware-toolbar-$name").assertIsDisplayed()
-                .assertWidthIsEqualTo(48.dp).assertHeightIsEqualTo(48.dp)
+                .assertWidthIsEqualTo(expectedSize).assertHeightIsEqualTo(expectedSize)
                 .fetchSemanticsNode().boundsInRoot
         }
         controls.zipWithNext().forEach { (left, right) ->
@@ -134,8 +135,8 @@ class HardwareKeyboardToolbarTest {
         rule.runOnIdle {
             assertEquals(listOf(1, 1, 1, 1), listOf(keyboard, emoji, clipboard, language))
             assertEquals(1, background)
-            assertEquals(232, bounds!!.width())
-            assertEquals(56, bounds!!.height())
+            assertEquals(192, bounds!!.width())
+            assertEquals(48, bounds!!.height())
             visible.value = false
         }
         rule.runOnIdle { assertNull(bounds) }
@@ -146,29 +147,15 @@ class HardwareKeyboardToolbarTest {
         rule.onNodeWithText("EN", useUnmergedTree = true).assertIsDisplayed()
         rule.onNodeWithTag("hardware-toolbar-language").assertIsDisplayed().performClick()
         rule.onNodeWithTag("hardware-toolbar-more").assertDoesNotExist()
-        rule.onNodeWithTag("hardware-keyboard-toolbar").assertWidthIsEqualTo(184.dp).assertHeightIsEqualTo(104.dp)
+        rule.onNodeWithTag("hardware-keyboard-toolbar").assertWidthIsEqualTo(192.dp).assertHeightIsEqualTo(48.dp)
         val toolbar = rule.onNodeWithTag("hardware-keyboard-toolbar").fetchSemanticsNode().boundsInRoot
         val host = rule.onNodeWithTag("toolbar-host").fetchSemanticsNode().boundsInRoot
         assertTrue("toolbar must remain inside its host: $toolbar vs $host", toolbar.bottom <= host.bottom)
-        val languageButton = rule.onNodeWithTag("hardware-toolbar-language").fetchSemanticsNode().boundsInRoot
-        val keyboardButton = rule.onNodeWithTag("hardware-toolbar-keyboard").fetchSemanticsNode().boundsInRoot
-        assertEquals(toolbar.right - 4f, languageButton.right, .1f)
-        assertEquals(keyboardButton.center.y, languageButton.center.y, .1f)
-        for (tag in listOf("hardware-toolbar-emoji", "hardware-toolbar-clipboard")) {
-            val button = rule.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
-            assertEquals("auxiliary button must keep its whole touch height: $tag", 48f, button.height, 0.1f)
-            assertEquals("auxiliary button must keep its whole touch width: $tag", 48f, button.width, 0.1f)
-            assertTrue("auxiliary button uses the second row", button.top >= languageButton.bottom)
-            assertTrue("auxiliary button must fit its capsule: $tag $button vs $toolbar",
-                button.left >= toolbar.left && button.right <= toolbar.right && button.bottom <= toolbar.bottom)
-        }
-        rule.onNodeWithTag("hardware-toolbar-keyboard").assertIsDisplayed()
-        rule.onNodeWithTag("hardware-toolbar-language").assertIsDisplayed()
+        assertHorizontalActionsEndWithLanguage(dockedStrip = false)
         rule.onNodeWithTag("hardware-toolbar-emoji").assertIsDisplayed().performTouchInput { click() }
         rule.onNodeWithTag("hardware-toolbar-clipboard").assertIsDisplayed().performTouchInput { click() }
         rule.runOnIdle { assertEquals(1, clipboard); assertEquals(1, emoji); assertEquals(1, language) }
         rule.onNodeWithTag("hardware-toolbar-clipboard").assertIsDisplayed()
-        rule.onNodeWithTag("hardware-keyboard-toolbar").assertHeightIsEqualTo(104.dp)
         rule.onNodeWithTag("hardware-toolbar-keyboard").performClick()
         rule.runOnIdle { assertEquals(1, keyboard) }
     }
@@ -190,16 +177,16 @@ class HardwareKeyboardToolbarTest {
         }
     }
 
-    @Test fun minimumWindowKeeps48DpRecoveryButton() {
+    @Test fun minimumWindowKeeps40DpRecoveryButton() {
         show(width = 48, languageLabel = "あ")
         rule.onNodeWithText("あ", useUnmergedTree = true).assertIsDisplayed()
-        rule.onNodeWithTag("hardware-toolbar-language").assertWidthIsEqualTo(48.dp)
-            .assertHeightIsEqualTo(48.dp).assertIsDisplayed().performClick()
-        rule.onNodeWithTag("hardware-keyboard-toolbar").assertHeightIsEqualTo(96.dp)
-        rule.onNodeWithTag("hardware-toolbar-keyboard").assertWidthIsEqualTo(48.dp).assertIsDisplayed().performClick()
-        rule.onNodeWithTag("hardware-toolbar-drag").assertWidthIsEqualTo(48.dp)
+        rule.onNodeWithTag("hardware-toolbar-language").assertWidthIsEqualTo(40.dp)
+            .assertHeightIsEqualTo(40.dp).assertIsDisplayed().performClick()
+        rule.onNodeWithTag("hardware-keyboard-toolbar").assertHeightIsEqualTo(80.dp)
+        rule.onNodeWithTag("hardware-toolbar-keyboard").assertWidthIsEqualTo(40.dp).assertIsDisplayed().performClick()
+        rule.onNodeWithTag("hardware-toolbar-drag").assertWidthIsEqualTo(40.dp)
         rule.runOnIdle {
-            assertEquals(48, bounds!!.width())
+            assertEquals(40, bounds!!.width())
             assertEquals(1, keyboard)
             assertEquals(1, language)
         }
@@ -207,22 +194,22 @@ class HardwareKeyboardToolbarTest {
 
     @Test fun narrowWindowKeepsBothPrimaryActionsWithoutAHandle() {
         show(width = 120, languageLabel = "EN")
-        rule.onNodeWithTag("hardware-keyboard-toolbar").assertWidthIsEqualTo(104.dp).assertHeightIsEqualTo(56.dp)
+        rule.onNodeWithTag("hardware-keyboard-toolbar").assertWidthIsEqualTo(88.dp).assertHeightIsEqualTo(48.dp)
         rule.onNodeWithText("EN", useUnmergedTree = true).assertIsDisplayed()
-        rule.onNodeWithTag("hardware-toolbar-language").assertWidthIsEqualTo(48.dp)
-            .assertHeightIsEqualTo(48.dp).assertIsDisplayed().performClick()
-        rule.onNodeWithTag("hardware-toolbar-keyboard").assertWidthIsEqualTo(48.dp)
-            .assertHeightIsEqualTo(48.dp).assertIsDisplayed().performClick()
+        rule.onNodeWithTag("hardware-toolbar-language").assertWidthIsEqualTo(40.dp)
+            .assertHeightIsEqualTo(40.dp).assertIsDisplayed().performClick()
+        rule.onNodeWithTag("hardware-toolbar-keyboard").assertWidthIsEqualTo(40.dp)
+            .assertHeightIsEqualTo(40.dp).assertIsDisplayed().performClick()
         rule.onNodeWithTag("hardware-toolbar-more").assertDoesNotExist()
         rule.runOnIdle { assertEquals(1, language); assertEquals(1, keyboard) }
     }
 
     @Test fun exactTwoKeyWidthKeepsLabelsAndTouchesWithoutPadding() {
         show(width = 96, languageLabel = "中")
-        rule.onNodeWithTag("hardware-keyboard-toolbar").assertWidthIsEqualTo(96.dp).assertHeightIsEqualTo(48.dp)
+        rule.onNodeWithTag("hardware-keyboard-toolbar").assertWidthIsEqualTo(80.dp).assertHeightIsEqualTo(40.dp)
         rule.onNodeWithText("中", useUnmergedTree = true).assertIsDisplayed()
-        rule.onNodeWithTag("hardware-toolbar-language").assertWidthIsEqualTo(48.dp).assertIsDisplayed().performClick()
-        rule.onNodeWithTag("hardware-toolbar-keyboard").assertWidthIsEqualTo(48.dp).assertIsDisplayed().performClick()
+        rule.onNodeWithTag("hardware-toolbar-language").assertWidthIsEqualTo(40.dp).assertIsDisplayed().performClick()
+        rule.onNodeWithTag("hardware-toolbar-keyboard").assertWidthIsEqualTo(40.dp).assertIsDisplayed().performClick()
         rule.runOnIdle { assertEquals(1, language); assertEquals(1, keyboard) }
     }
 
@@ -252,15 +239,15 @@ class HardwareKeyboardToolbarTest {
     @Test fun dockingReorientsWithoutLosingActionsAndCanReturnToHorizontal() {
         show(width = 800, height = 600)
         rule.runOnIdle { position.value = HardwareToolbarPosition(0f, 0.5f) }
-        rule.onNodeWithTag("hardware-keyboard-toolbar").assertWidthIsEqualTo(56.dp).assertHeightIsEqualTo(232.dp)
+        rule.onNodeWithTag("hardware-keyboard-toolbar").assertWidthIsEqualTo(48.dp).assertHeightIsEqualTo(192.dp)
         rule.onNodeWithTag("hardware-toolbar-keyboard").assertIsDisplayed().performClick()
         rule.onNodeWithTag("hardware-toolbar-clipboard").assertIsDisplayed().performClick()
         val host = rule.onNodeWithTag("toolbar-host")
         val origin = host.fetchSemanticsNode().boundsInRoot.topLeft
         val start = rule.onNodeWithTag("hardware-toolbar-drag").fetchSemanticsNode().boundsInRoot.center - origin
         host.performTouchInput { down(start); moveTo(start + Offset(320f, 0f)); up() }
-        rule.onNodeWithTag("hardware-keyboard-toolbar").assertWidthIsEqualTo(232.dp).assertHeightIsEqualTo(56.dp)
-        assertHorizontalActionsEndWithLanguage()
+        rule.onNodeWithTag("hardware-keyboard-toolbar").assertWidthIsEqualTo(192.dp).assertHeightIsEqualTo(48.dp)
+        assertHorizontalActionsEndWithLanguage(dockedStrip = false)
         rule.runOnIdle { assertEquals(1, keyboard); assertEquals(1, clipboard) }
     }
     @Test fun draggingFromActionDoesNotClickAndDockPreviewAppears() {
@@ -281,16 +268,16 @@ class HardwareKeyboardToolbarTest {
         rule.onNodeWithTag("hardware-keyboard-toolbar").assertWidthIsEqualTo(720.dp)
         rule.onNodeWithTag("hardware-docked-candidates").assertIsDisplayed()
         rule.onNodeWithTag("hardware-toolbar-language").assertIsDisplayed()
-        assertHorizontalActionsEndWithLanguage()
+        assertHorizontalActionsEndWithLanguage(dockedStrip = true)
         rule.onNodeWithTag("hardware-toolbar-clipboard").assertIsDisplayed().performClick()
         val host = rule.onNodeWithTag("toolbar-host")
         val origin = host.fetchSemanticsNode().boundsInRoot.topLeft
         val start = rule.onNodeWithTag("hardware-toolbar-drag").fetchSemanticsNode().boundsInRoot.center - origin
         host.performTouchInput { down(start); moveTo(start + Offset(0f, -150f)); up() }
-        rule.onNodeWithTag("hardware-keyboard-toolbar").assertWidthIsEqualTo(232.dp)
+        rule.onNodeWithTag("hardware-keyboard-toolbar").assertWidthIsEqualTo(192.dp)
         rule.onNodeWithTag("hardware-docked-candidates").assertDoesNotExist()
         rule.onNodeWithTag("bar-candidate:0").assertDoesNotExist()
-        assertHorizontalActionsEndWithLanguage()
+        assertHorizontalActionsEndWithLanguage(dockedStrip = false)
         rule.onNodeWithTag("hardware-toolbar-keyboard").performClick()
         rule.runOnIdle { assertEquals(1, keyboard); assertEquals(1, clipboard) }
     }
@@ -330,27 +317,27 @@ class HardwareKeyboardToolbarTest {
         val last = rule.onNodeWithTag("bar-candidate:2").fetchSemanticsNode().boundsInRoot
         assertEquals("Suggestions stay in one row after dragging", first.center.y, last.center.y, 1f)
         rule.onNodeWithTag("bar-candidate:2").performTouchInput { click() }
-        assertHorizontalActionsEndWithLanguage()
+        assertHorizontalActionsEndWithLanguage(dockedStrip = true)
         rule.onNodeWithTag("hardware-toolbar-clipboard").assertIsDisplayed().performClick()
         rule.runOnIdle {
             assertEquals(2, selectedSuggestion)
             assertEquals(1, clipboard)
             position.value = HardwareToolbarPosition(0f, .5f)
         }
-        rule.onNodeWithTag("hardware-keyboard-toolbar").assertWidthIsEqualTo(56.dp)
+        rule.onNodeWithTag("hardware-keyboard-toolbar").assertWidthIsEqualTo(48.dp)
         rule.onNodeWithTag("hardware-docked-candidates").assertDoesNotExist()
         rule.onNodeWithTag("bar-candidate:0").assertDoesNotExist()
         rule.onNodeWithTag("hardware-toolbar-keyboard").assertIsDisplayed().performClick()
         rule.runOnIdle { position.value = HardwareToolbarPosition(.5f, .5f) }
         rule.onNodeWithTag("hardware-keyboard-toolbar").assertWidthIsEqualTo(720.dp)
-        assertHorizontalActionsEndWithLanguage()
+        assertHorizontalActionsEndWithLanguage(dockedStrip = true)
         rule.onNodeWithTag("bar-candidate:0").assertIsDisplayed().performTouchInput { click() }
         rule.runOnIdle { assertEquals(0, selectedSuggestion); assertEquals(1, keyboard) }
     }
 
     @Test fun suggestionsKeepTheExistingNarrowWindowRecoveryFallback() {
         show(width = 208, languageLabel = "EN", suggestions = true)
-        rule.onNodeWithTag("hardware-keyboard-toolbar").assertWidthIsEqualTo(184.dp).assertHeightIsEqualTo(104.dp)
+        rule.onNodeWithTag("hardware-keyboard-toolbar").assertWidthIsEqualTo(192.dp).assertHeightIsEqualTo(48.dp)
         rule.onNodeWithTag("hardware-docked-candidates").assertDoesNotExist()
         rule.onNodeWithTag("hardware-toolbar-language").assertIsDisplayed().performClick()
         rule.onNodeWithTag("hardware-toolbar-keyboard").assertIsDisplayed().performClick()
@@ -358,13 +345,14 @@ class HardwareKeyboardToolbarTest {
     }
 
     @Test fun candidateAndLanguageChangesKeepTheWideToolbarStationaryAndDiscardOldTargets() {
+        candidatesPending.value = true
         show(width = 800, height = 600, docking = true, languageLabel = "EN", suggestions = true)
         val toolbar = rule.onNodeWithTag("hardware-keyboard-toolbar").fetchSemanticsNode().boundsInRoot
         val languageBounds = rule.onNodeWithTag("hardware-toolbar-language").fetchSemanticsNode().boundsInRoot
         val host = rule.onNodeWithTag("toolbar-host")
         val oldCandidatePoint = rule.onNodeWithTag("bar-candidate:1").fetchSemanticsNode().boundsInRoot.center -
             host.fetchSemanticsNode().boundsInRoot.topLeft
-        assertHorizontalActionsEndWithLanguage()
+        assertHorizontalActionsEndWithLanguage(dockedStrip = true)
 
         fun assertStableAcrossFrames() {
             repeat(8) {
@@ -410,7 +398,7 @@ class HardwareKeyboardToolbarTest {
         } finally {
             rule.mainClock.autoAdvance = true
         }
-        assertHorizontalActionsEndWithLanguage()
+        assertHorizontalActionsEndWithLanguage(dockedStrip = true)
         rule.onNodeWithTag("hardware-toolbar-language").performTouchInput { click() }
         rule.runOnIdle { assertEquals(1, language) }
     }
@@ -445,9 +433,9 @@ class HardwareKeyboardToolbarTest {
         } finally {
             rule.mainClock.autoAdvance = true
         }
-        toolbar.assertWidthIsEqualTo(232.dp)
+        toolbar.assertWidthIsEqualTo(192.dp)
         rule.onNodeWithTag("hardware-docked-candidates").assertDoesNotExist()
-        assertHorizontalActionsEndWithLanguage()
+        assertHorizontalActionsEndWithLanguage(dockedStrip = false)
     }
 
     @Test fun freeEmptyToolbarDoesNotExpandJustBecausePredictionStarts() {
@@ -457,19 +445,19 @@ class HardwareKeyboardToolbarTest {
             candidateWords.value = emptyList()
         }
         val toolbar = rule.onNodeWithTag("hardware-keyboard-toolbar")
-        toolbar.assertWidthIsEqualTo(232.dp)
+        toolbar.assertWidthIsEqualTo(192.dp)
         rule.runOnIdle { candidatesPending.value = true }
-        toolbar.assertWidthIsEqualTo(232.dp)
+        toolbar.assertWidthIsEqualTo(192.dp)
         rule.runOnIdle { candidatesPending.value = false }
-        toolbar.assertWidthIsEqualTo(232.dp)
+        toolbar.assertWidthIsEqualTo(192.dp)
         rule.runOnIdle { candidateWords.value = listOf("测试") }
         toolbar.assertWidthIsEqualTo(720.dp)
         rule.onNodeWithTag("bar-candidate:0").assertIsDisplayed()
         // Once composing, these words belong to the caret window, not the lower toolbar.
         rule.runOnIdle { floatingSuggestions.value = false }
-        toolbar.assertWidthIsEqualTo(232.dp)
+        toolbar.assertWidthIsEqualTo(192.dp)
         rule.onNodeWithTag("bar-candidate:0").assertDoesNotExist()
-        assertHorizontalActionsEndWithLanguage()
+        assertHorizontalActionsEndWithLanguage(dockedStrip = false)
     }
 
     @Test fun freeToolbarExpansionNearTheRightEdgeStaysInsideTheHostEveryFrame() {
@@ -478,7 +466,7 @@ class HardwareKeyboardToolbarTest {
             candidateWords.value = emptyList()
             position.value = HardwareToolbarPosition(.99f, .5f)
         }
-        rule.onNodeWithTag("hardware-keyboard-toolbar").assertWidthIsEqualTo(232.dp)
+        rule.onNodeWithTag("hardware-keyboard-toolbar").assertWidthIsEqualTo(192.dp)
         val host = rule.onNodeWithTag("toolbar-host").fetchSemanticsNode().boundsInRoot
         rule.mainClock.autoAdvance = false
         try {
@@ -493,13 +481,13 @@ class HardwareKeyboardToolbarTest {
             rule.mainClock.autoAdvance = true
         }
         rule.onNodeWithTag("hardware-keyboard-toolbar").assertWidthIsEqualTo(720.dp)
-        assertHorizontalActionsEndWithLanguage()
+        assertHorizontalActionsEndWithLanguage(dockedStrip = true)
     }
 
     @Test fun rightHandLanguageAndDirectActionsRemainPhysicalRightInAnRtlHost() {
         show(width = 800, height = 600, docking = true, languageLabel = "EN", suggestions = true,
             layoutDirection = LayoutDirection.Rtl)
-        assertHorizontalActionsEndWithLanguage()
+        assertHorizontalActionsEndWithLanguage(dockedStrip = true)
         val host = rule.onNodeWithTag("toolbar-host").fetchSemanticsNode().boundsInRoot
         val toolbar = rule.onNodeWithTag("hardware-keyboard-toolbar").fetchSemanticsNode().boundsInRoot
         assertTrue("RTL must not shift the capsule outside the host", toolbar.left >= host.left && toolbar.right <= host.right)
@@ -512,21 +500,18 @@ class HardwareKeyboardToolbarTest {
             assertEquals(listOf(1, 1, 1, 1), listOf(keyboard, emoji, clipboard, language))
             candidateWords.value = emptyList()
         }
-        rule.onNodeWithTag("hardware-keyboard-toolbar").assertWidthIsEqualTo(720.dp)
-        assertHorizontalActionsEndWithLanguage()
+        rule.onNodeWithTag("hardware-keyboard-toolbar").assertWidthIsEqualTo(192.dp)
+        assertHorizontalActionsEndWithLanguage(dockedStrip = false)
     }
 
-    @Test fun largeFontReservesTheSameCandidateHeightBeforeAndAfterClearing() {
+    @Test fun largeFontReservesTheSameCandidateHeightWhenCandidatesReturn() {
         show(width = 800, height = 600, docking = true, languageLabel = "EN", suggestions = true, fontScale = 2f)
         rule.onNodeWithTag("bar-candidate:0").assertIsDisplayed()
         val originalBounds = rule.onNodeWithTag("hardware-keyboard-toolbar").fetchSemanticsNode().boundsInRoot
         val originalLanguage = rule.onNodeWithTag("hardware-toolbar-language").fetchSemanticsNode().boundsInRoot
         rule.runOnIdle { candidateWords.value = emptyList() }
         rule.onNodeWithTag("bar-candidate:0").assertDoesNotExist()
-        assertEquals("Clearing candidates keeps the large-font row's height", originalBounds,
-            rule.onNodeWithTag("hardware-keyboard-toolbar").fetchSemanticsNode().boundsInRoot)
-        assertEquals(originalLanguage,
-            rule.onNodeWithTag("hardware-toolbar-language").fetchSemanticsNode().boundsInRoot)
+        rule.onNodeWithTag("hardware-keyboard-toolbar").assertWidthIsEqualTo(192.dp)
         rule.runOnIdle { candidateWords.value = listOf("新词", "new") }
         rule.onNodeWithTag("bar-candidate:0").assertIsDisplayed().performTouchInput { click() }
         assertEquals("New candidates reuse the same reserved row", originalBounds,
@@ -538,8 +523,8 @@ class HardwareKeyboardToolbarTest {
 
     @Test fun fullNarrowToolbarRetainsItsGeometryAndLanguageTapVersusHold() {
         show(width = 300, height = 400, languageMenu = true)
-        rule.onNodeWithTag("hardware-keyboard-toolbar").assertWidthIsEqualTo(232.dp).assertHeightIsEqualTo(56.dp)
-        assertHorizontalActionsEndWithLanguage()
+        rule.onNodeWithTag("hardware-keyboard-toolbar").assertWidthIsEqualTo(192.dp).assertHeightIsEqualTo(48.dp)
+        assertHorizontalActionsEndWithLanguage(dockedStrip = false)
         val originalPosition = position.value
         val originalBounds = rule.onNodeWithTag("hardware-keyboard-toolbar").fetchSemanticsNode().boundsInRoot
         val languageKey = rule.onNodeWithTag("hardware-toolbar-language")
@@ -560,6 +545,9 @@ class HardwareKeyboardToolbarTest {
         } finally {
             rule.mainClock.autoAdvance = true
         }
+        // 松手未滑进列表时菜单保持打开（点选模式），点菜单外收起。
+        rule.onNodeWithTag("language-menu").assertIsDisplayed()
+        rule.onNodeWithTag("language-menu-dismiss").performTouchInput { click(Offset(2f, 2f)) }
         rule.onNodeWithTag("language-menu").assertDoesNotExist()
         rule.runOnIdle { assertEquals(0, language); assertNull(selectedLanguage) }
         languageKey.performTouchInput { click() }

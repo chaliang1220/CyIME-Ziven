@@ -70,8 +70,13 @@ class HandwritingTouchTest {
         }
         rule.runOnIdle { height.value = 300.dp; events.clear() }
         rule.mainClock.advanceTimeByFrame()
+        // The accidental-touch guard uses uptime, independent of the paused Compose clock.
+        fun deliberateTap(key: String) {
+            android.os.SystemClock.sleep(com.kingzcheung.xime.ui.keyboard.HandwritingTouchGuard.KEY_MS + 20)
+            jitter(key)
+        }
         stroke(); assertFalse("实际落笔应渲染", blank())
-        jitter("delete")
+        deliberateTap("delete")
         rule.mainClock.advanceTimeBy(1500)
         assertTrue("删除清除整轮未识别笔迹", blank())
         rule.runOnIdle { assertTrue("不能删宿主文字或继续识别", events.isEmpty()) }
@@ -88,18 +93,18 @@ class HandwritingTouchTest {
         canvas.performTouchInput { down(Offset(80f, 80f)); moveTo(Offset(width + 60f, 80f)); up() }
         rule.mainClock.advanceTimeByFrame()
         rule.runOnIdle { assertTrue(events.isEmpty()) }
-        jitter("delete")
+        deliberateTap("delete")
         assertTrue(blank())
 
         for (mode in listOf("number", "symbol", "ime_switch")) {
             rule.runOnIdle { events.clear() }
-            stroke(); jitter(mode)
+            stroke(); deliberateTap(mode)
             rule.mainClock.advanceTimeBy(1500)
             rule.runOnIdle { assertEquals(listOf(mode), events) }
             assertTrue(blank())
         }
         rule.runOnIdle { events.clear() }
-        stroke(); jitter("space")
+        stroke(); deliberateTap("space")
         rule.waitUntil(20_000) { events.contains("space") }
         rule.runOnIdle { assertEquals("空格须在识别结果后执行一次", listOf("result", "space"), events) }
         assertTrue(blank())

@@ -49,83 +49,6 @@ import java.io.File
 class SettingsToggleLegendRenderTest {
     @get:Rule val rule = createAndroidComposeRule<androidx.activity.ComponentActivity>()
 
-    @Test
-    @Config(qualifiers = "zh-rCN-w360dp-h800dp-mdpi")
-    fun oneTraditionalSwitchCoversZhuyin() {
-        val context = rule.activity
-        com.kingzcheung.xime.ui.theme.KeyboardThemes.initFromConfig(context)
-        fun prefs() = com.kingzcheung.xime.ui.keyboard.KeyboardInputPreferences.read(context)
-        val raw = com.kingzcheung.xime.settings.SettingsPreferences.getPrefsPublic(context)
-        raw.edit().putBoolean(com.kingzcheung.xime.ui.keyboard.KeyboardInputPreferences.LEGACY_ZHUYIN_SIMPLIFIED_KEY, true).commit()
-        rule.setContent {
-            XimeTheme(darkTheme = true) {
-                com.kingzcheung.xime.ui.settings.ChineseInputSettingsContent(onBack = {})
-            }
-        }
-        // 注音不再单独一行，「繁体输出」说明里写上注音。
-        assertEquals(0, rule.onAllNodesWithText("注音输出简体").fetchSemanticsNodes().size)
-        assertEquals(false, prefs().traditionalOutput)
-        rule.onNodeWithText("繁体输出").performClick()
-        rule.runOnIdle {
-            assertEquals(true, prefs().traditionalOutput)
-            // 旧键保存时清掉。
-            assertEquals(false, raw.contains(com.kingzcheung.xime.ui.keyboard.KeyboardInputPreferences.LEGACY_ZHUYIN_SIMPLIFIED_KEY))
-            System.getenv("ZIME_RENDER_OUT")?.let { path ->
-                val view = context.window.decorView
-                val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
-                view.draw(android.graphics.Canvas(bitmap))
-                File(path, "zhuyin-output.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
-                bitmap.recycle()
-            }
-        }
-        rule.onNodeWithText("繁体输出").performClick()
-        rule.runOnIdle { assertEquals(false, prefs().traditionalOutput) }
-    }
-
-    @Test
-    @Config(qualifiers = "w390dp-h840dp-mdpi")
-    fun longSentenceChoiceRequiresBothFilesAndSavesTheSwitch() {
-        val context = rule.activity
-        com.kingzcheung.xime.ui.theme.KeyboardThemes.initFromConfig(context)
-        val dir = com.kingzcheung.xime.settings.SchemaManager.getRimeDir(context).apply { mkdirs() }
-        val lexicon = File(dir, "cylm_lexicon.cylx")
-        val model = File(dir, "cylm_model.lm")
-        val generation = mutableStateOf(0)
-        lexicon.createNewFile()
-        try {
-            rule.setContent {
-                XimeTheme(darkTheme = false) {
-                    androidx.compose.runtime.key(generation.value) {
-                        com.kingzcheung.xime.ui.settings.ChineseInputSettingsContent(onBack = {})
-                    }
-                }
-            }
-            val label = "全拼长句备选"
-            rule.onNodeWithText(label).assertDoesNotExist()
-            rule.runOnIdle { model.createNewFile(); generation.value++ }
-            fun enabled() = com.kingzcheung.xime.ui.keyboard.KeyboardInputPreferences.read(context).cylmLongAlternative
-            assertEquals(false, enabled())
-            rule.onNodeWithText(label).performClick()
-            rule.runOnIdle { assertEquals(true, enabled()) }
-            rule.onNodeWithText(label).performClick()
-            rule.runOnIdle { assertEquals(false, enabled()) }
-            rule.onNodeWithText(label).performClick()
-            rule.runOnIdle { assertEquals(true, enabled()); generation.value++ }
-            rule.waitForIdle()
-            System.getenv("ZIME_RENDER_OUT")?.let { path ->
-                val root = context.window.decorView
-                val bitmap = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
-                rule.runOnIdle { root.draw(android.graphics.Canvas(bitmap)) }
-                File(path, "cylm-long-alternative.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
-            }
-            rule.onNodeWithText(label).performClick()
-            rule.runOnIdle { assertEquals(false, enabled()) }
-        } finally {
-            lexicon.delete()
-            model.delete()
-        }
-    }
-
     @Composable
     private fun AllLegends(on: Boolean) = Column(Modifier.width(390.dp).fillMaxHeight()
         .background(MaterialTheme.colorScheme.surfaceContainerLow), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -168,46 +91,6 @@ class SettingsToggleLegendRenderTest {
             "double-pinyin-abbreviation-legend", "even-merged-keys-legend", "split-right-g-legend",
             "candidate-spacing-legend", "email-suffix-legend").forEach {
             assertEquals(it, 1, rule.onAllNodesWithTag(it).fetchSemanticsNodes().size)
-        }
-    }
-
-    /** 11-02 挪过位置的几页：语言与方案（只留入口）、中文输入、英文输入、候选词（四组）。左右并排，浅色、深色各一张。 */
-    @Test fun renderMovedPages() {
-        val out = System.getenv("ZIME_RENDER_OUT")
-        org.junit.Assume.assumeTrue(!out.isNullOrEmpty())
-        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
-        com.kingzcheung.xime.ui.theme.KeyboardThemes.initFromConfig(context)
-        // 同 SettingsSwitchStatesRenderTest：语言页在后台线程读布局，状态先在全局快照里建好。
-        com.kingzcheung.xime.settings.CustomKeyboardLayouts.load(context)
-        com.kingzcheung.xime.settings.LetterLayouts.load(context)
-        androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
-        val dark = mutableStateOf(false)
-        rule.setContent {
-            XimeTheme(darkTheme = dark.value) {
-                Row {
-                    androidx.compose.foundation.layout.Box(Modifier.width(420.dp).fillMaxHeight()) {
-                        com.kingzcheung.xime.ui.settings.LanguageSettingsContent(onBack = {})
-                    }
-                    androidx.compose.foundation.layout.Box(Modifier.width(420.dp).fillMaxHeight()) {
-                        com.kingzcheung.xime.ui.settings.ChineseInputSettingsContent(onBack = {})
-                    }
-                    androidx.compose.foundation.layout.Box(Modifier.width(420.dp).fillMaxHeight()) {
-                        com.kingzcheung.xime.ui.settings.EnglishInputSettingsContent(onBack = {})
-                    }
-                    androidx.compose.foundation.layout.Box(Modifier.width(420.dp).fillMaxHeight()) {
-                        com.kingzcheung.xime.ui.settings.LayoutDisplaySettingsContent(onBack = {}, initialPage = "candidates")
-                    }
-                }
-            }
-        }
-        File(out!!).mkdirs()
-        for (theme in listOf("light", "dark")) {
-            rule.runOnIdle { dark.value = theme == "dark" }
-            rule.waitForIdle()
-            val root = rule.activity.window.decorView
-            val bitmap = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
-            rule.runOnIdle { root.draw(android.graphics.Canvas(bitmap)) }
-            File(out, "settings-moved-pages-$theme.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         }
     }
 

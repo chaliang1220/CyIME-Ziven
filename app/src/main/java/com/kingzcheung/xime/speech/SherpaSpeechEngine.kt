@@ -118,14 +118,24 @@ internal class SherpaSpeechEngine(context: Context, val selection: AsrModelManag
         }
         override fun reset() { vad?.reset(); level.reset() }
     }
-    override fun accept(samples: FloatArray): String {
+    override fun accept(samples: FloatArray): String =
+        acceptText(samples).also { text ->
+            if (text.isNotBlank()) (selection.first?.id)?.let { com.kingzcheung.xime.model.ModelUsage.result(appContext, it) }
+        }
+
+    private fun acceptText(samples: FloatArray): String {
         val recognizer = online ?: return ""
         val s = stream ?: recognizer.createStream().also { stream = it }
         s.acceptWaveform(samples, 16000)
         while (recognizer.isReady(s)) recognizer.decode(s)
         return recognizer.getResult(s).text
     }
-    override fun finishStream(): String {
+    override fun finishStream(): String =
+        finishStreamText().also { text ->
+            if (text.isNotBlank()) (selection.first?.id)?.let { com.kingzcheung.xime.model.ModelUsage.result(appContext, it) }
+        }
+
+    private fun finishStreamText(): String {
         val recognizer = online ?: return ""
         val s = stream ?: return ""
         try {
@@ -136,7 +146,12 @@ internal class SherpaSpeechEngine(context: Context, val selection: AsrModelManag
             return recognizer.getResult(s).text
         } finally { s.release(); stream = null }
     }
-    override fun refine(samples: FloatArray): String {
+    override fun refine(samples: FloatArray): String =
+        refineText(samples).also { text ->
+            if (text.isNotBlank()) (if (japanese) selection.first?.id else selection.secondDir?.name)?.let { com.kingzcheung.xime.model.ModelUsage.result(appContext, it) }
+        }
+
+    private fun refineText(samples: FloatArray): String {
         val recognizer = if (ctcSenseVoice && !japanese) null else refiner()
         if (japanese) return JapaneseZipformerDecoding.decode(samples, recognize = { padded ->
             val s = recognizer!!.createStream()
@@ -171,7 +186,12 @@ internal class SherpaSpeechEngine(context: Context, val selection: AsrModelManag
             return cleanSenseVoiceText(result.text, result.lang)
         } finally { s.release() }
     }
-    override fun refinePunctuated(samples: FloatArray): String {
+    override fun refinePunctuated(samples: FloatArray): String =
+        refinePunctuatedText(samples).also { text ->
+            if (text.isNotBlank()) (if (japanese) selection.first?.id else (selection.finalizerDir ?: selection.secondDir)?.name)?.let { com.kingzcheung.xime.model.ModelUsage.result(appContext, it) }
+        }
+
+    private fun refinePunctuatedText(samples: FloatArray): String {
         if (japanese) return refine(samples)
         val xasr = selection.finalizerDir?.let { dir -> finalizer ?: createXasr(dir).also { finalizer = it } }
         if (xasr == null && ctcSenseVoice) return decodeCtc(samples, words = true).let { cleanSenseVoiceText(it.text, it.language, keepMarks = true) }
@@ -184,7 +204,12 @@ internal class SherpaSpeechEngine(context: Context, val selection: AsrModelManag
             return cleanSenseVoiceText(result.text, result.lang, keepMarks = true)
         } finally { s.release() }
     }
-    override fun preview(samples: FloatArray): String {
+    override fun preview(samples: FloatArray): String =
+        previewText(samples).also { text ->
+            if (text.isNotBlank()) (if (japanese) selection.first?.id else selection.secondDir?.name)?.let { com.kingzcheung.xime.model.ModelUsage.result(appContext, it) }
+        }
+
+    private fun previewText(samples: FloatArray): String {
         if (!japanese && ctcSenseVoice) return decodeCtc(samples, words = false).let { cleanSenseVoiceText(it.text, it.language) }
         val recognizer = checkNotNull(offline)
         if (!japanese) {
@@ -273,6 +298,7 @@ internal class SherpaSpeechEngine(context: Context, val selection: AsrModelManag
             search.search(r.frames, SenseVoiceCtc.BLANK)
         }
         val second = sv.text(ids)
+        if (second.isNotBlank()) com.kingzcheung.xime.model.ModelUsage.result(appContext, SpeechModelCatalog.SENSEVOICE)
         return cleanSenseVoiceText(fuseWith(first, second, r.frames, sv, samples.size), r.lang, keepMarks = punctuated)
     }
 

@@ -113,12 +113,13 @@ class ExtensionManagerTest {
     }
     
     @Test
-    fun reloadReturnsFalseWhenNotInitialized() {
+    fun reloadReportsPluginRuntimeStateAfterFacadeRelease() {
         ExtensionManager.release()
         
         val result = ExtensionManager.reload(context)
         
-        assertFalse("Reload should fail when not initialized", result)
+        assertFalse(ExtensionManager.isInitialized())
+        assertEquals(com.kingzcheung.xime.plugin.core.runtime.PluginManager.isInitialized, result)
     }
     
     @Test

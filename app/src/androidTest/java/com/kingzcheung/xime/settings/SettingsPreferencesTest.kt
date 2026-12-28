@@ -14,23 +14,14 @@ class SettingsPreferencesTest {
 
     @Before
     fun setup() {
-        context = InstrumentationRegistry.getInstrumentation().targetContext
+        context = object : android.content.ContextWrapper(InstrumentationRegistry.getInstrumentation().targetContext) {
+            override fun getSharedPreferences(name: String, mode: Int) =
+                super.getSharedPreferences("SettingsPreferencesTest_$name", mode)
+        }
         context.getSharedPreferences("kime_settings", Context.MODE_PRIVATE)
             .edit()
             .clear()
             .commit()
-    }
-
-    @Test
-    fun currentSchemaUsesDefaultThenMigratesLegacy() {
-        // 引擎未初始化（测试环境）且无历史数据时使用默认方案
-        assertEquals("wubi86", SettingsPreferences.getCurrentSchema(context))
-        // 模拟旧版本 SharedPreferences 数据：一次性迁移读取
-        context.getSharedPreferences("kime_settings", Context.MODE_PRIVATE)
-            .edit()
-            .putString("current_schema", "wubi98")
-            .commit()
-        assertEquals("wubi98", SettingsPreferences.getCurrentSchema(context))
     }
 
     @Test
@@ -130,7 +121,7 @@ class SettingsPreferencesTest {
     fun keyboardThemeAndToolbarButtonsPersist() {
         assertEquals(SettingsPreferences.defaultKeyboardTheme, SettingsPreferences.getKeyboardTheme(context))
         assertEquals(
-            listOf("schema", "emoji", "edit", "clipboard", "handwriting_lookup", "voice"),
+            listOf("voice", "clipboard", "emoji", "float", "full_shape"),
             SettingsPreferences.getToolbarButtons(context),
         )
 
@@ -200,7 +191,7 @@ class SettingsPreferencesTest {
     
     @Test
     fun smartPredictionSettings() {
-        assertFalse("Smart prediction should be disabled by default", 
+        assertTrue("Smart prediction should be enabled by default",
             SettingsPreferences.isSmartPredictionEnabled(context))
         
         SettingsPreferences.setSmartPredictionEnabled(context, true)
@@ -214,28 +205,16 @@ class SettingsPreferencesTest {
     
     @Test
     fun sttSettings() {
-        assertFalse("STT should be disabled by default", 
+        assertTrue("STT should be enabled by default",
             SettingsPreferences.isSttEnabled(context))
         
+        SettingsPreferences.setSttEnabled(context, false)
+        assertFalse(SettingsPreferences.isSttEnabled(context))
         SettingsPreferences.setSttEnabled(context, true)
         assertTrue("STT should be enabled", 
             SettingsPreferences.isSttEnabled(context))
     }
     
-    @Test
-    fun schemaLegacyMigration() {
-        val schemas = listOf("wubi86", "wubi98", "wubi_pinyin")
-
-        // 方案状态以 librime user.yaml 为准；引擎未初始化时回退读取旧 SharedPreferences 数据
-        for (schema in schemas) {
-            context.getSharedPreferences("kime_settings", Context.MODE_PRIVATE)
-                .edit()
-                .putString("current_schema", schema)
-                .commit()
-            assertEquals("Current schema should be $schema",
-                schema, SettingsPreferences.getCurrentSchema(context))
-        }
-    }
     
     @Test
     fun toolbarButtonsPersist() {
@@ -260,7 +239,7 @@ class SettingsPreferencesTest {
             .clear()
             .commit()
         
-        assertEquals("wubi86", SettingsPreferences.getCurrentSchema(context))
+        assertFalse(SettingsPreferences.getPrefsPublic(context).contains("current_schema"))
         assertEquals(defaultDarkMode, SettingsPreferences.getDarkMode(context))
         assertTrue(SettingsPreferences.isSoundEnabled(context))
     }

@@ -22,6 +22,7 @@ class _StorageSpacePageState extends State<StorageSpacePage>
   bool _loading = true;
   String? _clearingId;
   bool _releasing = false;
+  bool _reloadOnResume = false;
 
   @override
   void initState() {
@@ -39,7 +40,12 @@ class _StorageSpacePageState extends State<StorageSpacePage>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed && _data != null) {
-      _refreshMemory();
+      if (_reloadOnResume) {
+        _reloadOnResume = false;
+        _load();
+      } else {
+        _refreshMemory();
+      }
     }
   }
 
@@ -157,6 +163,16 @@ class _StorageSpacePageState extends State<StorageSpacePage>
       ),
     );
     if (mounted) await _load();
+  }
+
+  Future<void> _openPlugins() async {
+    _reloadOnResume = true;
+    try {
+      await widget.host.openNativeTool('plugins');
+    } catch (error) {
+      _reloadOnResume = false;
+      _showFailure(error, '无法打开插件管理');
+    }
   }
 
   void _showMessage(String message) {
@@ -392,7 +408,11 @@ class _StorageSpacePageState extends State<StorageSpacePage>
                 Icon(Icons.chevron_right, size: 18, color: cs.onSurfaceVariant),
             ],
           ),
-          onTap: category.id == 'models' ? _openModels : null,
+          onTap: switch (category.id) {
+            'models' => _openModels,
+            'plugins' => _openPlugins,
+            _ => null,
+          },
         ),
       );
     }

@@ -1,5 +1,6 @@
 package com.kingzcheung.xime.clipboard.sync
 
+import androidx.activity.ComponentActivity
 import androidx.test.platform.app.InstrumentationRegistry
 import com.kingzcheung.xime.plugin.core.api.ClipboardProfile
 import org.json.JSONObject
@@ -14,6 +15,8 @@ import java.util.UUID
  * Uses synthetic clipboard text only.
  */
 class DeviceHostLoopbackTest {
+    // Android permits reading the clipboard only while our window is focused or the IME is active.
+    @get:org.junit.Rule val foreground = androidx.test.ext.junit.rules.ActivityScenarioRule(ComponentActivity::class.java)
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private var wasEnabled = false
 

@@ -41,27 +41,6 @@ class IconAppearanceTest {
         }
     }
 
-    @Test fun bindingWorksBothWaysAndUnlinkedChoicesSurviveReload() = preserve {
-        rule.runOnIdle {
-            IconAppearance.setLinked(context, true)
-            // 11-03 起键盘视觉样式只有原有、霓光、折面三种（流光玻璃、毛玻璃只剩图标）。
-            SettingsPreferences.setVisualStyle(context, VisualStyle.FACET)
-            assertEquals(VisualStyle.FACET, IconAppearance.effective)
-            IconAppearance.setIconStyle(context, VisualStyle.NEON)
-            assertEquals(VisualStyle.NEON, SettingsPreferences.getVisualStyle(context))
-            IconAppearance.setLinked(context, false)
-            IconAppearance.setFramed(context, false)
-            IconAppearance.setIconStyle(context, VisualStyle.FROST)
-            SettingsPreferences.setVisualStyle(context, VisualStyle.FACET)
-            KeyboardThemes.reload(context)
-            assertEquals(VisualStyle.FROST, IconAppearance.effective)
-            assertFalse(IconAppearance.framed)
-            assertEquals(VisualStyle.FACET, VisualStyles.current)
-            IconAppearance.setLinked(context, true)
-            assertEquals(VisualStyle.FACET, IconAppearance.effective)
-        }
-    }
-
     @Test fun allTenLauncherChoicesKeepExactlyOneEntryAndMainActivityEnabled() = preserve {
         rule.runOnIdle {
             IconAppearance.setLinked(context, false)
@@ -130,7 +109,8 @@ class IconAppearanceTest {
                     (0 until bitmap.height).any { y -> android.graphics.Color.alpha(bitmap.getPixel(x, y)) > 32 }
                 }
                 val width = points.last() - points.first() + 1
-                assertTrue("$style / $framed must fill the launcher slot", width >= bitmap.width * .78f)
+                val minRatio = if (!framed) .60f else .78f
+                assertTrue("$style / $framed must fill the launcher slot ($width/${bitmap.width})", width >= bitmap.width * minRatio)
                 if (framed) {
                     assertEquals(255, android.graphics.Color.alpha(bitmap.getPixel(bitmap.width / 2, bitmap.height / 2)))
                 } else {

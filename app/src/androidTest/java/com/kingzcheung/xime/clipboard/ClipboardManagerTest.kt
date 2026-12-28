@@ -1,6 +1,8 @@
 package com.kingzcheung.xime.clipboard
 
 import android.content.Context
+import androidx.activity.ComponentActivity
+import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import com.kingzcheung.xime.clipboard.db.ClipboardDatabase
 import kotlinx.coroutines.runBlocking
@@ -158,8 +160,8 @@ class ClipboardManagerTest {
 
         awaitCondition({ clipboardManager.clipboardItems.value.size == 2 })
         val items = clipboardManager.clipboardItems.value
-        assertEquals("你", items[0].text)
-        assertEquals("好", items[1].text)
+        // Records are displayed newest first, in reverse insertion order.
+        assertEquals(listOf("你", "好"), items.sortedBy { it.timestamp }.map { it.text })
     }
 
     @Test
@@ -324,10 +326,11 @@ class ClipboardManagerTest {
 
     @Test
     fun copyToSystemClipboardSetsClipboardText() {
-        clipboardManager.copyToSystemClipboard("Copied text")
-
-        val text = clipboardManager.getCurrentClipboardText()
-        assertEquals("Copied text", text)
+        ActivityScenario.launch(ComponentActivity::class.java).use {
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+            clipboardManager.copyToSystemClipboard("Copied text")
+            assertEquals("Copied text", clipboardManager.getCurrentClipboardText())
+        }
     }
 
     @Test
@@ -386,11 +389,20 @@ class ClipboardManagerTest {
 
     @Test
     fun maxItemsLimitEnforced() {
-        for (i in 1..1010) {
-            clipboardManager.addItem("Item $i")
+        val dao = ClipboardDatabase.getInstance(context).clipboardDao()
+        val original = runBlocking { clipboardManager.historyLimits() }
+        val limit = ClipboardRetention.DEFAULT_COUNT
+        try {
+            clipboardManager.setHistoryLimits(ClipboardHistoryLimits(limit, ClipboardRetention.DEFAULT_DAYS))
+            for (i in 1..limit) clipboardManager.addItem("Item $i")
+            awaitCondition({ clipboardManager.clipboardItems.value.size == limit }, 30_000)
+            clipboardManager.addItem("newest")
+            awaitCondition({
+                runBlocking { dao.findByText("newest") != null && dao.countUnpinned() == limit }
+            })
+            assertEquals(limit, clipboardManager.clipboardItems.value.size)
+        } finally {
+            clipboardManager.setHistoryLimits(original)
         }
-
-        awaitCondition({ clipboardManager.clipboardItems.value.size in 990..1000 })
-        assertTrue("Should cap at 1000 items", clipboardManager.clipboardItems.value.size in 990..1000)
     }
 }
