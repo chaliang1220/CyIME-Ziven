@@ -1,9 +1,24 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:zime_control_center/widgets/mac_about.dart';
 import 'package:zime_hub_ui/zime_hub_ui.dart';
 
 void main() {
+  test('Latest release notes match the macOS app version', () {
+    final plist = File('../macos/Resources/Info.plist').readAsStringSync();
+    final version = RegExp(
+      r'<key>CFBundleShortVersionString</key>\s*<string>([^<]+)</string>',
+    ).firstMatch(plist)!.group(1);
+    expect(
+      macReleases.first.version,
+      version,
+      reason: '升级 macOS 版本时请同步更新 mac_about.dart 的首条记录',
+    );
+    expect(macReleases.first.notes, isNotEmpty);
+  });
+
   testWidgets(
     'Mac history starts with the native launch and marks one current release',
     (tester) async {

@@ -4,6 +4,15 @@ import 'package:zime_hub_ui/zime_hub_ui.dart';
 // Only macOS releases belong here. The host version comes from ZIME.app, not the Flutter helper.
 const macReleases = [
   (
+    version: '1.20.1',
+    date: '2026-12-28',
+    title: '快传雷达与跨平台皮肤',
+    notes: [
+      'LocalSend 快传新增雷达动画，显示附近设备的名称和类型。点击「扫描」可刷新设备列表。',
+      'Mac 和 Windows 的 Hub 可使用同一套皮肤包。Mac 端仍可联动候选窗外形、排列方向和悬浮拼音。',
+    ],
+  ),
+  (
     version: '1.20.0',
     date: '2026-12-27',
     title: '本地模型与调用记录',
