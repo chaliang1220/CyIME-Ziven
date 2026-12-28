@@ -27,6 +27,7 @@ class _ClipboardSyncSettingsPageState extends State<ClipboardSyncSettingsPage>
   Timer? _poll;
   bool _refreshing = false;
   bool _advanced = false;
+  bool _showNearbyHostsWhenConnected = false;
   bool _editingRelay = false;
   bool _relaySaving = false;
   bool _imageBusy = false;
@@ -822,10 +823,21 @@ class _ClipboardSyncSettingsPageState extends State<ClipboardSyncSettingsPage>
     );
   }
 
+  bool _isHostConnected(ClipboardSyncData data, LocalSendPeerData host) {
+    final ep = data.endpoint;
+    if (ep == null || ep.isEmpty) return false;
+    final cleanHost = _hostOf(ep);
+    if (cleanHost == '${host.ip}:${host.zimeSyncPort}') return true;
+    final parsedHost = Uri.tryParse(ep)?.host ?? '';
+    return parsedHost.isNotEmpty && parsedHost == host.ip;
+  }
+
   List<Widget> _buildNearbyDesktopSection(ClipboardSyncData data) {
     final cs = Theme.of(context).colorScheme;
     final pairing = data.localSendLanPairing;
     final hosts = data.localSendPeers.where((p) => p.isZimeSyncHost).toList();
+    final isConnected = data.connectionState == 'ONLINE';
+    final otherHosts = hosts.where((h) => !_isHostConnected(data, h)).toList();
     final widgets = <Widget>[];
     if (pairing != null) {
       final code = pairing.code.length == 6
@@ -888,14 +900,38 @@ class _ClipboardSyncSettingsPageState extends State<ClipboardSyncSettingsPage>
         ),
       );
     }
-    if (hosts.isNotEmpty) {
+    // 已经在线组网成功时，不反复提示连接附近电脑；仅在发现其他未连电脑时给一个静默折叠开关
+    if (isConnected && !_showNearbyHostsWhenConnected) {
+      if (otherHosts.isNotEmpty) {
+        widgets.add(
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+              onPressed: () =>
+                  setState(() => _showNearbyHostsWhenConnected = true),
+              icon: const Icon(Icons.swap_horiz_rounded, size: 15),
+              label: Text(
+                '切换其他附近电脑（${otherHosts.length}）',
+                style: const TextStyle(fontSize: 11.5),
+              ),
+            ),
+          ),
+        );
+      }
+      return widgets;
+    }
+
+    final displayHosts = isConnected ? otherHosts : hosts;
+    if (displayHosts.isNotEmpty) {
       widgets.add(
         Padding(
           padding: const EdgeInsets.only(bottom: 6),
           child: Row(
             children: [
               Text(
-                '附近 ZIME 电脑（${hosts.length}）',
+                isConnected
+                    ? '其他附近 ZIME 电脑（${displayHosts.length}）'
+                    : '附近 ZIME 电脑（${displayHosts.length}）',
                 style: TextStyle(
                   fontSize: 11.5,
                   fontWeight: FontWeight.w700,
@@ -903,6 +939,12 @@ class _ClipboardSyncSettingsPageState extends State<ClipboardSyncSettingsPage>
                 ),
               ),
               const Spacer(),
+              if (isConnected)
+                TextButton(
+                  onPressed: () =>
+                      setState(() => _showNearbyHostsWhenConnected = false),
+                  child: const Text('收起', style: TextStyle(fontSize: 11.5)),
+                ),
               TextButton(
                 onPressed: () => unawaited(widget.host.localSendScan()),
                 child: const Text('刷新', style: TextStyle(fontSize: 11.5)),
@@ -911,7 +953,8 @@ class _ClipboardSyncSettingsPageState extends State<ClipboardSyncSettingsPage>
           ),
         ),
       );
-      for (final host in hosts) {
+      for (final host in displayHosts) {
+        final alreadyCurrent = _isHostConnected(data, host);
         widgets.add(
           Container(
             margin: const EdgeInsets.only(bottom: 8),
@@ -952,15 +995,21 @@ class _ClipboardSyncSettingsPageState extends State<ClipboardSyncSettingsPage>
                     ],
                   ),
                 ),
-                FilledButton(
-                  onPressed: pairing?.status == 'pending'
-                      ? null
-                      : () => _run(
-                            () => widget.host.localSendPairPeer(host),
-                            failureMessage: '发起免扫码配对失败',
-                          ),
-                  child: const Text('一键配对', style: TextStyle(fontSize: 12)),
-                ),
+                if (alreadyCurrent && isConnected)
+                  const RheinmetallStatusTag(label: '已连接')
+                else
+                  FilledButton(
+                    onPressed: pairing?.status == 'pending'
+                        ? null
+                        : () => _run(
+                              () => widget.host.localSendPairPeer(host),
+                              failureMessage: '发起免扫码配对失败',
+                            ),
+                    child: Text(
+                      isConnected ? '切换配对' : '一键配对',
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                  ),
               ],
             ),
           ),
@@ -1397,7 +1446,7 @@ class _ClipboardSyncSettingsPageState extends State<ClipboardSyncSettingsPage>
   bool _showWindowsSection(ClipboardSyncData data) =>
       data.paired != null ||
       data.confirmation != null ||
-      data.nearbyDevices.isNotEmpty ||
+      (data.connectionState != 'ONLINE' && data.nearbyDevices.isNotEmpty) ||
       (data.endpoint == null && data.failureHint != null);
 
   List<Widget> _buildWindowsCards(ClipboardSyncData data) {

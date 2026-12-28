@@ -24,6 +24,7 @@ class ConsoleSettings {
   String pairedLanPeerUrl;
   String pairedLanPeerCode;
   String pairedLanPeerPlatform;
+  List<String> knownNetworkedPeerIds;
 
   ConsoleSettings({
     this.localSendAlias = 'ZIME Hub',
@@ -46,7 +47,9 @@ class ConsoleSettings {
     this.pairedLanPeerUrl = '',
     this.pairedLanPeerCode = '',
     this.pairedLanPeerPlatform = '',
-  }) : downloadDir = downloadDir ?? ZimePaths.downloadsDir;
+    List<String>? knownNetworkedPeerIds,
+  }) : downloadDir = downloadDir ?? ZimePaths.downloadsDir,
+       knownNetworkedPeerIds = List<String>.from(knownNetworkedPeerIds ?? const []);
 
   static String filePath(String userDir) =>
       '$userDir/control_center_settings.json';
@@ -96,6 +99,13 @@ class ConsoleSettings {
         ..pairedLanPeerUrl = str('pairedLanPeerUrl', settings.pairedLanPeerUrl)
         ..pairedLanPeerCode = str('pairedLanPeerCode', settings.pairedLanPeerCode)
         ..pairedLanPeerPlatform = str('pairedLanPeerPlatform', settings.pairedLanPeerPlatform);
+      if (map['knownNetworkedPeerIds'] is List) {
+        settings.knownNetworkedPeerIds = (map['knownNetworkedPeerIds'] as List)
+            .map((e) => e.toString().trim())
+            .where((e) => e.isNotEmpty)
+            .toSet()
+            .toList();
+      }
       if (map['webdavEnabled'] is bool) {
         settings.webdavEnabled = map['webdavEnabled'] as bool;
       }
@@ -190,6 +200,7 @@ class ConsoleSettings {
     'pairedLanPeerUrl': pairedLanPeerUrl,
     'pairedLanPeerCode': pairedLanPeerCode,
     'pairedLanPeerPlatform': pairedLanPeerPlatform,
+    'knownNetworkedPeerIds': knownNetworkedPeerIds,
   };
 
   ConsoleSettings copy() => ConsoleSettings(
@@ -213,5 +224,6 @@ class ConsoleSettings {
     pairedLanPeerUrl: pairedLanPeerUrl,
     pairedLanPeerCode: pairedLanPeerCode,
     pairedLanPeerPlatform: pairedLanPeerPlatform,
+    knownNetworkedPeerIds: knownNetworkedPeerIds,
   );
 }

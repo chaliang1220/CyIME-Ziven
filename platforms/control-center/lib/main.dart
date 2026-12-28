@@ -187,6 +187,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
   String _lanPairFeedback = '';
   bool _lanPairFeedbackOk = true;
   bool _showFallbackQr = false;
+  bool _showNearbyDiscovery = false;
   late final DesktopShell _desktopShell = DesktopShell();
   bool _startupEnabled = false;
   bool? _hubMenuBarOnly;
@@ -670,6 +671,10 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
         allowReceive: _clipboardAllowReceive,
       ),
       onUserDbSync: (incoming) async {
+        final remoteDevId = (incoming['device_id'] ?? '').toString().trim();
+        if (remoteDevId.isNotEmpty) {
+          _recordNetworkedPeerId(remoteDevId);
+        }
         final merged = LanPeerSyncClient.mergeRemoteUserDbPayload(
           userDir: _userDir,
           rust: _rust,
@@ -1140,9 +1145,37 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
     }
   }
 
+  void _recordNetworkedPeerId(String deviceId) {
+    final id = deviceId.trim();
+    if (id.isEmpty || id == widget.settings.syncDeviceId) return;
+    if (!widget.settings.knownNetworkedPeerIds.contains(id)) {
+      widget.settings.knownNetworkedPeerIds.add(id);
+      widget.settings.save(_userDir);
+    }
+  }
+
+  bool _isPeerAlreadyNetworked(DiscoveredLocalSendPeer peer) {
+    final peerId = peer.zimeSync?.deviceId.trim() ?? '';
+    if (peerId.isNotEmpty) {
+      if (peerId == widget.settings.pairedLanPeerId.trim()) return true;
+      if (widget.settings.knownNetworkedPeerIds.contains(peerId)) return true;
+      if (_syncFollowers.any((f) => f.id == peerId)) return true;
+    }
+    final client = _lanPeerClient;
+    if (client != null) {
+      final host = Uri.tryParse(client.peerUrl)?.host ?? '';
+      if (host.isNotEmpty && host == peer.ip) return true;
+    }
+    return false;
+  }
+
   void _disconnectPairedLanPeer() {
-    _lanPeerClient?.stop();
+    final oldId = widget.settings.pairedLanPeerId.trim();
+    _lanPeerClient?.stop(notify: false);
     _lanPeerClient = null;
+    if (oldId.isNotEmpty) {
+      widget.settings.knownNetworkedPeerIds.remove(oldId);
+    }
     widget.settings
       ..pairedLanPeerId = ''
       ..pairedLanPeerName = ''
@@ -7597,7 +7630,11 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
           ),
           const SizedBox(width: 8),
           FilledButton.icon(
-            onPressed: () => unawaited(_localSend.approvePairing(req.requestId)),
+            onPressed: () {
+              _recordNetworkedPeerId(req.fromDeviceId);
+              unawaited(_localSend.approvePairing(req.requestId));
+              setState(() {});
+            },
             icon: const Icon(Icons.check_rounded, size: 15),
             label: const Text('同意配对', style: TextStyle(fontSize: 12)),
           ),
@@ -7610,25 +7647,47 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
     final tokens = RheinmetallTokens.of(context);
     final zimeHosts = _peers.where((p) => p.isZimeSyncHost).toList();
     final zimeAll = _peers.where((p) => p.isZimePeer).toList();
+    final networkedPeers = zimeAll.where(_isPeerAlreadyNetworked).toList();
+    final unpairedPeers = zimeAll.where((p) => !_isPeerAlreadyNetworked(p)).toList();
     final client = _lanPeerClient;
+    final hasActiveMesh =
+        client != null || networkedPeers.isNotEmpty || _syncFollowers.isNotEmpty;
+    final showDiscoveryArea =
+        !hasActiveMesh || _showNearbyDiscovery || _pairingInProgress;
     final formattedOutCode = _outgoingPairCode.length == 6
         ? '${_outgoingPairCode.substring(0, 3)} ${_outgoingPairCode.substring(3)}'
         : _outgoingPairCode;
 
     return RheinmetallCard(
-      title: '局域网免扫码配对（Mac · Windows · Android 自动发现）',
+      title: hasActiveMesh ? '局域网直连与组网状态' : '局域网免扫码配对（Mac · Windows · Android 自动发现）',
       code: 'MODULE // LAN DISCOVERY',
-      trailing: OutlinedButton.icon(
-        onPressed: () => unawaited(_localSend.scanNearby()),
-        icon: const Icon(Icons.radar_rounded, size: 15),
-        label: const Text('扫描附近设备', style: TextStyle(fontSize: 12)),
-      ),
+      trailing: hasActiveMesh && !_showNearbyDiscovery
+          ? OutlinedButton.icon(
+              onPressed: () {
+                setState(() => _showNearbyDiscovery = true);
+                unawaited(_localSend.scanNearby());
+              },
+              icon: const Icon(Icons.add_link_rounded, size: 15),
+              label: Text(
+                unpairedPeers.isNotEmpty
+                    ? '添加新设备（${unpairedPeers.length}）'
+                    : '添加 / 切换设备',
+                style: const TextStyle(fontSize: 12),
+              ),
+            )
+          : OutlinedButton.icon(
+              onPressed: () => unawaited(_localSend.scanNearby()),
+              icon: const Icon(Icons.radar_rounded, size: 15),
+              label: const Text('扫描附近设备', style: TextStyle(fontSize: 12)),
+            ),
       children: [
-        Text(
-          '复用 LocalSend 组播自动发现同一 Wi-Fi 下的 Mac、Windows 与 Android 设备。点「一键配对」并在对方屏幕上核对 6 位确认码点「同意」，即可免扫码直连同步剪贴板、短语与输入统计。',
-          style: TextStyle(fontSize: 12, height: 1.45, color: cs.onSurfaceVariant),
-        ),
-        const SizedBox(height: 14),
+        if (!hasActiveMesh) ...[
+          Text(
+            '复用 LocalSend 组播自动发现同一 Wi-Fi 下的 Mac、Windows 与 Android 设备。点「一键配对」并在对方屏幕上核对 6 位确认码点「同意」，即可免扫码直连同步剪贴板、短语与输入统计。',
+            style: TextStyle(fontSize: 12, height: 1.45, color: cs.onSurfaceVariant),
+          ),
+          const SizedBox(height: 14),
+        ],
         if (client != null) ...[
           Container(
             width: double.infinity,
@@ -7706,7 +7765,26 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
               ],
             ),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
+        ],
+        if (hasActiveMesh && networkedPeers.isNotEmpty) ...[
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Icon(Icons.check_circle_rounded, size: 15, color: tokens.success),
+              Text(
+                '当前局域网已组网在线：',
+                style: TextStyle(fontSize: 11.5, color: cs.onSurfaceVariant),
+              ),
+              for (final peer in networkedPeers)
+                RheinmetallStatusTag(
+                  label: '${peer.alias} (${peer.deviceModel})',
+                ),
+            ],
+          ),
+          const SizedBox(height: 10),
         ],
         if (_pairingInProgress && _outgoingPairCode.isNotEmpty) ...[
           Container(
@@ -7765,83 +7843,106 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
           ),
           const SizedBox(height: 14),
         ],
-        if (zimeAll.isEmpty)
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-            decoration: BoxDecoration(
-              color: cs.surfaceContainer,
-              borderRadius: BorderRadius.circular(2),
-            ),
-            child: Text(
-              '暂未扫描到附近的 ZIME 设备（当前已发现 ${_peers.length} 台 LocalSend 设备）。请确保对端电脑或手机已打开 ZIME 并连接同一 Wi-Fi，然后点击右上角「扫描附近设备」。',
-              style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
-            ),
-          )
-        else
-          for (final peer in zimeAll)
-            Container(
-              margin: const EdgeInsets.only(bottom: 10),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-              decoration: BoxDecoration(
-                color: cs.surfaceContainer,
-                borderRadius: BorderRadius.circular(2),
-                border: Border.all(
-                  color: cs.outlineVariant.withValues(alpha: 0.7),
-                  width: 0.8,
-                ),
-              ),
+        if (showDiscoveryArea) ...[
+          if (hasActiveMesh)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
               child: Row(
                 children: [
-                  Icon(
-                    peer.deviceType == 'mobile'
-                        ? Icons.phone_android_rounded
-                        : Icons.computer_rounded,
-                    size: 18,
-                    color: cs.primary,
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          peer.alias,
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          '${peer.deviceModel} · ${peer.ip}${peer.isZimeSyncHost ? ' · 同步端口 ${peer.zimeSync!.syncPort}' : ' · 移动设备（可在手机端点击本机发起配对）'}',
-                          style: TextStyle(
-                            fontFamily: 'monospace',
-                            fontSize: 11,
-                            color: cs.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
+                  Text(
+                    unpairedPeers.isEmpty
+                        ? '附近暂无其他未组网的 ZIME 设备'
+                        : '附近未组网设备（${unpairedPeers.length}）',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: cs.onSurfaceVariant,
                     ),
                   ),
-                  if (peer.isZimeSyncHost)
-                    FilledButton.icon(
-                      onPressed: _pairingInProgress
-                          ? null
-                          : () => unawaited(_startZeroQrPairing(peer)),
-                      icon: const Icon(Icons.link_rounded, size: 15),
-                      label: Text(
-                        widget.settings.pairedLanPeerId == peer.zimeSync?.deviceId
-                            ? '重新配对'
-                            : '一键配对',
-                        style: const TextStyle(fontSize: 12),
-                      ),
-                    )
-                  else
-                    const RheinmetallStatusTag(label: '手机端发起'),
+                  const Spacer(),
+                  TextButton(
+                    onPressed: () => setState(() => _showNearbyDiscovery = false),
+                    child: const Text('收起', style: TextStyle(fontSize: 11.5)),
+                  ),
                 ],
               ),
             ),
+          if (unpairedPeers.isEmpty && !hasActiveMesh)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+              decoration: BoxDecoration(
+                color: cs.surfaceContainer,
+                borderRadius: BorderRadius.circular(2),
+              ),
+              child: Text(
+                '暂未扫描到附近的 ZIME 设备（当前已发现 ${_peers.length} 台 LocalSend 设备）。请确保对端电脑或手机已打开 ZIME 并连接同一 Wi-Fi，然后点击右上角「扫描附近设备」。',
+                style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
+              ),
+            )
+          else
+            for (final peer in unpairedPeers)
+              Container(
+                margin: const EdgeInsets.only(bottom: 10),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                decoration: BoxDecoration(
+                  color: cs.surfaceContainer,
+                  borderRadius: BorderRadius.circular(2),
+                  border: Border.all(
+                    color: cs.outlineVariant.withValues(alpha: 0.7),
+                    width: 0.8,
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      peer.deviceType == 'mobile'
+                          ? Icons.phone_android_rounded
+                          : Icons.computer_rounded,
+                      size: 18,
+                      color: cs.primary,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            peer.alias,
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            '${peer.deviceModel} · ${peer.ip}${peer.isZimeSyncHost ? ' · 同步端口 ${peer.zimeSync!.syncPort}' : ' · 移动设备（可在手机端点击本机发起配对）'}',
+                            style: TextStyle(
+                              fontFamily: 'monospace',
+                              fontSize: 11,
+                              color: cs.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (peer.isZimeSyncHost)
+                      FilledButton.icon(
+                        onPressed: _pairingInProgress
+                            ? null
+                            : () => unawaited(_startZeroQrPairing(peer)),
+                        icon: const Icon(Icons.link_rounded, size: 15),
+                        label: const Text(
+                          '一键配对',
+                          style: TextStyle(fontSize: 12),
+                        ),
+                      )
+                    else
+                      const RheinmetallStatusTag(label: '手机端发起'),
+                  ],
+                ),
+              ),
+        ],
         if (_lanPairFeedback.isNotEmpty) ...[
           const SizedBox(height: 6),
           Text(
@@ -7852,7 +7953,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
             ),
           ),
         ],
-        const SizedBox(height: 10),
+        const SizedBox(height: 8),
         Row(
           children: [
             TextButton.icon(
@@ -7868,7 +7969,9 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
             ),
             const Spacer(),
             Text(
-              '已发现 ZIME 主机 ${zimeHosts.length} 台',
+              hasActiveMesh
+                  ? '已组网 ${networkedPeers.length} 台 · 未配对 ${unpairedPeers.length} 台'
+                  : '已发现 ZIME 主机 ${zimeHosts.length} 台',
               style: TextStyle(
                 fontFamily: 'monospace',
                 fontSize: 11,
