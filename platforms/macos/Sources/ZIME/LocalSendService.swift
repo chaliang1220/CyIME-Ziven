@@ -7,6 +7,26 @@ import ZIMECore
 
 // MARK: - LocalSend Protocol v2.1 Models (100% compatible with official LocalSend)
 
+public struct ZimeSyncAdvert: Codable, Equatable {
+    public let v: Int
+    public let deviceId: String
+    public let syncPort: Int
+    public let syncEnabled: Bool
+    public let role: String
+}
+
+public struct PendingLanPairRequest: Identifiable, Equatable {
+    public var id: String { requestId }
+    public let requestId: String
+    public let fromDeviceId: String
+    public let fromAlias: String
+    public let fromPlatform: String
+    public let fromIp: String
+    public let fromSyncPort: Int
+    public let code: String
+    public let createdAt: Date
+}
+
 public struct LocalSendDeviceInfo: Codable, Equatable {
     public let alias: String
     public let version: String
@@ -17,11 +37,12 @@ public struct LocalSendDeviceInfo: Codable, Equatable {
     public let protocolName: String
     public let download: Bool?
     public let announce: Bool?
+    public let zimeSync: ZimeSyncAdvert?
 
     enum CodingKeys: String, CodingKey {
         case alias, version, deviceModel, deviceType, fingerprint, port
         case protocolName = "protocol"
-        case download, announce
+        case download, announce, zimeSync
     }
 }
 
@@ -35,6 +56,7 @@ public struct LocalSendPeer: Identifiable, Equatable {
     public let deviceModel: String
     public let deviceType: String
     public let lastSeen: Date
+    public let zimeSync: ZimeSyncAdvert?
 }
 
 private struct PrepareUploadRequest: Codable {
@@ -94,6 +116,15 @@ public final class LocalSendService: ObservableObject {
     @Published public private(set) var peers: [LocalSendPeer] = []
     @Published public private(set) var statusText: String = "未启动"
     @Published public private(set) var recentLogs: [String] = []
+    @Published public private(set) var pendingPairRequests: [PendingLanPairRequest] = []
+
+    private struct PairEntry {
+        let request: PendingLanPairRequest
+        var status: String // pending | approved | rejected
+        var payload: [String: Any]?
+    }
+    private var pairLock = NSLock()
+    private var pairEntries: [String: PairEntry] = [:]
 
     private let serverQueue = DispatchQueue(label: "com.ziven.zime.localsend.server", qos: .userInitiated)
     private let udpQueue = DispatchQueue(label: "com.ziven.zime.localsend.udp", qos: .utility)
@@ -168,7 +199,11 @@ public final class LocalSendService: ObservableObject {
     // MARK: - Device Info
 
     public func currentDeviceInfo(announce: Bool? = nil) -> LocalSendDeviceInfo {
-        LocalSendDeviceInfo(
+        let prefs = ZIMEPreferences.shared
+        let syncPort = ClipboardSyncManager.shared.activePort > 0
+            ? Int(ClipboardSyncManager.shared.activePort)
+            : prefs.clipboardSyncPort
+        return LocalSendDeviceInfo(
             alias: localAlias,
             version: "2.1",
             deviceModel: "macOS",
@@ -177,8 +212,57 @@ public final class LocalSendService: ObservableObject {
             port: Int(boundPort),
             protocolName: "http",
             download: false,
-            announce: announce
+            announce: announce,
+            zimeSync: ZimeSyncAdvert(
+                v: 1,
+                deviceId: prefs.syncDeviceId,
+                syncPort: syncPort,
+                syncEnabled: prefs.clipboardSyncEnabled,
+                role: prefs.syncDeviceRole.rawValue
+            )
         )
+    }
+
+    public func approvePairing(requestId: String) {
+        let prefs = ZIMEPreferences.shared
+        if !prefs.clipboardSyncEnabled {
+            prefs.clipboardSyncEnabled = true
+            ClipboardSyncManager.shared.applyPreferences()
+        }
+        let syncPort = ClipboardSyncManager.shared.activePort > 0
+            ? Int(ClipboardSyncManager.shared.activePort)
+            : prefs.clipboardSyncPort
+        let payload: [String: Any] = [
+            "status": "approved",
+            "syncPort": syncPort,
+            "pairingCode": prefs.clipboardPairingCode,
+            "deviceId": prefs.syncDeviceId,
+            "deviceName": localAlias,
+            "platform": "macos",
+            "role": prefs.syncDeviceRole.rawValue,
+        ]
+        pairLock.lock()
+        if var entry = pairEntries[requestId] {
+            entry.status = "approved"
+            entry.payload = payload
+            pairEntries[requestId] = entry
+        }
+        let remaining = pairEntries.values.filter { $0.status == "pending" }.map { $0.request }
+        pairLock.unlock()
+        DispatchQueue.main.async { self.pendingPairRequests = remaining }
+        appendLog("已同意局域网同步配对请求")
+    }
+
+    public func rejectPairing(requestId: String) {
+        pairLock.lock()
+        if var entry = pairEntries[requestId] {
+            entry.status = "rejected"
+            pairEntries[requestId] = entry
+        }
+        let remaining = pairEntries.values.filter { $0.status == "pending" }.map { $0.request }
+        pairLock.unlock()
+        DispatchQueue.main.async { self.pendingPairRequests = remaining }
+        appendLog("已拒绝局域网同步配对请求")
     }
 
     // MARK: - TCP HTTP Server (/api/localsend/v2/*)
@@ -342,6 +426,59 @@ public final class LocalSendService: ObservableObject {
             }
             sendHTTP(conn: conn, status: 200, text: "OK", body: Data())
 
+        case ("POST", "/api/zime/v1/pair/request"):
+            guard let json = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any],
+                  let reqId = json["requestId"] as? String, !reqId.isEmpty,
+                  let code = json["code"] as? String, code.count >= 4 else {
+                sendHTTP(conn: conn, status: 400, text: "Bad Request")
+                return
+            }
+            let req = PendingLanPairRequest(
+                requestId: reqId,
+                fromDeviceId: (json["fromDeviceId"] as? String) ?? "",
+                fromAlias: (json["fromAlias"] as? String) ?? "ZIME 设备",
+                fromPlatform: (json["fromPlatform"] as? String) ?? "unknown",
+                fromIp: remoteIP,
+                fromSyncPort: (json["fromSyncPort"] as? Int) ?? 0,
+                code: code,
+                createdAt: Date()
+            )
+            pairLock.lock()
+            let cutoff = Date().addingTimeInterval(-120)
+            pairEntries = pairEntries.filter { $0.value.request.createdAt >= cutoff }
+            pairEntries[reqId] = PairEntry(request: req, status: "pending", payload: nil)
+            let pending = pairEntries.values.filter { $0.status == "pending" }.map { $0.request }
+            pairLock.unlock()
+            DispatchQueue.main.async { self.pendingPairRequests = pending }
+            appendLog("收到「\(req.fromAlias)」(\(remoteIP)) 的同步配对请求，确认码 \(code)")
+            let respData = (try? JSONSerialization.data(withJSONObject: ["status": "pending", "requestId": reqId])) ?? Data()
+            sendHTTP(conn: conn, status: 202, text: "Accepted", body: respData)
+
+        case ("GET", "/api/zime/v1/pair/status"):
+            let reqId = query["requestId"] ?? ""
+            pairLock.lock()
+            let cutoff = Date().addingTimeInterval(-120)
+            pairEntries = pairEntries.filter { $0.value.request.createdAt >= cutoff }
+            let entry = pairEntries[reqId]
+            if entry?.status == "approved" || entry?.status == "rejected" {
+                pairEntries.removeValue(forKey: reqId)
+            }
+            let pending = pairEntries.values.filter { $0.status == "pending" }.map { $0.request }
+            pairLock.unlock()
+            DispatchQueue.main.async { self.pendingPairRequests = pending }
+            guard let entry else {
+                let d = (try? JSONSerialization.data(withJSONObject: ["status": "expired"])) ?? Data()
+                sendHTTP(conn: conn, status: 404, text: "Not Found", body: d)
+                return
+            }
+            if entry.status == "approved", let payload = entry.payload {
+                let d = (try? JSONSerialization.data(withJSONObject: payload)) ?? Data()
+                sendHTTP(conn: conn, status: 200, text: "OK", body: d)
+            } else {
+                let d = (try? JSONSerialization.data(withJSONObject: ["status": entry.status])) ?? Data()
+                sendHTTP(conn: conn, status: 200, text: "OK", body: d)
+            }
+
         default:
             sendHTTP(conn: conn, status: 404, text: "Not Found")
         }
@@ -502,7 +639,8 @@ public final class LocalSendService: ObservableObject {
             protocolName: info.protocolName,
             deviceModel: info.deviceModel ?? "LocalSend",
             deviceType: info.deviceType ?? "mobile",
-            lastSeen: Date()
+            lastSeen: Date(),
+            zimeSync: info.zimeSync
         )
         DispatchQueue.main.async {
             if let idx = self.peers.firstIndex(where: { $0.fingerprint == peer.fingerprint }) {

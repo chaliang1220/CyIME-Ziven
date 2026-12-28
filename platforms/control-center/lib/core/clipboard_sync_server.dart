@@ -54,10 +54,13 @@ class ClipboardSyncServer {
   static const maxTextBytes = 65536;
   static const maxBodyBytes = 262144;
   static const maxImageBytes = 6000000;
+  static const maxUserDbBytes = 16 * 1024 * 1024;
 
   final ClipboardTextStore store;
   final ZimeRustCore rust;
   ClipboardSyncConfig config;
+  Future<(int, Map<String, dynamic>)> Function(Map<String, dynamic> incoming)?
+      onUserDbSync;
 
   HttpServer? _http;
   Timer? _sseTimer;
@@ -68,6 +71,7 @@ class ClipboardSyncServer {
   ClipboardSyncServer({
     required this.store,
     required this.config,
+    this.onUserDbSync,
     ZimeRustCore? rust,
   }) : rust = rust ?? ZimeRustCore.instance;
 
@@ -115,6 +119,7 @@ class ClipboardSyncServer {
       '/api/clipboard',
       '/api/clipboard/image',
       '/api/clipboard/events',
+      '/api/userdb/sync',
     };
     if (!allowed.contains(path)) {
       await _respond(request, HttpStatus.notFound);
@@ -130,6 +135,14 @@ class ClipboardSyncServer {
       return;
     }
     try {
+      if (path == '/api/userdb/sync') {
+        if (request.method != 'POST') {
+          await _respond(request, HttpStatus.methodNotAllowed);
+          return;
+        }
+        await _postUserDbSync(request);
+        return;
+      }
       if (path == '/api/clipboard/image') {
         if (request.method == 'GET') {
           await _getImage(request);
@@ -158,6 +171,42 @@ class ClipboardSyncServer {
     } catch (_) {
       await _respond(request, HttpStatus.internalServerError);
     }
+  }
+
+  Future<void> _postUserDbSync(HttpRequest request) async {
+    final handler = onUserDbSync;
+    if (handler == null) {
+      await _respond(request, HttpStatus.notImplemented);
+      return;
+    }
+    List<int> body;
+    try {
+      body = await _readBody(request, maxUserDbBytes);
+    } on _PayloadTooLarge {
+      await _respond(request, HttpStatus.requestEntityTooLarge);
+      return;
+    }
+    Map<String, dynamic> incoming;
+    try {
+      final decoded = jsonDecode(utf8.decode(body));
+      if (decoded is! Map) {
+        await _respond(request, HttpStatus.badRequest);
+        return;
+      }
+      incoming = decoded.cast<String, dynamic>();
+    } catch (_) {
+      await _respond(request, HttpStatus.badRequest);
+      return;
+    }
+    final (status, payload) = await handler(incoming);
+    await _respond(
+      request,
+      status,
+      headers: const {
+        HttpHeaders.contentTypeHeader: 'application/json; charset=utf-8',
+      },
+      jsonBody: jsonEncode(payload),
+    );
   }
 
   Future<void> _getClipboard(HttpRequest request) async {

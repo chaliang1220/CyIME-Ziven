@@ -182,6 +182,10 @@ abstract class SettingsHost {
 
   Future<void> localSendScan();
 
+  Future<void> localSendPairPeer(LocalSendPeerData peer) async {}
+
+  Future<void> localSendCancelPairing() async {}
+
   Future<String> localSendSendText(LocalSendPeerData peer);
 
   Future<String> localSendSendFile(LocalSendPeerData peer);
@@ -1122,6 +1126,14 @@ class MethodChannelSettingsHost implements SettingsHost {
 
   @override
   Future<void> localSendScan() => _channel.invokeMethod<void>('localSendScan');
+
+  @override
+  Future<void> localSendPairPeer(LocalSendPeerData peer) =>
+      _channel.invokeMethod<void>('localSendPairPeer', _localSendPeerArg(peer));
+
+  @override
+  Future<void> localSendCancelPairing() =>
+      _channel.invokeMethod<void>('localSendCancelPairing');
 
   @override
   Future<String> localSendSendText(LocalSendPeerData peer) async {

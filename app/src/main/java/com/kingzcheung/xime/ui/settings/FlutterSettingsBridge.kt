@@ -2060,6 +2060,39 @@ internal class FlutterSettingsBridge(
                     onFailure = { result.error("UNAVAILABLE", it.message ?: "扫描失败", null) },
                 )
             }
+            "localSendPairPeer" -> {
+                val peer = localSendPeerFrom(call)
+                if (peer == null) {
+                    result.error("INVALID_ARGUMENT", "无效的 LocalSend 设备", null)
+                    return
+                }
+                ensureClipboardSyncServices()
+                LocalSendService.requestLanPairing(activity, peer) { serverUrl, pairingCode, _, _ ->
+                    val pluginId = "com.zime.plugin.windows_clipboard"
+                    runCatching {
+                        val app = activity.applicationContext as Application
+                        com.kingzcheung.xime.clipboard.sync.MacLanReconnect.savePairing(app, serverUrl, pairingCode)
+                        NetworkPolicy.extractHttpHost(serverUrl)?.let { host ->
+                            SettingsPreferences.authorizePluginHost(activity, pluginId, host)
+                        }
+                        SettingsPreferences.setClipboardSyncPluginId(activity, pluginId)
+                        SettingsPreferences.setPluginEnabled(activity, pluginId, true)
+                        SettingsPreferences.setClipboardSyncEnabled(activity, true)
+                        LanUserDbSync.clearKicked(activity)
+                    }
+                    scope.launch {
+                        withContext(Dispatchers.IO) {
+                            runCatching { PluginManager.launchPlugin(pluginId) }
+                            runCatching { LanUserDbSync.syncNow(activity) }
+                        }
+                    }
+                }
+                result.success(null)
+            }
+            "localSendCancelPairing" -> {
+                LocalSendService.cancelLanPairing()
+                result.success(null)
+            }
             "localSendSendText" -> {
                 val peer = localSendPeerFrom(call)
                 if (peer == null) {
@@ -3533,6 +3566,24 @@ internal class FlutterSettingsBridge(
                         "protocolName" to peer.protocolName,
                         "deviceModel" to peer.deviceModel,
                         "deviceType" to peer.deviceType,
+                        "zimeSync" to peer.zimeSync?.let { zs ->
+                            mapOf(
+                                "v" to zs.v,
+                                "deviceId" to zs.deviceId,
+                                "syncPort" to zs.syncPort,
+                                "syncEnabled" to zs.syncEnabled,
+                                "role" to zs.role,
+                            )
+                        },
+                    )
+                },
+                "lanPairing" to LocalSendService.lanPairing.value?.let { lp ->
+                    mapOf(
+                        "requestId" to lp.requestId,
+                        "peerAlias" to lp.peerAlias,
+                        "code" to lp.code,
+                        "status" to lp.status,
+                        "message" to lp.message,
                     )
                 },
                 "lastEvent" to LocalSendService.lastEvent.value,

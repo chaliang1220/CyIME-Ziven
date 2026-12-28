@@ -46,6 +46,15 @@ import javax.net.ssl.TrustManager
 import javax.net.ssl.X509TrustManager
 
 @Serializable
+data class ZimeSyncAdvert(
+    val v: Int = 1,
+    val deviceId: String = "",
+    val syncPort: Int = 0,
+    val syncEnabled: Boolean = false,
+    val role: String = "follower",
+)
+
+@Serializable
 data class LocalSendDeviceInfo(
     val alias: String,
     val version: String = "2.1",
@@ -56,6 +65,7 @@ data class LocalSendDeviceInfo(
     @SerialName("protocol") val protocolName: String = "http",
     val download: Boolean = false,
     val announce: Boolean? = null,
+    val zimeSync: ZimeSyncAdvert? = null,
 )
 
 data class LocalSendPeer(
@@ -67,6 +77,15 @@ data class LocalSendPeer(
     val deviceModel: String,
     val deviceType: String,
     val lastSeenMs: Long,
+    val zimeSync: ZimeSyncAdvert? = null,
+)
+
+data class LanPairingUiState(
+    val requestId: String,
+    val peerAlias: String,
+    val code: String,
+    val status: String, // pending | approved | rejected | error
+    val message: String,
 )
 
 @Serializable
@@ -133,6 +152,12 @@ object LocalSendService {
     private val _lastEvent = MutableStateFlow<String?>(null)
     val lastEvent: StateFlow<String?> = _lastEvent
 
+    private val _lanPairing = MutableStateFlow<LanPairingUiState?>(null)
+    val lanPairing: StateFlow<LanPairingUiState?> = _lanPairing
+
+    @Volatile private var pairingCancelled = false
+    @Volatile private var activePairingReqId: String? = null
+
     private val lanHttpClient: OkHttpClient by lazy {
         val trustAll = object : X509TrustManager {
             override fun checkClientTrusted(chain: Array<out X509Certificate>?, authType: String?) {}
@@ -170,6 +195,13 @@ object LocalSendService {
             protocolName = "http",
             download = false,
             announce = announce,
+            zimeSync = ZimeSyncAdvert(
+                v = 1,
+                deviceId = LanUserDbSync.deviceId(context),
+                syncPort = 0,
+                syncEnabled = false,
+                role = if (LanUserDbSync.isHub(context)) "hub" else "follower",
+            ),
         )
 
     fun start(context: Context) {
@@ -418,8 +450,110 @@ object LocalSendService {
             deviceModel = info.deviceModel ?: "LocalSend",
             deviceType = info.deviceType ?: "desktop",
             lastSeenMs = System.currentTimeMillis(),
+            zimeSync = info.zimeSync,
         )
         _peers.value = peerMap.values.sortedByDescending { it.lastSeenMs }
+    }
+
+    // MARK: - Zero-QR 6-digit LAN Sync Pairing over LocalSend HTTP
+
+    fun cancelLanPairing() {
+        pairingCancelled = true
+        activePairingReqId = null
+        _lanPairing.value = null
+    }
+
+    fun requestLanPairing(
+        context: Context,
+        peer: LocalSendPeer,
+        onApproved: (serverUrl: String, pairingCode: String, deviceId: String, deviceName: String) -> Unit,
+    ) {
+        val appCtx = context.applicationContext
+        pairingCancelled = false
+        val reqId = UUID.randomUUID().toString()
+        activePairingReqId = reqId
+        val rng = SecureRandom()
+        val code = buildString { repeat(6) { append(rng.nextInt(10)) } }
+        _lanPairing.value = LanPairingUiState(
+            requestId = reqId,
+            peerAlias = peer.alias,
+            code = code,
+            status = "pending",
+            message = "请在「${peer.alias}」上核对 6 位确认码并点击「同意配对」",
+        )
+        ioPool.execute {
+            try {
+                val scheme = if (peer.protocolName.equals("https", ignoreCase = true)) "https" else "http"
+                val base = "$scheme://${peer.ip}:${peer.port}"
+                val payload = org.json.JSONObject()
+                    .put("requestId", reqId)
+                    .put("fromDeviceId", LanUserDbSync.deviceId(appCtx))
+                    .put("fromAlias", alias())
+                    .put("fromPlatform", "android")
+                    .put("fromSyncPort", 0)
+                    .put("code", code)
+                    .toString()
+                val req = Request.Builder()
+                    .url("$base/api/zime/v1/pair/request")
+                    .post(payload.toRequestBody("application/json; charset=utf-8".toMediaType()))
+                    .build()
+                lanHttpClient.newCall(req).execute().use { r ->
+                    if (r.code != 200 && r.code != 202) {
+                        error("对方暂不支持免扫码配对 (HTTP ${r.code})，请更新电脑端 ZIME")
+                    }
+                }
+                val deadline = System.currentTimeMillis() + 120_000L
+                while (System.currentTimeMillis() < deadline) {
+                    if (pairingCancelled || activePairingReqId != reqId) return@execute
+                    Thread.sleep(1100L)
+                    if (pairingCancelled || activePairingReqId != reqId) return@execute
+                    val pollReq = Request.Builder()
+                        .url("$base/api/zime/v1/pair/status?requestId=$reqId")
+                        .get()
+                        .build()
+                    val (httpCode, bodyText) = lanHttpClient.newCall(pollReq).execute().use { r ->
+                        r.code to r.body.string()
+                    }
+                    if (httpCode == 404) error("配对请求已过期，请重试")
+                    if (httpCode != 200) continue
+                    val obj = org.json.JSONObject(bodyText)
+                    when (obj.optString("status")) {
+                        "rejected" -> error("对方拒绝了配对请求")
+                        "approved" -> {
+                            val syncPort = obj.optInt("syncPort", 18740)
+                            val pairingCode = obj.optString("pairingCode", "")
+                            if (pairingCode.length < 16) error("对方返回的配对码无效")
+                            val serverUrl = "http://${peer.ip}:$syncPort"
+                            val devId = obj.optString("deviceId", peer.zimeSync?.deviceId ?: peer.fingerprint)
+                            val devName = obj.optString("deviceName", peer.alias)
+                            onApproved(serverUrl, pairingCode, devId, devName)
+                            _lanPairing.value = LanPairingUiState(
+                                requestId = reqId,
+                                peerAlias = devName,
+                                code = code,
+                                status = "approved",
+                                message = "配对成功，已连接到「$devName」",
+                            )
+                            _lastEvent.value = "已免扫码配对「$devName」($serverUrl)"
+                            Thread.sleep(1500L)
+                            if (activePairingReqId == reqId) _lanPairing.value = null
+                            return@execute
+                        }
+                    }
+                }
+                error("等待电脑确认超时（120 秒），请在电脑端点击「同意配对」")
+            } catch (e: Exception) {
+                if (!pairingCancelled && activePairingReqId == reqId) {
+                    _lanPairing.value = LanPairingUiState(
+                        requestId = reqId,
+                        peerAlias = peer.alias,
+                        code = code,
+                        status = "error",
+                        message = e.message ?: "免扫码配对失败",
+                    )
+                }
+            }
+        }
     }
 
     // MARK: - Outbound Sender

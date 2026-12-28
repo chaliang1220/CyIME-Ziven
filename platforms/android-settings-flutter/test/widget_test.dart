@@ -346,6 +346,8 @@ class _FakeSettingsHost implements SettingsHost {
   String? pushLanImageResult = '已发送到电脑剪贴板';
   String pullLanImageResult = '已拉取电脑图片';
   int localSendScanCalls = 0;
+  final List<String> localSendPairPeers = [];
+  int localSendCancelPairingCalls = 0;
   final List<String> localSendTextPeers = [];
   final List<String> localSendFilePeers = [];
   final List<bool> deviceHostEnabledWrites = [];
@@ -2936,6 +2938,16 @@ class _FakeSettingsHost implements SettingsHost {
   @override
   Future<void> localSendScan() async {
     localSendScanCalls++;
+  }
+
+  @override
+  Future<void> localSendPairPeer(LocalSendPeerData peer) async {
+    localSendPairPeers.add(peer.alias);
+  }
+
+  @override
+  Future<void> localSendCancelPairing() async {
+    localSendCancelPairingCalls++;
   }
 
   @override

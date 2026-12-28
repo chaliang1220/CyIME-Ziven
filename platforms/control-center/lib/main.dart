@@ -18,6 +18,7 @@ import 'core/mac_dictionary_service.dart';
 import 'widgets/mac_about.dart';
 import 'widgets/mac_models.dart';
 import 'core/file_picker.dart';
+import 'core/lan_peer_sync_client.dart';
 import 'core/lan_sync_qr.dart';
 import 'core/learned_words.dart';
 import 'core/localsend_client.dart';
@@ -120,10 +121,15 @@ class _ZimeControlCenterAppState extends State<ZimeControlCenterApp> {
                 context: context,
                 builder: (_) => ZimeSkinPicker(
                   library: _skins,
-                  linkCandidates: Platform.isMacOS,
+                  linkCandidates: Platform.isMacOS || Platform.isWindows,
                   openFolder: ZimeNativeBridge.openPath,
                   active: _skin,
-                  onApply: (skin) => setState(() => _skin = skin),
+                  onApply: (skin) {
+                    setState(() => _skin = skin);
+                    if (Platform.isWindows) {
+                      unawaited(ZimeNativeBridge.notifyPreferencesChanged());
+                    }
+                  },
                   cycle: _cycleTheme,
                 ),
               )
@@ -173,7 +179,14 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
   ZimeControlClient? _zimeControl;
   late LocalSendHubClient _localSend;
   ClipboardSyncServer? _clipboardServer;
+  LanPeerSyncClient? _lanPeerClient;
   String _clipboardServerStatus = '';
+  bool _pairingInProgress = false;
+  String _outgoingPairCode = '';
+  String _outgoingPairTarget = '';
+  String _lanPairFeedback = '';
+  bool _lanPairFeedbackOk = true;
+  bool _showFallbackQr = false;
   late final DesktopShell _desktopShell = DesktopShell();
   bool _startupEnabled = false;
   bool? _hubMenuBarOnly;
@@ -455,6 +468,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
     _initLocalSend();
     _refreshLanIP();
     if (!Platform.isMacOS) unawaited(_applyClipboardSyncServer());
+    _restorePairedLanPeer();
     if (_zimeControl != null &&
         !Platform.environment.containsKey('FLUTTER_TEST')) {
       unawaited(_refreshNativeSyncStatus());
@@ -655,6 +669,33 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
         allowSend: _clipboardAllowSend,
         allowReceive: _clipboardAllowReceive,
       ),
+      onUserDbSync: (incoming) async {
+        final merged = LanPeerSyncClient.mergeRemoteUserDbPayload(
+          userDir: _userDir,
+          rust: _rust,
+          myDeviceId: widget.settings.syncDeviceId,
+          incoming: incoming,
+        );
+        if (merged.phrasesAdded > 0) {
+          unawaited(ZimeNativeBridge.redeployRime());
+        }
+        if (mounted) {
+          setState(() {
+            _loadData();
+          });
+        }
+        final response = LanPeerSyncClient.buildLocalUserDbPayload(
+          userDir: _userDir,
+          rust: _rust,
+          deviceId: widget.settings.syncDeviceId,
+          deviceName: widget.settings.syncDeviceName.trim().isNotEmpty
+              ? widget.settings.syncDeviceName.trim()
+              : widget.settings.localSendAlias,
+          platform: Platform.isWindows ? 'windows' : Platform.operatingSystem,
+          isHub: _syncRole == 'hub',
+        );
+        return (200, response);
+      },
       rust: _rust,
     );
     try {
@@ -689,7 +730,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
       ? 'macOS 原生偏好（${_native.domain}）'
       : '本机配置文件（${_native.storagePath}）';
 
-  String get _notifyNativeSuffix => Platform.isMacOS ? '，并通知 ZIME 即时应用' : '';
+  String get _notifyNativeSuffix => (Platform.isMacOS || Platform.isWindows) ? '，并通知 ZIME 即时应用' : '';
 
   String _readNativeString(String key, String fallback) {
     final v = _nativePrefs[key];
@@ -865,9 +906,30 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
       autoAcceptText: _autoAcceptText,
       acceptIncoming: true,
       remoteControl: _zimeControl,
+      zimeSyncInfoProvider: () => ZimeSyncHostInfo(
+        deviceId: widget.settings.syncDeviceId,
+        deviceName: widget.settings.syncDeviceName.trim().isNotEmpty
+            ? widget.settings.syncDeviceName.trim()
+            : widget.settings.localSendAlias,
+        syncPort: _clipboardSyncPort,
+        syncEnabled: _clipboardSyncEnabled,
+        role: _syncRole,
+        pairingCode: _activePairingCode,
+      ),
+      onEnsureSyncServerEnabled: () async {
+        if (!_clipboardSyncEnabled) {
+          _clipboardSyncEnabled = true;
+          _native.writeBool('zime.clipboard.syncEnabled', true);
+          _native.writeInt('zime.clipboard.syncPort', _clipboardSyncPort);
+          _native.writeString('zime.sync.pairingCode', _activePairingCode);
+          if (mounted) setState(() {});
+        }
+        await _applyClipboardSyncServer();
+      },
     );
     _peerSub = _localSend.peersStream.listen((list) {
       if (mounted) setState(() => _peers = list);
+      _updatePairedLanPeerIpFromDiscovery(list);
     });
     _changeSub = _localSend.changesStream.listen((_) {
       if (mounted) setState(() {});
@@ -921,9 +983,183 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
     setState(_loadData);
   }
 
+  void _restorePairedLanPeer() {
+    final url = widget.settings.pairedLanPeerUrl.trim();
+    final code = widget.settings.pairedLanPeerCode.trim();
+    if (url.isEmpty || code.length < 16) return;
+    _startLanPeerClient(
+      peerId: widget.settings.pairedLanPeerId,
+      peerName: widget.settings.pairedLanPeerName.isNotEmpty
+          ? widget.settings.pairedLanPeerName
+          : url,
+      peerUrl: url,
+      pairingCode: code,
+      peerPlatform: widget.settings.pairedLanPeerPlatform,
+    );
+  }
+
+  void _startLanPeerClient({
+    required String peerId,
+    required String peerName,
+    required String peerUrl,
+    required String pairingCode,
+    required String peerPlatform,
+  }) {
+    _lanPeerClient?.stop();
+    final client = LanPeerSyncClient(
+      clipboard: _HubClipboardStore(),
+      rust: _rust,
+      userDir: _userDir,
+      myDeviceId: widget.settings.syncDeviceId,
+      myDeviceName: widget.settings.syncDeviceName.trim().isNotEmpty
+          ? widget.settings.syncDeviceName.trim()
+          : widget.settings.localSendAlias,
+      myPlatform: Platform.isMacOS
+          ? 'macos'
+          : Platform.isWindows
+              ? 'windows'
+              : Platform.operatingSystem,
+      isHubProvider: () => _syncRole == 'hub',
+      peerDeviceId: peerId,
+      peerName: peerName,
+      peerUrl: peerUrl,
+      pairingCode: pairingCode,
+      peerPlatform: peerPlatform,
+      onStatusChanged: () {
+        if (mounted) setState(() {});
+      },
+      onDataMerged: () {
+        if (mounted) setState(_loadData);
+      },
+    );
+    _lanPeerClient = client;
+    client.start();
+  }
+
+  void _updatePairedLanPeerIpFromDiscovery(List<DiscoveredLocalSendPeer> list) {
+    final targetId = widget.settings.pairedLanPeerId.trim();
+    if (targetId.isEmpty || _lanPeerClient == null) return;
+    for (final peer in list) {
+      final zs = peer.zimeSync;
+      if (zs != null && zs.deviceId == targetId && zs.syncPort > 0) {
+        final nextUrl = 'http://${peer.ip}:${zs.syncPort}';
+        if (nextUrl != widget.settings.pairedLanPeerUrl) {
+          widget.settings.pairedLanPeerUrl = nextUrl;
+          widget.settings.pairedLanPeerName = peer.alias;
+          widget.settings.save(_userDir);
+          _lanPeerClient?.updateEndpoint(nextUrl, newName: peer.alias);
+        }
+        break;
+      }
+    }
+  }
+
+  Future<void> _startZeroQrPairing(DiscoveredLocalSendPeer peer) async {
+    if (_pairingInProgress) return;
+    setState(() {
+      _pairingInProgress = true;
+      _outgoingPairCode = '';
+      _outgoingPairTarget = peer.alias;
+      _lanPairFeedback = '正在向「${peer.alias}」发起免扫码配对…';
+      _lanPairFeedbackOk = true;
+    });
+    try {
+      final grant = await _localSend.requestZimePairing(
+        peer,
+        myDeviceId: widget.settings.syncDeviceId,
+        myAlias: widget.settings.localSendAlias,
+        myPlatform: Platform.isMacOS
+            ? 'macos'
+            : Platform.isWindows
+                ? 'windows'
+                : Platform.operatingSystem,
+        mySyncPort: _clipboardSyncPort,
+        onCodeGenerated: (code) {
+          if (mounted) {
+            setState(() {
+              _outgoingPairCode = code;
+              _lanPairFeedback = '请在「${peer.alias}」上核对确认码并点击「同意配对」';
+            });
+          }
+        },
+      );
+      widget.settings
+        ..pairedLanPeerId = grant.deviceId
+        ..pairedLanPeerName = grant.deviceName
+        ..pairedLanPeerUrl = grant.serverUrl
+        ..pairedLanPeerCode = grant.pairingCode
+        ..pairedLanPeerPlatform = grant.platform;
+      widget.settings.save(_userDir);
+      _startLanPeerClient(
+        peerId: grant.deviceId,
+        peerName: grant.deviceName,
+        peerUrl: grant.serverUrl,
+        pairingCode: grant.pairingCode,
+        peerPlatform: grant.platform,
+      );
+      if (mounted) {
+        setState(() {
+          _pairingInProgress = false;
+          _outgoingPairCode = '';
+          _lanPairFeedbackOk = true;
+          _lanPairFeedback = '已免扫码配对「${grant.deviceName}」，实时剪贴板同步已建立';
+        });
+      }
+      unawaited(_syncPairedLanPeerNow());
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _pairingInProgress = false;
+          _outgoingPairCode = '';
+          _lanPairFeedbackOk = false;
+          _lanPairFeedback = '$e'.replaceFirst('Exception: ', '');
+        });
+      }
+    }
+  }
+
+  Future<void> _syncPairedLanPeerNow() async {
+    final client = _lanPeerClient;
+    if (client == null) return;
+    try {
+      final msg = await client.syncUserDataNow();
+      if (mounted) {
+        setState(() {
+          _lanPairFeedbackOk = true;
+          _lanPairFeedback = msg;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _lanPairFeedbackOk = false;
+          _lanPairFeedback = '同步失败：${'$e'.replaceFirst('Exception: ', '')}';
+        });
+      }
+    }
+  }
+
+  void _disconnectPairedLanPeer() {
+    _lanPeerClient?.stop();
+    _lanPeerClient = null;
+    widget.settings
+      ..pairedLanPeerId = ''
+      ..pairedLanPeerName = ''
+      ..pairedLanPeerUrl = ''
+      ..pairedLanPeerCode = ''
+      ..pairedLanPeerPlatform = '';
+    widget.settings.save(_userDir);
+    setState(() {
+      _lanPairFeedbackOk = true;
+      _lanPairFeedback = '已断开与对端电脑的局域网直连配对';
+    });
+  }
+
   @override
   void dispose() {
     _syncStatusTimer?.cancel();
+    _lanPeerClient?.stop();
+    _lanPeerClient = null;
     final clipboardServer = _clipboardServer;
     _clipboardServer = null;
     if (clipboardServer != null) unawaited(clipboardServer.stop());
@@ -991,27 +1227,29 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
       subtitle: '输入法、外观与多模态参数',
     ),
     (
-      label: Platform.isMacOS ? '核心诊断' : '核心与关于',
+      label: (Platform.isMacOS || Platform.isWindows) ? '核心诊断' : '核心与关于',
       icon: Icons.memory_rounded,
       code: '06',
       tag: 'DIAGNOSTICS',
       subtitle: 'Rust 核心、架构与运行诊断',
     ),
-    if (Platform.isMacOS)
+    if (Platform.isMacOS || Platform.isWindows)
       (
         label: '本地模型',
         icon: Icons.memory_rounded,
         code: '07',
         tag: 'MODELS',
-        subtitle: '听写、词库与实际使用记录',
+        subtitle: Platform.isMacOS
+            ? '听写、词库与实际使用记录'
+            : '输入引擎、已编译词库与在线服务',
       ),
-    if (Platform.isMacOS)
+    if (Platform.isMacOS || Platform.isWindows)
       (
         label: '关于 ZIME',
         icon: Icons.info_outline_rounded,
         code: '08',
         tag: 'ABOUT',
-        subtitle: 'Mac 版信息与更新记录',
+        subtitle: Platform.isMacOS ? 'Mac 版信息与更新记录' : 'Windows 版信息与更新记录',
       ),
   ];
 
@@ -1030,9 +1268,9 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
         _buildSyncTab(cs),
         _buildSettingsTab(cs),
         _buildAboutTab(cs),
-        if (Platform.isMacOS)
+        if (Platform.isMacOS || Platform.isWindows)
           _selectedIndex == 6 ? const MacModels() : const SizedBox.shrink(),
-        if (Platform.isMacOS) const MacAbout(),
+        if (Platform.isMacOS || Platform.isWindows) const MacAbout(),
       ],
     );
 
@@ -1045,6 +1283,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
               child: Column(
                 children: [
                   _buildDesktopTopbar(cs, tokens),
+                  _buildIncomingPairingBanner(cs, tokens),
                   Expanded(
                     child: Align(
                       alignment: Alignment.topCenter,
@@ -4363,9 +4602,12 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
         const SizedBox(height: 20),
         _buildNodeRoleCard(cs),
         const SizedBox(height: 20),
+        _buildNearbyLanPairingCard(cs),
+        const SizedBox(height: 20),
+        if (_showFallbackQr) ...[
         RheinmetallCard(
-          title: '扫码同步（手机 ZIME → 跨端同步 → 扫码连接）',
-          code: 'MODULE // QR PAIRING',
+          title: '备用二维码配对（受限网络兜底）',
+          code: 'MODULE // QR FALLBACK',
           children: [
             Builder(
               builder: (context) {
@@ -4563,8 +4805,9 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
           ],
         ),
         const SizedBox(height: 20),
+        ],
         RheinmetallCard(
-          title: '局域网剪贴板同步（兼容 Android ZIME）',
+          title: '局域网剪贴板同步（兼容 Mac / Windows / Android ZIME）',
           trailing: Material(
             type: MaterialType.transparency,
             child: RheinmetallSwitch(
@@ -5326,7 +5569,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
   // ---------------------------------------------------------------------------
 
   Widget _buildSettingsTab(ColorScheme cs) {
-    final candidateSkin = Platform.isMacOS ? widget.skin : null;
+    final candidateSkin = (Platform.isMacOS || Platform.isWindows) ? widget.skin : null;
     final schemaOptions = [..._schemas];
     if (!schemaOptions.any((s) => s.id == _activeSchemaId)) {
       schemaOptions.insert(
@@ -5478,6 +5721,8 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
         RheinmetallCard(
           title: Platform.isMacOS
               ? 'macOS 原生 ZIME 偏好（写回 com.ziven.inputmethod.ZIME）'
+              : Platform.isWindows
+              ? 'Windows 原生 ZIME 偏好（即时热重载至 zime_server.exe）'
               : '本机 ZIME 偏好（写回原生配置文件）',
           children: [
             Wrap(
@@ -5503,6 +5748,8 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                   ? '当前平台不支持读取或写入本机配置，仅保存在控制台设置。'
                   : Platform.isMacOS
                   ? '通过 defaults / plutil 读写 macOS 原生 UserDefaults；写入后需重启 ZIME 或重新部署输入法生效。'
+                  : Platform.isWindows
+                  ? '读写 ${_native.storagePath}，保存后即时通知 Windows 常驻输入服务 zime_server.exe 生效。'
                   : '读写本机配置文件 ${_native.storagePath}，供 Windows/Linux 后端读取；写入后需重启 ZIME 或本机输入法后端生效。',
               style: TextStyle(fontSize: 11.5, color: cs.onSurfaceVariant),
             ),
@@ -6411,6 +6658,8 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
             _actionNote(
               Platform.isMacOS
                   ? '写入后立即通知原生 ZIME 重新加载偏好。'
+                  : Platform.isWindows
+                  ? '写入 ${_native.storagePath}，并即时通知 Windows ZIME 后端生效。'
                   : '写入 ${_native.storagePath}，由本机输入法后端读取。',
             ),
           ],
@@ -7233,6 +7482,346 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
           ? '已保存到 ${ConsoleSettings.filePath(_userDir)}'
           : '保存失败：无法写入设置文件';
     });
+  }
+
+  // ---------------------------------------------------------------------------
+  // 免扫码局域网配对（LocalSend 自动发现 + 6 位确认码）
+  // ---------------------------------------------------------------------------
+
+  Widget _buildIncomingPairingBanner(ColorScheme cs, RheinmetallTokens tokens) {
+    final pending = _localSend.pendingPairRequests;
+    if (pending.isEmpty) return const SizedBox.shrink();
+    final req = pending.first;
+    final formattedCode = req.code.length == 6
+        ? '${req.code.substring(0, 3)} ${req.code.substring(3)}'
+        : req.code;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+      decoration: BoxDecoration(
+        color: cs.primaryContainer.withValues(alpha: 0.92),
+        border: Border(
+          bottom: BorderSide(color: cs.primary.withValues(alpha: 0.5), width: 1),
+        ),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.link_rounded, size: 20, color: cs.primary),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '收到来自「${req.fromAlias}」（${req.fromIp}）的局域网同步配对请求',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: cs.onPrimaryContainer,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  '请核对对方屏幕上的 6 位确认码：$formattedCode',
+                  style: TextStyle(
+                    fontFamily: 'monospace',
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: cs.primary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          OutlinedButton(
+            onPressed: () => unawaited(_localSend.rejectPairing(req.requestId)),
+            child: const Text('拒绝', style: TextStyle(fontSize: 12)),
+          ),
+          const SizedBox(width: 8),
+          FilledButton.icon(
+            onPressed: () => unawaited(_localSend.approvePairing(req.requestId)),
+            icon: const Icon(Icons.check_rounded, size: 15),
+            label: const Text('同意配对', style: TextStyle(fontSize: 12)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildNearbyLanPairingCard(ColorScheme cs) {
+    final tokens = RheinmetallTokens.of(context);
+    final zimeHosts = _peers.where((p) => p.isZimeSyncHost).toList();
+    final zimeAll = _peers.where((p) => p.isZimePeer).toList();
+    final client = _lanPeerClient;
+    final formattedOutCode = _outgoingPairCode.length == 6
+        ? '${_outgoingPairCode.substring(0, 3)} ${_outgoingPairCode.substring(3)}'
+        : _outgoingPairCode;
+
+    return RheinmetallCard(
+      title: '局域网免扫码配对（Mac · Windows · Android 自动发现）',
+      code: 'MODULE // LAN DISCOVERY',
+      trailing: OutlinedButton.icon(
+        onPressed: () => unawaited(_localSend.scanNearby()),
+        icon: const Icon(Icons.radar_rounded, size: 15),
+        label: const Text('扫描附近设备', style: TextStyle(fontSize: 12)),
+      ),
+      children: [
+        Text(
+          '复用 LocalSend 组播自动发现同一 Wi-Fi 下的 Mac、Windows 与 Android 设备。点「一键配对」并在对方屏幕上核对 6 位确认码点「同意」，即可免扫码直连同步剪贴板、短语与输入统计。',
+          style: TextStyle(fontSize: 12, height: 1.45, color: cs.onSurfaceVariant),
+        ),
+        const SizedBox(height: 14),
+        if (client != null) ...[
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: cs.surfaceContainerLow,
+              borderRadius: BorderRadius.circular(2),
+              border: Border.all(
+                color: (client.isOnline ? tokens.success : tokens.amber)
+                    .withValues(alpha: 0.6),
+                width: 1,
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(
+                      client.isOnline ? Icons.wifi_rounded : Icons.wifi_off_rounded,
+                      size: 18,
+                      color: client.isOnline ? tokens.success : tokens.amber,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        '已配对：${client.peerName}（${client.peerUrl}）',
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    RheinmetallStatusTag(
+                      label: client.isOnline ? '直连在线' : '等待重连',
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  client.statusText,
+                  style: TextStyle(fontSize: 11.5, color: cs.onSurfaceVariant),
+                ),
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 8,
+                  children: [
+                    FilledButton.icon(
+                      onPressed: client.isSyncing ? null : _syncPairedLanPeerNow,
+                      icon: client.isSyncing
+                          ? const SizedBox(
+                              width: 13,
+                              height: 13,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.sync_rounded, size: 15),
+                      label: Text(
+                        client.isSyncing ? '同步中…' : '立即双向同步短语与统计',
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: () => unawaited(client.probe()),
+                      icon: const Icon(Icons.refresh_rounded, size: 15),
+                      label: const Text('检测连接', style: TextStyle(fontSize: 12)),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: _disconnectPairedLanPeer,
+                      icon: const Icon(Icons.link_off_rounded, size: 15),
+                      label: const Text('断开配对', style: TextStyle(fontSize: 12)),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+        ],
+        if (_pairingInProgress && _outgoingPairCode.isNotEmpty) ...[
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: cs.primaryContainer.withValues(alpha: 0.45),
+              borderRadius: BorderRadius.circular(2),
+              border: Border.all(color: cs.primary.withValues(alpha: 0.5)),
+            ),
+            child: Row(
+              children: [
+                const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2.2),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '等待「$_outgoingPairTarget」确认配对…',
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '6 位确认码：$formattedOutCode',
+                        style: TextStyle(
+                          fontFamily: 'monospace',
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 2,
+                          color: cs.primary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                OutlinedButton(
+                  onPressed: () {
+                    _localSend.cancelOutgoingPairing();
+                    setState(() {
+                      _pairingInProgress = false;
+                      _outgoingPairCode = '';
+                    });
+                  },
+                  child: const Text('取消', style: TextStyle(fontSize: 12)),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+        ],
+        if (zimeAll.isEmpty)
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+            decoration: BoxDecoration(
+              color: cs.surfaceContainer,
+              borderRadius: BorderRadius.circular(2),
+            ),
+            child: Text(
+              '暂未扫描到附近的 ZIME 设备（当前已发现 ${_peers.length} 台 LocalSend 设备）。请确保对端电脑或手机已打开 ZIME 并连接同一 Wi-Fi，然后点击右上角「扫描附近设备」。',
+              style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
+            ),
+          )
+        else
+          for (final peer in zimeAll)
+            Container(
+              margin: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+              decoration: BoxDecoration(
+                color: cs.surfaceContainer,
+                borderRadius: BorderRadius.circular(2),
+                border: Border.all(
+                  color: cs.outlineVariant.withValues(alpha: 0.7),
+                  width: 0.8,
+                ),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    peer.deviceType == 'mobile'
+                        ? Icons.phone_android_rounded
+                        : Icons.computer_rounded,
+                    size: 18,
+                    color: cs.primary,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          peer.alias,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '${peer.deviceModel} · ${peer.ip}${peer.isZimeSyncHost ? ' · 同步端口 ${peer.zimeSync!.syncPort}' : ' · 移动设备（可在手机端点击本机发起配对）'}',
+                          style: TextStyle(
+                            fontFamily: 'monospace',
+                            fontSize: 11,
+                            color: cs.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (peer.isZimeSyncHost)
+                    FilledButton.icon(
+                      onPressed: _pairingInProgress
+                          ? null
+                          : () => unawaited(_startZeroQrPairing(peer)),
+                      icon: const Icon(Icons.link_rounded, size: 15),
+                      label: Text(
+                        widget.settings.pairedLanPeerId == peer.zimeSync?.deviceId
+                            ? '重新配对'
+                            : '一键配对',
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                    )
+                  else
+                    const RheinmetallStatusTag(label: '手机端发起'),
+                ],
+              ),
+            ),
+        if (_lanPairFeedback.isNotEmpty) ...[
+          const SizedBox(height: 6),
+          Text(
+            _lanPairFeedback,
+            style: TextStyle(
+              fontSize: 12,
+              color: _lanPairFeedbackOk ? cs.primary : cs.error,
+            ),
+          ),
+        ],
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            TextButton.icon(
+              onPressed: () => setState(() => _showFallbackQr = !_showFallbackQr),
+              icon: Icon(
+                _showFallbackQr ? Icons.expand_less_rounded : Icons.qr_code_2_rounded,
+                size: 16,
+              ),
+              label: Text(
+                _showFallbackQr ? '收起备用二维码' : '受限网络？显示备用二维码 / 手动配对码',
+                style: const TextStyle(fontSize: 11.5),
+              ),
+            ),
+            const Spacer(),
+            Text(
+              '已发现 ZIME 主机 ${zimeHosts.length} 台',
+              style: TextStyle(
+                fontFamily: 'monospace',
+                fontSize: 11,
+                color: cs.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
   }
 
   // ---------------------------------------------------------------------------

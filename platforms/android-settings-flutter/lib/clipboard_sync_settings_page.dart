@@ -538,7 +538,7 @@ class _ClipboardSyncSettingsPageState extends State<ClipboardSyncSettingsPage>
       accent = cs.outline;
       badge = '未连接';
       headline = '尚未配对电脑设备';
-      subline = '打开 Mac 端「ZIME 偏好设置 → 手机同步」，扫码即可一键互联';
+      subline = '与 Mac 或 Windows 电脑连接同一 Wi-Fi，下方自动发现后点「一键配对」即可免扫码互联';
     }
     final banner = _bannerMessage ?? data.status;
     final bannerError =
@@ -732,6 +732,7 @@ class _ClipboardSyncSettingsPageState extends State<ClipboardSyncSettingsPage>
           ),
         ],
         const SizedBox(height: 12),
+        ..._buildNearbyDesktopSection(data),
         if (data.endpoint != null) ...[
           SizedBox(
             width: double.infinity,
@@ -795,17 +796,179 @@ class _ClipboardSyncSettingsPageState extends State<ClipboardSyncSettingsPage>
               ),
             ],
           ),
-        ] else
+        ] else ...[
           SizedBox(
             width: double.infinity,
             child: FilledButton.icon(
-              onPressed: _scanAndConnect,
-              icon: const Icon(Icons.qr_code_scanner_rounded, size: 18),
-              label: const Text('扫码连接电脑'),
+              onPressed: () => _run(
+                widget.host.localSendScan,
+                failureMessage: '扫描附近电脑失败',
+              ),
+              icon: const Icon(Icons.radar_rounded, size: 18),
+              label: const Text('扫描附近 ZIME 电脑（免扫码）'),
             ),
           ),
+          const SizedBox(height: 6),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+              onPressed: _scanAndConnect,
+              icon: const Icon(Icons.qr_code_scanner_rounded, size: 15),
+              label: const Text('扫码连接电脑', style: TextStyle(fontSize: 12)),
+            ),
+          ),
+        ],
       ],
     );
+  }
+
+  List<Widget> _buildNearbyDesktopSection(ClipboardSyncData data) {
+    final cs = Theme.of(context).colorScheme;
+    final pairing = data.localSendLanPairing;
+    final hosts = data.localSendPeers.where((p) => p.isZimeSyncHost).toList();
+    final widgets = <Widget>[];
+    if (pairing != null) {
+      final code = pairing.code.length == 6
+          ? '${pairing.code.substring(0, 3)} ${pairing.code.substring(3)}'
+          : pairing.code;
+      widgets.add(
+        Container(
+          width: double.infinity,
+          margin: const EdgeInsets.only(bottom: 10),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: pairing.status == 'error'
+                ? cs.errorContainer
+                : cs.primaryContainer.withValues(alpha: 0.55),
+            borderRadius: BorderRadius.circular(2),
+            border: Border.all(
+              color: (pairing.status == 'error' ? cs.error : cs.primary)
+                  .withValues(alpha: 0.5),
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      pairing.message,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: pairing.status == 'error'
+                            ? cs.onErrorContainer
+                            : cs.onSurface,
+                      ),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () => unawaited(widget.host.localSendCancelPairing()),
+                    child: const Text('取消', style: TextStyle(fontSize: 12)),
+                  ),
+                ],
+              ),
+              if (pairing.status == 'pending' && code.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(
+                    '6 位确认码：$code',
+                    style: TextStyle(
+                      fontFamily: 'monospace',
+                      fontSize: 20,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 2,
+                      color: cs.primary,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      );
+    }
+    if (hosts.isNotEmpty) {
+      widgets.add(
+        Padding(
+          padding: const EdgeInsets.only(bottom: 6),
+          child: Row(
+            children: [
+              Text(
+                '附近 ZIME 电脑（${hosts.length}）',
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                  color: cs.primary,
+                ),
+              ),
+              const Spacer(),
+              TextButton(
+                onPressed: () => unawaited(widget.host.localSendScan()),
+                child: const Text('刷新', style: TextStyle(fontSize: 11.5)),
+              ),
+            ],
+          ),
+        ),
+      );
+      for (final host in hosts) {
+        widgets.add(
+          Container(
+            margin: const EdgeInsets.only(bottom: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            decoration: BoxDecoration(
+              color: cs.surfaceContainerLow,
+              borderRadius: BorderRadius.circular(2),
+              border: Border.all(
+                color: cs.outlineVariant.withValues(alpha: 0.65),
+                width: 0.8,
+              ),
+            ),
+            child: Row(
+              children: [
+                Icon(Icons.computer_rounded, size: 18, color: cs.primary),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        host.alias,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      Text(
+                        '${host.deviceModel} · ${host.ip}:${host.zimeSyncPort}',
+                        style: TextStyle(
+                          fontFamily: 'monospace',
+                          fontSize: 10.5,
+                          color: cs.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                FilledButton(
+                  onPressed: pairing?.status == 'pending'
+                      ? null
+                      : () => _run(
+                            () => widget.host.localSendPairPeer(host),
+                            failureMessage: '发起免扫码配对失败',
+                          ),
+                  child: const Text('一键配对', style: TextStyle(fontSize: 12)),
+                ),
+              ],
+            ),
+          ),
+        );
+      }
+      widgets.add(const SizedBox(height: 6));
+    }
+    return widgets;
   }
 
   String _hostOf(String endpoint) =>

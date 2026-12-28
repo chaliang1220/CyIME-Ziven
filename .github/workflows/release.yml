@@ -1,20 +1,45 @@
-name: Build and Release APK
+name: ZIME Multi-Platform Release
 
 on:
   push:
-    tags:
-      - 'v*.*.*'
+    tags: ['v*.*.*']
   workflow_dispatch:
-    inputs:
-      tag:
-        description: 'Release tag, e.g. v1.17.0 (must already exist)'
-        required: true
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: distribution-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
-  build:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: version
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            python3 scripts/distribution.py --tag "$GITHUB_REF_NAME"
+          fi
+          version=$(python3 scripts/distribution.py)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          python3 -m unittest discover -s scripts -p test_distribution.py
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo test --locked --manifest-path shared/core/Cargo.toml
+
+  windows:
+    needs: check
+    uses: ./.github/workflows/windows-hub.yml
+
+  macos:
+    needs: check
+    uses: ./.github/workflows/zime-release.yml
+
+  android:
+    needs: check
     runs-on: ubuntu-latest
 
     steps:
@@ -120,45 +145,52 @@ jobs:
             echo "Verified: $apk"
           done
 
-      - name: Get version from tag
-        id: get_version
-        env:
-          DISPATCH_TAG: ${{ inputs.tag }}
-        run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            VERSION="$DISPATCH_TAG"
-          else
-            VERSION="${GITHUB_REF#refs/tags/}"
-          fi
-          echo "VERSION=$VERSION" >> $GITHUB_OUTPUT
-
-      - name: Find APKs and plugin XIPKs
-        id: find_apks
-        run: |
-          MAIN_APKS=$(find app/build/outputs/apk/distribution -name "ZIME-*.apk" -type f | sort | tr '\n' ',' | sed 's/,$//')
-          PLUGIN_XIPKS=$(find build/plugin-release -name "*.xipk" -type f | sort | tr '\n' ',' | sed 's/,$//')
-
-          echo "main_apks=$MAIN_APKS" >> $GITHUB_OUTPUT
-          echo "plugin_xipks=$PLUGIN_XIPKS" >> $GITHUB_OUTPUT
-
-          if [ -z "$MAIN_APKS" ]; then
-            echo "::warning::No main app APKs found!"
-          fi
-          if [ -z "$PLUGIN_XIPKS" ]; then
-            echo "::warning::No plugin XIPKs found!"
-          fi
-
-      - name: Create Release
-        uses: softprops/action-gh-release@v3
+      - uses: actions/upload-artifact@v4
         with:
-          tag_name: ${{ steps.get_version.outputs.VERSION }}
-          name: ZIME ${{ steps.get_version.outputs.VERSION }}
-          generate_release_notes: false
-          files: |
-            ${{ steps.find_apks.outputs.main_apks }}
-            ${{ steps.find_apks.outputs.plugin_xipks }}
-          overwrite: true
-          draft: false
-          prerelease: false
+          name: zime-android
+          if-no-files-found: error
+          path: |
+            app/build/outputs/apk/distribution/*.apk
+            build/plugin-release/*.xipk
+
+  assemble:
+    needs: [check, android, macos, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: packages
+      - name: Verify the package set and generate checksums
+        run: |
+          mkdir dist
+          find packages -type f -exec cp -t dist {} +
+          python3 scripts/distribution.py --assets dist
+          cd dist
+          sha256sum -c SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: distribution-${{ needs.check.outputs.version }}
+          path: dist/*
+          compression-level: 0
+
+  publish:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: [check, assemble]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: distribution-${{ needs.check.outputs.version }}
+          path: dist
+      - name: Publish only after every file has uploaded
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          (cd dist && sha256sum -c SHA256SUMS)
+          gh release create "$GITHUB_REF_NAME" --verify-tag --draft --title "ZIME $VERSION" --notes-file "docs/$VERSION.md" dist/*
+          gh release edit "$GITHUB_REF_NAME" --draft=false

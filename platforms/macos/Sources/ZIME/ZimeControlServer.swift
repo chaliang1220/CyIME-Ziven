@@ -270,6 +270,20 @@ public final class ZimeControlServer {
             onMain { LocalSendService.shared.scanNearby() }
             return ["ok": true]
 
+        case "localsend.pair_approve":
+            guard let requestId = request["requestId"] as? String, !requestId.isEmpty else {
+                return ["ok": false, "error": "缺少 requestId"]
+            }
+            onMain { LocalSendService.shared.approvePairing(requestId: requestId) }
+            return onMain { ["ok": true, "status": Self.localSendStatus()] }
+
+        case "localsend.pair_reject":
+            guard let requestId = request["requestId"] as? String, !requestId.isEmpty else {
+                return ["ok": false, "error": "缺少 requestId"]
+            }
+            onMain { LocalSendService.shared.rejectPairing(requestId: requestId) }
+            return onMain { ["ok": true, "status": Self.localSendStatus()] }
+
         case "localsend.send_text":
             guard let fingerprint = request["fingerprint"] as? String,
                   let text = request["text"] as? String else {
@@ -358,7 +372,7 @@ public final class ZimeControlServer {
             "downloadDir": service.downloadsDir.path,
             "logs": service.recentLogs,
             "peers": service.peers.map { peer in
-                [
+                var item: [String: Any] = [
                     "fingerprint": peer.fingerprint,
                     "alias": peer.alias,
                     "ip": peer.ip,
@@ -367,6 +381,28 @@ public final class ZimeControlServer {
                     "deviceModel": peer.deviceModel,
                     "deviceType": peer.deviceType,
                     "lastSeenMs": Int(peer.lastSeen.timeIntervalSince1970 * 1000),
+                ]
+                if let zs = peer.zimeSync {
+                    item["zimeSync"] = [
+                        "v": zs.v,
+                        "deviceId": zs.deviceId,
+                        "syncPort": zs.syncPort,
+                        "syncEnabled": zs.syncEnabled,
+                        "role": zs.role,
+                    ]
+                }
+                return item
+            },
+            "pendingPairs": service.pendingPairRequests.map { req in
+                [
+                    "requestId": req.requestId,
+                    "fromDeviceId": req.fromDeviceId,
+                    "fromAlias": req.fromAlias,
+                    "fromPlatform": req.fromPlatform,
+                    "fromIp": req.fromIp,
+                    "fromSyncPort": req.fromSyncPort,
+                    "code": req.code,
+                    "createdAtMs": Int(req.createdAt.timeIntervalSince1970 * 1000),
                 ] as [String: Any]
             },
         ]

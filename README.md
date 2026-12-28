@@ -13,6 +13,7 @@ ZIME 是基于 [CyIME](https://github.com/Cyletix/CyIME) 深度二开维护的�
 > **开源声明**：本仓库基于 [Cyletix/CyIME](https://github.com/Cyletix/CyIME)（GNU GPL-3.0）独立演进维护，保留完整上游开源协议与致谢。
 >
 > **下载**：Android APK、插件包与 macOS 安装包发布在 [Releases](https://github.com/chaliang1220/CyIME-Ziven/releases)。
+> **桌面端本地构建**：[Mac 与 Windows 分机打包、版本同步及校验](docs/desktop-distribution.md)
 
 ---
 

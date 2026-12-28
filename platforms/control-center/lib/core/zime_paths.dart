@@ -48,6 +48,8 @@ class ZimePaths {
       out.add('$home/Library/ZIME/SharedSupport');
     } else if (Platform.isWindows) {
       out.add('${Platform.environment['APPDATA'] ?? home}\\ZIME\\SharedSupport');
+      final pf = Platform.environment['ProgramFiles']?.trim() ?? r'C:\Program Files';
+      out.add('$pf\\ZIME\\WinIME\\shared');
     } else {
       out.add('$home/.local/share/zime/SharedSupport');
     }

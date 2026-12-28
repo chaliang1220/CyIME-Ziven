@@ -1,0 +1,5 @@
+LIBRARY zime_rime
+EXPORTS
+    rime_get_api
+    RimeRegisterModule
+    RimeFindModule

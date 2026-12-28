@@ -114,4 +114,7 @@ hs_err_pid*.log
 /platforms/macos/build/
 /platforms/macos/vendor/
 /platforms/macos/Resources/SharedSupport/
+
+# Windows IME prototype build artifacts
+/platforms/windows/build/
 /shared/core/target/

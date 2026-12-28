@@ -173,6 +173,10 @@ class LocalSendPeerData {
     required this.protocolName,
     required this.deviceModel,
     required this.deviceType,
+    this.zimeSyncDeviceId = '',
+    this.zimeSyncPort = 0,
+    this.zimeSyncEnabled = false,
+    this.zimeSyncRole = '',
   });
 
   final String fingerprint;
@@ -182,6 +186,12 @@ class LocalSendPeerData {
   final String protocolName;
   final String deviceModel;
   final String deviceType;
+  final String zimeSyncDeviceId;
+  final int zimeSyncPort;
+  final bool zimeSyncEnabled;
+  final String zimeSyncRole;
+
+  bool get isZimeSyncHost => zimeSyncDeviceId.isNotEmpty && zimeSyncPort > 0;
 
   static LocalSendPeerData? fromMap(Object? raw) {
     if (raw is! Map) return null;
@@ -192,6 +202,8 @@ class LocalSendPeerData {
       return null;
     }
     final port = map['port'];
+    final zsRaw = map['zimeSync'];
+    final zs = zsRaw is Map ? Map<Object?, Object?>.from(zsRaw) : const {};
     return LocalSendPeerData(
       fingerprint: fingerprint,
       alias: map['alias'] is String ? map['alias'] as String : ip,
@@ -206,6 +218,40 @@ class LocalSendPeerData {
       deviceType: map['deviceType'] is String
           ? map['deviceType'] as String
           : '',
+      zimeSyncDeviceId: zs['deviceId'] is String ? zs['deviceId'] as String : '',
+      zimeSyncPort: zs['syncPort'] is num ? (zs['syncPort'] as num).toInt() : 0,
+      zimeSyncEnabled: zs['syncEnabled'] == true,
+      zimeSyncRole: zs['role'] is String ? zs['role'] as String : '',
+    );
+  }
+}
+
+class LanPairingStatusData {
+  const LanPairingStatusData({
+    required this.requestId,
+    required this.peerAlias,
+    required this.code,
+    required this.status,
+    required this.message,
+  });
+
+  final String requestId;
+  final String peerAlias;
+  final String code;
+  final String status;
+  final String message;
+
+  static LanPairingStatusData? fromMap(Object? raw) {
+    if (raw is! Map) return null;
+    final map = Map<Object?, Object?>.from(raw);
+    final reqId = map['requestId'];
+    if (reqId is! String || reqId.isEmpty) return null;
+    return LanPairingStatusData(
+      requestId: reqId,
+      peerAlias: map['peerAlias'] is String ? map['peerAlias'] as String : '',
+      code: map['code'] is String ? map['code'] as String : '',
+      status: map['status'] is String ? map['status'] as String : 'pending',
+      message: map['message'] is String ? map['message'] as String : '',
     );
   }
 }
@@ -258,6 +304,7 @@ class ClipboardSyncData {
     required this.localSendPeers,
     required this.localSendEvent,
     required this.localSendAlias,
+    this.localSendLanPairing,
     required this.hostEnabled,
     required this.hostDevices,
     required this.hostOffer,
@@ -307,6 +354,7 @@ class ClipboardSyncData {
   final List<LocalSendPeerData> localSendPeers;
   final String? localSendEvent;
   final String localSendAlias;
+  final LanPairingStatusData? localSendLanPairing;
   final bool hostEnabled;
   final List<DeviceHostDeviceData> hostDevices;
   final String? hostOffer;
@@ -437,6 +485,7 @@ class ClipboardSyncData {
       localSendAlias: localSend['alias'] is String
           ? localSend['alias'] as String
           : '',
+      localSendLanPairing: LanPairingStatusData.fromMap(localSend['lanPairing']),
       hostEnabled: host['enabled'] == true,
       hostDevices: hostDevices,
       hostOffer: hostOffer is String && hostOffer.isNotEmpty ? hostOffer : null,

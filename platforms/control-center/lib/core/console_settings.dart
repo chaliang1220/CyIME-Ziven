@@ -19,6 +19,11 @@ class ConsoleSettings {
   String syncDeviceName;
   String syncDeviceRole;
   String syncPairingCode;
+  String pairedLanPeerId;
+  String pairedLanPeerName;
+  String pairedLanPeerUrl;
+  String pairedLanPeerCode;
+  String pairedLanPeerPlatform;
 
   ConsoleSettings({
     this.localSendAlias = 'ZIME Hub',
@@ -36,6 +41,11 @@ class ConsoleSettings {
     this.syncDeviceName = '',
     this.syncDeviceRole = 'hub',
     this.syncPairingCode = '',
+    this.pairedLanPeerId = '',
+    this.pairedLanPeerName = '',
+    this.pairedLanPeerUrl = '',
+    this.pairedLanPeerCode = '',
+    this.pairedLanPeerPlatform = '',
   }) : downloadDir = downloadDir ?? ZimePaths.downloadsDir;
 
   static String filePath(String userDir) =>
@@ -80,7 +90,12 @@ class ConsoleSettings {
         ..webdavPassphrase = str('webdavPassphrase', settings.webdavPassphrase)
         ..syncDeviceId = str('syncDeviceId', settings.syncDeviceId)
         ..syncDeviceName = str('syncDeviceName', settings.syncDeviceName)
-        ..syncPairingCode = str('syncPairingCode', settings.syncPairingCode);
+        ..syncPairingCode = str('syncPairingCode', settings.syncPairingCode)
+        ..pairedLanPeerId = str('pairedLanPeerId', settings.pairedLanPeerId)
+        ..pairedLanPeerName = str('pairedLanPeerName', settings.pairedLanPeerName)
+        ..pairedLanPeerUrl = str('pairedLanPeerUrl', settings.pairedLanPeerUrl)
+        ..pairedLanPeerCode = str('pairedLanPeerCode', settings.pairedLanPeerCode)
+        ..pairedLanPeerPlatform = str('pairedLanPeerPlatform', settings.pairedLanPeerPlatform);
       if (map['webdavEnabled'] is bool) {
         settings.webdavEnabled = map['webdavEnabled'] as bool;
       }
@@ -170,6 +185,11 @@ class ConsoleSettings {
     'syncDeviceName': syncDeviceName,
     'syncDeviceRole': syncDeviceRole,
     'syncPairingCode': syncPairingCode,
+    'pairedLanPeerId': pairedLanPeerId,
+    'pairedLanPeerName': pairedLanPeerName,
+    'pairedLanPeerUrl': pairedLanPeerUrl,
+    'pairedLanPeerCode': pairedLanPeerCode,
+    'pairedLanPeerPlatform': pairedLanPeerPlatform,
   };
 
   ConsoleSettings copy() => ConsoleSettings(
@@ -188,5 +208,10 @@ class ConsoleSettings {
     syncDeviceName: syncDeviceName,
     syncDeviceRole: syncDeviceRole,
     syncPairingCode: syncPairingCode,
+    pairedLanPeerId: pairedLanPeerId,
+    pairedLanPeerName: pairedLanPeerName,
+    pairedLanPeerUrl: pairedLanPeerUrl,
+    pairedLanPeerCode: pairedLanPeerCode,
+    pairedLanPeerPlatform: pairedLanPeerPlatform,
   );
 }

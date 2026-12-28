@@ -1,6 +1,9 @@
 import 'dart:io';
 
-/// Bridge for actions handled by the native macOS ZIME input method process.
+import 'zime_control_client.dart';
+
+/// Bridge for actions handled by the native desktop ZIME input method process
+/// (macOS distributed notifications + Windows zime_server.exe loopback control endpoint).
 class ZimeNativeBridge {
   ZimeNativeBridge._();
 
@@ -11,10 +14,34 @@ class ZimeNativeBridge {
   static const textRewriteEvent = 'com.ziven.zime.textRewrite';
   static const screenOcrEvent = 'com.ziven.zime.screenOCR';
 
-  static bool get isSupported => Platform.isMacOS;
+  static bool get isSupported => Platform.isMacOS || Platform.isWindows;
+
+  static Future<bool> _sendWindowsControlOp(String op) async {
+    if (!Platform.isWindows) return false;
+    try {
+      final client = ZimeControlClient();
+      if (!client.isAvailable) return false;
+      final resp = await client.request(op, timeout: const Duration(seconds: 30));
+      return resp['ok'] == true;
+    } catch (_) {
+      return false;
+    }
+  }
 
   static Future<bool> postDistributedNotification(String name) async {
-    if (!isSupported) return false;
+    if (Platform.isWindows) {
+      switch (name) {
+        case preferencesChangedEvent:
+          return _sendWindowsControlOp('prefs.reload');
+        case redeployEvent:
+          return _sendWindowsControlOp('rime.redeploy');
+        case syncUserDataEvent:
+          return _sendWindowsControlOp('rime.sync');
+        default:
+          return false;
+      }
+    }
+    if (!Platform.isMacOS) return false;
     try {
       final result = await Process.run('/usr/bin/osascript', [
         '-e',
