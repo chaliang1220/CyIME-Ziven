@@ -3,29 +3,33 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../core/mac_skin.dart';
+import 'zime_skin.dart';
 import 'skin_controls.dart';
 
-class MacSkinPicker extends StatefulWidget {
+class ZimeSkinPicker extends StatefulWidget {
   final SkinLibrary library;
-  final MacSkin? active;
-  final ValueChanged<MacSkin?> onApply;
+  final ZimeSkin? active;
+  final ValueChanged<ZimeSkin?> onApply;
   final VoidCallback cycle;
-  const MacSkinPicker({
+  final bool linkCandidates;
+  final Future<bool> Function(String path) openFolder;
+  const ZimeSkinPicker({
     super.key,
     required this.library,
     required this.active,
     required this.onApply,
     required this.cycle,
+    required this.linkCandidates,
+    required this.openFolder,
   });
 
   @override
-  State<MacSkinPicker> createState() => _MacSkinPickerState();
+  State<ZimeSkinPicker> createState() => _ZimeSkinPickerState();
 }
 
-class _MacSkinPickerState extends State<MacSkinPicker> {
+class _ZimeSkinPickerState extends State<ZimeSkinPicker> {
   final forms = <String, String>{};
-  String selectedForm(MacSkin skin) {
+  String selectedForm(ZimeSkin skin) {
     final active = widget.active;
     final current = active?.id == skin.id ? active?.form : null;
     return forms[skin.id] ??
@@ -35,12 +39,12 @@ class _MacSkinPickerState extends State<MacSkinPicker> {
   }
 
   final overrides = <String, bool>{};
-  bool floats(MacSkin skin) =>
+  bool floats(ZimeSkin skin) =>
       overrides[skin.id] ??
       (widget.active?.id == skin.id && widget.active?.supportsCandidate == true
           ? widget.active!.floating
           : skin.floating);
-  final skins = <MacSkin>[];
+  final skins = <ZimeSkin>[];
   final errors = <String>[];
   @override
   void initState() {
@@ -57,7 +61,7 @@ class _MacSkinPickerState extends State<MacSkinPicker> {
     skins.clear();
     errors.clear();
     try {
-      skins.addAll(builtIn.map(MacSkin.parse));
+      skins.addAll(builtIn.map(ZimeSkin.parse));
       final dir = widget.library.folder;
       if (dir.existsSync()) {
         final files =
@@ -80,7 +84,7 @@ class _MacSkinPickerState extends State<MacSkinPicker> {
             }
             skins.add(skin);
           } on Exception catch (e) {
-            errors.add('${file.path.split('/').last} · $e');
+            errors.add('${file.path.split(Platform.pathSeparator).last} · $e');
           }
         }
       }
@@ -90,12 +94,14 @@ class _MacSkinPickerState extends State<MacSkinPicker> {
     setState(() {});
   }
 
-  void apply(MacSkin? skin) {
+  void apply(ZimeSkin? skin) {
     try {
-      if (skin != null && skin.supportsCandidate) {
+      if (widget.linkCandidates && skin != null && skin.supportsCandidate) {
         skin = skin.withFloating(floats(skin));
       }
-      if (skin != null && skin.v3) skin = skin.withForm(selectedForm(skin));
+      if (widget.linkCandidates && skin != null && skin.v3) {
+        skin = skin.withForm(selectedForm(skin));
+      }
       widget.library.apply(skin);
       widget.onApply(skin);
       Navigator.pop(context);
@@ -104,7 +110,7 @@ class _MacSkinPickerState extends State<MacSkinPicker> {
     }
   }
 
-  Widget preview(MacSkin skin) {
+  Widget preview(ZimeSkin skin) {
     final c = skin.color;
     final badge = skin.image('left');
     final selected = skin.image('selection');
@@ -149,7 +155,7 @@ class _MacSkinPickerState extends State<MacSkinPicker> {
                       Icon(Icons.check, color: c('gold')),
                   ],
                 ),
-                if (skin.v3)
+                if (widget.linkCandidates && skin.v3)
                   Wrap(
                     spacing: 6,
                     runSpacing: 5,
@@ -174,20 +180,24 @@ class _MacSkinPickerState extends State<MacSkinPicker> {
                         ),
                     ],
                   ),
-                if (skin.supportsCandidate)
+                if (widget.linkCandidates && skin.supportsCandidate)
                   SkinToggle(
                     skin: skin,
                     value: floats(skin),
                     onChanged: (v) => setState(() => overrides[skin.id] = v),
                   ),
-                if (skin.supportsCandidate && floats(skin))
+                if (widget.linkCandidates &&
+                    skin.supportsCandidate &&
+                    floats(skin))
                   Text('shu ru fa ▏', style: TextStyle(color: c('gold'))),
                 Divider(color: c('border')),
                 Wrap(
                   crossAxisAlignment: WrapCrossAlignment.center,
                   spacing: 16,
                   children: [
-                    if (!skin.supportsCandidate || !floats(skin))
+                    if (!widget.linkCandidates)
+                      Text('ZIME Hub', style: TextStyle(color: c('gold')))
+                    else if (!skin.supportsCandidate || !floats(skin))
                       Text('shu ru fa', style: TextStyle(color: c('gold'))),
                     Container(
                       padding: const EdgeInsets.symmetric(
@@ -210,15 +220,21 @@ class _MacSkinPickerState extends State<MacSkinPicker> {
                         border: Border.all(color: c('edge')),
                       ),
                       child: Text(
-                        '1  输入法',
+                        widget.linkCandidates ? '1  输入法' : '快传',
                         style: TextStyle(
                           color: c('selectedInk'),
-                          fontFamily: skin.gothic ? 'Songti SC' : null,
+                          fontFamily: skin.fontFamily,
                         ),
                       ),
                     ),
-                    Text('2  输入', style: TextStyle(color: c('ink'))),
-                    Text('3  书', style: TextStyle(color: c('muted'))),
+                    Text(
+                      widget.linkCandidates ? '2  输入' : '词库',
+                      style: TextStyle(color: c('ink')),
+                    ),
+                    Text(
+                      widget.linkCandidates ? '3  书' : '设置',
+                      style: TextStyle(color: c('muted')),
+                    ),
                   ],
                 ),
               ],
@@ -231,14 +247,18 @@ class _MacSkinPickerState extends State<MacSkinPicker> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: const Text('皮肤 · HUB 与候选窗'),
+    title: Text(widget.linkCandidates ? '皮肤 · HUB 与候选窗' : 'Hub 皮肤'),
     content: SizedBox(
       width: 430,
       child: SingleChildScrollView(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('选好外形后点击卡片应用，下次输入时查看效果。'),
+            Text(
+              widget.linkCandidates
+                  ? '选好外形后点击卡片应用，下次输入时查看效果。'
+                  : '点击卡片切换 Hub 外观。',
+            ),
             const SizedBox(height: 12),
             ...skins.map(preview),
             const Text('将 JSON 或 .zimeskin 文件夹放入皮肤目录，再点重新加载。'),
@@ -256,8 +276,9 @@ class _MacSkinPickerState extends State<MacSkinPicker> {
         onPressed: () async {
           try {
             final dir = widget.library.folder..createSync(recursive: true);
-            final result = await Process.run('/usr/bin/open', [dir.path]);
-            if (result.exitCode != 0) throw Exception(result.stderr);
+            if (!await widget.openFolder(dir.absolute.path)) {
+              throw Exception('无法打开皮肤目录：${dir.path}');
+            }
           } on Exception catch (e) {
             if (mounted) setState(() => errors.add('$e'));
           }

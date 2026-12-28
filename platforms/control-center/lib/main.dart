@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+import 'package:zime_hub_ui/hub_skins.dart';
 import 'package:zime_hub_ui/zime_hub_ui.dart';
 
 import 'core/app_auto_switch.dart';
@@ -14,8 +15,6 @@ import 'core/console_settings.dart';
 import 'core/desktop_shell.dart';
 import 'core/dictionary_repository.dart';
 import 'core/mac_dictionary_service.dart';
-import 'core/mac_skin.dart';
-import 'widgets/mac_skin_picker.dart';
 import 'widgets/mac_about.dart';
 import 'widgets/mac_models.dart';
 import 'core/file_picker.dart';
@@ -69,15 +68,16 @@ class ZimeControlCenterApp extends StatefulWidget {
 class _ZimeControlCenterAppState extends State<ZimeControlCenterApp> {
   late ConsoleSettings _settings;
   late ThemeMode _themeMode;
+  bool get _supportsSkins => Platform.isMacOS || Platform.isWindows;
   final _skins = SkinLibrary(ZimePaths.userDataDir);
-  MacSkin? _skin;
+  ZimeSkin? _skin;
 
   @override
   void initState() {
     super.initState();
     _settings =
         widget.initialSettings ?? ConsoleSettings.load(ZimePaths.userDataDir);
-    if (Platform.isMacOS) _skin = _skins.restore();
+    if (_supportsSkins) _skin = _skins.restore();
     _themeMode = _parseThemeMode(_settings.themeMode);
   }
 
@@ -115,11 +115,13 @@ class _ZimeControlCenterAppState extends State<ZimeControlCenterApp> {
         settings: _settings,
         themeMode: _skin == null ? _themeMode : ThemeMode.dark,
         skin: _skin,
-        onAppearance: Platform.isMacOS
+        onAppearance: _supportsSkins
             ? (context) => showDialog<void>(
                 context: context,
-                builder: (_) => MacSkinPicker(
+                builder: (_) => ZimeSkinPicker(
                   library: _skins,
+                  linkCandidates: Platform.isMacOS,
+                  openFolder: ZimeNativeBridge.openPath,
                   active: _skin,
                   onApply: (skin) => setState(() => _skin = skin),
                   cycle: _cycleTheme,
@@ -137,7 +139,7 @@ class ControlCenterShell extends StatefulWidget {
   final ConsoleSettings settings;
   final ThemeMode themeMode;
   final VoidCallback onCycleTheme;
-  final MacSkin? skin;
+  final ZimeSkin? skin;
   final void Function(BuildContext)? onAppearance;
   final bool autoStartLocalSend;
 
@@ -1108,6 +1110,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
         actions: [
           IconButton(
             onPressed: _showAppearance,
+            tooltip: widget.onAppearance == null ? '切换明暗' : '皮肤',
             icon: Icon(
               widget.themeMode == ThemeMode.dark
                   ? Icons.dark_mode_rounded
@@ -5323,6 +5326,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
   // ---------------------------------------------------------------------------
 
   Widget _buildSettingsTab(ColorScheme cs) {
+    final candidateSkin = Platform.isMacOS ? widget.skin : null;
     final schemaOptions = [..._schemas];
     if (!schemaOptions.any((s) => s.id == _activeSchemaId)) {
       schemaOptions.insert(
@@ -5584,7 +5588,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                 color: cs.primary,
               ),
             ),
-            if (widget.skin != null) ...[
+            if (candidateSkin != null) ...[
               const SizedBox(height: 8),
               Container(
                 padding: const EdgeInsets.symmetric(
@@ -5603,9 +5607,9 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        '当前由皮肤「${widget.skin!.name}」接管外观'
-                        '${widget.skin!.floating ? '与悬浮拼音' : ''}'
-                        '${widget.skin!.orientation != null ? '及排列方向' : ''}'
+                        '当前由皮肤「${candidateSkin.name}」接管外观'
+                        '${candidateSkin.floating ? '与悬浮拼音' : ''}'
+                        '${candidateSkin.orientation != null ? '及排列方向' : ''}'
                         '，置灰项在恢复默认或调整皮肤选项后生效。',
                         style: TextStyle(
                           fontSize: 11.5,
@@ -5632,17 +5636,17 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                 Expanded(
                   child: RheinmetallDropdown<String>(
                     key: ValueKey(
-                      'orientation-${widget.skin?.orientation ?? _nativeOrientation}',
+                      'orientation-${candidateSkin?.orientation ?? _nativeOrientation}',
                     ),
-                    value: widget.skin?.orientation ?? _nativeOrientation,
-                    label: widget.skin?.orientation != null
+                    value: candidateSkin?.orientation ?? _nativeOrientation,
+                    label: candidateSkin?.orientation != null
                         ? '候选方向（皮肤锁定）'
                         : '候选方向',
                     items: const [
                       RheinmetallDropdownItem(value: 'horizontal', label: '横排'),
                       RheinmetallDropdownItem(value: 'vertical', label: '竖排'),
                     ],
-                    onChanged: widget.skin?.orientation != null
+                    onChanged: candidateSkin?.orientation != null
                         ? null
                         : (v) => setState(() => _nativeOrientation = v),
                   ),
@@ -5651,14 +5655,14 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                 Expanded(
                   child: RheinmetallDropdown<String>(
                     value: _nativeTheme,
-                    label: widget.skin == null ? '候选主题' : '默认候选主题（皮肤接管）',
+                    label: candidateSkin == null ? '候选主题' : '默认候选主题（皮肤接管）',
                     items: const [
                       RheinmetallDropdownItem(value: 'system', label: '跟随系统'),
                       RheinmetallDropdownItem(value: 'light', label: '浅色'),
                       RheinmetallDropdownItem(value: 'dark', label: '深色'),
                       RheinmetallDropdownItem(value: 'glass', label: '毛玻璃'),
                     ],
-                    onChanged: widget.skin != null
+                    onChanged: candidateSkin != null
                         ? null
                         : (v) => setState(() => _nativeTheme = v),
                   ),
@@ -5679,10 +5683,10 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                 const SizedBox(width: 10),
                 Expanded(
                   child: RheinmetallDropdown<String>(
-                    value: widget.skin?.floating == true
+                    value: candidateSkin?.floating == true
                         ? 'candidate'
                         : _nativePreeditPosition,
-                    label: widget.skin?.floating == true
+                    label: candidateSkin?.floating == true
                         ? '预编辑位置（悬浮栏接管）'
                         : '预编辑位置',
                     items: const [
@@ -5692,7 +5696,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                         label: '仅候选窗',
                       ),
                     ],
-                    onChanged: widget.skin?.floating == true
+                    onChanged: candidateSkin?.floating == true
                         ? null
                         : (v) => setState(() => _nativePreeditPosition = v),
                   ),

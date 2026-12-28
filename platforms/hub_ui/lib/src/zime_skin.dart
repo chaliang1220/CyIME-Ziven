@@ -3,30 +3,33 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
-import 'package:zime_hub_ui/zime_hub_ui.dart';
 
-class MacSkin {
+import 'rheinmetall_theme.dart';
+
+class ZimeSkin {
   final Map<String, dynamic> _json;
   final Map<String, Color> _palette;
-  MacSkin._(this._json, this._palette);
+  ZimeSkin._(this._json, this._palette);
 
   String get id => _json['id'];
   String get name => _json['name'];
   String get author => _json['author'];
   bool get pixel => _json['ornament'] == 'pixel';
   bool get gothic => _json['ornament'] == 'gothic';
+  String? get fontFamily =>
+      gothic ? (Platform.isWindows ? 'SimSun' : 'Songti SC') : null;
   Color color(String key) => _palette[key]!;
 
   bool get supportsCandidate => _json['version'] >= 2;
   bool get v3 => _json['version'] == 3;
   String? get form => v3 ? _json['shell']['form'] : null;
 
-  MacSkin withForm(String value) {
+  ZimeSkin withForm(String value) {
     if (!v3 || value == form) return this;
     if (!['inferno', 'rounded', 'hexagon'].contains(value)) {
       throw const FormatException('无效的预设外形');
     }
-    return MacSkin._({
+    return ZimeSkin._({
       ..._json,
       'shell': {'form': value, 'cap': value == 'inferno' ? 34 : 0, 'inset': 12},
       'images': {
@@ -77,7 +80,7 @@ class MacSkin {
         : null;
   }
 
-  MacSkin withFloating(bool enabled) => MacSkin._({
+  ZimeSkin withFloating(bool enabled) => ZimeSkin._({
     ..._json,
     'candidate': {
       ...?_json['candidate'] as Map<String, dynamic>?,
@@ -160,7 +163,7 @@ class MacSkin {
     'edge',
   ];
 
-  factory MacSkin.parse(String source) {
+  factory ZimeSkin.parse(String source) {
     final data = jsonDecode(source);
     if (utf8.encode(source).length > maxSnapshot ||
         data is! Map<String, dynamic> ||
@@ -215,7 +218,7 @@ class MacSkin {
       }
       colors[key] = Color(0xff000000 | int.parse(value, radix: 16));
     }
-    return MacSkin._(data, colors);
+    return ZimeSkin._(data, colors);
   }
 
   ThemeData theme() {
@@ -261,7 +264,7 @@ class MacSkin {
       Brightness.dark,
       customTokens: tokens,
       customScheme: scheme,
-      fontFamily: gothic ? 'Songti SC' : null,
+      fontFamily: fontFamily,
     );
   }
 }
@@ -269,24 +272,27 @@ class MacSkin {
 class SkinLibrary {
   final String root;
   SkinLibrary(this.root);
-  Directory get folder => Directory('$root/Skins');
-  File get active => File('$root/active-skin.json');
+  Directory get folder => Directory('$root${Platform.pathSeparator}Skins');
+  File get active => File('$root${Platform.pathSeparator}active-skin.json');
 
-  MacSkin read(File file) {
+  ZimeSkin read(File file) {
     if (FileSystemEntity.typeSync(file.path, followLinks: false) !=
             FileSystemEntityType.file ||
         file.lengthSync() >
-            (file.path == active.path ? MacSkin.maxSnapshot : 32768)) {
+            (file.path == active.path ? ZimeSkin.maxSnapshot : 32768)) {
       throw const FormatException('仅支持不超过 32 KiB 的普通文件');
     }
-    return MacSkin.parse(file.readAsStringSync());
+    return ZimeSkin.parse(file.readAsStringSync());
   }
 
-  MacSkin readPackage(Directory dir) {
+  ZimeSkin readPackage(Directory dir) {
     final skin = read(File('${dir.path}/skin.json'));
     if (!skin.supportsCandidate) throw const FormatException('目录包需要版本 2 或 3');
     final images = <String, String>{};
-    for (final slot in [...MacSkin.slots, if (skin.v3) ...MacSkin.shellSlots]) {
+    for (final slot in [
+      ...ZimeSkin.slots,
+      if (skin.v3) ...ZimeSkin.shellSlots,
+    ]) {
       final file = File('${dir.path}/$slot.png');
       final type = FileSystemEntity.typeSync(file.path, followLinks: false);
       if (type == FileSystemEntityType.notFound) continue;
@@ -294,13 +300,13 @@ class SkinLibrary {
         throw FormatException('$slot.png 需要普通文件，最多 256 KiB');
       }
       final bytes = file.readAsBytesSync();
-      MacSkin.checkPng(bytes);
+      ZimeSkin.checkPng(bytes);
       images[slot] = base64Encode(bytes);
     }
-    return MacSkin._({...skin._json, 'images': images}, skin._palette);
+    return ZimeSkin._({...skin._json, 'images': images}, skin._palette);
   }
 
-  MacSkin? restore() {
+  ZimeSkin? restore() {
     try {
       return read(active);
     } on Exception {
@@ -308,7 +314,7 @@ class SkinLibrary {
     }
   }
 
-  void apply(MacSkin? skin) {
+  void apply(ZimeSkin? skin) {
     if (skin == null) {
       if (active.existsSync()) active.deleteSync();
       return;

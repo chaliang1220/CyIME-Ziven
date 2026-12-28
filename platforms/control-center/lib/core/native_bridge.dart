@@ -53,8 +53,9 @@ class ZimeNativeBridge {
         return result.exitCode == 0;
       }
       if (Platform.isWindows) {
-        final result = await Process.run('explorer', [path]);
-        return result.exitCode == 0;
+        // Explorer can hand off to an existing window and return a nonzero code.
+        await Process.start('explorer.exe', [path], mode: ProcessStartMode.detached);
+        return true;
       }
       final result = await Process.run('xdg-open', [path]);
       return result.exitCode == 0;

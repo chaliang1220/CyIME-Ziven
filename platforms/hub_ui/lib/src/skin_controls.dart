@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../core/mac_skin.dart';
+import 'zime_skin.dart';
 
 /// Preview controls draw from the card's palette, independent of the active skin.
 class _SkinPlate extends StatelessWidget {
@@ -9,7 +9,7 @@ class _SkinPlate extends StatelessWidget {
     required this.active,
     required this.child,
   });
-  final MacSkin skin;
+  final ZimeSkin skin;
   final bool active;
   final Widget child;
 
@@ -59,7 +59,7 @@ class SkinChoice extends StatelessWidget {
     required this.selected,
     required this.onTap,
   });
-  final MacSkin skin;
+  final ZimeSkin skin;
   final String label;
   final bool selected;
   final VoidCallback onTap;
@@ -99,7 +99,7 @@ class SkinChoice extends StatelessWidget {
                   Text(
                     label,
                     style: TextStyle(
-                      fontFamily: skin.gothic ? 'Songti SC' : null,
+                      fontFamily: skin.fontFamily,
                       fontWeight: FontWeight.bold,
                       fontSize: 12,
                       color: c(selected ? 'selectedInk' : 'ink'),
@@ -122,7 +122,7 @@ class SkinToggle extends StatelessWidget {
     required this.value,
     required this.onChanged,
   });
-  final MacSkin skin;
+  final ZimeSkin skin;
   final bool value;
   final ValueChanged<bool> onChanged;
 

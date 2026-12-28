@@ -41,6 +41,10 @@ jobs:
         working-directory: platforms/control-center
         run: flutter pub get
 
+      - name: Test Hub skins on Windows
+        working-directory: platforms/control-center
+        run: flutter test --no-pub test/zime_skin_test.dart
+
       - name: Build Flutter Hub (Windows Release)
         working-directory: platforms/control-center
         run: flutter build windows --release
