@@ -195,8 +195,9 @@ object LocalSendService {
     }
 
     fun currentPairingCode(context: Context): String {
+        val app = context.applicationContext as? android.app.Application ?: return ""
         val store = com.kingzcheung.xime.plugin.PluginConfigStoreImpl(
-            context.applicationContext,
+            app,
             com.kingzcheung.xime.clipboard.sync.MacLanReconnect.PLUGIN,
         )
         return store.get("pairingCode")?.trim().orEmpty()
