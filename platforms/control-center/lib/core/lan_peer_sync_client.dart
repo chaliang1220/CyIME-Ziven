@@ -95,14 +95,19 @@ class LanPeerSyncClient {
     );
   }
 
-  void stop() {
+  void stop({bool notify = true}) {
     _running = false;
     _localPollTimer?.cancel();
     _localPollTimer = null;
     _reconnectTimer?.cancel();
     _reconnectTimer = null;
     _closeSse();
-    _setStatus(false, '已断开');
+    if (notify) {
+      _setStatus(false, '已断开');
+    } else {
+      _online = false;
+      _statusText = '已断开';
+    }
   }
 
   void _closeSse() {

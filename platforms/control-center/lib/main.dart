@@ -984,6 +984,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
   }
 
   void _restorePairedLanPeer() {
+    if (!widget.autoStartLocalSend) return;
     final url = widget.settings.pairedLanPeerUrl.trim();
     final code = widget.settings.pairedLanPeerCode.trim();
     if (url.isEmpty || code.length < 16) return;
@@ -1005,7 +1006,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
     required String pairingCode,
     required String peerPlatform,
   }) {
-    _lanPeerClient?.stop();
+    _lanPeerClient?.stop(notify: false);
     final client = LanPeerSyncClient(
       clipboard: _HubClipboardStore(),
       rust: _rust,
@@ -1158,7 +1159,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
   @override
   void dispose() {
     _syncStatusTimer?.cancel();
-    _lanPeerClient?.stop();
+    _lanPeerClient?.stop(notify: false);
     _lanPeerClient = null;
     final clipboardServer = _clipboardServer;
     _clipboardServer = null;
@@ -4236,6 +4237,29 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
     }
   }
 
+  Future<void> _switchNodeRole(String nextRole) async {
+    if (nextRole != 'hub' && nextRole != 'follower') return;
+    if (_syncRole == nextRole && !_syncRoleEdited) return;
+    setState(() {
+      _syncRole = nextRole;
+      _syncRoleEdited = true;
+      _syncKicked = false;
+    });
+    widget.settings.syncDeviceRole = nextRole;
+    widget.settings.save(_userDir);
+    final ok = await _applySyncRoleChange();
+    unawaited(_localSend.scanNearby());
+    if (!mounted) return;
+    setState(() {
+      _syncFeedbackOk = ok;
+      _syncFeedback = ok
+          ? (nextRole == 'hub'
+              ? '本机已切换为主节点（根服务器），并已向局域网广播角色更新'
+              : '本机已切换为从节点（跟随主节点），并已向局域网广播角色更新')
+          : '节点角色已写入本机配置，但同步到主进程失败';
+    });
+  }
+
   Widget _buildNodeRoleCard(ColorScheme cs) {
     final isHub = _syncRole == 'hub';
     final description = isHub
@@ -4257,7 +4281,43 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
           '${isHub ? '已登记 ${_syncFollowers.length} 个从节点' : (_syncLastHubName.trim().isNotEmpty ? '当前主节点：${_syncLastHubName.trim()}' : '尚未发现主节点')}',
           style: TextStyle(fontFamily: 'monospace', fontSize: 11.5),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            if (isHub)
+              FilledButton.icon(
+                key: const ValueKey('node-role-hub'),
+                onPressed: null,
+                icon: const Icon(Icons.dns_rounded, size: 15),
+                label: const Text('当前：主节点（根服务器）', style: TextStyle(fontSize: 12)),
+              )
+            else
+              OutlinedButton.icon(
+                key: const ValueKey('node-role-hub'),
+                onPressed: _syncBusy ? null : () => _switchNodeRole('hub'),
+                icon: const Icon(Icons.dns_outlined, size: 15),
+                label: const Text('设为主节点（根服务器）', style: TextStyle(fontSize: 12)),
+              ),
+            if (!isHub)
+              FilledButton.icon(
+                key: const ValueKey('node-role-follower'),
+                onPressed: null,
+                icon: const Icon(Icons.devices_rounded, size: 15),
+                label: const Text('当前：从节点（跟随主节点）', style: TextStyle(fontSize: 12)),
+              )
+            else
+              OutlinedButton.icon(
+                key: const ValueKey('node-role-follower'),
+                onPressed: _syncBusy ? null : () => _switchNodeRole('follower'),
+                icon: const Icon(Icons.devices_other_rounded, size: 15),
+                label: const Text('设为从节点（跟随主节点）', style: TextStyle(fontSize: 12)),
+              ),
+          ],
+        ),
+        const SizedBox(height: 10),
         Text(
           description,
           style: TextStyle(
@@ -4534,10 +4594,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
           label: '跟随节点（follower：遵循主节点）',
         ),
       ],
-      onChanged: (v) => setState(() {
-        _syncRole = v;
-        _syncRoleEdited = true;
-      }),
+      onChanged: (v) => unawaited(_switchNodeRole(v)),
     );
     return ListView(
       padding: const EdgeInsets.fromLTRB(30, 28, 30, 40),
