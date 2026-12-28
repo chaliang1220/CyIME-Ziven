@@ -3315,7 +3315,7 @@ internal class FlutterSettingsBridge(
                 result.success(null)
             }
             "openReleasePage" -> {
-                openUri(AppUpdateCatalog.releasesPage(DownloadMirrors.prefersDomestic(activity)))
+                openUri(AppUpdateCatalog.RELEASES_PAGE)
                 result.success(null)
             }
             "openExternalUrl" -> {
@@ -6661,7 +6661,7 @@ internal class FlutterSettingsBridge(
             "supported" to AppUpdater.supported,
             "promptEnabled" to ReleaseNotes.isPromptEnabled(activity),
             "seenVersion" to ReleaseNotes.seenVersion(activity),
-            "releasesPage" to AppUpdateCatalog.releasesPage(DownloadMirrors.prefersDomestic(activity)),
+            "releasesPage" to AppUpdateCatalog.RELEASES_PAGE,
             "notes" to ReleaseNotes.load(activity).map {
                 mapOf("version" to it.version, "markdown" to it.markdown)
             },

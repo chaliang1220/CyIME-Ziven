@@ -9,10 +9,10 @@ import org.junit.Test
 class AppUpdateCatalogTest {
 
     private fun asset(name: String, size: Long = 100, digest: String? = "sha256:ABCDEF") =
-        """{"name":"$name","size":$size,"browser_download_url":"https://github.com/Cyletix/CyIME/releases/download/x/$name"${digest?.let { ",\"digest\":\"$it\"" } ?: ""}}"""
+        """{"name":"$name","size":$size,"browser_download_url":"https://github.com/chaliang1220/CyIME-Ziven/releases/download/x/$name"${digest?.let { ",\"digest\":\"$it\"" } ?: ""}}"""
 
     private fun release(tag: String, vararg assets: String, draft: Boolean = false, prerelease: Boolean = false) =
-        """{"tag_name":"$tag","draft":$draft,"prerelease":$prerelease,"html_url":"https://github.com/Cyletix/CyIME/releases/tag/$tag","assets":[${assets.joinToString(",")}]}"""
+        """{"tag_name":"$tag","draft":$draft,"prerelease":$prerelease,"html_url":"https://github.com/chaliang1220/CyIME-Ziven/releases/tag/$tag","assets":[${assets.joinToString(",")}]}"""
 
     // Same mix as the real list: a draft, a Windows release, the models release and older Android releases.
     private val releases = "[" + listOf(
@@ -31,7 +31,7 @@ class AppUpdateCatalogTest {
         assertEquals("ZIME-1.14.156-arm64-v8a.apk", latest.asset!!.name)
         assertEquals(121031364L, latest.asset!!.sizeBytes)
         assertEquals("abcdef", latest.asset!!.sha256)
-        assertEquals("https://github.com/Cyletix/CyIME/releases/tag/1.14.156", latest.pageUrl)
+        assertEquals("https://github.com/chaliang1220/CyIME-Ziven/releases/tag/1.14.156", latest.pageUrl)
     }
 
     @Test
@@ -63,14 +63,6 @@ class AppUpdateCatalogTest {
         val armv7 = AppUpdateCatalog.latest(list, full = false, abis = listOf("armeabi-v7a", "armeabi"))!!
         assertEquals("ZIME-1.15.109-armeabi-v7a.apk", armv7.asset!!.name)
         assertNull(armv7.otherEdition)
-    }
-
-    @Test
-    fun otherEditionGetsTheMirrorToo() {
-        val list = "[" + release("1.15.109", asset("ZIME-1.15.109-arm64-v8a.apk"), asset("ZIME-1.15.109-full-arm64-v8a.apk")) + "]"
-        val release = AppUpdateCatalog.withMirror(AppUpdateCatalog.latest(list, true, listOf("arm64-v8a"))!!, false)
-        assertEquals(listOf(AppUpdateCatalog.modelscopeAssetUrl("1.15.109", "ZIME-1.15.109-arm64-v8a.apk")),
-            release.otherEdition!!.mirrors)
     }
 
     @Test
@@ -121,43 +113,14 @@ class AppUpdateCatalogTest {
         assertNull(AppUpdateCatalog.versionOfApk("other.apk"))
     }
 
-    // Same shape scripts/store/sync_modelscope.py app writes to ModelScope app/releases.json.
-    private val modelscope = """[{"tag_name":"1.15.47","name":"ZIME 1.15.47","draft":false,"prerelease":false,""" +
-        """"html_url":"${AppUpdateCatalog.MODELSCOPE_PAGE}","assets":[""" +
-        """{"name":"ZIME-1.15.47-arm64-v8a.apk","size":103000000,"digest":"sha256:AA11",""" +
-        """"browser_download_url":"${AppUpdateCatalog.modelscopeAssetUrl("1.15.47", "ZIME-1.15.47-arm64-v8a.apk")}"},""" +
-        """{"name":"ZIME-1.15.47-full-arm64-v8a.apk","size":447000000,"digest":"sha256:BB22",""" +
-        """"browser_download_url":"${AppUpdateCatalog.modelscopeAssetUrl("1.15.47", "ZIME-1.15.47-full-arm64-v8a.apk")}"}]}]"""
-
     @Test
-    fun modelscopeManifestParsesLikeGitHub() {
-        val latest = AppUpdateCatalog.latest(modelscope, full = true, abis = listOf("arm64-v8a"))!!
-        assertEquals("1.15.47", latest.version)
-        assertEquals("ZIME-1.15.47-full-arm64-v8a.apk", latest.asset!!.name)
-        assertEquals("bb22", latest.asset!!.sha256)
-        assertEquals(AppUpdateCatalog.MODELSCOPE_PAGE, latest.pageUrl)
-        assertEquals(
-            "https://www.modelscope.cn/models/Cyletix/cyime-model/resolve/master/app/1.15.47/ZIME-1.15.47-full-arm64-v8a.apk",
-            latest.asset!!.url,
-        )
-    }
-
-    @Test
-    fun eachSourceFallsBackToTheOther() {
-        val fromModelScope = AppUpdateCatalog.withMirror(AppUpdateCatalog.latest(modelscope, false, listOf("arm64-v8a"))!!, true)
-        assertEquals(listOf("https://github.com/Cyletix/CyIME/releases/download/1.15.47/ZIME-1.15.47-arm64-v8a.apk"),
-            fromModelScope.asset!!.mirrors)
-        val fromGitHub = AppUpdateCatalog.withMirror(AppUpdateCatalog.latest(releases, false, listOf("arm64-v8a"))!!, false)
-        assertEquals(listOf(AppUpdateCatalog.modelscopeAssetUrl("1.14.156", "ZIME-1.14.156-arm64-v8a.apk")),
-            fromGitHub.asset!!.mirrors)
-        val pageOnly = AppUpdateCatalog.latest(releases, false, listOf("x86_64"))!!
-        assertEquals(pageOnly, AppUpdateCatalog.withMirror(pageOnly, false))
-    }
-
-    @Test
-    fun domesticUsersOpenModelScope() {
-        assertEquals(AppUpdateCatalog.MODELSCOPE_PAGE, AppUpdateCatalog.releasesPage(domestic = true))
-        assertEquals(AppUpdateCatalog.RELEASES_PAGE, AppUpdateCatalog.releasesPage(domestic = false))
+    fun updatesUseZimeReleases() {
+        assertEquals("https://github.com/chaliang1220/CyIME-Ziven/releases", AppUpdateCatalog.RELEASES_PAGE)
+        assertEquals("https://api.github.com/repos/chaliang1220/CyIME-Ziven/releases?per_page=30", AppUpdateCatalog.RELEASES_API)
+        val list = "[" + release("v1.18.3", asset("ZIME-1.18.3-arm64-v8a.apk")) + "]"
+        val latest = AppUpdateCatalog.latest(list, false, listOf("arm64-v8a"))!!
+        assertEquals("1.18.3", latest.version)
+        assertTrue(latest.asset!!.url.startsWith(AppUpdateCatalog.RELEASES_PAGE + "/download/"))
     }
 
     @Test
@@ -172,7 +135,7 @@ class AppUpdateCatalogTest {
     }
 
     private fun noted(tag: String, body: String?, vararg assets: String, prerelease: Boolean = false) =
-        """{"tag_name":"$tag","draft":false,"prerelease":$prerelease,"html_url":"https://github.com/Cyletix/CyIME/releases/tag/$tag",""" +
+        """{"tag_name":"$tag","draft":false,"prerelease":$prerelease,"html_url":"https://github.com/chaliang1220/CyIME-Ziven/releases/tag/$tag",""" +
             (body?.let { "\"body\":${kotlinx.serialization.json.JsonPrimitive(it)}," } ?: "") +
             """"assets":[${assets.joinToString(",")}]}"""
 
@@ -220,22 +183,5 @@ class AppUpdateCatalogTest {
         assertEquals("ZIME-1.15.102-arm64-v8a.apk", latest.asset!!.name)
         assertEquals(listOf("1.15.102", "1.15.101"), latest.notes.map { it.version })
         assertEquals("1.15.102", AppUpdateCatalog.latest(manifest, false, listOf("arm64-v8a"))!!.version)
-    }
-
-    /** A81：先查的魔搭给的是旧版（同步晚了）时要再查 GitHub，取版本大的。 */
-    @Test
-    fun staleFirstSourceFallsThroughToTheOther() {
-        val stale = AppUpdateCatalog.latest("[" + release("1.16.8", asset("ZIME-1.16.8-arm64-v8a.apk")) + "]",
-            full = false, abis = listOf("arm64-v8a"))!!
-        val fresh = AppUpdateCatalog.latest("[" + release("1.16.11", asset("ZIME-1.16.11-arm64-v8a.apk")) + "]",
-            full = false, abis = listOf("arm64-v8a"))!!
-        assertTrue(AppUpdateCatalog.needsOtherSource(stale, "1.16.9"))
-        assertTrue(AppUpdateCatalog.needsOtherSource(null, "1.16.9"))
-        assertFalse(AppUpdateCatalog.needsOtherSource(fresh, "1.16.9"))
-        assertEquals("1.16.11", AppUpdateCatalog.newerOf(stale to true, fresh to false)!!.first.version)
-        assertEquals(false, AppUpdateCatalog.newerOf(stale to true, fresh to false)!!.second)
-        // 同版本留先查的那边
-        assertEquals(true, AppUpdateCatalog.newerOf(fresh to true, fresh to false)!!.second)
-        assertEquals("1.16.8", AppUpdateCatalog.newerOf(stale to true, null)!!.first.version)
     }
 }

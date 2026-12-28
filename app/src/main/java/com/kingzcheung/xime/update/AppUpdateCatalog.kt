@@ -1,6 +1,5 @@
 package com.kingzcheung.xime.update
 
-import com.kingzcheung.xime.model.DownloadMirrors
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -10,7 +9,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
 
-/** 一个已公开的 Android 正式版（来自 GitHub 或魔搭上的同一份副本）。 */
+/** 一个已公开的 Android 正式版。 */
 data class AppRelease(
     val version: String,
     val tag: String,
@@ -34,38 +33,15 @@ data class AppReleaseAsset(
     val url: String,
     val sizeBytes: Long,
     val sha256: String?,
-    /** [url] 下不动时依次换的线路；只在有 sha256 时使用，下载后照样校验。 */
-    val mirrors: List<String> = emptyList(),
 )
 
 /**
  * 不需要自己的服务器：版本信息直接取 GitHub Releases。
- * 同一个仓库里还有 Windows 版（windows-日期）和模型（models）的发布，只认 x.y.z 标签；草稿和预发布不算。
- *
- * 国内常连不上 GitHub：发布时 scripts/store/sync_modelscope.py app 把同一版安装包传到魔搭 app/<版本>/，
- * 再写 app/releases.json（格式和 GitHub 发布列表相同，只有最新一版）。两边的安装包逐字节相同。
+ * 只读取 ZIME 正式版本。模型下载源与应用更新独立。
  */
 object AppUpdateCatalog {
-    const val RELEASES_API = "https://api.github.com/repos/Cyletix/CyIME/releases?per_page=30"
-    const val RELEASES_PAGE = "https://github.com/Cyletix/CyIME/releases"
-    const val MODELSCOPE_RELEASES = DownloadMirrors.ZIME_MODELSCOPE + "app/releases.json"
-    const val MODELSCOPE_PAGE = "https://www.modelscope.cn/models/Cyletix/cyime-model/files"
-
-    fun releasesPage(domestic: Boolean): String = if (domestic) MODELSCOPE_PAGE else RELEASES_PAGE
-
-    fun githubAssetUrl(tag: String, name: String) = "https://github.com/Cyletix/CyIME/releases/download/$tag/$name"
-
-    fun modelscopeAssetUrl(tag: String, name: String) = DownloadMirrors.ZIME_MODELSCOPE + "app/$tag/$name"
-
-    /** 给安装包补上另一边的同名文件作备用线路。 */
-    fun withMirror(release: AppRelease, fromModelScope: Boolean): AppRelease {
-        fun mirrored(asset: AppReleaseAsset?): AppReleaseAsset? = asset?.let {
-            val other = if (fromModelScope) githubAssetUrl(release.tag, it.name) else modelscopeAssetUrl(release.tag, it.name)
-            it.copy(mirrors = (it.mirrors + other).filter { url -> url != it.url }.distinct())
-        }
-        return release.copy(asset = mirrored(release.asset), otherEdition = mirrored(release.otherEdition))
-    }
-
+    const val RELEASES_API = "https://api.github.com/repos/chaliang1220/CyIME-Ziven/releases?per_page=30"
+    const val RELEASES_PAGE = "https://github.com/chaliang1220/CyIME-Ziven/releases"
     /** 安装包名带 -full 的是完整版（内置模型）。 */
     fun isFullEdition(asset: AppReleaseAsset): Boolean = apkName.find(asset.name)?.groupValues?.get(1) == "-full"
 
@@ -104,21 +80,6 @@ object AppUpdateCatalog {
 
     fun isNewer(candidate: String, current: String): Boolean =
         parseVersion(candidate).isNotEmpty() && compareVersions(candidate, current) > 0
-
-    /**
-     * 先查的那边（国内魔搭、海外 GitHub）给的最新版不比装着的新时，还要再查另一边（A81）：魔搭 releases.json 只在发版后同步，
-     * 同步晚了或漏了，国内用户原来一直被告知「已是最新」，GitHub 上的新版查不到。两边都查到时取版本大的。
-     */
-    fun needsOtherSource(found: AppRelease?, current: String): Boolean = found == null || !isNewer(found.version, current)
-
-    /** 两边查到的里版本大的；同版本留先查的那边（它的线路对这台设备更快）。 */
-    fun <T> newerOf(first: Pair<AppRelease, T>?, second: Pair<AppRelease, T>?): Pair<AppRelease, T>? = when {
-        first == null -> second
-        second == null -> first
-        compareVersions(second.first.version, first.first.version) > 0 -> second
-        else -> first
-    }
-
     /**
      * 发布列表里版本号最大的 Android 正式版。[full] 是否完整版（内置模型），[abis] 设备支持的架构，按偏好排序；
      * 安装包按这两项挑，找不到时退到 universal，再没有就只给发布页。同架构的另一种版本放在 [AppRelease.otherEdition]，

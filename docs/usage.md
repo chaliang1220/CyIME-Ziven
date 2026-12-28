@@ -6,7 +6,7 @@
 
 ## 开始使用
 
-1. 从 [Releases](https://github.com/Cyletix/CyIME/releases) 下载安装包。轻量版不带模型，用到语音、手写、联想时再在应用里下载；完整版（文件名带 `full`）自带这些模型，装上就能离线用。
+1. 从 [Releases](https://github.com/chaliang1220/CyIME-Ziven/releases) 下载安装包。轻量版不带模型，用到语音、手写、联想时再在应用里下载；完整版（文件名带 `full`）自带这些模型，装上就能离线用。
 2. 打开 ZIME，按设置向导做完三步：在系统里启用 ZIME、准备输入方案（第一次要等几分钟准备词库）、把当前输入法切换成 ZIME。
 3. 设置首页最上面的输入框可以直接试打。
 
@@ -240,4 +240,4 @@ keyboard:
 - **关于 ZIME → 存储空间**：看各类数据占了多少，缓存、日志、模型、剪贴板等可以单独清理。
 - **关于 ZIME → 日志查看器**：出问题时看警告和错误日志，可以保存或分享给开发者。
 
-问题和建议请到 [GitHub Issues](https://github.com/Cyletix/CyIME/issues)。
+问题和建议请到 [GitHub Issues](https://github.com/chaliang1220/CyIME-Ziven/issues)。
