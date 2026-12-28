@@ -168,6 +168,7 @@ object LocalSendService {
             init(null, arrayOf<TrustManager>(trustAll), SecureRandom())
         }
         OkHttpClient.Builder()
+            .proxy(java.net.Proxy.NO_PROXY)
             .sslSocketFactory(ssl.socketFactory, trustAll)
             .hostnameVerifier { _, _ -> true }
             .connectTimeout(6, TimeUnit.SECONDS)

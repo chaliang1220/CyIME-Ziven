@@ -135,6 +135,7 @@ public final class LocalSendService: ObservableObject {
     private let tlsDelegate = LocalSendTLSDelegate()
     private lazy var httpSession: URLSession = {
         let cfg = URLSessionConfiguration.ephemeral
+        cfg.connectionProxyDictionary = [:]
         cfg.timeoutIntervalForRequest = 30
         cfg.timeoutIntervalForResource = 300
         return URLSession(configuration: cfg, delegate: tlsDelegate, delegateQueue: nil)

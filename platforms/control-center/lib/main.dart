@@ -799,7 +799,8 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
     _appSwitchEnabled = _readNativeBool(appSwitchEnabledKey, false);
     _appSwitchRules = decodeAppSwitchRules(_nativePrefs[appSwitchRulesKey]);
     _appSwitchFeedback = '';
-    _clipboardSyncEnabled = _readNativeBool('zime.sync.enabled', false);
+    _clipboardSyncEnabled = _readNativeBool('zime.sync.enabled', false) ||
+        widget.settings.knownNetworkedPeerIds.isNotEmpty;
     final port = _readNativeInt('zime.sync.port', 18740);
     _clipboardSyncPort = (port >= 1024 && port <= 65535) ? port : 18740;
     _clipboardPortCtrl.text = _clipboardSyncPort.toString();
@@ -924,8 +925,8 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
       onEnsureSyncServerEnabled: () async {
         if (!_clipboardSyncEnabled) {
           _clipboardSyncEnabled = true;
-          _native.writeBool('zime.clipboard.syncEnabled', true);
-          _native.writeInt('zime.clipboard.syncPort', _clipboardSyncPort);
+          _native.writeBool('zime.sync.enabled', true);
+          _native.writeInt('zime.sync.port', _clipboardSyncPort);
           _native.writeString('zime.sync.pairingCode', _activePairingCode);
           if (mounted) setState(() {});
         }

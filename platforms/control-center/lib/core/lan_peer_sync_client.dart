@@ -138,8 +138,15 @@ class LanPeerSyncClient {
     return text.hashCode.toRadixString(16);
   }
 
+  static HttpClient _directHttpClient(Duration timeout) {
+    final c = HttpClient()
+      ..connectionTimeout = timeout
+      ..findProxy = (_) => 'DIRECT';
+    return c;
+  }
+
   Future<bool> probe() async {
-    final client = HttpClient()..connectionTimeout = const Duration(seconds: 4);
+    final client = _directHttpClient(const Duration(seconds: 4));
     try {
       final req = await client.getUrl(Uri.parse('$peerUrl/api/clipboard'));
       req.headers.set(HttpHeaders.authorizationHeader, _basicAuth);
@@ -172,7 +179,7 @@ class LanPeerSyncClient {
       return;
     }
     unawaited(_pullRemoteClipboard());
-    final sse = HttpClient()..connectionTimeout = const Duration(seconds: 6);
+    final sse = _directHttpClient(const Duration(seconds: 6));
     _sseHttp = sse;
     try {
       final req = await sse.getUrl(Uri.parse('$peerUrl/api/clipboard/events'));
@@ -209,7 +216,7 @@ class LanPeerSyncClient {
 
   Future<void> _pullRemoteClipboard() async {
     if (!_running) return;
-    final client = HttpClient()..connectionTimeout = const Duration(seconds: 4);
+    final client = _directHttpClient(const Duration(seconds: 4));
     try {
       final req = await client.getUrl(Uri.parse('$peerUrl/api/clipboard'));
       req.headers.set(HttpHeaders.authorizationHeader, _basicAuth);
@@ -249,7 +256,7 @@ class LanPeerSyncClient {
       final profileJson = rust.createClipboardProfile(text, source: 'ZIME-$myPlatform');
       if (profileJson == null) return;
 
-      final client = HttpClient()..connectionTimeout = const Duration(seconds: 4);
+      final client = _directHttpClient(const Duration(seconds: 4));
       try {
         final req = await client.putUrl(Uri.parse('$peerUrl/api/clipboard'));
         req.headers.set(HttpHeaders.authorizationHeader, _basicAuth);
@@ -268,7 +275,7 @@ class LanPeerSyncClient {
     if (_syncing) return '同步进行中…';
     _syncing = true;
     onStatusChanged?.call();
-    final client = HttpClient()..connectionTimeout = const Duration(seconds: 10);
+    final client = _directHttpClient(const Duration(seconds: 10));
     try {
       final payload = buildLocalUserDbPayload(
         userDir: userDir,

@@ -717,6 +717,7 @@ class LocalSendHubClient {
     final base = '$scheme://${peer.ip}:${peer.port}';
 
     final client = HttpClient();
+    client.findProxy = (_) => 'DIRECT';
     client.badCertificateCallback = (_, _, _) => true;
     client.connectionTimeout = const Duration(seconds: 6);
     try {
@@ -1064,6 +1065,7 @@ class LocalSendHubClient {
     _FileMeta meta,
   ) async {
     final client = HttpClient();
+    client.findProxy = (_) => 'DIRECT';
     client.badCertificateCallback = (_, _, _) => true;
     client.connectionTimeout = const Duration(seconds: 8);
     try {
