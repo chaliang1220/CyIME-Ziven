@@ -29,8 +29,32 @@ def catalog():
             title = re.match(r'(?:"[^"]+"|\w+),\s*"([^"]+)"', block)
             # The URL is a literal or a catalog constant plus a literal (RELEASE + "translate-…"); files may list
             # download mirrors after the size.
-            files = [dict(name=n, url=(constants[c] + u if c in constants else '') if c else u, sha256=s, size=int(z)) for n,c,u,s,z in
-                     re.findall(r'ModelFile\("([^"]+)", (?:(\w+) \+ )?"([^"]*)", "([^"]*)", (\d+)L[,)]', block)]
+            def resolve_expr(expr):
+                parts = [p.strip() for p in expr.split('+')]
+                out = ''
+                for p in parts:
+                    if p.startswith('"') and p.endswith('"'):
+                        out += p[1:-1]
+                    elif p in constants:
+                        out += constants[p]
+                    else:
+                        return ''
+                return out
+
+            files = []
+            for m in re.finditer(
+                r'ModelFile\("([^"]+)", (?:(\w+) \+ )?"([^"]*)", "([^"]*)", (\d+)L(?:,\s*mirrors\s*=\s*listOf\(([^)]*)\))?\s*\)',
+                block,
+            ):
+                n, c, u, s, z, mirror_expr = m.groups()
+                primary = (constants[c] + u if c in constants else '') if c else u
+                mirrors = []
+                if mirror_expr:
+                    for item in mirror_expr.split(','):
+                        resolved = resolve_expr(item.strip())
+                        if resolved:
+                            mirrors.append(resolved)
+                files.append(dict(name=n, url=primary, mirrors=mirrors, sha256=s, size=int(z)))
             archive = re.search(r'archiveUrl = "([^"]+)", sha256 = "([^"]+)"', block)
             if model_id in INCLUDED and (not files or (not archive and any(not f['sha256'] or not f['url'] for f in files))):
                 raise ValueError(f'Unsupported/incomplete pinned catalog: {model_id}')
@@ -42,17 +66,28 @@ def catalog():
         raise ValueError('Catalog changed: review the offline model edition before building')
     return [m for m in models if m['id'] in INCLUDED]
 
-def download(url, target, sha):
+def download(url, target, sha, mirrors=()):
     if target.is_file() and digest(target) == sha:
         return
     target.parent.mkdir(parents=True, exist_ok=True)
     temporary = target.with_suffix(target.suffix + '.part')
-    print(f'Downloading {target.name}', flush=True)
-    with urllib.request.urlopen(url, timeout=180) as src, temporary.open('wb') as dst:
-        shutil.copyfileobj(src, dst)
-    if digest(temporary) != sha:
-        raise ValueError(f'Checksum mismatch: {target.name}')
-    temporary.replace(target)
+    urls = [u for u in (url, *mirrors) if u]
+    last_err = None
+    for idx, candidate in enumerate(urls):
+        print(f'Downloading {target.name}' + (f' (mirror {idx})' if idx else ''), flush=True)
+        try:
+            with urllib.request.urlopen(candidate, timeout=180) as src, temporary.open('wb') as dst:
+                shutil.copyfileobj(src, dst)
+            if digest(temporary) != sha:
+                raise ValueError(f'Checksum mismatch: {target.name}')
+            temporary.replace(target)
+            return
+        except Exception as err:
+            last_err = err
+            if temporary.exists():
+                temporary.unlink()
+            print(f'Download failed from {candidate}: {err}', flush=True)
+    raise last_err
 
 def prepare(output, cache, selected=None):
     payload = output / 'bundled-models'
@@ -94,13 +129,14 @@ def prepare(output, cache, selected=None):
                         shutil.copyfileobj(src, dst)
             else:
                 cached = cache / model['id'] / info['name']
-                download(info['url'], cached, info['sha256'])
+                download(info['url'], cached, info['sha256'], info.get('mirrors', ()))
                 if not target.is_file() or digest(target) != info['sha256']:
                     shutil.copyfile(cached, target)
             if not target.stat().st_size or info['size'] and target.stat().st_size != info['size']:
                 raise ValueError(f'Invalid model size: {target}')
             info['sha256'] = digest(target)
             info['size'] = target.stat().st_size
+            info.pop('mirrors', None)
         manifest.append(dict(id=model['id'], version=model['version'], files=model['files']))
     (payload / 'manifest.json').write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding='utf-8')
     print(f'Bundled {len(manifest)} models: {sum(f["size"] for m in manifest for f in m["files"]):,} bytes', flush=True)
