@@ -85,6 +85,7 @@ bool EngineHost::Initialize(const std::wstring& exeDir, const std::wstring& user
 
   // Load config & apply fuzzy/cell YAML patches BEFORE initial Rime maintenance so they take effect immediately.
   configStamp_ = ComputeConfigFilesStamp(userDir_);
+  customPhraseStamp_ = ComputeCustomPhraseStamp(userDir_);
   config_ = LoadZimeConfig(userDir_, configRevision_);
   bool patchedOnBoot = ApplyYamlPatchesLocked();
 
@@ -116,7 +117,7 @@ bool EngineHost::Initialize(const std::wstring& exeDir, const std::wstring& user
   traits.log_dir = logDirUtf8_.c_str();
   traits.distribution_name = "ZIME";
   traits.distribution_code_name = "ZIME-Win";
-  traits.distribution_version = "1.20.1";
+  traits.distribution_version = "1.22.0";
   traits.app_name = "rime.zime";
   traits.min_log_level = 1;
 
@@ -193,6 +194,9 @@ void EngineHost::CollectSnapshotLocked(RimeSessionId id, RimeSnapshot* out) {
     if (commit.text && commit.text[0]) {
       out->hasCommit = true;
       out->commit = Utf8ToWide(commit.text);
+      for (auto& ch : out->commit) {
+        if (ch == L'\u2028' || ch == L'\u2029') ch = L'\n';
+      }
     }
     api_->free_commit(&commit);
   }
@@ -211,6 +215,9 @@ void EngineHost::CollectSnapshotLocked(RimeSessionId id, RimeSnapshot* out) {
       const char* text = ctx.menu.candidates ? ctx.menu.candidates[i].text : nullptr;
       const char* comment = ctx.menu.candidates ? ctx.menu.candidates[i].comment : nullptr;
       item.text = text ? Utf8ToWide(text) : L"";
+      for (auto& ch : item.text) {
+        if (ch == L'\u2028' || ch == L'\u2029') ch = L' ';
+      }
       item.comment = comment ? Utf8ToWide(comment) : L"";
       if (ctx.select_labels && ctx.select_labels[i]) {
         item.label = Utf8ToWide(ctx.select_labels[i]);
@@ -428,6 +435,16 @@ IpcResponse EngineHost::HandleRequest(const IpcRequest& req) {
 
     case IpcOp::kToggleOption: {
       RimeSessionId sid = static_cast<RimeSessionId>(req.sessionId);
+      if (!sid || !api_->find_session(sid)) {
+        sid = api_->create_session();
+        if (sid) {
+          if (!lastSchemaId_.empty()) api_->select_schema(sid, lastSchemaId_.c_str());
+          ApplyRuntimeOptionsLocked(sid);
+          SessionMeta meta;
+          meta.id = sid;
+          sessions_[static_cast<uint64_t>(sid)] = meta;
+        }
+      }
       std::string opt = WideToUtf8(req.text);
       if (opt == "traditionalize") {
         config_.traditionalOutput = !config_.traditionalOutput;
@@ -506,6 +523,16 @@ IpcResponse EngineHost::HandleRequest(const IpcRequest& req) {
 
     case IpcOp::kSetAsciiMode: {
       RimeSessionId sid = static_cast<RimeSessionId>(req.sessionId);
+      if (!sid || !api_->find_session(sid)) {
+        sid = api_->create_session();
+        if (sid) {
+          if (!lastSchemaId_.empty()) api_->select_schema(sid, lastSchemaId_.c_str());
+          ApplyRuntimeOptionsLocked(sid);
+          SessionMeta meta;
+          meta.id = sid;
+          sessions_[static_cast<uint64_t>(sid)] = meta;
+        }
+      }
       if (sid && api_->find_session(sid)) {
         api_->set_option(sid, "ascii_mode", req.arg1 != 0 ? True : False);
         CollectSnapshotLocked(sid, &resp.snapshot);
@@ -539,6 +566,7 @@ IpcResponse EngineHost::HandleRequest(const IpcRequest& req) {
 
     case IpcOp::kReloadConfig: {
       configStamp_ = ComputeConfigFilesStamp(userDir_);
+      customPhraseStamp_ = ComputeCustomPhraseStamp(userDir_);
       ++configRevision_;
       config_ = LoadZimeConfig(userDir_, configRevision_);
       bool yamlChanged = ApplyYamlPatchesLocked();
@@ -624,6 +652,7 @@ bool EngineHost::Deploy() {
   std::lock_guard<std::mutex> lock(mutex_);
   if (!initialized_ || !api_) return false;
   ZimeLog(L"[server] redeploy requested");
+  customPhraseStamp_ = ComputeCustomPhraseStamp(userDir_);
   ApplyYamlPatchesLocked();
   api_->start_maintenance(True);
   api_->join_maintenance_thread();
@@ -646,23 +675,31 @@ bool EngineHost::SyncUserData() {
 bool EngineHost::ReloadConfig(bool force) {
   std::lock_guard<std::mutex> lock(mutex_);
   uint64_t stamp = ComputeConfigFilesStamp(userDir_);
-  if (!force && stamp == configStamp_) return false;
+  uint64_t phraseStamp = ComputeCustomPhraseStamp(userDir_);
+  bool configChanged = (stamp != configStamp_);
+  bool phraseChanged = (phraseStamp != customPhraseStamp_);
+  if (!force && !configChanged && !phraseChanged) return false;
   configStamp_ = stamp;
-  ++configRevision_;
-  config_ = LoadZimeConfig(userDir_, configRevision_);
+  customPhraseStamp_ = phraseStamp;
+  if (configChanged || force) {
+    ++configRevision_;
+    config_ = LoadZimeConfig(userDir_, configRevision_);
+  }
 
-  bool yamlChanged = ApplyYamlPatchesLocked();
-  if (yamlChanged && initialized_ && api_) {
-    ZimeLog(L"[server] fuzzy/cell YAML changed, redeploying...");
+  bool yamlChanged = (configChanged || force) ? ApplyYamlPatchesLocked() : false;
+  if ((yamlChanged || phraseChanged) && initialized_ && api_) {
+    ZimeLog(L"[server] %s changed, redeploying...",
+            phraseChanged ? (yamlChanged ? L"yaml+custom_phrase" : L"custom_phrase") : L"fuzzy/cell YAML");
     api_->start_maintenance(True);
     api_->join_maintenance_thread();
   }
 
   if (initialized_ && api_) {
+    const std::string& targetSchema = !config_.activeSchemaId.empty() ? config_.activeSchemaId : lastSchemaId_;
     for (const auto& kv : sessions_) {
       if (kv.second.id && api_->find_session(kv.second.id)) {
-        if (!config_.activeSchemaId.empty()) {
-          api_->select_schema(kv.second.id, config_.activeSchemaId.c_str());
+        if (!targetSchema.empty() && (yamlChanged || phraseChanged || !config_.activeSchemaId.empty())) {
+          api_->select_schema(kv.second.id, targetSchema.c_str());
         }
         ApplyRuntimeOptionsLocked(kv.second.id);
       }

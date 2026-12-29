@@ -104,3 +104,11 @@ Java_com_kingzcheung_xime_core_ZimeCoreNative_nativeSyncEnvelopeDecodeB64(
     std::string pass = takeString(env, jPassphrase, "");
     return takeRustString(env, zime_sync_envelope_decode_b64(encoded.c_str(), pass.c_str()));
 }
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_kingzcheung_xime_core_ZimeCoreNative_nativeVoiceMemory(
+        JNIEnv* env, jclass, jstring state, jstring command) {
+    const auto previous = takeString(env, state, "{}");
+    const auto request = takeString(env, command, "{}");
+    return takeRustString(env, zime_voice_memory(previous.c_str(), request.c_str()));
+}

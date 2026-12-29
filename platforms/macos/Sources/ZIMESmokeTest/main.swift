@@ -9,6 +9,32 @@ import ZIMECore
 struct ZIMESmokeTest {
     static func main() {
         let args = CommandLine.arguments
+        if args.count == 4 && args[1] == "--voice-memory" {
+            let engine = RimeEngine.shared
+            engine.start(sharedDataDir:args[2],userDataDir:args[3],waitForDeploy:true)
+            let session = engine.createSession()
+            _ = engine.selectSchema(sessionId:session,schemaId:"rime_ice")
+            let code = "tuopujinshu"
+            for c in code.utf8 { _ = engine.processKey(sessionId:session,keyCode:Int32(c),mask:0) }
+            let before = engine.context(sessionId:session)?.candidates.map(\.text) ?? []
+            print("[Voice] before",before)
+            assertCondition(!before.contains("拓扑金树"),"Fixture already present")
+            engine.destroySession(session)
+            let memory = VoiceMemory(directory:args[3])
+            let result = memory.command(["op":"correct","wrong":"拓扑金书","right":"拓扑金树"])
+            assertCondition(result["pending"] as? Bool == false, "Voice merge failed: \(result)")
+            assertCondition(memory.corrected("说拓扑金书") == "说拓扑金树", "Correction failed")
+            assertCondition(memory.hot.contains("拓扑金树"), "Hotword missing")
+            let id = engine.createSession()
+            _ = engine.selectSchema(sessionId:id,schemaId:"rime_ice")
+            for c in code.utf8 { _ = engine.processKey(sessionId:id,keyCode:Int32(c),mask:0) }
+            let words = engine.context(sessionId:id)?.candidates.map(\.text) ?? []
+            print("[Voice] candidates", words)
+            assertCondition(words.contains("拓扑金树"),"Missing learned candidate")
+            engine.destroySession(id)
+            engine.shutdown()
+            return
+        }
         if args.dropFirst().first == "--clipboard-only" {
             testClipboardSyncProtocol()
             return
@@ -269,6 +295,64 @@ struct ZIMESmokeTest {
         assertCondition(s8 == 200 || s8 == 304, "Server died after malformed requests, got \(s8)")
 
         print("[SmokeTest] Clipboard Sync v1 PASS")
+        let suite = "mesh.test." + UUID().uuidString
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let access = MeshAccess(defaults: defaults)
+        server.meshAccess = access
+        let a = access.issue("a"), b = access.issue("b")
+        func request(_ token: String, method: String = "GET") -> Int {
+            syncHTTP(method: method, url: url, headers: [
+                "Authorization": "Basic " + Data("zime:\(token)".utf8).base64EncodedString()
+            ], body: method == "PUT" ? body : nil).0
+        }
+        assertCondition(request(pairingCode) == 401, "Legacy credential still enabled")
+        assertCondition(request(a) == 200 && request(b) == 200, "Independent grants")
+        assertCondition(syncHTTP(method: "GET", url: verify, headers: [
+            "X-ZIME-Nonce": nonce, "X-ZIME-Grant": String(a.prefix(13))]).0 == 200, "Individual proof")
+        access.setMuted("a", true)
+        assertCondition(request(a) == 200 && request(a, method: "PUT") == 403, "Receive-only")
+        access.setPaused("a", true)
+        access.setMuted("a", false)
+        assertCondition(request(a) == 403 && request(b) == 200, "Pause isolation")
+        access.setPaused("a", false)
+        assertCondition(request(a) == 200, "Resume")
+        access.revoke("a")
+        assertCondition(request(a) == 401 && request(b) == 200, "Revocation isolation")
+        let replacement = access.issue("a")
+        assertCondition(request(a) == 401 && request(replacement) == 200, "Fresh grant after re-pair")
+        assertCondition(MeshAccess(defaults: defaults).grants["a"] == replacement, "Persisted grant")
+        print("[SmokeTest] Mesh grants PASS")
+        let testDir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let left = testDir.appendingPathComponent("left"), right = testDir.appendingPathComponent("right")
+        try! FileManager.default.createDirectory(at:left,withIntermediateDirectories:true)
+        try! FileManager.default.createDirectory(at:right,withIntermediateDirectories:true)
+        defer { try? FileManager.default.removeItem(at:testDir) }
+        let from = VoiceMemory(directory:left.path), to = VoiceMemory(directory:right.path)
+        server.voiceMemory = to
+        _ = from.command(["op":"correct","wrong":"莱茵金书","right":"莱茵金属"])
+        _ = to.command(["op":"correct","wrong":"节电拓扑","right":"节点拓扑"])
+        let endpoint = URL(string:"http://127.0.0.1:18749/api/voice-memory")!
+        func exchange(_ token:String) -> (Int, String) {
+            let (status,_,data) = syncHTTP(method:"POST",url:endpoint,headers:[
+                "Authorization":"Basic " + Data("zime:\(token)".utf8).base64EncodedString()
+            ],body:Data(from.wire!.utf8))
+            return (status,String(decoding:data,as:UTF8.self))
+        }
+        assertCondition(exchange(a).0 == 401,"Revoked voice upload")
+        access.setPaused("a",true)
+        assertCondition(exchange(replacement).0 == 403,"Paused voice upload")
+        access.setPaused("a",false)
+        access.setMuted("a",true)
+        let (code,reply) = exchange(replacement)
+        assertCondition(code == 200 && !reply.contains("莱茵金属"),"Muted voice upload")
+        _ = from.command(["op":"merge","wire":reply])
+        assertCondition(from.corrected("节电拓扑") == "节点拓扑","Voice download")
+        access.setMuted("a",false)
+        let (_,second) = exchange(replacement)
+        assertCondition(to.corrected("莱茵金书") == "莱茵金属" && second == from.wire,"Voice upload")
+        assertCondition(exchange(replacement).1 == second,"Duplicate voice upload")
+        print("[SmokeTest] Two-way voice memory PASS")
     }
 
     static func rawHTTPRequest(port: UInt16, request: String) -> String? {
@@ -678,7 +762,10 @@ struct ZIMESmokeTest {
             sem.signal()
         }
         task.resume()
-        _ = sem.wait(timeout: .now() + 5)
+        let deadline = Date().addingTimeInterval(5)
+        while sem.wait(timeout: .now()) != .success && Date() < deadline {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.01))
+        }
         return (statusCode, respHeaders, respData)
     }
 

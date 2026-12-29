@@ -120,6 +120,15 @@ public final class ClipboardSyncServer {
     public private(set) var isRunning: Bool = false
     public var onStatusChanged: ((Bool, String) -> Void)?
     /// Optional handler for `POST /api/userdb/sync` (receives JSON request body, returns HTTP status & JSON response body).
+    public var meshAccess: MeshAccess?
+    public var voiceMemory: VoiceMemory?
+    public var meshControl: ((String, Data) -> Data?)?
+    public func resetSubscriptions() {
+        queue.async {
+            for client in self.sseClients.values { client.cancel() }
+            self.sseClients.removeAll()
+        }
+    }
     public var onUserDbSync: ((Data) -> (Int, Data))?
 
     public init(storage: ClipboardStorage, config: Config) {
@@ -275,10 +284,17 @@ public final class ClipboardSyncServer {
 
         // No Basic credentials on discovery. Bind the proof to the actual socket endpoint,
         // never a Host header supplied by the caller.
+        let managedMesh = meshAccess != nil
+        let grants = meshAccess.map { access in DispatchQueue.main.sync { access.grants } } ?? ["legacy": config.pairingCode]
         if path == "/api/lan/verify" {
+            let selector = headers["x-zime-grant"] ?? ""
+            guard let grant = grants.first(where: { !managedMesh || String($0.value.prefix(13)) == selector }) else {
+                sendResponse(conn: conn, status: 401, statusText: "Pairing Required")
+                return
+            }
             guard method == "GET", let nonce = headers["x-zime-nonce"],
                   case let .hostPort(host, port)? = conn.currentPath?.localEndpoint,
-                  let proof = Self.discoveryProof(code: config.pairingCode, nonce: nonce,
+                  let proof = Self.discoveryProof(code: grant.value, nonce: nonce,
                                                   host: String(describing: host), port: port.rawValue) else {
                 sendResponse(conn: conn, status: 400, statusText: "Bad Request")
                 return
@@ -288,7 +304,7 @@ public final class ClipboardSyncServer {
             return
         }
 
-        guard path == "/api/clipboard"
+        guard (managedMesh && (path == "/api/mesh" || path == "/api/voice-memory")) || path == "/api/clipboard"
                 || path == "/api/userdb/sync"
                 || path == "/api/clipboard/image"
                 || path == "/api/clipboard/events" else {
@@ -298,14 +314,68 @@ public final class ClipboardSyncServer {
 
         // Verify Basic auth in constant time via Rust zime-core
         let authHeader = headers["authorization"] ?? ""
-        let isAuthed: Int32 = authHeader.withCString { cAuth in
-            config.pairingCode.withCString { cCode in
-                zime_clipboard_verify_basic_auth(cAuth, cCode)
+        guard let grant = grants.first(where: { item in
+            authHeader.withCString { auth in
+                item.value.withCString { code in zime_clipboard_verify_basic_auth(auth, code) == 1 }
             }
-        }
-        guard isAuthed == 1 else {
-            sendResponse(conn: conn, status: 401, statusText: "Unauthorized", extraHeaders: ["WWW-Authenticate": "Basic realm=\"ZIME\""])
+        }) else {
+            sendResponse(conn: conn, status: 401, statusText: "Unauthorized")
             return
+        }
+        if let access = meshAccess {
+            let id = grant.key
+            if path == "/api/mesh" {
+                let result: Data? = DispatchQueue.main.sync {
+                    guard method == "POST", access.grants[id] == grant.value else { return nil }
+                    access.touch(id)
+                    return self.meshControl?(id, body)
+                }
+                sendResponse(conn: conn, status: result == nil ? 403 : 200,
+                             statusText: result == nil ? "Forbidden" : "OK", body: result ?? Data())
+                return
+            }
+            if path == "/api/voice-memory" {
+                guard method == "POST", body.count <= 250_000, let memory = voiceMemory,
+                      let wire = String(data:body,encoding:.utf8) else {
+                    sendResponse(conn:conn,status:400,statusText:"Bad Request")
+                    return
+                }
+                DispatchQueue.global(qos:.utility).async {
+                    let rights = DispatchQueue.main.sync { () -> (Bool,Bool,Bool) in
+                        let local = ZIMEPreferences.shared.syncDeviceId
+                        let active = access.grants[id] == grant.value && !access.paused.contains(id) && !access.paused.contains(local)
+                        return (active,!access.muted.contains(id),!access.muted.contains(local))
+                    }
+                    if rights.0 && rights.1 && !wire.isEmpty {
+                        _ = memory.command(["op":"merge","wire":wire])
+                    }
+                    let response = rights.0 && rights.2 ? memory.wire ?? "" : ""
+                    self.queue.async {
+                        self.sendResponse(conn:conn,status:rights.0 ? 200 : 403,
+                                          statusText:rights.0 ? "OK" : "Forbidden",body:Data(response.utf8))
+                    }
+                }
+                return
+            }
+            let allowed = DispatchQueue.main.sync { () -> Bool in
+                let local = ZIMEPreferences.shared.syncDeviceId
+                guard access.grants[id] == grant.value, !access.paused.contains(id),
+                      !access.paused.contains(local) else { return false }
+                access.touch(id)
+                if method == "GET" && access.muted.contains(local) { return false }
+                if method == "PUT" && access.muted.contains(id) { return false }
+                if path == "/api/userdb/sync" {
+                    guard let obj = try? JSONSerialization.jsonObject(with: body) as? [String:Any],
+                          obj["device_id"] as? String == id else { return false }
+                    if obj["is_hub"] as? Bool == true &&
+                        (access.owner != id || obj["hub_device_id"] as? String != id) { return false }
+                }
+                return true
+            }
+            guard allowed else {
+                sendResponse(conn: conn, status: 403, statusText: "Forbidden")
+                return
+            }
         }
 
         if path == "/api/userdb/sync" {

@@ -12,6 +12,7 @@ void zime_string_free(char *ptr);
 
 /// Returns library version string (caller must free with zime_string_free).
 char *zime_core_version(void);
+char *zime_voice_memory(const char *state, const char *command);
 
 /// Load custom phrases from `<user_dir>/custom_phrase.txt` as a JSON array.
 /// Returns NULL on error. Caller must free with zime_string_free.

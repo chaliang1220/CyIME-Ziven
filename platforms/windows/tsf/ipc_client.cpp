@@ -21,6 +21,19 @@ std::wstring IpcClient::ModuleDir() const {
   return slash == std::wstring::npos ? L"." : s.substr(0, slash);
 }
 
+std::wstring IpcClient::ResolveServerExePath() const {
+  // Always prefer the canonical installed server path so even an older in-memory zime_tsf.dll
+  // (e.g. archived during an upgrade) launches the latest zime_server.exe.
+  wchar_t progFiles[MAX_PATH] = {};
+  if (SUCCEEDED(SHGetFolderPathW(nullptr, CSIDL_PROGRAM_FILES, nullptr, 0, progFiles))) {
+    std::wstring canonical = std::wstring(progFiles) + L"\\ZIME\\WinIME\\zime_server.exe";
+    if (GetFileAttributesW(canonical.c_str()) != INVALID_FILE_ATTRIBUTES) {
+      return canonical;
+    }
+  }
+  return ModuleDir() + L"\\zime_server.exe";
+}
+
 void IpcClient::OpenOrActivateZimeHub(const std::wstring& moduleDir) {
   // 1. If ZIME Hub is already running (even hidden in the system tray), restore & focus it reliably.
   HWND existing = FindWindowW(L"FLUTTER_RUNNER_WIN32_WINDOW", L"ZIME Hub");
@@ -89,8 +102,8 @@ bool IpcClient::TryOpenPipeNonBlockingLocked() {
   }
   DWORD err = GetLastError();
   if (err == ERROR_PIPE_BUSY) {
-    // Wait at most 15ms once for a busy pipe instance; never stall the UI thread.
-    if (WaitNamedPipeW(pipeName_.c_str(), 15)) {
+    // Wait at most 30ms once for a busy pipe instance; never stall the UI thread.
+    if (WaitNamedPipeW(pipeName_.c_str(), 30)) {
       h = CreateFileW(pipeName_.c_str(), GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, 0, nullptr);
       if (h != INVALID_HANDLE_VALUE) {
         pipe_ = h;
@@ -100,29 +113,33 @@ bool IpcClient::TryOpenPipeNonBlockingLocked() {
     return false;
   }
 
-  // Server is not running yet: launch it asynchronously and back off 1s so typing never freezes.
+  // Server is not running yet (or mid-restart): launch it asynchronously and retry quickly (250ms).
   TryLaunchServerAsyncLocked();
-  nextConnectRetryTick_ = now + 1000;
+  nextConnectRetryTick_ = now + 250;
   return false;
 }
 
 void IpcClient::TryLaunchServerAsyncLocked() {
   uint64_t now = GetTickCount64();
-  if (now - lastLaunchAttemptTick_ < 5000) return;
+  if (now - lastLaunchAttemptTick_ < 3000) return;
   lastLaunchAttemptTick_ = now;
 
-  std::wstring exePath = ModuleDir() + L"\\zime_server.exe";
+  std::wstring exePath = ResolveServerExePath();
   if (GetFileAttributesW(exePath.c_str()) == INVALID_FILE_ATTRIBUTES) {
     ZimeLog(L"[ipc] zime_server.exe not found at %s", exePath.c_str());
     return;
   }
+
+  std::wstring workDir = exePath;
+  size_t slash = workDir.find_last_of(L"\\/");
+  if (slash != std::wstring::npos) workDir = workDir.substr(0, slash);
 
   STARTUPINFOW si = {};
   si.cb = sizeof(si);
   PROCESS_INFORMATION pi = {};
   std::wstring cmdLine = L"\"" + exePath + L"\"";
   BOOL ok = CreateProcessW(exePath.c_str(), cmdLine.data(), nullptr, nullptr, FALSE,
-                           DETACHED_PROCESS | CREATE_NO_WINDOW, nullptr, ModuleDir().c_str(), &si, &pi);
+                           DETACHED_PROCESS | CREATE_NO_WINDOW, nullptr, workDir.c_str(), &si, &pi);
   if (ok) {
     ZimeLog(L"[ipc] launched zime_server.exe pid=%lu", pi.dwProcessId);
     CloseHandle(pi.hThread);
@@ -155,7 +172,7 @@ bool IpcClient::SendAndReceiveLocked(const IpcRequest& req, IpcResponse* resp) {
     }
     nextConnectRetryTick_ = 0;
   }
-  nextConnectRetryTick_ = GetTickCount64() + 1000;
+  nextConnectRetryTick_ = GetTickCount64() + 250;
   return false;
 }
 
@@ -243,28 +260,30 @@ bool IpcClient::DeleteCandidate(uint64_t sessionId, int indexOnPage, RimeSnapsho
   return true;
 }
 
-bool IpcClient::ToggleOption(uint64_t sessionId, const std::wstring& optionName, RimeSnapshot* snapshot,
+bool IpcClient::ToggleOption(uint64_t* sessionId, const std::wstring& optionName, RimeSnapshot* snapshot,
                              UiConfig* uiConfig) {
   std::lock_guard<std::mutex> lock(mutex_);
   IpcRequest req;
   req.op = IpcOp::kToggleOption;
-  req.sessionId = sessionId;
+  req.sessionId = sessionId ? *sessionId : 0;
   req.text = optionName;
   IpcResponse resp;
   if (!SendAndReceiveLocked(req, &resp)) return false;
+  if (sessionId && resp.sessionId) *sessionId = resp.sessionId;
   if (snapshot) *snapshot = std::move(resp.snapshot);
   if (uiConfig && resp.hasUiConfig) *uiConfig = std::move(resp.uiConfig);
   return true;
 }
 
-bool IpcClient::SetAsciiMode(uint64_t sessionId, bool asciiMode, RimeSnapshot* snapshot) {
+bool IpcClient::SetAsciiMode(uint64_t* sessionId, bool asciiMode, RimeSnapshot* snapshot) {
   std::lock_guard<std::mutex> lock(mutex_);
   IpcRequest req;
   req.op = IpcOp::kSetAsciiMode;
-  req.sessionId = sessionId;
+  req.sessionId = sessionId ? *sessionId : 0;
   req.arg1 = asciiMode ? 1 : 0;
   IpcResponse resp;
   if (!SendAndReceiveLocked(req, &resp)) return false;
+  if (sessionId && resp.sessionId) *sessionId = resp.sessionId;
   if (snapshot) *snapshot = std::move(resp.snapshot);
   return true;
 }

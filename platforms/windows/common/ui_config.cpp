@@ -357,6 +357,10 @@ uint64_t ComputeConfigFilesStamp(const std::wstring& userDir) {
   return a ^ (b * 1315423911ULL + 0x9E3779B97F4A7C15ULL);
 }
 
+uint64_t ComputeCustomPhraseStamp(const std::wstring& userDir) {
+  return FileStamp(userDir + L"\\custom_phrase.txt");
+}
+
 LoadedConfig LoadZimeConfig(const std::wstring& userDir, uint32_t revision) {
   LoadedConfig cfg;
   cfg.ui.revision = revision;

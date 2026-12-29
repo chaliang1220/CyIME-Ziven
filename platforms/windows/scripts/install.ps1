@@ -106,13 +106,51 @@ function Set-ZimeKeyboard([bool]$Add) {
   }
 }
 
-function Clear-InstallDir {
+function Prune-OldFiles {
   $parent = Split-Path -Parent $Target
   if (Test-Path $parent) {
     Get-ChildItem -Path $parent -Directory -Filter 'WinIME.old*' -ErrorAction SilentlyContinue | ForEach-Object {
       Remove-Item $_.FullName -Recurse -Force -ErrorAction SilentlyContinue
     }
   }
+  if (Test-Path $Target) {
+    Get-ChildItem -Path $Target -File -Filter '*.old.*' -ErrorAction SilentlyContinue | ForEach-Object {
+      Remove-Item $_.FullName -Force -ErrorAction SilentlyContinue
+    }
+  }
+}
+
+function Test-SameFileHash([string]$a, [string]$b) {
+  if (-not (Test-Path $a) -or -not (Test-Path $b)) { return $false }
+  try {
+    return (Get-FileHash -Algorithm SHA256 -Path $a).Hash -eq (Get-FileHash -Algorithm SHA256 -Path $b).Hash
+  } catch {
+    return $false
+  }
+}
+
+function Replace-FileHot([string]$src, [string]$dst) {
+  $dstDir = Split-Path -Parent $dst
+  New-Item -ItemType Directory -Force -Path $dstDir | Out-Null
+  if (Test-Path $dst) {
+    try {
+      Copy-Item $src $dst -Force -ErrorAction Stop
+      return
+    } catch {
+      # File is mapped in running processes: rename in-place (same directory so ModuleDir stays canonical!)
+      $stamp = Get-Date -Format 'yyyyMMddHHmmss'
+      $ext = [System.IO.Path]::GetExtension($dst)
+      $base = $dst.Substring(0, $dst.Length - $ext.Length)
+      $archived = "$base.old.$stamp$ext"
+      Move-Item -Path $dst -Destination $archived -Force
+      Write-Host "in-use file $(Split-Path -Leaf $dst) archived in-place to $(Split-Path -Leaf $archived) (existing apps keep working!)"
+    }
+  }
+  Copy-Item $src $dst -Force
+}
+
+function Clear-InstallDir {
+  Prune-OldFiles
   if (-not (Test-Path $Target)) { return }
   $stamp = Get-Date -Format 'yyyyMMddHHmmss'
   $backup = "$Target.old.$stamp"
@@ -174,7 +212,8 @@ try {
   if ($ServerOnly) {
     $srvSrc = Join-Path $Dist 'zime_server.exe'
     if (-not (Test-Path $srvSrc)) { throw "missing $srvSrc" }
-    Copy-Item $srvSrc (Join-Path $Target 'zime_server.exe') -Force
+    Replace-FileHot $srvSrc (Join-Path $Target 'zime_server.exe')
+    Prune-OldFiles
     Write-Host "Hot-updated zime_server.exe (zero app restarts needed!)"
     exit 0
   }
@@ -186,13 +225,38 @@ try {
     }
   }
 
-  Clear-InstallDir
+  $clsidKey = 'Registry::HKEY_CLASSES_ROOT\CLSID\{2F6A8D1E-9C4B-4E7A-B5D3-1A8C6E2F9B40}\InprocServer32'
+  $alreadyRegisteredAtTarget = $false
+  if (Test-Path $clsidKey) {
+    $curDll = (Get-ItemProperty -Path $clsidKey -ErrorAction SilentlyContinue).'(default)'
+    if ($curDll -ieq (Join-Path $Target 'zime_tsf.dll')) { $alreadyRegisteredAtTarget = $true }
+  }
+  $tsfUnchanged = Test-SameFileHash (Join-Path $Dist 'zime_tsf.dll') (Join-Path $Target 'zime_tsf.dll')
+
+  Prune-OldFiles
   New-Item -ItemType Directory -Force -Path $Target | Out-Null
-  Copy-Item (Join-Path $Dist '*') $Target -Recurse -Force
-  & (Join-Path $Target 'zime_registrar.exe') install
-  if ($LASTEXITCODE -ne 0) { throw "zime_registrar.exe install failed with exit code $LASTEXITCODE" }
-  Stop-InputHostElevated
-  Write-Host "ZIME Windows IME installed to $Target"
+
+  # In-place hot-upgrade: keep C:\Program Files\ZIME\WinIME intact and never kill ctfmon/TextInputHost
+  # unless this is a first-time install or COM path migration (prevents detaching TSF in open windows!).
+  foreach ($item in (Get-ChildItem -Path $Dist)) {
+    $dstPath = Join-Path $Target $item.Name
+    if ($item.PSIsContainer) {
+      Copy-Item $item.FullName $Target -Recurse -Force
+    } elseif ($item.Name -ieq 'zime_tsf.dll' -and $tsfUnchanged) {
+      Write-Host "zime_tsf.dll unchanged; skipping replacement (zero window detachment)"
+    } else {
+      Replace-FileHot $item.FullName $dstPath
+    }
+  }
+
+  if (-not $alreadyRegisteredAtTarget -or -not $tsfUnchanged) {
+    & (Join-Path $Target 'zime_registrar.exe') install
+    if ($LASTEXITCODE -ne 0) { throw "zime_registrar.exe install failed with exit code $LASTEXITCODE" }
+  }
+  if (-not $alreadyRegisteredAtTarget) {
+    Stop-InputHostElevated
+  }
+  Write-Host "ZIME Windows IME installed to $Target (in-place hot-upgrade, existing apps preserved)"
 } finally {
   Stop-Transcript | Out-Null
 }

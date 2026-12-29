@@ -6,6 +6,7 @@
 #endif
 
 #include <windows.h>
+#include <objbase.h>
 #include <objidl.h>
 #include <algorithm>
 namespace Gdiplus {
@@ -53,6 +54,7 @@ bool SendShutdownToExisting() {
 
 int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int) {
   SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+  HRESULT comHr = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
 
   ULONG_PTR gdiplusToken = 0;
   Gdiplus::GdiplusStartupInput gdiplusInput;
@@ -88,55 +90,57 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int) {
     return 0;
   }
 
-  std::wstring exeDir = GetExeDir();
-  zime::EngineHost host;
-  if (!host.Initialize(exeDir, userDirOverride)) {
-    ZimeLog(L"[server] EngineHost::Initialize failed");
-    if (instanceMutex) CloseHandle(instanceMutex);
-    return 1;
+  int exitCode = 0;
+  {
+    std::wstring exeDir = GetExeDir();
+    zime::EngineHost host;
+    if (!host.Initialize(exeDir, userDirOverride)) {
+      ZimeLog(L"[server] EngineHost::Initialize failed");
+      exitCode = 1;
+    } else {
+      zime::TrayHost tray(hInstance, &host, headless);
+      if (!tray.Create()) {
+        ZimeLog(L"[server] TrayHost::Create failed");
+        host.Shutdown();
+        exitCode = 1;
+      } else {
+        host.SetStatusCallback([&tray](bool asciiMode, const std::wstring& schemaName) {
+          tray.PostStatusUpdate(asciiMode, schemaName);
+        });
+        host.SetUiCallbacks(
+            [&tray](uint64_t clientHwnd, const zime::RimeSnapshot& snap, const RECT& caretRect, const zime::UiConfig& ui) {
+              tray.PostUpdateCandidate(clientHwnd, snap, caretRect, ui);
+            },
+            [&tray]() { tray.PostHideCandidate(); },
+            [&tray](const std::wstring& badge, const RECT& caretRect, const zime::SkinPalette& pal) {
+              tray.PostShowToast(badge, caretRect, pal);
+            },
+            [&tray]() { tray.PostOpenHub(); },
+            [&tray](int x, int y) { tray.PostShowContextMenu(x, y); });
+
+        auto requestStop = [&tray]() { tray.RequestExit(); };
+        zime::PipeServer pipeServer(&host, requestStop);
+        zime::ControlServer controlServer(&host, requestStop);
+
+        pipeServer.Start();
+        controlServer.Start();
+
+        ZimeLog(L"[server] ZIME Windows server started (pid=%lu headless=%d)", GetCurrentProcessId(), headless ? 1 : 0);
+        tray.RunMessageLoop();
+
+        ZimeLog(L"[server] shutting down...");
+        controlServer.Stop();
+        pipeServer.Stop();
+        host.Shutdown();
+      }
+    }
   }
-
-  zime::TrayHost tray(hInstance, &host, headless);
-  if (!tray.Create()) {
-    ZimeLog(L"[server] TrayHost::Create failed");
-    host.Shutdown();
-    if (instanceMutex) CloseHandle(instanceMutex);
-    return 1;
-  }
-
-  host.SetStatusCallback([&tray](bool asciiMode, const std::wstring& schemaName) {
-    tray.PostStatusUpdate(asciiMode, schemaName);
-  });
-  host.SetUiCallbacks(
-      [&tray](uint64_t clientHwnd, const zime::RimeSnapshot& snap, const RECT& caretRect, const zime::UiConfig& ui) {
-        tray.PostUpdateCandidate(clientHwnd, snap, caretRect, ui);
-      },
-      [&tray]() { tray.PostHideCandidate(); },
-      [&tray](const std::wstring& badge, const RECT& caretRect, const zime::SkinPalette& pal) {
-        tray.PostShowToast(badge, caretRect, pal);
-      },
-      [&tray]() { tray.PostOpenHub(); },
-      [&tray](int x, int y) { tray.PostShowContextMenu(x, y); });
-
-  auto requestStop = [&tray]() { tray.RequestExit(); };
-  zime::PipeServer pipeServer(&host, requestStop);
-  zime::ControlServer controlServer(&host, requestStop);
-
-  pipeServer.Start();
-  controlServer.Start();
-
-  ZimeLog(L"[server] ZIME Windows server started (pid=%lu headless=%d)", GetCurrentProcessId(), headless ? 1 : 0);
-  tray.RunMessageLoop();
-
-  ZimeLog(L"[server] shutting down...");
-  controlServer.Stop();
-  pipeServer.Stop();
-  host.Shutdown();
   if (instanceMutex) {
     ReleaseMutex(instanceMutex);
     CloseHandle(instanceMutex);
   }
   if (gdiplusToken) Gdiplus::GdiplusShutdown(gdiplusToken);
+  if (SUCCEEDED(comHr)) CoUninitialize();
   ZimeLog(L"[server] exited cleanly");
-  return 0;
+  return exitCode;
 }

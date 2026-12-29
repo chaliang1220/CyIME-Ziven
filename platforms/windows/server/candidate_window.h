@@ -9,6 +9,7 @@
 
 #include <windows.h>
 #include <functional>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -29,7 +30,7 @@ class CandidateWindow {
   using DeleteCallback = std::function<void(int indexOnPage)>;
   using PageCallback = std::function<void(bool backward)>;
 
-  CandidateWindow() = default;
+  CandidateWindow();
   ~CandidateWindow();
 
   void SetUserDir(const std::wstring& userDir);
@@ -49,6 +50,9 @@ class CandidateWindow {
   int DpiForCaret(const RECT& caretRect) const;
   int CurrentDpi() const;
   int HitTestCandidate(POINT pt) const;
+
+  struct DWriteContext;
+  std::unique_ptr<DWriteContext> dwrite_;
 
   HWND hwnd_ = nullptr;
   UiConfig uiConfig_;

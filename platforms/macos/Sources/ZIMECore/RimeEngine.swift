@@ -174,6 +174,27 @@ public final class RimeEngine {
         }
     }
 
+    // Merge absolute counts with librime's clock. A temporary peer snapshot is
+    // never exported as a second local database or reused after a deletion.
+    func mergeVoiceRows(_ rows: String) -> Bool {
+        guard isReady, !rows.isEmpty else { return false }
+        return queue.sync {
+            guard isStarted, let rimeApi = api else { return false }
+            let dir = URL(fileURLWithPath:userDataDir).appendingPathComponent("sync/peer_voice_memory")
+            let file = dir.appendingPathComponent("rime_ice.userdb.txt")
+            let header = "# Rime user dictionary\n#@/db_name\trime_ice\n#@/db_type\tuserdb\n#@/tick\t1\n#@/user_id\tpeer_voice_memory\n"
+            do {
+                try FileManager.default.createDirectory(at:dir,withIntermediateDirectories:true)
+                try (header + rows).write(to:file,atomically:true,encoding:.utf8)
+                defer { try? FileManager.default.removeItem(at:file) }
+                let ok = rimeApi.pointee.sync_user_data() != 0
+                rimeApi.pointee.join_maintenance_thread()
+                if ok { reloadLearnedWords() }
+                return ok
+            } catch { return false }
+        }
+    }
+
     public func createSession() -> UInt {
         guard isReady else { return 0 }
         return queue.sync {

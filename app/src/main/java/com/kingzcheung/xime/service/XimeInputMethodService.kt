@@ -5958,6 +5958,9 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         if (AuxCodeController.directEnabled(SettingsPreferences.getPrefsPublic(this)))
             inputCommands.submit { keyRouter.auxCode.prepareDirect(refresh = true) }
         if (SettingsPreferences.isDeleteRecovery(this) && !isSecretEditor()) DeletionHomophones.warmUp(this)
+        if (!restarting && !isSecretEditor() && !isTerminalEditor()) {
+            com.kingzcheung.xime.settings.VoiceMemory.refresh(this)
+        }
         // 进框时留下的引擎准备在这里做，排在下面「退出英文」前面（同一个引擎队列，先后执行）。
         pendingEditorPreparation?.let {
             pendingEditorPreparation = null

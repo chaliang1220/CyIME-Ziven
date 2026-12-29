@@ -1949,6 +1949,10 @@ class _FakeSettingsHost implements SettingsHost {
   }
 
   @override
+  Future<Map<String,dynamic>> voiceMemory(Map<String,dynamic> command) async =>
+      {'enabled':true,'total':0};
+
+  @override
   Future<SpeechSettingsData> setSpeechCorrectionsText(String text) async {
     speechCorrectionsTextWrites.add(text);
     final count = text
@@ -2861,6 +2865,9 @@ class _FakeSettingsHost implements SettingsHost {
   Future<void> syncLanNow() async {
     lanSyncNowCalls++;
   }
+
+  @override
+  Future<void> meshCommand(String action, String id) async {}
 
   @override
   Future<void> kickLanFollower(String id) async {

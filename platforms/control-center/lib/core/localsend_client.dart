@@ -316,6 +316,7 @@ class LocalSendHubClient {
   final String fingerprint;
   final ZimeControlClient? remoteControl;
   final ZimeSyncHostInfo Function()? zimeSyncInfoProvider;
+  final String? Function(PendingPairRequest)? issueGrant;
   final Future<void> Function()? onEnsureSyncServerEnabled;
   final Future<void> Function(String newPairingCode)? onAdoptMeshPairingCode;
 
@@ -350,6 +351,7 @@ class LocalSendHubClient {
     String? fingerprint,
     this.remoteControl,
     this.zimeSyncInfoProvider,
+    this.issueGrant,
     this.onEnsureSyncServerEnabled,
     this.onAdoptMeshPairingCode,
   }) : alias = (alias == null || alias.trim().isEmpty) ? 'ZIME Hub' : alias.trim(),
@@ -763,7 +765,9 @@ class LocalSendHubClient {
       await onEnsureSyncServerEnabled!();
     }
     final host = zimeSyncInfoProvider?.call();
-    if (host == null || host.pairingCode.length < 16) {
+    if (_incomingPairs[requestId]!=state||state.status!='pending')return;
+    final token=issueGrant==null?host?.pairingCode:issueGrant!(state.request);
+    if (host == null || token==null || token.length < 16) {
       state.status = 'rejected';
       _change();
       return;
@@ -772,7 +776,7 @@ class LocalSendHubClient {
     state.approvedPayload = {
       'status': 'approved',
       'syncPort': host.syncPort,
-      'pairingCode': host.pairingCode,
+      'pairingCode': token,
       'deviceId': host.deviceId,
       'deviceName': host.deviceName.isEmpty ? alias : host.deviceName,
       'platform': Platform.isMacOS
@@ -834,14 +838,16 @@ class LocalSendHubClient {
     try {
       final req = await client.postUrl(Uri.parse('$base/api/zime/v1/pair/request'));
       req.headers.contentType = ContentType.json;
-      req.add(utf8.encode(jsonEncode({
+      final body = utf8.encode(jsonEncode({
         'requestId': requestId,
         'fromDeviceId': myDeviceId,
         'fromAlias': myAlias,
         'fromPlatform': myPlatform,
         'fromSyncPort': mySyncPort,
         'code': code,
-      })));
+      }));
+      req.contentLength = body.length;
+      req.add(body);
       final resp = await req.close();
       await resp.drain<void>();
       if (resp.statusCode != 200 && resp.statusCode != 202) {
@@ -919,10 +925,12 @@ class LocalSendHubClient {
     try {
       final req = await client.postUrl(Uri.parse('$base/api/zime/v1/pair/adopt-mesh'));
       req.headers.contentType = ContentType.json;
-      req.add(utf8.encode(jsonEncode({
+      final body = utf8.encode(jsonEncode({
         'currentPairingCode': currentPairingCode.trim(),
         'newPairingCode': newPairingCode.trim(),
-      })));
+      }));
+      req.contentLength = body.length;
+      req.add(body);
       final resp = await req.close().timeout(const Duration(seconds: 6));
       await resp.drain<void>();
       return resp.statusCode == 200;
@@ -965,6 +973,10 @@ class LocalSendHubClient {
           await _sendJson(request.response, 400, {'error': 'missing requestId/code'});
           return;
         }
+        if(_incomingPairs.containsKey(reqId)){
+          await _sendJson(request.response,409,{'error':'duplicate request'});
+          return;
+        }
         final pending = PendingPairRequest(
           requestId: reqId,
           fromDeviceId: (map['fromDeviceId'] ?? '').toString(),
@@ -982,6 +994,7 @@ class LocalSendHubClient {
         return;
       }
       if (method == 'POST' && path == '/api/zime/v1/pair/adopt-mesh') {
+        if(issueGrant!=null){await _sendJson(request.response,403,{'error':'individual grants only'});return;}
         final body = await _readBody(request);
         final map = _tryJsonMap(body);
         final currentCode = (map?['currentPairingCode'] ?? '').toString().trim();
@@ -1009,7 +1022,7 @@ class LocalSendHubClient {
         _pruneExpiredPairs();
         final reqId = request.uri.queryParameters['requestId'] ?? '';
         final state = _incomingPairs[reqId];
-        if (state == null) {
+        if (state == null || state.request.fromIp!=cleanIp) {
           await _sendJson(request.response, 404, {'status': 'expired'});
           return;
         }

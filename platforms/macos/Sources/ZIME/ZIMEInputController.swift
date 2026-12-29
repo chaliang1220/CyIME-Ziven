@@ -1,4 +1,5 @@
 import Cocoa
+import Carbon.HIToolbox
 import InputMethodKit
 import os
 import ZIMECore
@@ -21,6 +22,7 @@ public final class ZIMEInputController: IMKInputController {
 
     override public init!(server: IMKServer!, delegate: Any!, client inputClient: Any!) {
         super.init(server: server, delegate: delegate, client: inputClient)
+        _ = VoiceMemory.live
         schemaObserver = NotificationCenter.default.addObserver(
             forName: .zimeSchemaDidChange,
             object: nil,
@@ -532,6 +534,7 @@ public final class ZIMEInputController: IMKInputController {
                     NSPasteboard.general.setString(text, forType: .string)
                     if let activeClient = self?.client() ?? (client as IMKTextInput?) {
                         activeClient.insertText(text, replacementRange: NSRange(location: NSNotFound, length: 0))
+                        self?.observeVoice(text, client: activeClient)
                         TypingStatsManager.shared.recordCommit(text: text, source: .voice)
                     }
                 }
@@ -757,12 +760,42 @@ public final class ZIMEInputController: IMKInputController {
         NSWorkspace.shared.open(URL(fileURLWithPath: AppPaths.userDataDir))
     }
 
+    private func observeVoice(_ text: String, client: IMKTextInput) {
+        let voice = VoiceInputService.shared
+        guard !IsSecureEventInputEnabled(), !voice.generatedTranscript,
+              !voice.rawTranscript.isEmpty,
+              voice.rawTranscript.trimmingCharacters(in:.whitespacesAndNewlines) == text.trimmingCharacters(in:.whitespacesAndNewlines),
+              !["com.apple.Terminal","com.googlecode.iterm2"].contains(NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "")
+        else { return }
+        let end = client.selectedRange().location
+        let size = text.utf16.count
+        let target = ObjectIdentifier(client as AnyObject)
+        let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier
+        let validSpan = end != NSNotFound && end >= size && size <= 256
+        let range = NSRange(location:validSpan ? end-size : 0,length:size)
+        let canVerify = validSpan && client.attributedSubstring(from:range)?.string == text
+        DispatchQueue.main.asyncAfter(deadline:.now()+4) { [weak self] in
+            guard !IsSecureEventInputEnabled() else { return }
+            if canVerify, let current = self?.client(), ObjectIdentifier(current as AnyObject) == target,
+               NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,
+               let edited = current.attributedSubstring(from:range)?.string, edited != text {
+                guard !voice.inPlacePolishApplied, edited.utf16.count == size else { return }
+                DispatchQueue.global(qos:.utility).async {
+                    _ = VoiceMemory.live.command(["op":"edit","before":text,"after":edited])
+                }
+                return
+            }
+            VoiceMemory.live.hear(text)
+        }
+    }
+
     @objc public func startVoiceInputAction(_ sender: Any!) {
         VoiceHUDController.shared.onCommitText = { [weak self] text in
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(text, forType: .string)
             if let client = self?.client() {
                 client.insertText(text, replacementRange: NSRange(location: NSNotFound, length: 0))
+                self?.observeVoice(text, client: client)
                 TypingStatsManager.shared.recordCommit(text: text, source: .voice)
             }
         }

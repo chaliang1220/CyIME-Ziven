@@ -4,11 +4,14 @@
 #include <shellapi.h>
 
 #include <optional>
+#include "dictation.h"
 #include <string>
 
 #include "flutter/generated_plugin_registrant.h"
 
 namespace {
+Dictation voice;
+constexpr int kVoiceKey = 0x4712;
 constexpr wchar_t kTrayTooltip[] = L"ZIME Hub";
 }
 
@@ -57,6 +60,8 @@ bool FlutterWindow::OnCreate() {
 }
 
 void FlutterWindow::OnDestroy() {
+  voice.Close();
+  UnregisterHotKey(GetHandle(), kVoiceKey);
   RemoveTrayIcon();
   if (hotkey_registered_) {
     UnregisterHotKey(GetHandle(), kHotkeyId);
@@ -88,7 +93,28 @@ void FlutterWindow::SetupMethodChannel() {
              std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>>
                  result) {
         const std::string& method = call.method_name();
-        if (method == "showWindow") {
+        if (method == "voiceShortcut") {
+          UnregisterHotKey(GetHandle(), kVoiceKey);
+          const auto enabled = std::get_if<bool>(call.arguments());
+          const bool ok = enabled && *enabled &&
+              RegisterHotKey(GetHandle(), kVoiceKey,
+                             MOD_CONTROL | MOD_ALT | MOD_SHIFT | MOD_NOREPEAT, 'V');
+          result->Success(flutter::EncodableValue(ok));
+        } else if (method == "voiceFinished") {
+          voice.target = nullptr;
+          result->Success();
+        } else if (method == "micStart") {
+          result->Success(flutter::EncodableValue(IsWindowVisible(GetHandle()) && !IsIconic(GetHandle()) && voice.Start()));
+        } else if (method == "micRead" || method == "micStop") {
+          std::vector<uint8_t> pcm;
+          if (voice.Read(method == "micStop", pcm))
+            result->Success(flutter::EncodableValue(pcm));
+          else
+            result->Error("mic", "Recording stopped");
+        } else if (method == "insertVoice") {
+          auto text = std::get_if<std::string>(call.arguments());
+          result->Success(flutter::EncodableValue(text && voice.Insert(*text)));
+        } else if (method == "showWindow") {
           ShowFromTray();
           result->Success();
         } else if (method == "hideWindow") {
@@ -167,6 +193,7 @@ void FlutterWindow::ShowFromTray() {
 
 void FlutterWindow::HideToTray() {
   if (!GetHandle()) return;
+  voice.Close();
   ShowWindow(GetHandle(), SW_HIDE);
 }
 
@@ -183,6 +210,7 @@ LRESULT
 FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               WPARAM const wparam,
                               LPARAM const lparam) noexcept {
+  if (message == WM_SIZE && wparam == SIZE_MINIMIZED) voice.Close();
   if (message == WM_CLOSE && !quitting_ && tray_added_) {
     HideToTray();
     return 0;
@@ -194,6 +222,13 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
     } else if (event == WM_RBUTTONUP || event == WM_CONTEXTMENU) {
       ShowTrayMenu();
     }
+    return 0;
+  }
+  if (message == WM_HOTKEY && static_cast<int>(wparam) == kVoiceKey && desktop_channel_) {
+    HWND previous = GetForegroundWindow();
+    if (!voice.target && previous != hwnd) voice.target = previous;
+    ShowFromTray();
+    desktop_channel_->InvokeMethod("voice", std::make_unique<flutter::EncodableValue>(previous != hwnd));
     return 0;
   }
   if (message == WM_HOTKEY && static_cast<int>(wparam) == kHotkeyId) {

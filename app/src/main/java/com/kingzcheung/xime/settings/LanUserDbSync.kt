@@ -209,6 +209,7 @@ internal object LanUserDbSync {
 
     @Serializable
     private data class WirePayload(
+        val voice_memory: String? = null,
         val device_id: String? = null,
         val device_name: String? = null,
         val platform: String? = null,
@@ -263,16 +264,26 @@ internal object LanUserDbSync {
     private val _connectionState = MutableStateFlow(ConnectionState.UNCONFIGURED)
     val connectionState: StateFlow<ConnectionState> = _connectionState
 
-    suspend fun probeConnection(context: Context): ConnectionState {
+    private val probeMutex = Mutex()
+
+    suspend fun probeConnection(context: Context, silent: Boolean = false): ConnectionState =
+        probeMutex.withLock { probeOnce(context, silent) }
+
+    private suspend fun probeOnce(context: Context, silent: Boolean): ConnectionState {
         val ep = configuredEndpoint(context)
         if (ep == null) {
             _connectionState.value = ConnectionState.UNCONFIGURED
             return ConnectionState.UNCONFIGURED
         }
-        _connectionState.value = ConnectionState.CHECKING
+        if (!silent) _connectionState.value = ConnectionState.CHECKING
         val (serverUrl, pairingCode) = ep
         val result = withContext(Dispatchers.IO) {
             runCatching {
+                if (silent || pairingCode.startsWith("zm2-")) {
+                    MacLanReconnect.heartbeat(context, serverUrl, pairingCode)?.let { state ->
+                        return@runCatching state
+                    }
+                }
                 val auth = "Basic " + Base64.encodeToString("zime:$pairingCode".toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
                 check(MacLanReconnect.checkEndpoint(context, serverUrl, pairingCode)) { "正在重新连接已配对的电脑" }
                 val conn = (URL("$serverUrl/api/clipboard").openConnection() as HttpURLConnection).apply {
@@ -293,6 +304,7 @@ internal object LanUserDbSync {
                 }
             }.getOrDefault(ConnectionState.OFFLINE)
         }
+        if (configuredEndpoint(context) != ep) return _connectionState.value
         _connectionState.value = result
         return result
     }
@@ -721,6 +733,7 @@ internal object LanUserDbSync {
         val localAiWire = buildLocalAiWire(context)
         val localDictionary = if (localIsHub) runCatching { SyncDictionaryStore.capture(context) }.getOrNull() else null
 
+        val muted = MacLanReconnect.sharingPaused(context)
         val bodyBytes = json.encodeToString(
             WirePayload(
                 device_id = localId,
@@ -729,15 +742,16 @@ internal object LanUserDbSync {
                 is_hub = localIsHub,
                 hub_device_id = if (localIsHub) localId else null,
                 hub_device_name = if (localIsHub) localName else null,
-                databases = databases,
-                phrases = localPhrases,
-                enabled_builtin_cells = enabledBuiltins,
-                custom_cells = customCells,
-                typing_stats = localTypingStats,
-                ai_config = localAiWire,
+                voice_memory = if (muted || !pairingCode.startsWith("zm2-")) null else VoiceMemory.wire(context),
+                databases = if (muted) emptyList() else databases,
+                phrases = if (muted) emptyList() else localPhrases,
+                enabled_builtin_cells = if (muted) null else enabledBuiltins,
+                custom_cells = if (muted) null else customCells,
+                typing_stats = if (muted) null else localTypingStats,
+                ai_config = if (muted) null else localAiWire,
                 updated_at = System.currentTimeMillis(),
                 role_changed_at = localRoleTs,
-                dictionary = localDictionary,
+                dictionary = if (muted) null else localDictionary,
                 followers = if (localIsHub) followers(context) else null,
                 kicked_devices = if (localIsHub) kickedDevices(context) else null,
             )
@@ -852,6 +866,7 @@ internal object LanUserDbSync {
             }
         }
 
+        if (pairingCode.startsWith("zm2-")) VoiceMemory.merge(context,remote.voice_memory)
         if (remote.databases.isNotEmpty()) {
             PortableUserDb.merge(context, remote.databases)
         }

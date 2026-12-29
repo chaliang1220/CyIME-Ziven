@@ -121,7 +121,7 @@ class ClipboardSyncBridge(
             if (mac) MacLanReconnect.request(appContext)
             failing = true
         }, maxTextBytes = maxTextBytes.takeIf { it > 0 } ?: Int.MAX_VALUE,
-            allowPush = { (plugin as? WindowsSecureTransport)?.let { it.sendAllowed || it.hasOthers } != false },
+            allowPush = { (!mac || !MacLanReconnect.sharingPaused(appContext)) && (plugin as? WindowsSecureTransport)?.let { it.sendAllowed || it.hasOthers } != false },
             reportSuccess = { failing = false; lastContactAt = SystemClock.elapsedRealtime() },
             // 推送失败只在 30 秒、2 分钟、10 分钟后各重试一次，之后等下次亮屏打开键盘或复制新内容。
             retryDelaysMs = if (mesh) longArrayOf(30_000, 120_000, 600_000) else null)

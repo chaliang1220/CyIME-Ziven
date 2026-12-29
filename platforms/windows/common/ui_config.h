@@ -42,4 +42,7 @@ LoadedConfig LoadZimeConfig(const std::wstring& userDir, uint32_t revision);
 // Returns a fast fingerprint (last-write-times) of native_preferences.json and active-skin.json.
 uint64_t ComputeConfigFilesStamp(const std::wstring& userDir);
 
+// Returns a fast fingerprint (last-write-time + size) of custom_phrase.txt.
+uint64_t ComputeCustomPhraseStamp(const std::wstring& userDir);
+
 }  // namespace zime

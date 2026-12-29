@@ -142,6 +142,7 @@ struct SyncedAIConfig: Codable {
 }
 
 private struct UserDbSyncPayload: Codable {
+    var voice_memory: String? = nil
     let device_id: String?
     let device_name: String?
     let platform: String?
@@ -249,6 +250,13 @@ public final class ClipboardSyncManager: ObservableObject {
                     }
                 }
             }
+            srv.meshAccess = .shared
+            srv.voiceMemory = .live
+            srv.meshControl = { [weak self] id, data in
+                guard let request = try? JSONSerialization.jsonObject(with: data) as? [String: String],
+                      let action = request["action"] else { return nil }
+                return self?.meshCommand(actor: id, action: action, target: request["id"] ?? "")
+            }
             srv.onUserDbSync = { [weak self] body in
                 guard let self else { return (500, Data("{\"error\":\"unavailable\"}".utf8)) }
                 return self.handleUserDbSync(requestBody: body)
@@ -292,6 +300,68 @@ public final class ClipboardSyncManager: ObservableObject {
 
     public var activePort: UInt16 {
         server?.boundPort ?? 0
+    }
+
+    func refreshAccess() { server?.resetSubscriptions() }
+
+    // Called only by the local control channel or an authenticated individual grant.
+    func meshCommand(actor: String, action: String, target: String) -> Data? {
+        let access = MeshAccess.shared
+        let p = ZIMEPreferences.shared
+        let local = p.syncDeviceId
+        let owner = access.owner ?? local
+        guard actor == local || access.grants[actor] != nil else { return nil }
+        switch action {
+        case "status": break
+        case "mute", "unmute":
+            guard actor != owner else { return nil }
+            access.setMuted(actor, action == "mute")
+        case "leave":
+            guard actor != owner else { return nil }
+            if actor == local {
+                access.clear()
+                p.setFollowerList([])
+                p.clipboardSyncEnabled = false
+                applyPreferences()
+            } else {
+                access.revoke(actor)
+                p.setFollowerList(p.followerList().filter { $0.id != actor })
+            }
+        case "pause", "resume", "kick", "transfer":
+            guard actor == owner, target != owner,
+                  target == local || access.grants[target] != nil else { return nil }
+            if action == "transfer" {
+                guard !access.paused.contains(target) else { return nil }
+                access.transfer(to: target == local ? nil : target)
+                p.setSyncRole(target == local ? .hub : .follower)
+            } else if action == "kick" {
+                if target == local {
+                    access.clear()
+                    p.setFollowerList([])
+                    p.syncKicked = true
+                } else {
+                    access.revoke(target)
+                    p.kickFollower(id: target)
+                }
+            } else {
+                access.setPaused(target, action == "pause")
+            }
+        default: return nil
+        }
+        if action != "status" { refreshAccess() }
+        var members: [[String:Any]] = []
+        if access.owner == actor {
+            members = p.followerList().filter { $0.id != actor && access.grants[$0.id] != nil }.map {
+                ["id": $0.id, "name": $0.name, "platform": $0.platform, "lastSeen": $0.last_seen]
+            }
+            members.append(["id":local, "name":p.syncDeviceName, "platform":"macOS", "lastSeen":Int(Date().timeIntervalSince1970 * 1000)])
+        }
+        let result: [String:Any] = [
+            "host": local, "owner": access.owner ?? local,
+            "members":members, "paused":Array(access.paused), "muted":Array(access.muted),
+            "removed":actor != local && access.grants[actor] == nil
+        ]
+        return try? JSONSerialization.data(withJSONObject: result)
     }
 
     // MARK: - Bidirectional LAN UserDB & Custom Phrase Merge
@@ -430,6 +500,10 @@ public final class ClipboardSyncManager: ObservableObject {
             }
         }
 
+        if let wire = incoming.voice_memory, wire.utf8.count <= 250_000,
+           DispatchQueue.main.sync(execute: { !MeshAccess.shared.muted.contains(peerId) }) {
+            _ = VoiceMemory.live.command(["op":"merge","wire":wire])
+        }
         let userDir = AppPaths.userDataDir
         let fm = FileManager.default
         let syncRoot = (userDir as NSString).appendingPathComponent("sync")
@@ -593,22 +667,24 @@ public final class ClipboardSyncManager: ObservableObject {
             self.lastUserDbSyncText = "已同步（\(timeStr) · 来自 \(peerDisplay) · \(exportedDbs.count) 记忆库 / \(localPhrases.count) 短语\(note)）"
         }
 
+        let muted = DispatchQueue.main.sync { MeshAccess.shared.muted.contains(localId) }
         let resp = UserDbSyncPayload(
+            voice_memory: muted ? nil : VoiceMemory.live.wire,
             device_id: localId,
             device_name: localName,
             platform: "macos",
             is_hub: effectiveRole == .hub,
             hub_device_id: reportedHubId,
             hub_device_name: reportedHubName,
-            databases: exportedDbs,
-            phrases: localPhrases,
-            enabled_builtin_cells: exportedAndroidBuiltins,
+            databases: muted ? [] : exportedDbs,
+            phrases: muted ? [] : localPhrases,
+            enabled_builtin_cells: muted ? nil : exportedAndroidBuiltins,
             custom_cells: nil,
-            typing_stats: macTypingStatsText,
-            peer_typing_stats: otherPeersStats.isEmpty ? nil : otherPeersStats,
-            ai_config: syncedAI,
+            typing_stats: muted ? nil : macTypingStatsText,
+            peer_typing_stats: muted ? nil : otherPeersStats.isEmpty ? nil : otherPeersStats,
+            ai_config: muted ? nil : syncedAI,
             role_changed_at: effectiveRole == .hub ? hubRoleChangedAt : (incomingIsHub ? incomingChangedAt : snapshot.roleChangedAt),
-            dictionary: responseDictionary,
+            dictionary: muted ? nil : responseDictionary,
             followers: hubFollowers,
             kicked_devices: effectiveRole == .hub ? hubKicked : (incoming.kicked_devices ?? [])
         )

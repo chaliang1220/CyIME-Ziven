@@ -3,6 +3,10 @@ import AVFoundation
 import Speech
 import ZIMECore
 
+extension VoiceMemory {
+    static let live = VoiceMemory(directory: AppPaths.userDataDir)
+}
+
 public enum VoiceSettingsAction: Equatable {
     case keyboardDictation
     case speechPrivacy
@@ -39,6 +43,7 @@ public final class VoiceInputService: ObservableObject {
     @Published public private(set) var isStarting = false
     @Published public var isProcessing: Bool = false
     @Published public var isUsingOnlineASR: Bool = false
+    private(set) var generatedTranscript = false
     @Published public var rawTranscript: String = ""
     @Published public var transcript: String = ""
     @Published public var audioLevel: Float = 0.0
@@ -113,6 +118,7 @@ public final class VoiceInputService: ObservableObject {
         let generation = sessionGeneration
         errorMessage = nil
         settingsAction = nil
+        generatedTranscript = false
         rawTranscript = ""
         transcript = ""
         localLiveDraft = ""
@@ -346,7 +352,7 @@ public final class VoiceInputService: ObservableObject {
         let gen = sessionGeneration
         if DashScopeRealtimeASR.isRealtime(baseURL: prefs.onlineAsrBaseURL, model: prefs.onlineAsrModel),
            !prefs.onlineAsrApiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            let hotwords = RimeEngine.shared.topPersonalHotwords(limit: 50)
+            let hotwords = VoiceMemory.live.ranked(limit: 50)
             let rt = DashScopeRealtimeSession(
                 baseURL: prefs.onlineAsrBaseURL,
                 apiKey: prefs.onlineAsrApiKey,
@@ -503,7 +509,9 @@ public final class VoiceInputService: ObservableObject {
     /// 统一后处理：
     /// - 自动上屏模式（方案 B）：立刻秒上屏原文（0 等待），若已开启 AI 润色则弹出极简润色询问条，用户点一下再原地替换。
     /// - 手动审阅模式：保持原有面板展示并按需润色。
-    private func handleTranscribedText(_ text: String, sourceTag: String, alreadyPolished: Bool = false) {
+    private func handleTranscribedText(_ raw: String, sourceTag: String, alreadyPolished: Bool = false) {
+        generatedTranscript = alreadyPolished
+        let text = VoiceMemory.live.corrected(raw)
         self.rawTranscript = text
         self.transcript = text
         if self.autoCommitOnFinish {
@@ -719,5 +727,14 @@ public final class VoiceInputService: ObservableObject {
             sum += s * s
         }
         return sqrt(sum / Float(frameLength))
+    }
+}
+
+
+extension VoiceMemory {
+    func ranked(limit: Int) -> [String] {
+        var seen = Set<String>()
+        return Array((hot + RimeEngine.shared.topPersonalHotwords(limit:limit))
+            .filter { seen.insert($0).inserted }.prefix(limit))
     }
 }

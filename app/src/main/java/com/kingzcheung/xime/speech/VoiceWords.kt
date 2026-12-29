@@ -122,6 +122,10 @@ internal object VoiceWords {
     fun cloudHotwords(context: android.content.Context, limit: Int = 80): List<String> = runCatching {
         val result = ArrayList<String>(limit)
         val seen = HashSet<String>(limit * 2)
+        for (word in com.kingzcheung.xime.settings.VoiceMemory.hot(context)) {
+            if (result.size >= limit) return@runCatching result
+            if (seen.add(word)) result.add(word)
+        }
         val phraseFile = com.kingzcheung.xime.settings.PersonalDictManager.getCustomPhraseFile(context)
         if (phraseFile.exists()) {
             for (entry in com.kingzcheung.xime.settings.PersonalDictManager.parseStableDbEntries(phraseFile.readText())) {

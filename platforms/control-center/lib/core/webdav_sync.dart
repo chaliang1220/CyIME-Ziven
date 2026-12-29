@@ -735,6 +735,9 @@ class WebDavSyncService {
           'zime.ai.onlineAsrEnabled',
           map['asr_enabled'] == true,
         );
+        if (map['asr_enabled'] == true) {
+          nativePrefs!.writeBool('zime.multimodal.voiceOnDeviceOnly', false);
+        }
         applied.add('在线语音配置');
       }
       final aiKey = (map['ai_api_key'] ?? '').toString();

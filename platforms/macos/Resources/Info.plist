@@ -31,9 +31,9 @@
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>1.21.1</string>
+    <string>1.22.0</string>
     <key>CFBundleVersion</key>
-    <string>20261650</string>
+    <string>20261651</string>
     <key>LSBackgroundOnly</key>
     <false/>
     <key>LSUIElement</key>

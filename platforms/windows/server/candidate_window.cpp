@@ -1,9 +1,14 @@
 #include "candidate_window.h"
 
+#include <d2d1_1.h>
+#include <dwrite.h>
+#include <wincodec.h>
 #include <windowsx.h>
+#include <wrl/client.h>
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <unordered_map>
 
 #include "../tsf/globals.h"
 
@@ -346,13 +351,183 @@ std::unique_ptr<Gdiplus::Font> MakeFont(const std::wstring& face, Gdiplus::REAL 
   return std::make_unique<Gdiplus::Font>(L"Microsoft YaHei UI", sizePx, style, Gdiplus::UnitPixel);
 }
 
+struct TextDrawCmd {
+  std::wstring text;
+  std::wstring face;
+  float sizePx = 15.0f;
+  bool bold = false;
+  Gdiplus::RectF rect;
+  Gdiplus::Color color;
+  Gdiplus::StringAlignment align = Gdiplus::StringAlignmentNear;
+  bool underline = false;
+};
+
 }  // namespace
+
+struct CandidateWindow::DWriteContext {
+  Microsoft::WRL::ComPtr<IDWriteFactory> dwrite;
+  Microsoft::WRL::ComPtr<ID2D1Factory> d2d;
+  Microsoft::WRL::ComPtr<IWICImagingFactory> wic;
+  Microsoft::WRL::ComPtr<IDWriteFontCollection> sysFonts;
+  std::unordered_map<std::wstring, Microsoft::WRL::ComPtr<IDWriteTextFormat>> formatCache;
+  bool ready = false;
+
+  void EnsureInit() {
+    if (ready) return;
+    HRESULT hr = DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory),
+                                     reinterpret_cast<IUnknown**>(dwrite.ReleaseAndGetAddressOf()));
+    if (FAILED(hr) || !dwrite) return;
+    hr = D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, d2d.ReleaseAndGetAddressOf());
+    if (FAILED(hr) || !d2d) return;
+    hr = CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER,
+                          IID_PPV_ARGS(wic.ReleaseAndGetAddressOf()));
+    if (FAILED(hr) || !wic) return;
+    dwrite->GetSystemFontCollection(sysFonts.ReleaseAndGetAddressOf(), FALSE);
+    ready = true;
+  }
+
+  std::wstring ResolveFace(const std::wstring& requested) {
+    if (!requested.empty() && sysFonts) {
+      UINT32 idx = 0;
+      BOOL exists = FALSE;
+      if (SUCCEEDED(sysFonts->FindFamilyName(requested.c_str(), &idx, &exists)) && exists) {
+        return requested;
+      }
+    }
+    return L"Microsoft YaHei UI";
+  }
+
+  IDWriteTextFormat* GetFormat(const std::wstring& face, float sizePx, bool bold) {
+    EnsureInit();
+    if (!ready) return nullptr;
+    std::wstring resolved = ResolveFace(face);
+    int sizeTenths = static_cast<int>(std::lround(sizePx * 10.0f));
+    std::wstring key = resolved + L"|" + std::to_wstring(sizeTenths) + (bold ? L"|B" : L"|R");
+    auto it = formatCache.find(key);
+    if (it != formatCache.end()) return it->second.Get();
+
+    Microsoft::WRL::ComPtr<IDWriteTextFormat> fmt;
+    HRESULT hr = dwrite->CreateTextFormat(
+        resolved.c_str(), nullptr, bold ? DWRITE_FONT_WEIGHT_BOLD : DWRITE_FONT_WEIGHT_NORMAL,
+        DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, sizePx, L"zh-CN", fmt.GetAddressOf());
+    if (FAILED(hr) || !fmt) return nullptr;
+    fmt->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
+    fmt->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
+    if (formatCache.size() > 64) formatCache.clear();
+    formatCache[key] = fmt;
+    return fmt.Get();
+  }
+
+  bool MeasureWidth(const std::wstring& text, const std::wstring& face, float sizePx, bool bold, float* outWidth) {
+    if (text.empty()) {
+      *outWidth = 0.0f;
+      return true;
+    }
+    IDWriteTextFormat* fmt = GetFormat(face, sizePx, bold);
+    if (!fmt) return false;
+    Microsoft::WRL::ComPtr<IDWriteTextLayout> layout;
+    HRESULT hr = dwrite->CreateTextLayout(text.c_str(), static_cast<UINT32>(text.size()), fmt, 10000.0f, 1000.0f,
+                                          layout.GetAddressOf());
+    if (FAILED(hr) || !layout) return false;
+    DWRITE_TEXT_METRICS metrics = {};
+    if (FAILED(layout->GetMetrics(&metrics))) return false;
+    DWRITE_OVERHANG_METRICS overhang = {};
+    float extraRight = 0.0f;
+    if (SUCCEEDED(layout->GetOverhangMetrics(&overhang)) && overhang.right > 0.0f) {
+      extraRight = overhang.right;
+    }
+    *outWidth = metrics.widthIncludingTrailingWhitespace + extraRight;
+    return true;
+  }
+
+  bool RenderLayer(Gdiplus::Graphics& dstG, int width, int height, const std::vector<TextDrawCmd>& cmds) {
+    EnsureInit();
+    if (!ready || cmds.empty() || width <= 0 || height <= 0) return ready;
+
+    Microsoft::WRL::ComPtr<IWICBitmap> wicBmp;
+    HRESULT hr = wic->CreateBitmap(static_cast<UINT>(width), static_cast<UINT>(height),
+                                   GUID_WICPixelFormat32bppPBGRA, WICBitmapCacheOnLoad, wicBmp.GetAddressOf());
+    if (FAILED(hr) || !wicBmp) return false;
+
+    D2D1_RENDER_TARGET_PROPERTIES props = D2D1::RenderTargetProperties(
+        D2D1_RENDER_TARGET_TYPE_SOFTWARE,
+        D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED), 96.0f, 96.0f);
+    Microsoft::WRL::ComPtr<ID2D1RenderTarget> rt;
+    hr = d2d->CreateWicBitmapRenderTarget(wicBmp.Get(), props, rt.GetAddressOf());
+    if (FAILED(hr) || !rt) return false;
+
+    rt->BeginDraw();
+    rt->Clear(D2D1::ColorF(0.0f, 0.0f, 0.0f, 0.0f));
+    rt->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
+
+    for (const auto& cmd : cmds) {
+      if (cmd.text.empty()) continue;
+      IDWriteTextFormat* fmt = GetFormat(cmd.face, cmd.sizePx, cmd.bold);
+      if (!fmt) continue;
+
+      float boxW = std::max<float>(4.0f, cmd.rect.Width);
+      float boxH = std::max<float>(4.0f, cmd.rect.Height);
+      Microsoft::WRL::ComPtr<IDWriteTextLayout> layout;
+      if (FAILED(dwrite->CreateTextLayout(cmd.text.c_str(), static_cast<UINT32>(cmd.text.size()), fmt, boxW, boxH,
+                                          layout.GetAddressOf())) ||
+          !layout) {
+        continue;
+      }
+
+      DWRITE_TEXT_ALIGNMENT dAlign = DWRITE_TEXT_ALIGNMENT_LEADING;
+      if (cmd.align == Gdiplus::StringAlignmentCenter) dAlign = DWRITE_TEXT_ALIGNMENT_CENTER;
+      else if (cmd.align == Gdiplus::StringAlignmentFar) dAlign = DWRITE_TEXT_ALIGNMENT_TRAILING;
+      layout->SetTextAlignment(dAlign);
+      layout->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
+      layout->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
+
+      D2D1_COLOR_F colorF = D2D1::ColorF(cmd.color.GetR() / 255.0f, cmd.color.GetG() / 255.0f,
+                                         cmd.color.GetB() / 255.0f, cmd.color.GetA() / 255.0f);
+      Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush;
+      if (FAILED(rt->CreateSolidColorBrush(colorF, brush.GetAddressOf())) || !brush) continue;
+
+      rt->DrawTextLayout(D2D1::Point2F(cmd.rect.X, cmd.rect.Y), layout.Get(), brush.Get(),
+                         D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT);
+
+      if (cmd.underline) {
+        DWRITE_TEXT_METRICS m = {};
+        if (SUCCEEDED(layout->GetMetrics(&m))) {
+          float uy = cmd.rect.Y + (boxH + m.height) * 0.5f - 1.0f;
+          float uw = std::min<float>(m.widthIncludingTrailingWhitespace, boxW);
+          rt->DrawLine(D2D1::Point2F(cmd.rect.X, uy), D2D1::Point2F(cmd.rect.X + uw, uy), brush.Get(), 1.0f);
+        }
+      }
+    }
+
+    hr = rt->EndDraw();
+    if (FAILED(hr)) return false;
+
+    WICRect lockRect = {0, 0, width, height};
+    Microsoft::WRL::ComPtr<IWICBitmapLock> lock;
+    hr = wicBmp->Lock(&lockRect, WICBitmapLockRead, lock.GetAddressOf());
+    if (FAILED(hr) || !lock) return false;
+
+    UINT stride = 0;
+    UINT bufSize = 0;
+    BYTE* data = nullptr;
+    if (FAILED(lock->GetStride(&stride)) || FAILED(lock->GetDataPointer(&bufSize, &data)) || !data) {
+      return false;
+    }
+
+    Gdiplus::Bitmap textLayer(width, height, static_cast<INT>(stride), PixelFormat32bppPARGB, data);
+    dstG.DrawImage(&textLayer, 0, 0);
+    return true;
+  }
+};
+
+CandidateWindow::CandidateWindow() : dwrite_(std::make_unique<DWriteContext>()) {}
 
 CandidateWindow::~CandidateWindow() {
   if (hwnd_) {
     DestroyWindow(hwnd_);
     hwnd_ = nullptr;
   }
+  dwrite_.reset();
 }
 
 void CandidateWindow::SetUserDir(const std::wstring& userDir) {
@@ -466,7 +641,7 @@ void CandidateWindow::RecalcLayout(int dpi, const SkinAssets& skin, int* outWidt
   const int pagerGap = Scale(3, dpi);
   const int pagerTotalW = showPager_ ? (pagerBtnW * 2 + pagerNumW + pagerGap * 2 + Scale(8, dpi)) : 0;
 
-  // Measure text using GDI+ matching our render pass
+  // Measure text using DirectWrite (for accurate color emoji + font fallback widths), falling back to GDI+
   Gdiplus::Bitmap dummy(1, 1, PixelFormat32bppPARGB);
   Gdiplus::Graphics g(&dummy);
   g.SetTextRenderingHint(Gdiplus::TextRenderingHintAntiAliasGridFit);
@@ -475,15 +650,25 @@ void CandidateWindow::RecalcLayout(int dpi, const SkinAssets& skin, int* outWidt
                               ? skin.fontName
                               : (skin.active && skin.ornament == 1 ? L"SimSun" : L"Microsoft YaHei UI");
   std::wstring preFace = (skin.active && !skin.preeditFontName.empty()) ? skin.preeditFontName : mainFace;
+  const bool mainBold = skin.active && skin.fontBold;
   auto textFont = MakeFont(mainFace, static_cast<Gdiplus::REAL>(fontPx),
-                           (skin.active && skin.fontBold) ? Gdiplus::FontStyleBold : Gdiplus::FontStyleRegular);
-  auto preFont = MakeFont(preFace, static_cast<Gdiplus::REAL>(preeditPx),
-                          (skin.active && skin.preeditFontBold) ? Gdiplus::FontStyleBold : Gdiplus::FontStyleRegular);
+                           mainBold ? Gdiplus::FontStyleBold : Gdiplus::FontStyleRegular);
+  auto boldFont = MakeFont(mainFace, static_cast<Gdiplus::REAL>(fontPx), Gdiplus::FontStyleBold);
+  auto preFont = MakeFont(preFace, static_cast<Gdiplus::REAL>(preeditPx), Gdiplus::FontStyleBold);
   auto labelFont = MakeFont(L"Consolas", static_cast<Gdiplus::REAL>(labelPx), Gdiplus::FontStyleBold);
+
+  auto measureW = [&](const std::wstring& text, const std::wstring& face, float sizePx, bool bold,
+                      const Gdiplus::Font& fallbackFont) -> float {
+    float w = 0.0f;
+    if (dwrite_ && dwrite_->MeasureWidth(text, face, sizePx, bold, &w)) return w;
+    return MeasureTextW(g, text, fallbackFont);
+  };
 
   int headerWidth = 0;
   if (showHeader_) {
-    headerWidth = static_cast<int>(std::ceil(MeasureTextW(g, snapshot_.preedit, *preFont))) + Scale(22, dpi);
+    headerWidth =
+        static_cast<int>(std::ceil(measureW(snapshot_.preedit, preFace, static_cast<float>(preeditPx), true, *preFont))) +
+        Scale(22, dpi);
   }
 
   // Outer shadow/glow margin + V3 horizontal endpiece caps
@@ -503,12 +688,16 @@ void CandidateWindow::RecalcLayout(int dpi, const SkinAssets& skin, int* outWidt
   if (horizontal) {
     int x = bodyPadX;
     int y = contentTop;
-    for (const auto& item : snapshot_.candidates) {
-      int lw = static_cast<int>(std::ceil(MeasureTextW(g, item.label, *labelFont)));
-      int tw = static_cast<int>(std::ceil(MeasureTextW(g, item.text, *textFont)));
+    for (size_t i = 0; i < snapshot_.candidates.size(); ++i) {
+      const auto& item = snapshot_.candidates[i];
+      const bool isSelected = (static_cast<int>(i) == snapshot_.highlighted);
+      int lw = static_cast<int>(std::ceil(measureW(item.label, L"Consolas", static_cast<float>(labelPx), true, *labelFont)));
+      int tw = static_cast<int>(std::ceil(measureW(item.text, mainFace, static_cast<float>(fontPx),
+                                                   isSelected || mainBold, isSelected ? *boldFont : *textFont)));
       int itemW = itemPadX * 2 + lw + labelGap + tw;
       if (ShouldShowComment(uiConfig_, item.comment)) {
-        int cw = static_cast<int>(std::ceil(MeasureTextW(g, item.comment, *labelFont)));
+        int cw = static_cast<int>(
+            std::ceil(measureW(item.comment, L"Consolas", static_cast<float>(labelPx), true, *labelFont)));
         itemW += commentGap + cw;
       }
       relCandRects.push_back({x, y, x + itemW, y + rowHeight});
@@ -523,12 +712,17 @@ void CandidateWindow::RecalcLayout(int dpi, const SkinAssets& skin, int* outWidt
   } else {
     int maxLabelW = 0;
     int maxContentW = 0;
-    for (const auto& item : snapshot_.candidates) {
-      int lw = static_cast<int>(std::ceil(MeasureTextW(g, item.label, *labelFont)));
+    for (size_t i = 0; i < snapshot_.candidates.size(); ++i) {
+      const auto& item = snapshot_.candidates[i];
+      const bool isSelected = (static_cast<int>(i) == snapshot_.highlighted);
+      int lw = static_cast<int>(std::ceil(measureW(item.label, L"Consolas", static_cast<float>(labelPx), true, *labelFont)));
       if (lw > maxLabelW) maxLabelW = lw;
-      int tw = static_cast<int>(std::ceil(MeasureTextW(g, item.text, *textFont)));
+      int tw = static_cast<int>(std::ceil(measureW(item.text, mainFace, static_cast<float>(fontPx),
+                                                   isSelected || mainBold, isSelected ? *boldFont : *textFont)));
       if (ShouldShowComment(uiConfig_, item.comment)) {
-        tw += commentGap + static_cast<int>(std::ceil(MeasureTextW(g, item.comment, *labelFont)));
+        tw += commentGap +
+              static_cast<int>(
+                  std::ceil(measureW(item.comment, L"Consolas", static_cast<float>(labelPx), true, *labelFont)));
       }
       if (tw > maxContentW) maxContentW = tw;
     }
@@ -766,17 +960,27 @@ void CandidateWindow::RenderLayered(int x, int y, int width, int height) {
       }
     }
 
-    // 3. Fonts
+    // 3. Fonts & DirectWrite text batch (for crisp color emoji + CJK rendering)
     std::wstring mainFace = (skin.active && !skin.fontName.empty())
                                 ? skin.fontName
                                 : (skin.active && skin.ornament == 1 ? L"SimSun" : L"Microsoft YaHei UI");
     std::wstring preFace = (skin.active && !skin.preeditFontName.empty()) ? skin.preeditFontName : mainFace;
+    const bool mainBold = skin.active && skin.fontBold;
     auto textFont = MakeFont(mainFace, static_cast<Gdiplus::REAL>(fontPx),
-                             (skin.active && skin.fontBold) ? Gdiplus::FontStyleBold : Gdiplus::FontStyleRegular);
+                             mainBold ? Gdiplus::FontStyleBold : Gdiplus::FontStyleRegular);
     auto boldFont = MakeFont(mainFace, static_cast<Gdiplus::REAL>(fontPx), Gdiplus::FontStyleBold);
-    auto preFont = MakeFont(preFace, static_cast<Gdiplus::REAL>(preeditPx),
-                            (skin.active && skin.preeditFontBold) ? Gdiplus::FontStyleBold : Gdiplus::FontStyleBold);
+    auto preFont = MakeFont(preFace, static_cast<Gdiplus::REAL>(preeditPx), Gdiplus::FontStyleBold);
     auto labelFont = MakeFont(L"Consolas", static_cast<Gdiplus::REAL>(labelPx), Gdiplus::FontStyleBold);
+
+    auto measureW = [&](const std::wstring& text, const std::wstring& face, float sizePx, bool bold,
+                        const Gdiplus::Font& fallbackFont) -> float {
+      float w = 0.0f;
+      if (dwrite_ && dwrite_->MeasureWidth(text, face, sizePx, bold, &w)) return w;
+      return MeasureTextW(g, text, fallbackFont);
+    };
+
+    std::vector<TextDrawCmd> textCmds;
+    textCmds.reserve(snapshot_.candidates.size() * 3 + 4);
 
     // 4. Preedit Header (3px accent bar + preedit + floating cursor + Rheinmetall rule)
     if (showHeader_ && !snapshot_.preedit.empty()) {
@@ -789,8 +993,8 @@ void CandidateWindow::RenderLayered(int x, int y, int width, int height) {
                         static_cast<Gdiplus::REAL>(preeditRect_.top),
                         static_cast<Gdiplus::REAL>(std::max<LONG>(10, preeditRect_.right - preeditRect_.left - Scale(8, dpi))),
                         static_cast<Gdiplus::REAL>(preeditRect_.bottom - preeditRect_.top));
-      DrawTextGdiPlus(g, snapshot_.preedit, *preFont, pr, ToGpColor(pal.gold), Gdiplus::StringAlignmentNear,
-                      skin.active && skin.underline);
+      textCmds.push_back({snapshot_.preedit, preFace, static_cast<float>(preeditPx), true, pr, ToGpColor(pal.gold),
+                          Gdiplus::StringAlignmentNear, skin.active && skin.underline});
 
       // Rheinmetall rule divider (amber 26pt accent + border line)
       Gdiplus::REAL sepY = static_cast<Gdiplus::REAL>(preeditRect_.bottom + Scale(3, dpi));
@@ -845,26 +1049,30 @@ void CandidateWindow::RenderLayered(int x, int y, int width, int height) {
       }
 
       Gdiplus::REAL xPos = rf.X + static_cast<Gdiplus::REAL>(itemPadX);
-      Gdiplus::REAL lw = MeasureTextW(g, item.label, *labelFont);
+      Gdiplus::REAL lw = measureW(item.label, L"Consolas", static_cast<float>(labelPx), true, *labelFont);
       Gdiplus::Color labelColor = isSelected ? ToGpColor(pal.selectedInk, 185) : ToGpColor(pal.muted, 200);
-      DrawTextGdiPlus(g, item.label, *labelFont, Gdiplus::RectF(xPos, rf.Y, lw + 4.0f, rf.Height), labelColor,
-                      Gdiplus::StringAlignmentNear);
+      textCmds.push_back({item.label, L"Consolas", static_cast<float>(labelPx), true,
+                          Gdiplus::RectF(xPos, rf.Y, lw + 4.0f, rf.Height), labelColor, Gdiplus::StringAlignmentNear,
+                          false});
       xPos += lw + static_cast<Gdiplus::REAL>(labelGap);
 
-      const Gdiplus::Font& candFont = isSelected ? *boldFont : *textFont;
-      Gdiplus::REAL tw = MeasureTextW(g, item.text, candFont);
+      const bool candBold = isSelected || mainBold;
+      const Gdiplus::Font& candFont = candBold ? *boldFont : *textFont;
+      Gdiplus::REAL tw = measureW(item.text, mainFace, static_cast<float>(fontPx), candBold, candFont);
       Gdiplus::Color textColor = isSelected ? ToGpColor(pal.selectedInk) : ToGpColor(pal.ink);
-      DrawTextGdiPlus(g, item.text, candFont,
-                      Gdiplus::RectF(xPos, rf.Y, std::max<Gdiplus::REAL>(4.0f, rf.X + rf.Width - itemPadX - xPos), rf.Height),
-                      textColor, Gdiplus::StringAlignmentNear);
+      textCmds.push_back({item.text, mainFace, static_cast<float>(fontPx), candBold,
+                          Gdiplus::RectF(xPos, rf.Y, std::max<Gdiplus::REAL>(4.0f, rf.X + rf.Width - itemPadX - xPos),
+                                         rf.Height),
+                          textColor, Gdiplus::StringAlignmentNear, false});
       xPos += tw;
 
       if (ShouldShowComment(uiConfig_, item.comment)) {
         xPos += static_cast<Gdiplus::REAL>(commentGap);
         Gdiplus::Color cColor = isSelected ? ToGpColor(pal.selectedInk, 175) : ToGpColor(pal.muted, 195);
-        DrawTextGdiPlus(g, item.comment, *labelFont,
-                        Gdiplus::RectF(xPos, rf.Y, std::max<Gdiplus::REAL>(4.0f, rf.X + rf.Width - itemPadX - xPos), rf.Height),
-                        cColor, Gdiplus::StringAlignmentNear);
+        textCmds.push_back({item.comment, L"Consolas", static_cast<float>(labelPx), true,
+                            Gdiplus::RectF(xPos, rf.Y, std::max<Gdiplus::REAL>(4.0f, rf.X + rf.Width - itemPadX - xPos),
+                                           rf.Height),
+                            cColor, Gdiplus::StringAlignmentNear, false});
       }
     }
 
@@ -887,9 +1095,9 @@ void CandidateWindow::RenderLayered(int x, int y, int width, int height) {
           iconBox.Inflate(-ScaleF(2.0f, dpi), -ScaleF(2.0f, dpi));
           DrawAspectFit(g, img, iconBox, pixelMode, enabled ? 1.0f : 0.3f);
         } else {
-          DrawTextGdiPlus(g, fallbackGlyph, *labelFont, rf,
-                          ToGpColor(enabled ? (hovered ? pal.gold : pal.muted) : pal.muted, enabled ? 255 : 75),
-                          Gdiplus::StringAlignmentCenter);
+          textCmds.push_back({fallbackGlyph, L"Consolas", static_cast<float>(labelPx), true, rf,
+                              ToGpColor(enabled ? (hovered ? pal.gold : pal.muted) : pal.muted, enabled ? 255 : 75),
+                              Gdiplus::StringAlignmentCenter, false});
         }
       };
 
@@ -898,8 +1106,18 @@ void CandidateWindow::RenderLayered(int x, int y, int width, int height) {
       Gdiplus::RectF pnf(static_cast<Gdiplus::REAL>(pageNumRect_.left), static_cast<Gdiplus::REAL>(pageNumRect_.top),
                          static_cast<Gdiplus::REAL>(pageNumRect_.right - pageNumRect_.left),
                          static_cast<Gdiplus::REAL>(pageNumRect_.bottom - pageNumRect_.top));
-      DrawTextGdiPlus(g, pageText, *labelFont, pnf, ToGpColor(pal.muted), Gdiplus::StringAlignmentCenter);
+      textCmds.push_back({pageText, L"Consolas", static_cast<float>(labelPx), true, pnf, ToGpColor(pal.muted),
+                          Gdiplus::StringAlignmentCenter, false});
       drawPagerBtn(nextBtnRect_, skin.imgNext.get(), L"\u203A", !snapshot_.isLastPage, hoverButton_ == 2);
+    }
+
+    // 6.5 Composite DirectWrite + Direct2D color-emoji text layer onto surface (with GDI+ fallback)
+    if (!dwrite_ || !dwrite_->RenderLayer(g, width, height, textCmds)) {
+      for (const auto& cmd : textCmds) {
+        auto fallbackFont =
+            MakeFont(cmd.face, cmd.sizePx, cmd.bold ? Gdiplus::FontStyleBold : Gdiplus::FontStyleRegular);
+        DrawTextGdiPlus(g, cmd.text, *fallbackFont, cmd.rect, cmd.color, cmd.align, cmd.underline);
+      }
     }
 
     // 7. V3 Left & Right Endpieces (overlaid on top of body edges, extending capPx outside and 14pt inward!)

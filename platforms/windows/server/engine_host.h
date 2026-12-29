@@ -115,6 +115,7 @@ class EngineHost {
 
   uint32_t configRevision_ = 1;
   uint64_t configStamp_ = 0;
+  uint64_t customPhraseStamp_ = 0;
   LoadedConfig config_;
 
   std::unordered_map<uint64_t, SessionMeta> sessions_;

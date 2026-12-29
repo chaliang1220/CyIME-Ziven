@@ -62,6 +62,7 @@ object ZimeCoreNative {
         if (available) runCatching { nativeSyncEnvelopeDecodeB64(encoded, passphrase).takeIf { it.isNotBlank() } }.getOrNull()
         else null
 
+    @JvmStatic external fun nativeVoiceMemory(state: String, command: String): String
     @JvmStatic private external fun nativeCoreVersion(): String
     @JvmStatic private external fun nativeAiPolishPrompt(styleId: String, hotwordsJson: String): String
     @JvmStatic private external fun nativeMergeTypingStatsJson(snapshotsJson: String): String

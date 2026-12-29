@@ -28,6 +28,7 @@ internal object LanClipboardImageSync {
 
     suspend fun pushImageToMac(context: Context, imageUri: Uri): Result<String> = withContext(Dispatchers.IO) {
         runCatching {
+            check(!MacLanReconnect.sharingPaused(context)) { "已暂停分享" }
             val (serverUrl, pairingCode) = LanUserDbSync.configuredEndpoint(context)
                 ?: error("尚未配对电脑，请先扫码连接")
             val (payload, mime) = encodeImage(context, imageUri)

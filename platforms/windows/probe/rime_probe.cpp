@@ -1,7 +1,7 @@
 // Console probe for zime_rime.dll: initializes the ZIME engine against a SharedSupport dir and
 // feeds a key sequence, printing preedit, candidates and committed text (UTF-8 console output).
 //
-//   rime_probe.exe --shared <sharedDir> --user <userDir> [--dll <zime_rime.dll>] [--deploy]
+//   rime_probe.exe --shared <sharedDir> --user <userDir> [--dll <zime_rime.dll>] [--deploy] [--sync]
 //                  [--schema <id>] [--keys <string>]
 // Without --keys it reads one key sequence per line from stdin (:deploy, :schema <id>, :quit).
 
@@ -86,7 +86,7 @@ bool ProcessKeys(RimeSessionId session, const std::string& keys) {
 int wmain(int argc, wchar_t** argv) {
   SetConsoleOutputCP(CP_UTF8);
   std::wstring sharedDir, userDir, dllPath, schema, keys;
-  bool deploy = false, hasKeys = false;
+  bool deploy = false, sync = false, hasKeys = false;
   for (int i = 1; i < argc; ++i) {
     std::wstring arg = argv[i];
     if (arg == L"--shared" && i + 1 < argc) sharedDir = argv[++i];
@@ -94,10 +94,11 @@ int wmain(int argc, wchar_t** argv) {
     else if (arg == L"--dll" && i + 1 < argc) dllPath = argv[++i];
     else if (arg == L"--schema" && i + 1 < argc) schema = argv[++i];
     else if (arg == L"--keys" && i + 1 < argc) { keys = argv[++i]; hasKeys = true; }
+    else if (arg == L"--sync") sync = true;
     else if (arg == L"--deploy") deploy = true;
   }
   if (sharedDir.empty() || userDir.empty()) {
-    fprintf(stderr, "usage: rime_probe.exe --shared <sharedDir> --user <userDir> [--dll <path>] [--deploy] [--schema <id>] [--keys <string>]\n");
+    fprintf(stderr, "usage: rime_probe.exe --shared <sharedDir> --user <userDir> [--dll <path>] [--deploy] [--sync] [--schema <id>] [--keys <string>]\n");
     return 2;
   }
   if (dllPath.empty()) {
@@ -165,6 +166,13 @@ int wmain(int argc, wchar_t** argv) {
     g_api->join_maintenance_thread();
   }
 
+  if (sync) {
+    if (!g_api->sync_user_data || !g_api->sync_user_data()) {
+      g_api->finalize();
+      return 1;
+    }
+    g_api->join_maintenance_thread();
+  }
   RimeSessionId session = g_api->create_session();
   if (!session) {
     fprintf(stderr, "create_session failed\n");

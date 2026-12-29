@@ -794,6 +794,8 @@ class _SpeechSettingsPageState extends State<SpeechSettingsPage>
       title: '纠错',
       code: 'MODULE // CORRECTIONS',
       children: [
+        VoiceMemoryButton(request: widget.host.voiceMemory),
+        const RheinmetallRuleDivider(),
         _switchRow(
           context,
           icon: Icons.spellcheck,

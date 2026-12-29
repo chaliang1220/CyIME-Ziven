@@ -13,6 +13,7 @@ import com.kingzcheung.xime.speech.RecognitionState
 import com.kingzcheung.xime.speech.SpeechRecognitionManager
 import com.kingzcheung.xime.speech.SpeechSegment
 import com.kingzcheung.xime.settings.IncognitoState
+import com.kingzcheung.xime.settings.VoiceMemory
 import com.kingzcheung.xime.settings.SettingsPreferences
 import com.kingzcheung.xime.settings.InputLanguage
 import com.kingzcheung.xime.util.FileLogger
@@ -139,6 +140,7 @@ class VoiceRecognitionHandler(
         val language = languages.recognitionLanguage
         // 语音参考的用户词：过时了就在后台重写，下一次加载识别模型时用上（VoiceUserWords）。
         VoiceUserWords.refreshIfStale(context)
+        if (context is XimeInputMethodService && !TerminalEditor.active) VoiceMemory.refresh(context)
         if (inputLanguage != null && inputLanguage != language) endInputSession()
         // 上一次会话若还在收尾等待中（快速再次开始），直接废弃收尾状态。那份最终结果会随新会话作废，先把已显示的字上屏，
         // 免得它留在组字区里被这一次的临时结果盖掉（2026-11-16 用户：重按会盖掉前一次）。
@@ -444,7 +446,7 @@ class VoiceRecognitionHandler(
         }
         if (toolbarSession) {
             if (lastPartialText.isNotBlank()) {
-                getInputConnection()?.let { updateToolbarText(it, lastPartialText) }
+                getInputConnection()?.let { updateToolbarText(it, lastPartialText); observeVoice(it, lastPartialText) }
             }
             toolbarText.reset()
             toolbarSentencePrefix = null
@@ -566,10 +568,10 @@ class VoiceRecognitionHandler(
             // 部分引擎 stop 时重发上一句 final；没有新 partial 时只保留一次。
             if (cleanText.isNotEmpty() && !text.trimStart().startsWith("错误:") && !text.trimStart().startsWith("错误：") &&
                 !(wasFinishing && lastPartialText.isEmpty() && cleanText == lastToolbarFinal)) {
-                getInputConnection()?.let { updateToolbarText(it, cleanText) }
+                getInputConnection()?.let { updateToolbarText(it, cleanText); observeVoice(it, cleanText) }
                 lastToolbarFinal = cleanText
             } else if (cleanText.isEmpty() && lastPartialText.isNotEmpty() && !SettingsPreferences.isSttUseLocal(context)) {
-                getInputConnection()?.let { updateToolbarText(it, lastPartialText) }
+                getInputConnection()?.let { updateToolbarText(it, lastPartialText); observeVoice(it, lastPartialText) }
             }
             if (cleanText.isEmpty() && SettingsPreferences.isSttUseLocal(context)) {
                 getInputConnection()?.let { toolbarText.update(it, "") }
@@ -604,16 +606,51 @@ class VoiceRecognitionHandler(
     }
     
     // 增量语音模式：先结束 composing，再只提交增量，避免重复与整段重写。
+    private fun observeVoice(ic: InputConnection, text: String) {
+        val service = context as? XimeInputMethodService ?: return
+        if (text.isBlank() || text.length > 4096 || IncognitoState.active || service.isSecretEditor() ||
+            TerminalEditor.active || getState().inputTarget.isInternal || SettingsPreferences.isLockWordOrder(context) ||
+            (::speechRecognitionManager.isInitialized && speechRecognitionManager.voiceAlreadyPolished)) return
+        val session = getState().inputSessionId
+        if (toolbarSession && !runCatching {
+                ic.getTextBeforeCursor(text.length,0)?.toString() == text
+            }.getOrDefault(false)) return
+        val expected = if (text.length <= 256) runCatching {
+            ic.getTextBeforeCursor(text.length, 0)?.toString() == text
+        }.getOrDefault(false) else false
+        val cursor = if (expected) runCatching { cursorOf(ic) }.getOrNull() else null
+        val confirmed = if (SettingsPreferences.isSttCorrections(context)) {
+            SettingsPreferences.getSttCorrectionsText(context).lineSequence().mapNotNull(VoiceCorrections::parseLine)
+                .map { it.second }.filter { text.contains(it) }.take(16).toList()
+        } else emptyList()
+        mainHandler.postDelayed({
+            if (IncognitoState.active || service.isSecretEditor() || TerminalEditor.active) return@postDelayed
+            if (expected && getState().inputSessionId == session && getInputConnection() === ic) {
+                val after = runCatching {
+                    val moved = cursor?.let { start -> cursorOf(ic)?.minus(start) } ?: 0
+                    if (moved !in 0..256) return@postDelayed
+                    ic.getTextBeforeCursor(text.length + moved,0)?.toString()?.dropLast(moved)
+                }.getOrNull()
+                if (after != null && after != text) {
+                    if (after.length == text.length) VoiceMemory.hear(context,text,emptyList(),after)
+                    return@postDelayed
+                }
+            }
+            VoiceMemory.hear(context,text,confirmed)
+        }, 4000L)
+    }
+
     private fun commitFinal(ic: InputConnection, finalText: String, partial: String) {
         com.kingzcheung.xime.stats.TypingStats.onCommit(finalText, isPaste = false,
             source = com.kingzcheung.xime.stats.TypingStatsData.Source.VOICE)
-        ic.finishComposingText()
-        if (partial.isNotEmpty() && finalText.startsWith(partial)) {
+        val finished = ic.finishComposingText()
+        val accepted = if (partial.isNotEmpty() && finalText.startsWith(partial)) {
             val remainder = finalText.substring(partial.length)
             if (remainder.isNotEmpty()) {
                 ic.commitText(remainder, 1)
             } else {
                 Log.d(TAG, "commitFinal: remainder empty, only finished composing")
+                finished
             }
         } else {
             // 最终结果与部分结果不一致：删除已上屏的部分，再提交完整结果
@@ -622,6 +659,7 @@ class VoiceRecognitionHandler(
             }
             ic.commitText(finalText, 1)
         }
+        if (accepted) observeVoice(ic, finalText)
         // 方案 B：若已启用 AI 润色且非无痕/终端，秒上屏后弹出轻量润色询问条，用户点一下再原地替换。
         if (finalText.trim().length >= 3 &&
             !IncognitoState.active &&
@@ -764,6 +802,7 @@ class VoiceRecognitionHandler(
         }.filter(String::isNotEmpty).joinToString(" ")
             .let { formatVoiceScript(it, SettingsPreferences.isSttPauseSpace(context), traditional) }
             .let { corrections?.apply(it) ?: it }
+            .let { if (context is XimeInputMethodService && isFinal) VoiceMemory.correct(context,it) else it }
     }
 
     private fun voiceMarks() = VoiceMarks(comma = SettingsPreferences.isSttPunctuationComma(context),

@@ -84,6 +84,15 @@ class ZimeRustCore {
   _NoArgStrDart? _coreVersion;
   _OneArgStrDart? _phrasesLoad;
   _SavePhrasesDart? _phrasesSave;
+  _TwoArgStrDart? _voice;
+  Map<String,dynamic> voice(String state, Map<String,dynamic> command) {
+    final raw = _callTwo(_voice,state,jsonEncode(command));
+    if(raw == null) throw StateError('语音学习引擎不可用，请更新 zime_core.dll');
+    final data = jsonDecode(raw) as Map<String,dynamic>;
+    if(data['error'] != null) throw StateError(data['error'].toString());
+    return data;
+  }
+
   _TwoArgStrDart? _aiPolishPrompt;
   _OneArgStrDart? _mergeStats;
   _GenPairingDart? _genPairing;
@@ -130,6 +139,9 @@ class ZimeRustCore {
             .lookupFunction<_SavePhrasesNative, _SavePhrasesDart>(
               'zime_phrases_save_json',
             );
+        if (lib.providesSymbol('zime_voice_memory')) {
+          _voice = lib.lookupFunction<_TwoArgStrNative,_TwoArgStrDart>('zime_voice_memory');
+        }
         final aiPrompt = lib.lookupFunction<_TwoArgStrNative, _TwoArgStrDart>(
           'zime_ai_polish_prompt',
         );

@@ -33,8 +33,8 @@ class IpcClient {
                   RimeSnapshot* snapshot, uint32_t* configRevision);
   bool SelectCandidate(uint64_t sessionId, int indexOnPage, RimeSnapshot* snapshot);
   bool DeleteCandidate(uint64_t sessionId, int indexOnPage, RimeSnapshot* snapshot);
-  bool ToggleOption(uint64_t sessionId, const std::wstring& optionName, RimeSnapshot* snapshot, UiConfig* uiConfig);
-  bool SetAsciiMode(uint64_t sessionId, bool asciiMode, RimeSnapshot* snapshot);
+  bool ToggleOption(uint64_t* sessionId, const std::wstring& optionName, RimeSnapshot* snapshot, UiConfig* uiConfig);
+  bool SetAsciiMode(uint64_t* sessionId, bool asciiMode, RimeSnapshot* snapshot);
   bool Deploy();
   bool ChangePage(uint64_t sessionId, bool backward, RimeSnapshot* snapshot);
   bool ClearComposition(uint64_t sessionId);
@@ -55,6 +55,7 @@ class IpcClient {
   bool TryOpenPipeNonBlockingLocked();
   void TryLaunchServerAsyncLocked();
   std::wstring ModuleDir() const;
+  std::wstring ResolveServerExePath() const;
 
   std::mutex mutex_;
   HANDLE pipe_ = INVALID_HANDLE_VALUE;

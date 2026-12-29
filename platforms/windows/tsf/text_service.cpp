@@ -354,8 +354,9 @@ STDMETHODIMP CTextService::OnSetFocus(ITfDocumentMgr* pdimFocus, ITfDocumentMgr*
   if (!pdimFocus || _composition) {
     CancelComposition();
   }
-  if (pdimFocus && _session) {
+  if (pdimFocus && (_session || IsActiveProfile())) {
     bool prevAscii = _lastAsciiMode;
+    bool hadSession = (_session != 0);
     zime::RimeSnapshot snap;
     zime::UiConfig ui;
     bool uiUpdated = false;
@@ -367,7 +368,7 @@ STDMETHODIMP CTextService::OnSetFocus(ITfDocumentMgr* pdimFocus, ITfDocumentMgr*
         _uiConfig = ui;
       }
       UpdateCompartmentState(snap.asciiMode);
-      if (snap.asciiMode != prevAscii) {
+      if (hadSession && snap.asciiMode != prevAscii) {
         _ipc.ShowToast(_session, _lastCaretRect, snap.asciiMode ? L"\u82F1" : L"\u4E2D");
       }
     }
@@ -502,7 +503,7 @@ void CTextService::HandleLangBarAction(zime::LangBarButton::Action action, POINT
       uint64_t sid = EnsureSession();
       if (!sid) break;
       zime::RimeSnapshot snap;
-      if (_ipc.SetAsciiMode(sid, !_lastAsciiMode, &snap)) {
+      if (_ipc.SetAsciiMode(&_session, !_lastAsciiMode, &snap)) {
         _lastAsciiMode = snap.asciiMode;
         UpdateCompartmentState(snap.asciiMode);
         ShowModeBadge(_lastContext, snap.asciiMode ? L"\u82F1" : L"\u4E2D");
@@ -514,7 +515,7 @@ void CTextService::HandleLangBarAction(zime::LangBarButton::Action action, POINT
       if (!sid) break;
       zime::RimeSnapshot snap;
       zime::UiConfig ui;
-      if (_ipc.ToggleOption(sid, L"traditionalize", &snap, &ui)) {
+      if (_ipc.ToggleOption(&_session, L"traditionalize", &snap, &ui)) {
         _configRevision = ui.revision;
         _uiConfig = ui;
         UpdateCompartmentState(_lastAsciiMode);
@@ -527,7 +528,7 @@ void CTextService::HandleLangBarAction(zime::LangBarButton::Action action, POINT
       if (!sid) break;
       zime::RimeSnapshot snap;
       zime::UiConfig ui;
-      if (_ipc.ToggleOption(sid, L"ascii_punct", &snap, &ui)) {
+      if (_ipc.ToggleOption(&_session, L"ascii_punct", &snap, &ui)) {
         _configRevision = ui.revision;
         _uiConfig = ui;
         UpdateCompartmentState(_lastAsciiMode);
@@ -778,7 +779,7 @@ STDMETHODIMP CTextService::OnKeyDown(ITfContext* pic, WPARAM wParam, LPARAM lPar
     if (!(m & kShiftMask) && wParam == VK_OEM_PERIOD) {
       zime::RimeSnapshot snap;
       zime::UiConfig ui;
-      if (_ipc.ToggleOption(_session, L"ascii_punct", &snap, &ui)) {
+      if (_ipc.ToggleOption(&_session, L"ascii_punct", &snap, &ui)) {
         _configRevision = ui.revision;
         _uiConfig = ui;
         UpdateCompartmentState(_lastAsciiMode);
@@ -790,7 +791,7 @@ STDMETHODIMP CTextService::OnKeyDown(ITfContext* pic, WPARAM wParam, LPARAM lPar
     if ((m & kShiftMask) && wParam == 'F') {
       zime::RimeSnapshot snap;
       zime::UiConfig ui;
-      if (_ipc.ToggleOption(_session, L"traditionalize", &snap, &ui)) {
+      if (_ipc.ToggleOption(&_session, L"traditionalize", &snap, &ui)) {
         _configRevision = ui.revision;
         _uiConfig = ui;
         UpdateCompartmentState(_lastAsciiMode);
@@ -841,6 +842,11 @@ STDMETHODIMP CTextService::OnKeyDown(ITfContext* pic, WPARAM wParam, LPARAM lPar
   zime::RimeSnapshot snapshot;
   uint32_t rev = 0;
   if (!_ipc.ProcessKey(&_session, keycode, mask, static_cast<int>(wParam), _clientExe, &handled, &snapshot, &rev)) {
+    // Server momentarily restarting/unavailable: clear any dangling composition state so keys are never swallowed.
+    _session = 0;
+    if (_composition || _lastComposing) {
+      CancelComposition();
+    }
     return S_OK;
   }
   SyncUiConfigIfNeeded(rev);
@@ -921,7 +927,11 @@ STDMETHODIMP CTextService::OnKeyUp(ITfContext* pic, WPARAM wParam, LPARAM lParam
 void CTextService::HandleCandidateSelected(int indexOnPage) {
   if (!_session || !_lastContext) return;
   zime::RimeSnapshot snapshot;
-  if (!_ipc.SelectCandidate(_session, indexOnPage, &snapshot)) return;
+  if (!_ipc.SelectCandidate(_session, indexOnPage, &snapshot)) {
+    _session = 0;
+    CancelComposition();
+    return;
+  }
   _lastAsciiMode = snapshot.asciiMode;
   _lastComposing = snapshot.composing;
   _lastHighlighted = snapshot.highlighted;
@@ -931,7 +941,11 @@ void CTextService::HandleCandidateSelected(int indexOnPage) {
 void CTextService::HandleCandidateDeleted(int indexOnPage) {
   if (!_session || !_lastContext) return;
   zime::RimeSnapshot snapshot;
-  if (!_ipc.DeleteCandidate(_session, indexOnPage, &snapshot)) return;
+  if (!_ipc.DeleteCandidate(_session, indexOnPage, &snapshot)) {
+    _session = 0;
+    CancelComposition();
+    return;
+  }
   _lastAsciiMode = snapshot.asciiMode;
   _lastComposing = snapshot.composing;
   _lastHighlighted = snapshot.highlighted;
@@ -941,7 +955,11 @@ void CTextService::HandleCandidateDeleted(int indexOnPage) {
 void CTextService::HandleCandidatePageChanged(bool backward) {
   if (!_session || !_lastContext) return;
   zime::RimeSnapshot snapshot;
-  if (!_ipc.ChangePage(_session, backward, &snapshot)) return;
+  if (!_ipc.ChangePage(_session, backward, &snapshot)) {
+    _session = 0;
+    CancelComposition();
+    return;
+  }
   _lastAsciiMode = snapshot.asciiMode;
   _lastComposing = snapshot.composing;
   _lastHighlighted = snapshot.highlighted;

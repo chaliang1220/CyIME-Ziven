@@ -6,13 +6,22 @@ import 'package:zime_hub_ui/zime_hub_ui.dart';
 // Release history aligned across macOS and Windows desktop builds.
 const macReleases = [
   (
+    version: '1.22.0',
+    date: '2026-12-29',
+    title: '独立设备授权、语音记忆与 AI 配置同步',
+    notes: [
+      '升级逐台独立设备授权（zm2-）与主机证明校验；在拓扑中可直接暂停、恢复、移出设备或移交主节点，从节点支持暂停分享或退出组网。',
+      '在线听写新增个人热词与同音纠错学习（VoiceMemory），已授权的 Mac / Windows / Android 设备可自动同步语音记忆。',
+      '局域网双向同步现支持在线语音与 AI 润色配置自动同步与界面实时刷新；控制中心统一收敛主从管理到节点拓扑。',
+    ],
+  ),
+  (
     version: '1.21.1',
     date: '2026-12-28',
-    title: '传递式自动成网、主从直切与代理绕过修复',
+    title: '传递式自动成网与局域网直连修复',
     notes: [
-      '支持传递式自动成网（A↔B、A↔C 后 B 与 C 自动通过统一组网密钥与 meshId 免配对互联）。',
-      '「根服务器与从节点」卡片新增一键切换主/从节点按钮并即时广播；已组网设备自动收起配对提示，不再重复打扰。',
-      '局域网直连同步与 LocalSend 请求强制绕过系统/Clash 代理，彻底修复 HTTP 502 与退出销毁状态回调问题。',
+      '三端支持传递式自动成网（A↔B、A↔C 后 B↔C 自动免密互联），并在已组网后静默收起配对提示。',
+      '局域网直连同步与 LocalSend 请求强制绕过系统代理（DIRECT），修复开启代理工具时同步返回 HTTP 502。',
     ],
   ),
   (
@@ -75,13 +84,23 @@ const macReleases = [
 
 const winReleases = [
   (
+    version: '1.22.0',
+    date: '2026-12-29',
+    title: '彩色 Emoji、原地热更新、语音听写与 AI 配置同步',
+    notes: [
+      '候选窗文字渲染升级为 DirectWrite + Direct2D，完整展示 Windows 彩色 Emoji、复合表情与生僻字，同时保留全套异形皮肤。',
+      'TSF 外壳与安装脚本升级为无重启原地热更新，修复服务端更新重启后老窗口断连/无法呼出输入法的问题。',
+      '局域网同步自动拉取 Mac 在线语音与 AI 润色配置（并自动解除强制本地离线锁定），新增 Windows 在线听写、AI 润色与快捷短语即时热重载。',
+      '支持逐台独立设备授权（zm2-）、节点拓扑管理与跨端语音记忆同步，Hub 界面与 macOS 全面对齐。',
+    ],
+  ),
+  (
     version: '1.21.1',
     date: '2026-12-28',
-    title: '传递式自动成网、主从直切与 18740 监听修复',
+    title: '传递式自动成网与局域网直连修复',
     notes: [
-      '支持传递式自动成网（A↔B、A↔C 后 B 与 C 自动通过统一组网密钥与 meshId 免配对互联）。',
-      '「根服务器与从节点」卡片新增一键切换主/从节点按钮并即时广播；已组网设备自动收起配对提示，不再重复打扰。',
-      '局域网直连同步强制绕过系统/Clash 代理解决 HTTP 502，并修复重启 ZIME Hub 后 18740 同步端口未自动监听的问题。',
+      '三端支持传递式自动成网（A↔B、A↔C 后 B↔C 自动免密互联），并在已组网后静默收起配对提示。',
+      '局域网直连强制绕过系统代理（DIRECT），修复重启 ZIME Hub 后 18740 同步端口未自动监听的问题。',
     ],
   ),
   (
@@ -121,8 +140,8 @@ class MacAbout extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final isWin = Platform.isWindows;
     final releases = isWin ? winReleases : macReleases;
-    const build = String.fromEnvironment('ZIME_MAC_BUILD');
-    const version = String.fromEnvironment('ZIME_MAC_VERSION');
+    final build = isWin ? const String.fromEnvironment('ZIME_HUB_BUILD',defaultValue:'1') : const String.fromEnvironment('ZIME_MAC_BUILD');
+    final version = isWin ? const String.fromEnvironment('ZIME_HUB_VERSION') : const String.fromEnvironment('ZIME_MAC_VERSION');
     final current = version.isEmpty ? releases.first.version : version;
     return ListView(
       padding: const EdgeInsets.fromLTRB(30, 28, 30, 40),

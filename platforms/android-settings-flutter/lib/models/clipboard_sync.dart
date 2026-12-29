@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 class ClipboardHistoryInfo {
   const ClipboardHistoryInfo({
     required this.enabled,
@@ -220,7 +222,9 @@ class LocalSendPeerData {
       deviceType: map['deviceType'] is String
           ? map['deviceType'] as String
           : '',
-      zimeSyncDeviceId: zs['deviceId'] is String ? zs['deviceId'] as String : '',
+      zimeSyncDeviceId: zs['deviceId'] is String
+          ? zs['deviceId'] as String
+          : '',
       zimeSyncPort: zs['syncPort'] is num ? (zs['syncPort'] as num).toInt() : 0,
       zimeSyncEnabled: zs['syncEnabled'] == true,
       zimeSyncRole: zs['role'] is String ? zs['role'] as String : '',
@@ -289,6 +293,8 @@ class ClipboardSyncData {
     required this.lastHubName,
     required this.roleChangedAt,
     required this.followers,
+    this.managed = false,
+    this.mesh = const {},
     required this.kickedDevices,
     required this.kicked,
     required this.peerCount,
@@ -340,6 +346,14 @@ class ClipboardSyncData {
   final String lastHubName;
   final int roleChangedAt;
   final List<SyncFollowerData> followers;
+  final bool managed;
+  final Map<String, dynamic> mesh;
+  bool get blocked => mesh['blocked'] == true;
+  bool get muted => mesh['sharingPaused'] == true;
+  bool pausedMember(String id) =>
+      (mesh['paused'] as List?)?.contains(id) ?? false;
+  bool mutedMember(String id) =>
+      (mesh['muted'] as List?)?.contains(id) ?? false;
   final List<String> kickedDevices;
   final bool kicked;
   final int peerCount;
@@ -443,6 +457,11 @@ class ClipboardSyncData {
         if (item is String && item.isNotEmpty) kickedDevices.add(item);
       }
     }
+    final managed = lan['managed'] == true;
+    final mesh = managed
+        ? jsonDecode(lan['meshState'] as String? ?? '{}')
+              as Map<String, dynamic>
+        : <String, dynamic>{};
     final roleChangedAt = lan['roleChangedAt'];
 
     return ClipboardSyncData(
@@ -459,7 +478,11 @@ class ClipboardSyncData {
           ? lan['lastHubName'] as String
           : '',
       roleChangedAt: roleChangedAt is num ? roleChangedAt.toInt() : 0,
-      followers: SyncFollowerData.listFrom(lan['followers']),
+      managed: managed,
+      mesh: mesh,
+      followers: SyncFollowerData.listFrom(
+        managed ? mesh['members'] : lan['followers'],
+      ),
       kickedDevices: kickedDevices,
       kicked: lan['kicked'] == true,
       peerCount: lan['peerCount'] is num
@@ -493,7 +516,9 @@ class ClipboardSyncData {
       localSendMeshId: localSend['meshId'] is String
           ? localSend['meshId'] as String
           : '',
-      localSendLanPairing: LanPairingStatusData.fromMap(localSend['lanPairing']),
+      localSendLanPairing: LanPairingStatusData.fromMap(
+        localSend['lanPairing'],
+      ),
       hostEnabled: host['enabled'] == true,
       hostDevices: hostDevices,
       hostOffer: hostOffer is String && hostOffer.isNotEmpty ? hostOffer : null,

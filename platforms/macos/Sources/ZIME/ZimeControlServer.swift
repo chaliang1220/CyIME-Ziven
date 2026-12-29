@@ -226,8 +226,30 @@ public final class ZimeControlServer {
             }
             return onMain {
                 let p = ZIMEPreferences.shared
+                guard MeshAccess.shared.grants.isEmpty else {
+                    return ["ok":false,"error":"请通过设备菜单移交管理权"]
+                }
                 p.setSyncRole(role)
                 return ["ok": true, "status": Self.clipboardSyncStatus()]
+            }
+
+        case "voice.memory":
+            guard let command = request["command"] as? [String:Any],
+                  let operation = command["op"] as? String,
+                  ["correct","toggle","status"].contains(operation) else { return ["ok":false,"error":"无效操作"] }
+            let view = VoiceMemory.live.command(command)
+            if let error = view["error"] { return ["ok":false,"error":error] }
+            return ["ok":true,"memory":view]
+
+        case "sync.mesh":
+            return onMain {
+                let p = ZIMEPreferences.shared
+                guard let action = request["action"] as? String,
+                      ClipboardSyncManager.shared.meshCommand(actor: p.syncDeviceId, action: action,
+                        target: request["id"] as? String ?? "") != nil else {
+                    return ["ok": false, "error": "操作未授权或设备需要重新配对"]
+                }
+                return ["ok":true,"status":Self.clipboardSyncStatus()]
             }
 
         case "sync.kickFollower":
@@ -235,6 +257,11 @@ public final class ZimeControlServer {
                 return ["ok": false, "error": "缺少从节点 id"]
             }
             return onMain {
+                guard MeshAccess.shared.owner == nil, ZIMEPreferences.shared.syncDeviceRole == .hub else {
+                    return ["ok": false, "error": "仅主节点可以移出设备"]
+                }
+                MeshAccess.shared.revoke(id)
+                ClipboardSyncManager.shared.refreshAccess()
                 ZIMEPreferences.shared.kickFollower(id: id)
                 return ["ok": true, "status": Self.clipboardSyncStatus()]
             }
@@ -432,6 +459,11 @@ public final class ZimeControlServer {
             "lastHubName": prefs.syncLastHubName,
             "kicked": prefs.syncKicked,
             "followers": prefs.followerList().map { Self.followerMap($0) },
+            "meshOnline": MeshAccess.shared.online,
+            "meshGrants": Array(MeshAccess.shared.grants.keys),
+            "meshPaused": Array(MeshAccess.shared.paused),
+            "meshMuted": Array(MeshAccess.shared.muted),
+            "meshOwner": MeshAccess.shared.owner ?? "",
             "kickedDevices": prefs.syncKickedDevices,
         ]
         return out
@@ -457,6 +489,11 @@ public final class ZimeControlServer {
             "lastHubName": prefs.syncLastHubName,
             "kicked": prefs.syncKicked,
             "followers": prefs.followerList().map { Self.followerMap($0) },
+            "meshOnline": MeshAccess.shared.online,
+            "meshGrants": Array(MeshAccess.shared.grants.keys),
+            "meshPaused": Array(MeshAccess.shared.paused),
+            "meshMuted": Array(MeshAccess.shared.muted),
+            "meshOwner": MeshAccess.shared.owner ?? "",
             "kickedDevices": prefs.syncKickedDevices,
         ]
         if let success = manager.lastSyncSuccess {

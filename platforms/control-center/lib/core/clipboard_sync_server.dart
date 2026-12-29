@@ -4,6 +4,8 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'zime_rust_ffi.dart';
+import 'windows_mesh.dart';
+import 'windows_memory.dart';
 
 class ClipboardSyncConfig {
   final int port;
@@ -56,11 +58,20 @@ class ClipboardSyncServer {
   static const maxImageBytes = 6000000;
   static const maxUserDbBytes = 16 * 1024 * 1024;
 
+  final WindowsMesh? mesh;
+  final WindowsMemory? memory;
+  void resetSubscriptions() {
+    for (final response in _sseClients.toList()) {
+      unawaited(response.close().catchError((Object _) {}));
+    }
+    _sseClients.clear();
+  }
+
   final ClipboardTextStore store;
   final ZimeRustCore rust;
   ClipboardSyncConfig config;
   Future<(int, Map<String, dynamic>)> Function(Map<String, dynamic> incoming)?
-      onUserDbSync;
+  onUserDbSync;
 
   HttpServer? _http;
   Timer? _sseTimer;
@@ -71,6 +82,8 @@ class ClipboardSyncServer {
   ClipboardSyncServer({
     required this.store,
     required this.config,
+    this.mesh,
+    this.memory,
     this.onUserDbSync,
     ZimeRustCore? rust,
   }) : rust = rust ?? ZimeRustCore.instance;
@@ -89,10 +102,7 @@ class ClipboardSyncServer {
         : InternetAddress.anyIPv4;
     final server = await HttpServer.bind(address, config.port, shared: false);
     _http = server;
-    server.listen(
-      (request) => unawaited(_handle(request)),
-      onError: (_) {},
-    );
+    server.listen((request) => unawaited(_handle(request)), onError: (_) {});
     return server.port;
   }
 
@@ -115,7 +125,37 @@ class ClipboardSyncServer {
 
   Future<void> _handle(HttpRequest request) async {
     final path = request.uri.path;
-    const allowed = {
+    final access = mesh;
+    if (access != null && path == '/api/lan/verify') {
+      final address = request.requestedUri.host;
+      final interfaces = await NetworkInterface.list(
+        type: InternetAddressType.IPv4,
+        includeLoopback: true,
+      );
+      if (request.method != 'GET' ||
+          !interfaces.any(
+            (i) => i.addresses.any((a) => a.address == address),
+          )) {
+        await _respond(request, 400);
+        return;
+      }
+      final proof = access.proof(
+        request.headers.value('X-ZIME-Grant') ?? '',
+        request.headers.value('X-ZIME-Nonce') ?? '',
+        '$address:$boundPort',
+      );
+      await _respond(
+        request,
+        proof == null ? 401 : 200,
+        headers: {
+          'X-ZIME-Proof': ?proof,
+          'Cache-Control': 'no-store',
+        },
+      );
+      return;
+    }
+    final allowed = {
+      if (access != null) ...['/api/mesh', '/api/voice-memory'],
       '/api/clipboard',
       '/api/clipboard/image',
       '/api/clipboard/events',
@@ -125,8 +165,16 @@ class ClipboardSyncServer {
       await _respond(request, HttpStatus.notFound);
       return;
     }
-    final authHeader = request.headers.value(HttpHeaders.authorizationHeader) ?? '';
-    if (!rust.verifyClipboardBasicAuth(authHeader, config.pairingCode)) {
+    final authHeader =
+        request.headers.value(HttpHeaders.authorizationHeader) ?? '';
+    final actor = access?.ids
+        .where(
+          (id) => rust.verifyClipboardBasicAuth(authHeader, access.grant(id)!),
+        )
+        .firstOrNull;
+    if (access == null
+        ? !rust.verifyClipboardBasicAuth(authHeader, config.pairingCode)
+        : actor == null) {
       await _respond(
         request,
         HttpStatus.unauthorized,
@@ -135,12 +183,61 @@ class ClipboardSyncServer {
       return;
     }
     try {
+      if (access != null && actor != null) {
+        access.touch(actor);
+        if (path == '/api/mesh' || path == '/api/voice-memory') {
+          if (request.method != 'POST') return await _respond(request, 405);
+          final body = utf8.decode(
+            await _readBody(request, path == '/api/mesh' ? 4096 : 250000),
+          );
+          if (!valid(request, actor)) return await _respond(request, 403);
+          if (path == '/api/mesh') {
+            final data = jsonDecode(body) as Map;
+            final result = access.command(
+              actor,
+              data['action'],
+              data['id'] ?? '',
+            );
+            if (result == null) return await _respond(request, 403);
+            return await _respond(
+              request,
+              200,
+              bodyBytes: utf8.encode(jsonEncode(result)),
+            );
+          }
+          if (!access.active(actor) || memory == null) {
+            return await _respond(request, 403);
+          }
+          final view = await memory!.request(
+            body.isEmpty || access.muted.contains(actor)
+                ? {'op': 'status'}
+                : {'op': 'merge', 'wire': body},
+          );
+          if (!valid(request, actor) || !access.active(actor)) {
+            return await _respond(request, 403);
+          }
+          return await _respond(
+            request,
+            200,
+            bodyBytes: utf8.encode(
+              view['enabled'] == true && !access.muted.contains(access.host)
+                  ? view['wire']
+                  : '',
+            ),
+          );
+        }
+        if (!access.active(actor) ||
+            (request.method == 'PUT' && access.muted.contains(actor)) ||
+            (request.method == 'GET' && access.muted.contains(access.host))) {
+          return await _respond(request, 403);
+        }
+      }
       if (path == '/api/userdb/sync') {
         if (request.method != 'POST') {
           await _respond(request, HttpStatus.methodNotAllowed);
           return;
         }
-        await _postUserDbSync(request);
+        await _postUserDbSync(request, actor);
         return;
       }
       if (path == '/api/clipboard/image') {
@@ -173,7 +270,16 @@ class ClipboardSyncServer {
     }
   }
 
-  Future<void> _postUserDbSync(HttpRequest request) async {
+  bool valid(HttpRequest request, String actor) {
+    final token = mesh?.grant(actor);
+    return token != null &&
+        rust.verifyClipboardBasicAuth(
+          request.headers.value(HttpHeaders.authorizationHeader) ?? '',
+          token,
+        );
+  }
+
+  Future<void> _postUserDbSync(HttpRequest request, String? actor) async {
     final handler = onUserDbSync;
     if (handler == null) {
       await _respond(request, HttpStatus.notImplemented);
@@ -198,7 +304,25 @@ class ClipboardSyncServer {
       await _respond(request, HttpStatus.badRequest);
       return;
     }
+    final access = mesh;
+    if (access != null && actor != null) {
+      if (!valid(request, actor) ||
+          !access.active(actor) ||
+          incoming['device_id'] != actor ||
+          (incoming['is_hub'] == true &&
+              (access.owner != actor || incoming['hub_device_id'] != actor))) {
+        return await _respond(request, 403);
+      }
+      if (access.muted.contains(actor)) incoming = {'device_id': actor};
+    }
     final (status, payload) = await handler(incoming);
+    if (access != null &&
+        actor != null &&
+        (!valid(request, actor) ||
+            !access.active(actor) ||
+            access.muted.contains(access.host))) {
+      return await _respond(request, 403);
+    }
     await _respond(
       request,
       status,
@@ -419,7 +543,10 @@ class ClipboardSyncServer {
     try {
       final text = await store.readText();
       if (!_servableText(text)) return '';
-      final profileJson = rust.createClipboardProfile(text!, source: 'ZIME-Hub');
+      final profileJson = rust.createClipboardProfile(
+        text!,
+        source: 'ZIME-Hub',
+      );
       if (profileJson == null) return '';
       final profile = jsonDecode(profileJson) as Map<String, dynamic>;
       return profile['hash']?.toString() ?? '';
@@ -471,6 +598,7 @@ class ClipboardSyncServer {
     List<int>? bodyBytes,
   }) async {
     final response = request.response;
+    if (bodyBytes != null) response.contentLength = bodyBytes.length;
     response.statusCode = status;
     headers.forEach(response.headers.set);
     if (bodyBytes != null) {

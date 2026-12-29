@@ -198,7 +198,7 @@ public enum OnlineAIServices {
                     "format": "wav"
                 ]
             ]]
-            let hotwords = RimeEngine.shared.topPersonalHotwords(limit: 80)
+            let hotwords = VoiceMemory.live.ranked(limit: 80)
             let hotwordHint = hotwords.isEmpty ? "" : "\n参考用户个人常用词库（若发音相近请优先采用这些准确词形）：\(hotwords.joined(separator: "、"))"
             if lowerModel.contains("omni") {
                 let instruction: String
@@ -248,7 +248,7 @@ public enum OnlineAIServices {
             if !isDeepSeekAsr {
                 if !trimmedModel.isEmpty { appendField("model", trimmedModel) }
                 appendField("language", "zh")
-                let hotwords = RimeEngine.shared.topPersonalHotwords(limit: 60)
+                let hotwords = VoiceMemory.live.ranked(limit: 60)
                 if !hotwords.isEmpty {
                     appendField("prompt", "常用专有名词：\(hotwords.joined(separator: "，"))")
                 }
@@ -336,7 +336,7 @@ public enum OnlineAIServices {
         req.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
 
-        let hotwords = RimeEngine.shared.topPersonalHotwords(limit: 80)
+        let hotwords = VoiceMemory.live.ranked(limit: 80)
         let systemPrompt = hotwords.isEmpty
             ? style.systemPrompt
             : style.systemPrompt + "\n参考用户个人词库（若发现同音或近音错别字，结合上下文优先修正为这些准确词条）：\(hotwords.joined(separator: "、"))"

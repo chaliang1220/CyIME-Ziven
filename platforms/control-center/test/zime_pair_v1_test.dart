@@ -3,7 +3,10 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zime_control_center/core/clipboard_sync_server.dart';
+import 'package:zime_control_center/core/lan_peer_sync_client.dart';
 import 'package:zime_control_center/core/localsend_client.dart';
+import 'package:zime_control_center/core/native_preferences.dart';
+import 'package:zime_control_center/core/zime_rust_ffi.dart';
 
 class _MemClipboardStore extends ClipboardTextStore {
   String? _text;
@@ -279,6 +282,122 @@ void main() {
     } finally {
       await peerA.dispose();
       await peerB.dispose();
+    }
+  });
+
+  test('LanPeerSyncClient roundtrips ai_config and unlocks voiceOnDeviceOnly for online ASR', () {
+    final tmp = Directory.systemTemp.createTempSync('zime_ai_sync_test');
+    try {
+      final macPrefs = NativePreferences(
+        localConfigPath: '${tmp.path}/mac_prefs.json',
+      );
+      final winPrefs = NativePreferences(
+        localConfigPath: '${tmp.path}/win_prefs.json',
+      );
+
+      macPrefs.writeBool('zime.ai.onlineAsrEnabled', true);
+      macPrefs.writeString('zime.ai.onlineAsrBaseURL', 'https://api.siliconflow.cn/v1');
+      macPrefs.writeString('zime.ai.onlineAsrApiKey', 'sk-asr-test-123');
+      macPrefs.writeString('zime.ai.onlineAsrModel', 'FunAudioLLM/SenseVoiceSmall');
+      macPrefs.writeBool('zime.ai.polishEnabled', true);
+      macPrefs.writeString('zime.ai.apiBaseURL', 'https://api.deepseek.com/v1');
+      macPrefs.writeString('zime.ai.apiKey', 'sk-ai-test-456');
+      macPrefs.writeString('zime.ai.model', 'deepseek-chat');
+      macPrefs.writeString('zime.ai.polishStyle', 'formal');
+
+      // Windows starts with default voiceOnDeviceOnly=true and empty keys
+      winPrefs.writeBool('zime.multimodal.voiceOnDeviceOnly', true);
+
+      final macPayload = LanPeerSyncClient.buildLocalUserDbPayload(
+        userDir: tmp.path,
+        rust: ZimeRustCore.instance,
+        deviceId: 'mac-hub-01',
+        deviceName: 'MacHub',
+        platform: 'macos',
+        isHub: true,
+        nativePrefs: macPrefs,
+      );
+      final wireAi = macPayload['ai_config'] as Map<String, dynamic>?;
+      expect(wireAi, isNotNull);
+      expect(wireAi!['asr_enabled'], isTrue);
+      expect(wireAi['asr_api_key'], 'sk-asr-test-123');
+      expect(wireAi['ai_enabled'], isTrue);
+      expect(wireAi['ai_api_key'], 'sk-ai-test-456');
+      expect(wireAi['ai_style'], 'formal');
+
+      final merged = LanPeerSyncClient.mergeRemoteUserDbPayload(
+        userDir: tmp.path,
+        rust: ZimeRustCore.instance,
+        myDeviceId: 'win-follower-01',
+        incoming: macPayload,
+        nativePrefs: winPrefs,
+        localIsHub: false,
+      );
+      expect(merged.aiConfigUpdated, isTrue);
+
+      final synced = winPrefs.readAllSync(const [
+        'zime.ai.onlineAsrEnabled',
+        'zime.ai.onlineAsrBaseURL',
+        'zime.ai.onlineAsrApiKey',
+        'zime.ai.onlineAsrModel',
+        'zime.ai.polishEnabled',
+        'zime.ai.apiBaseURL',
+        'zime.ai.apiKey',
+        'zime.ai.model',
+        'zime.ai.polishStyle',
+        'zime.multimodal.voiceOnDeviceOnly',
+      ]);
+      expect(synced['zime.ai.onlineAsrEnabled'], isTrue);
+      expect(synced['zime.ai.onlineAsrBaseURL'], 'https://api.siliconflow.cn/v1');
+      expect(synced['zime.ai.onlineAsrApiKey'], 'sk-asr-test-123');
+      expect(synced['zime.ai.onlineAsrModel'], 'FunAudioLLM/SenseVoiceSmall');
+      expect(synced['zime.ai.polishEnabled'], isTrue);
+      expect(synced['zime.ai.apiBaseURL'], 'https://api.deepseek.com/v1');
+      expect(synced['zime.ai.apiKey'], 'sk-ai-test-456');
+      expect(synced['zime.ai.model'], 'deepseek-chat');
+      expect(synced['zime.ai.polishStyle'], 'formal');
+      expect(synced['zime.multimodal.voiceOnDeviceOnly'], isFalse);
+
+      // Re-merging identical payload should report aiConfigUpdated == false
+      final mergedAgain = LanPeerSyncClient.mergeRemoteUserDbPayload(
+        userDir: tmp.path,
+        rust: ZimeRustCore.instance,
+        myDeviceId: 'win-follower-01',
+        incoming: macPayload,
+        nativePrefs: winPrefs,
+        localIsHub: false,
+      );
+      expect(mergedAgain.aiConfigUpdated, isFalse);
+
+      // Hub updating model & toggling polish off overwrites follower
+      macPrefs.writeString('zime.ai.model', 'deepseek-reasoner');
+      macPrefs.writeBool('zime.ai.polishEnabled', false);
+      final updatedPayload = LanPeerSyncClient.buildLocalUserDbPayload(
+        userDir: tmp.path,
+        rust: ZimeRustCore.instance,
+        deviceId: 'mac-hub-01',
+        deviceName: 'MacHub',
+        platform: 'macos',
+        isHub: true,
+        nativePrefs: macPrefs,
+      );
+      final mergedUpdate = LanPeerSyncClient.mergeRemoteUserDbPayload(
+        userDir: tmp.path,
+        rust: ZimeRustCore.instance,
+        myDeviceId: 'win-follower-01',
+        incoming: updatedPayload,
+        nativePrefs: winPrefs,
+        localIsHub: false,
+      );
+      expect(mergedUpdate.aiConfigUpdated, isTrue);
+      final syncedAfter = winPrefs.readAllSync(const [
+        'zime.ai.model',
+        'zime.ai.polishEnabled',
+      ]);
+      expect(syncedAfter['zime.ai.model'], 'deepseek-reasoner');
+      expect(syncedAfter['zime.ai.polishEnabled'], isFalse);
+    } finally {
+      tmp.deleteSync(recursive: true);
     }
   });
 }

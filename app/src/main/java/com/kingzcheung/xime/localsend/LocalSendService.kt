@@ -487,7 +487,7 @@ object LocalSendService {
         if (zs != null &&
             zs.syncPort > 0 &&
             myMesh.isNotEmpty() &&
-            myCode.length >= 16 &&
+            !myCode.startsWith("zm2-") && myCode.length >= 16 &&
             zs.meshId == myMesh &&
             LanUserDbSync.connectionState.value == LanUserDbSync.ConnectionState.OFFLINE
         ) {

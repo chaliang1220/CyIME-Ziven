@@ -515,6 +515,11 @@ class _ClipboardSyncSettingsPageState extends State<ClipboardSyncSettingsPage>
       badge = '正在同步';
       headline = '正在与电脑双向合并数据…';
       subline = '正在同步剪贴板、词库记忆与输入统计';
+    } else if (data.blocked && state == 'ONLINE') {
+      accent = tokens.amber;
+      badge = '暂停';
+      headline = '主节点已暂停本机';
+      subline = '保留配对，等待主节点恢复';
     } else if (state == 'CHECKING') {
       accent = cs.primary;
       badge = '检测中';
@@ -524,12 +529,12 @@ class _ClipboardSyncSettingsPageState extends State<ClipboardSyncSettingsPage>
       accent = tokens.success;
       badge = '在线 · 已连接';
       headline = '已连接到电脑同步服务';
-      subline = '同一 Wi-Fi 下自动同步剪贴板、词库记忆与输入统计';
+      subline = data.muted ? '已暂停分享，仅接收局域网数据' : '同一 Wi-Fi 下自动同步剪贴板、词库记忆与输入统计';
     } else if (state == 'AUTH_ERROR') {
       accent = cs.error;
       badge = '配对码失效';
-      headline = '电脑配对码已变更';
-      subline = '请在电脑端重新打开二维码并点击下方「扫码重连」';
+      headline = '局域网授权已失效';
+      subline = '请扫描附近电脑，点击「一键配对」，在电脑上重新批准。';
     } else if (data.endpoint != null) {
       accent = tokens.amber;
       badge = '已配对 · 未连通';
@@ -801,10 +806,8 @@ class _ClipboardSyncSettingsPageState extends State<ClipboardSyncSettingsPage>
           SizedBox(
             width: double.infinity,
             child: FilledButton.icon(
-              onPressed: () => _run(
-                widget.host.localSendScan,
-                failureMessage: '扫描附近电脑失败',
-              ),
+              onPressed: () =>
+                  _run(widget.host.localSendScan, failureMessage: '扫描附近电脑失败'),
               icon: const Icon(Icons.radar_rounded, size: 18),
               label: const Text('扫描附近 ZIME 电脑（免扫码）'),
             ),
@@ -833,40 +836,65 @@ class _ClipboardSyncSettingsPageState extends State<ClipboardSyncSettingsPage>
   }
 
   bool _isSameMesh(ClipboardSyncData data, LocalSendPeerData host) =>
+      !data.managed && host.deviceModel != 'macOS' &&
       data.localSendMeshId.isNotEmpty &&
       host.zimeSyncMeshId.isNotEmpty &&
       host.zimeSyncMeshId == data.localSendMeshId;
 
   List<Widget> _buildNearbyDesktopSection(ClipboardSyncData data) {
     final cs = Theme.of(context).colorScheme;
-    final tokens = RheinmetallTokens.of(context);
     final pairing = data.localSendLanPairing;
     final hosts = data.localSendPeers.where((p) => p.isZimeSyncHost).toList();
     final isConnected = data.connectionState == 'ONLINE';
-    final sameMeshHosts = hosts.where((h) => _isSameMesh(data, h)).toList();
+    final current = hosts.where((h) => _isHostConnected(data, h)).firstOrNull;
     final otherHosts = hosts.where((h) => !_isHostConnected(data, h)).toList();
-    final widgets = <Widget>[];
-    if (sameMeshHosts.isNotEmpty) {
-      widgets.add(
-        Padding(
-          padding: const EdgeInsets.only(bottom: 8),
-          child: Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Icon(Icons.hub_rounded, size: 15, color: tokens.success),
-              Text(
-                '同网已组网电脑：',
-                style: TextStyle(fontSize: 11.5, color: cs.onSurfaceVariant),
+    final widgets = <Widget>[
+      if (data.managed && data.isHub)
+        MeshTopology(
+          mobile: true,
+          nodes: [
+            for (final f in data.followers)
+              (
+                name: f.name,
+                mobile: f.platform.toLowerCase() == 'android',
+                link: data.pausedMember(f.id)
+                    ? MeshLink.paused
+                    : data.mutedMember(f.id)
+                    ? MeshLink.muted
+                    : f.id == data.mesh['host'] && isConnected
+                    ? MeshLink.direct
+                    : MeshLink.mesh,
               ),
-              for (final h in sameMeshHosts)
-                RheinmetallStatusTag(label: '${h.alias} (${h.deviceModel})'),
-            ],
-          ),
+          ],
+          actionFor: (i) => _memberMenu(data, data.followers[i]),
+        )
+      else
+        MeshTopology(
+          mobile: true,
+          nodes: [
+            if (current != null || (data.endpoint?.isNotEmpty ?? false))
+              (
+                name: current?.alias ?? '已配对电脑',
+                mobile: false,
+                link: data.blocked
+                    ? MeshLink.paused
+                    : data.muted && isConnected
+                    ? MeshLink.muted
+                    : isConnected
+                    ? MeshLink.direct
+                    : MeshLink.offline,
+              ),
+            for (final host in otherHosts.where((h) => _isSameMesh(data, h)))
+              (name: host.alias, mobile: false, link: MeshLink.mesh),
+          ],
         ),
-      );
-    }
+      if (data.managed && !data.isHub)
+        MeshSelfActions(
+          paused: data.blocked,
+          muted: data.muted,
+          command: _meshCommand,
+        ),
+    ];
     if (pairing != null) {
       final code = pairing.code.length == 6
           ? '${pairing.code.substring(0, 3)} ${pairing.code.substring(3)}'
@@ -904,7 +932,8 @@ class _ClipboardSyncSettingsPageState extends State<ClipboardSyncSettingsPage>
                     ),
                   ),
                   TextButton(
-                    onPressed: () => unawaited(widget.host.localSendCancelPairing()),
+                    onPressed: () =>
+                        unawaited(widget.host.localSendCancelPairing()),
                     child: const Text('取消', style: TextStyle(fontSize: 12)),
                   ),
                 ],
@@ -1039,9 +1068,9 @@ class _ClipboardSyncSettingsPageState extends State<ClipboardSyncSettingsPage>
                     onPressed: pairing?.status == 'pending'
                         ? null
                         : () => _run(
-                              () => widget.host.localSendPairPeer(host),
-                              failureMessage: '发起免扫码配对失败',
-                            ),
+                            () => widget.host.localSendPairPeer(host),
+                            failureMessage: '发起免扫码配对失败',
+                          ),
                     child: Text(
                       isConnected ? '切换配对' : '一键配对',
                       style: const TextStyle(fontSize: 12),
@@ -1059,6 +1088,20 @@ class _ClipboardSyncSettingsPageState extends State<ClipboardSyncSettingsPage>
 
   String _hostOf(String endpoint) =>
       endpoint.replaceFirst(RegExp(r'^https?://'), '');
+
+  Future<void> _meshCommand(String action, String id) => _run(
+    () => widget.host.meshCommand(action, id),
+    failureMessage: '无法更新设备授权',
+  );
+
+  Widget _memberMenu(ClipboardSyncData data, SyncFollowerData f) =>
+      MeshMemberMenu(
+        id: f.id,
+        name: f.name,
+        paused: data.pausedMember(f.id),
+        host: data.mesh['host'] == f.id,
+        command: _meshCommand,
+      );
 
   Widget _buildNodeRoleCard(ClipboardSyncData data) {
     final cs = Theme.of(context).colorScheme;
@@ -1087,15 +1130,16 @@ class _ClipboardSyncSettingsPageState extends State<ClipboardSyncSettingsPage>
           ),
         ),
         const SizedBox(height: 10),
-        RheinmetallSegmented<bool>(
-          values: const [false, true],
-          selected: data.isHub,
-          labelOf: (value) => value ? '根服务器（主节点）' : '跟随节点',
-          onSelected: (value) => _run(
-            () => widget.host.setLanHub(value),
-            failureMessage: '保存失败，请重试',
+        if (!data.managed)
+          RheinmetallSegmented<bool>(
+            values: const [false, true],
+            selected: data.isHub,
+            labelOf: (value) => value ? '根服务器（主节点）' : '跟随节点',
+            onSelected: (value) => _run(
+              () => widget.host.setLanHub(value),
+              failureMessage: '保存失败，请重试',
+            ),
           ),
-        ),
         const SizedBox(height: 10),
         Text(
           description,
@@ -1163,6 +1207,11 @@ class _ClipboardSyncSettingsPageState extends State<ClipboardSyncSettingsPage>
               color: cs.onSurfaceVariant,
             ),
           ),
+          if (data.managed)
+            const Text(
+              '局域网授权不影响 WebDAV 和手动快传。',
+              style: TextStyle(fontSize: 12),
+            ),
           if (data.followers.isEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 6),
@@ -1172,8 +1221,7 @@ class _ClipboardSyncSettingsPageState extends State<ClipboardSyncSettingsPage>
               ),
             )
           else
-            for (final follower in data.followers)
-              _buildFollowerRow(follower),
+            for (final follower in data.followers) _buildFollowerRow(follower),
         ],
         if (data.kickedDevices.isNotEmpty) ...[
           const SizedBox(height: 12),
@@ -1185,8 +1233,7 @@ class _ClipboardSyncSettingsPageState extends State<ClipboardSyncSettingsPage>
               color: cs.onSurfaceVariant,
             ),
           ),
-          for (final id in data.kickedDevices)
-            _buildKickedDeviceRow(id),
+          for (final id in data.kickedDevices) _buildKickedDeviceRow(id),
         ],
       ],
     );
@@ -1243,20 +1290,23 @@ class _ClipboardSyncSettingsPageState extends State<ClipboardSyncSettingsPage>
             ),
           ),
           const SizedBox(width: 8),
-          OutlinedButton(
-            key: ValueKey('kick-follower-${follower.id}'),
-            onPressed: () => _run(
-              () => widget.host.kickLanFollower(follower.id),
-              failureMessage: '移出失败，请重试',
+          if (_data?.managed == true)
+            _memberMenu(_data!, follower)
+          else
+            OutlinedButton(
+              key: ValueKey('kick-follower-${follower.id}'),
+              onPressed: () => _run(
+                () => widget.host.kickLanFollower(follower.id),
+                failureMessage: '移出失败，请重试',
+              ),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: cs.error,
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                minimumSize: const Size(0, 30),
+                visualDensity: VisualDensity.compact,
+              ),
+              child: const Text('移出', style: TextStyle(fontSize: 11.5)),
             ),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: cs.error,
-              padding: const EdgeInsets.symmetric(horizontal: 10),
-              minimumSize: const Size(0, 30),
-              visualDensity: VisualDensity.compact,
-            ),
-            child: const Text('移出', style: TextStyle(fontSize: 11.5)),
-          ),
         ],
       ),
     );

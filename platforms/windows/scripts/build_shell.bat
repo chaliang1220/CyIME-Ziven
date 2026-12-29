@@ -44,7 +44,7 @@ cl /nologo /utf-8 /std:c++17 /EHsc /MT /O2 /DNOMINMAX /DUNICODE /D_UNICODE /D_WI
   server\stats_recorder.cpp server\rime_patcher.cpp server\engine_host.cpp server\control_server.cpp ^
   server\pipe_server.cpp server\skin_assets.cpp server\candidate_window.cpp server\mode_toast.cpp server\tray_icon.cpp server\server_main.cpp ^
   "%OBJ%\tsf\zime_tsf.res" ^
-  /link /SUBSYSTEM:WINDOWS ole32.lib user32.lib gdi32.lib gdiplus.lib msimg32.lib advapi32.lib shell32.lib shlwapi.lib crypt32.lib ws2_32.lib bcrypt.lib uuid.lib
+  /link /SUBSYSTEM:WINDOWS ole32.lib user32.lib gdi32.lib gdiplus.lib d2d1.lib dwrite.lib windowscodecs.lib msimg32.lib advapi32.lib shell32.lib shlwapi.lib crypt32.lib ws2_32.lib bcrypt.lib uuid.lib
 if errorlevel 1 goto :fail
 
 echo [shell] building zime_tsf.dll (thin shim)

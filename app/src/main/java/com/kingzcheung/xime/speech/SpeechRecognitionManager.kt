@@ -56,6 +56,7 @@ class SpeechRecognitionManager(
         private const val STOP_TAIL_MS = 300L
     }
 
+    internal val voiceAlreadyPolished: Boolean get() = backend?.resultAlreadyPolished == true
     @Volatile private var backend: AsrBackend? = null
     @Volatile private var backendConfiguration: String? = null
     private fun selectedBackendConfiguration(): String =

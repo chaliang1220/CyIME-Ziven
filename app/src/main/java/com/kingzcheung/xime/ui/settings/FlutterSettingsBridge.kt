@@ -67,6 +67,8 @@ import com.kingzcheung.xime.settings.PerformanceCosts
 import com.kingzcheung.xime.settings.VibrationStrength
 import com.kingzcheung.xime.settings.KeysConfigHelper
 import com.kingzcheung.xime.settings.LanUserDbSync
+import com.kingzcheung.xime.settings.VoiceMemory
+import com.kingzcheung.xime.clipboard.sync.MacLanReconnect
 import com.kingzcheung.xime.settings.LanClipboardImageSync
 import com.kingzcheung.xime.settings.MemoryStats
 import com.kingzcheung.xime.settings.MemoryStats.withVoice
@@ -278,6 +280,7 @@ internal class FlutterSettingsBridge(
     private var phraseImportMessage: String? = null
     @Volatile
     private var clipboardSyncPageActive = false
+    private var lanHeartbeat: Job? = null
     @Volatile
     private var storageClearing = false
     private val portablePlans = mutableMapOf<String, PortableBackup.Plan>()
@@ -1193,6 +1196,17 @@ internal class FlutterSettingsBridge(
                     SettingsPreferences.setSttOtherAudio(activity, VoiceOtherAudio.fromId(modeId))
                 }
             }
+            "voiceMemory" -> scope.launch {
+                runCatching {
+                    val cmd = org.json.JSONObject(call.arguments as Map<*,*>)
+                    require(cmd.optString("op") in listOf("status","toggle","correct"))
+                    withContext(Dispatchers.IO) {
+                        val view = VoiceMemory.command(activity,cmd)
+                        VoiceMemory.refresh(activity,cmd.optString("op") != "status")
+                        view.toString()
+                    }
+                }.fold({result.success(it)},{result.error("VOICE_MEMORY",it.message,null)})
+            }
             "setSpeechCorrectionsText" -> {
                 val text = call.argument<String>("text")
                 if (text == null) {
@@ -1784,9 +1798,24 @@ internal class FlutterSettingsBridge(
                     clipboardSyncPageActive = true
                     runCatching { WindowsDevices.enterSettings() }
                     runCatching { LocalSendService.start(activity) }
-                    scope.launch {
-                        withContext(Dispatchers.IO) {
-                            runCatching { LanUserDbSync.probeConnection(activity) }
+                    lanHeartbeat = scope.launch {
+                        var tick = 0
+                        while (clipboardSyncPageActive) {
+                            if (activity.hasWindowFocus()) {
+                                if (tick % 3 == 0 && LocalSendService.isRunning.value) {
+                                    LocalSendService.scanNearby(activity)
+                                    VoiceMemory.refresh(activity)
+                                }
+                                withContext(Dispatchers.IO) {
+                                    val connection = LanUserDbSync.probeConnection(activity, silent = tick > 0)
+                                    if (connection == LanUserDbSync.ConnectionState.ONLINE &&
+                                        LocalSendService.currentPairingCode(activity).startsWith("zm2-")) {
+                                        runCatching { MacLanReconnect.meshCommand(activity, "status") }
+                                    }
+                                }
+                                tick++
+                            }
+                            delay(2_000L)
                         }
                     }
                 }
@@ -1795,6 +1824,8 @@ internal class FlutterSettingsBridge(
             "leaveClipboardSyncPage" -> {
                 if (clipboardSyncPageActive) {
                     clipboardSyncPageActive = false
+                    lanHeartbeat?.cancel()
+                    lanHeartbeat = null
                     runCatching { WindowsDevices.leaveSettings() }
                     runCatching { DeviceHost.closeOffer() }
                 }
@@ -1836,6 +1867,16 @@ internal class FlutterSettingsBridge(
                 HistoryClipboardManager.getInstance(activity)
                     .setHistoryLimits(ClipboardHistoryLimits(maxCount, keepDays))
                 result.success(null)
+            }
+            "meshCommand" -> scope.launch {
+                val action = call.argument<String>("action").orEmpty()
+                val target = call.argument<String>("id").orEmpty()
+                runCatching {
+                    withContext(Dispatchers.IO) {
+                        MacLanReconnect.meshCommand(activity, action, target)
+                        if (action == "leave") LanUserDbSync.probeConnection(activity)
+                    }
+                }.fold({ result.success(null) }, { result.error("MESH", it.message, null) })
             }
             "setLanHub" -> {
                 val isHub = call.argument<Boolean>("isHub")
@@ -2072,6 +2113,7 @@ internal class FlutterSettingsBridge(
                     runCatching {
                         val app = activity.applicationContext as Application
                         com.kingzcheung.xime.clipboard.sync.MacLanReconnect.savePairing(app, serverUrl, pairingCode)
+                        if (pairingCode.startsWith("zm2-")) LanUserDbSync.setIsHub(app, false)
                         NetworkPolicy.extractHttpHost(serverUrl)?.let { host ->
                             SettingsPreferences.authorizePluginHost(activity, pluginId, host)
                         }
@@ -2094,7 +2136,7 @@ internal class FlutterSettingsBridge(
                 val ip = call.argument<String>("ip").orEmpty().trim()
                 val syncPort = call.argument<Number>("zimeSyncPort")?.toInt() ?: 18740
                 val code = LocalSendService.currentPairingCode(activity)
-                if (ip.isEmpty() || syncPort <= 0 || code.length < 16) {
+                if (ip.isEmpty() || syncPort <= 0 || code.length < 16 || code.startsWith("zm2-")) {
                     result.error("UNAVAILABLE", "当前尚未加入局域网组网或目标端口无效", null)
                     return
                 }
@@ -3564,6 +3606,8 @@ internal class FlutterSettingsBridge(
                         "lastSeen" to follower.last_seen,
                     )
                 },
+                "managed" to (endpoint?.second?.startsWith("zm2-") == true),
+                "meshState" to MacLanReconnect.meshState(activity).toString(),
                 "kickedDevices" to LanUserDbSync.kickedDevices(activity),
                 "kicked" to LanUserDbSync.isKicked(activity),
                 "peerCount" to peerCount,
@@ -3588,7 +3632,9 @@ internal class FlutterSettingsBridge(
                 "running" to LocalSendService.isRunning.value,
                 "status" to LocalSendService.status.value,
                 "meshId" to LocalSendService.currentMeshId(activity),
-                "peers" to LocalSendService.peers.value.map { peer ->
+                "peers" to LocalSendService.peers.value.filter {
+                    System.currentTimeMillis() - it.lastSeenMs < 20_000L
+                }.map { peer ->
                     mapOf(
                         "fingerprint" to peer.fingerprint,
                         "alias" to peer.alias,

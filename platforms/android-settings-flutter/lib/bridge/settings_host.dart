@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:flutter/services.dart';
 
 import '../models/about_settings.dart';
@@ -145,6 +146,8 @@ abstract class SettingsHost {
   Future<int> clipboardHistoryRemoved(int maxCount, int keepDays);
 
   Future<void> setClipboardHistoryLimits(int maxCount, int keepDays);
+
+  Future<void> meshCommand(String action, String id);
 
   Future<void> setLanHub(bool isHub);
 
@@ -471,6 +474,7 @@ abstract class SettingsHost {
 
   Future<SpeechSettingsData> setSpeechOtherAudio(String modeId);
 
+  Future<Map<String,dynamic>> voiceMemory(Map<String,dynamic> command);
   Future<SpeechSettingsData> setSpeechCorrectionsText(String text);
 
   Future<SpeechSettingsData> selectSpeechModelChoice(
@@ -1034,6 +1038,10 @@ class MethodChannelSettingsHost implements SettingsHost {
       'keepDays': keepDays,
     });
   }
+
+  @override
+  Future<void> meshCommand(String action, String id) =>
+      _channel.invokeMethod<void>('meshCommand', {'action': action, 'id': id});
 
   @override
   Future<void> setLanHub(bool isHub) {
@@ -1927,6 +1935,12 @@ class MethodChannelSettingsHost implements SettingsHost {
   @override
   Future<SpeechSettingsData> setSpeechOtherAudio(String modeId) =>
       _speechMutation('setSpeechOtherAudio', {'modeId': modeId});
+
+  @override
+  Future<Map<String,dynamic>> voiceMemory(Map<String,dynamic> command) async {
+    final raw = await _channel.invokeMethod<String>('voiceMemory',command);
+    return jsonDecode(raw!) as Map<String,dynamic>;
+  }
 
   @override
   Future<SpeechSettingsData> setSpeechCorrectionsText(String text) =>

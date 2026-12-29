@@ -299,3 +299,17 @@ pub unsafe extern "C" fn zime_sync_envelope_decode_b64(
     };
     to_c_string(result.to_string())
 }
+
+#[no_mangle]
+pub unsafe extern "C" fn zime_voice_memory(
+    state: *const c_char,
+    command: *const c_char,
+) -> *mut c_char {
+    let (Some(state), Some(command)) = (from_c_str(state), from_c_str(command)) else {
+        return ptr::null_mut();
+    };
+    to_c_string(
+        crate::voice_memory::run(state, command)
+            .unwrap_or_else(|e| serde_json::json!({"error":e}).to_string()),
+    )
+}

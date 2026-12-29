@@ -13,6 +13,10 @@ import 'core/clipboard_history.dart';
 import 'core/clipboard_sync_server.dart';
 import 'core/console_settings.dart';
 import 'core/desktop_shell.dart';
+import 'core/windows_memory.dart';
+import 'core/windows_mesh.dart';
+import 'widgets/windows_dictation.dart';
+import 'widgets/windows_rewrite.dart';
 import 'core/dictionary_repository.dart';
 import 'core/mac_dictionary_service.dart';
 import 'widgets/mac_about.dart';
@@ -180,6 +184,185 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
   late LocalSendHubClient _localSend;
   ClipboardSyncServer? _clipboardServer;
   LanPeerSyncClient? _lanPeerClient;
+  WindowsRewrite get _rewriteService=>WindowsRewrite(_aiUrlCtrl.text.trim(),_aiKeyCtrl.text.trim(),_aiModelCtrl.text.trim(),_aiPolishStyle);
+  late final _windowsHost=WindowsMesh(_userDir,widget.settings.syncDeviceId,
+    ()=>widget.settings.syncDeviceName,changed:(){
+      _clipboardServer?.resetSubscriptions();
+      if(mounted)setState(()=>_updateWindowsHost(true));
+    });
+
+  void _updateWindowsHost(bool changed){
+    final host=_windowsHost;
+    _meshOwner=host.owner==host.host?'':host.owner;
+    _meshGrants=host.ids;
+    _meshPaused=host.paused;
+    _meshMuted=host.muted;
+    _meshOnline=_clipboardServer?.isRunning==true?host.online:{};
+    if(changed||host.ids.isNotEmpty){
+      _syncFollowers=host.members.map(SyncFollowerInfo.fromMap).whereType<SyncFollowerInfo>().toList();
+      _syncLastHubName=_syncFollowers.where((f)=>f.id==host.owner).firstOrNull?.name??'';
+      _syncRole=_meshOwner.isEmpty?'hub':'follower';
+      if(changed){
+        widget.settings.syncDeviceRole=_syncRole;
+        widget.settings.save(_userDir);
+      }
+    }
+  }
+  late final _windowsMemory = WindowsMemory(_userDir);
+  Timer? _voiceTimer;
+  bool _shortcutAvailable = false;
+  Future<void> _configureVoiceShortcut() async {
+    if (!Platform.isWindows || Platform.environment.containsKey('FLUTTER_TEST')) {
+      return;
+    }
+    final enabled =
+        _onlineAsrEnabled &&
+        !_voiceOnDeviceOnly &&
+        _asrKeyCtrl.text.trim().isNotEmpty;
+    final registered = await DesktopShell.channel.invokeMethod<bool>(
+      'voiceShortcut',
+      enabled,
+    );
+    if (mounted) setState(() => _shortcutAvailable = registered == true);
+  }
+
+  ValueNotifier<bool>? _stopVoice;
+
+  Future<void> _exchangeVoice() async {
+    try {
+      await _lanPeerClient?.exchangeMemory();
+    } catch (_) {
+      // Retry on the next tick. Local learning survives an offline peer.
+    }
+  }
+
+  Future<void> _dictate(bool target) async {
+    if (_stopVoice != null) {
+      _stopVoice!.value = !_stopVoice!.value;
+      return;
+    }
+    if (!_onlineAsrEnabled ||
+        _voiceOnDeviceOnly ||
+        _asrKeyCtrl.text.trim().isEmpty) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('请开启在线语音、填写密钥并关闭强制本地离线识别')));
+      return;
+    }
+    final stop = _stopVoice = ValueNotifier(false);
+    try {
+      await showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => WindowsDictation(
+          memory: _windowsMemory,
+          polish:_aiPolishEnabled?_rewriteService:null,
+          url: _asrUrlCtrl.text.trim().replaceFirst(RegExp(r'/+$'), ''),
+          apiKey: _asrKeyCtrl.text.trim(),
+          model: _asrModelCtrl.text.trim(),
+          target: target,
+          stop: stop,
+          onLearn: () => unawaited(_exchangeVoice()),
+        ),
+      );
+    } finally {
+      _stopVoice = null;
+      await DesktopShell.channel.invokeMethod<void>('voiceFinished');
+    }
+  }
+
+  Widget _windowsMeshCard(LanPeerSyncClient client) {
+    final mesh = client.mesh;
+    final owner = mesh['owner'] == client.myDeviceId;
+    final members = owner
+        ? (mesh['members'] as List).cast<Map>()
+        : <Map>[
+            {'name': client.peerName, 'id': client.peerDeviceId},
+          ];
+    final paused = mesh['paused'] as List? ?? [];
+    final muted = mesh['muted'] as List? ?? [];
+    Future<void> action(String op, String id) async {
+      try {
+        await client.meshAction(op, id);
+        if (!mounted || client != _lanPeerClient) return;
+        if (op == 'leave' || client.mesh['removed'] == true) {
+          _disconnectPairedLanPeer();
+        }
+      } catch (_) {
+        if (op=='leave'&&mounted&&!client.isOnline&&client==_lanPeerClient){
+          _disconnectPairedLanPeer();
+          return;
+        }
+        if (mounted) {
+          ScaffoldMessenger.of(context)
+              .showSnackBar(const SnackBar(content: Text('操作失败，请检查连接和节点权限')));
+        }
+      }
+    }
+
+    return RheinmetallCard(
+      title: '根服务器与从节点',
+      code: 'MODULE // AUTHORITY',
+      trailing: RheinmetallStatusTag(
+        label: mesh.isEmpty
+            ? '连接中'
+            : owner
+            ? '主节点'
+            : '从节点',
+      ),
+      children: [
+        Text(
+          '${client.myDeviceId} · ${client.statusText}',
+          style: const TextStyle(fontFamily: 'monospace', fontSize: 11.5),
+        ),
+        const SizedBox(height: 10),
+        if (!owner && mesh.isEmpty)
+          const Padding(
+            padding: EdgeInsets.only(bottom: 10),
+            child: Text(
+              '正在核对授权。旧版共享配对已停用，若授权已被撤销，请断开后重新配对。',
+              style: TextStyle(fontSize: 12),
+            ),
+          ),
+        MeshTopology(
+          nodes: [
+            for (final m in members)
+              (
+                name: m['name'].toString(),
+                mobile:
+                    m['platform'] == 'Android' || m['platform'] == 'android',
+                link: client.paused || paused.contains(m['id'])
+                    ? MeshLink.paused
+                    : !client.isOnline ||
+                          (m['lastSeen'] is int &&
+                              DateTime.now().millisecondsSinceEpoch -
+                                      m['lastSeen'] >
+                                  90000)
+                    ? MeshLink.offline
+                    : client.muted || muted.contains(m['id'])
+                    ? MeshLink.muted
+                    : MeshLink.direct,
+              ),
+          ],
+          actionFor: owner
+              ? (i) => MeshMemberMenu(
+                  id: members[i]['id'],
+                  name: members[i]['name'],
+                  paused: paused.contains(members[i]['id']),
+                  host: members[i]['id'] == mesh['host'],
+                  command: action,
+                )
+              : null,
+        ),
+        if (!owner && mesh.isNotEmpty)
+          MeshSelfActions(
+            paused: client.paused,
+            muted: client.muted,
+            command: action,
+          ),
+      ],
+    );
+  }
   String _clipboardServerStatus = '';
   bool _pairingInProgress = false;
   String _outgoingPairCode = '';
@@ -292,6 +475,9 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
   String _syncLastHubName = '';
   String _syncAsrCompatibility = '';
   bool _syncKicked = false;
+  Set<String> _meshGrants = {}, _meshPaused = {}, _meshMuted = {}, _meshOnline = {};
+  String _meshOwner = '';
+  String _meshSnapshot = '';
   int _syncRoleChangedAt = 0;
   List<SyncFollowerInfo> _syncFollowers = const [];
   List<String> _syncKickedDevices = const [];
@@ -466,10 +652,23 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
         ? ZimeControlClient(userDir: _userDir)
         : null;
     _loadData();
+    if(Platform.isWindows){
+      _updateWindowsHost(false);
+      _syncStatusTimer=Timer.periodic(const Duration(seconds:4),(_){
+        if(mounted&&_meshGrants.isNotEmpty)setState(()=>_updateWindowsHost(false));
+      });
+    }
     _initLocalSend();
     _refreshLanIP();
     if (!Platform.isMacOS) unawaited(_applyClipboardSyncServer());
     _restorePairedLanPeer();
+    if(Platform.isWindows){
+      DesktopShell.channel.setMethodCallHandler((call)async{
+        if(call.method=='voice'&&mounted)unawaited(_dictate(call.arguments==true));
+      });
+      unawaited(_configureVoiceShortcut());
+      _voiceTimer=Timer.periodic(const Duration(seconds:60),(_)=>unawaited(_exchangeVoice()));
+    }
     if (_zimeControl != null &&
         !Platform.environment.containsKey('FLUTTER_TEST')) {
       unawaited(_refreshNativeSyncStatus());
@@ -628,7 +827,8 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
 
   Future<void> _applyClipboardSyncServer() async {
     if (Platform.isMacOS) return;
-    final enabled = _clipboardSyncEnabled;
+    final enabled = _clipboardSyncEnabled &&
+        !(Platform.isWindows && widget.settings.pairedLanPeerCode.startsWith('zm2-'));
     final port = _clipboardSyncPort;
     final code = widget.settings.syncPairingCode.trim();
     final existing = _clipboardServer;
@@ -663,6 +863,8 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
     _clipboardServer = null;
     if (existing != null) await existing.stop();
     final server = ClipboardSyncServer(
+      mesh:Platform.isWindows?_windowsHost:null,
+      memory:Platform.isWindows?_windowsMemory:null,
       store: _HubClipboardStore(),
       config: ClipboardSyncConfig(
         port: port,
@@ -675,11 +877,16 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
         if (remoteDevId.isNotEmpty) {
           _recordNetworkedPeerId(remoteDevId);
         }
+        final localIsHub = Platform.isWindows
+            ? _windowsHost.owner == _windowsHost.host
+            : _syncRole == 'hub';
         final merged = LanPeerSyncClient.mergeRemoteUserDbPayload(
           userDir: _userDir,
           rust: _rust,
           myDeviceId: widget.settings.syncDeviceId,
           incoming: incoming,
+          nativePrefs: _native,
+          localIsHub: localIsHub,
         );
         if (merged.phrasesAdded > 0) {
           unawaited(ZimeNativeBridge.redeployRime());
@@ -687,7 +894,17 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
         if (mounted) {
           setState(() {
             _loadData();
+            if (merged.aiConfigUpdated) {
+              _refreshMultimodalUiFromNativePrefs();
+            }
           });
+        }
+        if (merged.aiConfigUpdated) {
+          if (Platform.isWindows) {
+            unawaited(_configureVoiceShortcut());
+          } else if (Platform.isMacOS) {
+            unawaited(_applyNativeSyncConfig());
+          }
         }
         final response = LanPeerSyncClient.buildLocalUserDbPayload(
           userDir: _userDir,
@@ -697,8 +914,15 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
               ? widget.settings.syncDeviceName.trim()
               : widget.settings.localSendAlias,
           platform: Platform.isWindows ? 'windows' : Platform.operatingSystem,
-          isHub: _syncRole == 'hub',
+          isHub: localIsHub,
+          nativePrefs: _native,
         );
+        if(Platform.isWindows){
+          final wire=incoming['voice_memory'];
+          final view=await _windowsMemory.request(wire is String && wire.isNotEmpty?
+            {'op':'merge','wire':wire}:{'op':'status'});
+          if(view['enabled']==true)response['voice_memory']=view['wire'];
+        }
         return (200, response);
       },
       rust: _rust,
@@ -800,7 +1024,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
     _appSwitchRules = decodeAppSwitchRules(_nativePrefs[appSwitchRulesKey]);
     _appSwitchFeedback = '';
     _clipboardSyncEnabled = _readNativeBool('zime.sync.enabled', false) ||
-        widget.settings.knownNetworkedPeerIds.isNotEmpty;
+        (!Platform.isWindows&&widget.settings.knownNetworkedPeerIds.isNotEmpty);
     final port = _readNativeInt('zime.sync.port', 18740);
     _clipboardSyncPort = (port >= 1024 && port <= 65535) ? port : 18740;
     _clipboardPortCtrl.text = _clipboardSyncPort.toString();
@@ -878,6 +1102,33 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
     _learnedWords = loadLearnedWords(_userDir);
   }
 
+  void _refreshMultimodalUiFromNativePrefs() {
+    if (!_native.isSupported) return;
+    _nativePrefs = _native.readAllSync(_nativePrefKeys);
+    _voiceOnDeviceOnly = _readNativeBool(
+      'zime.multimodal.voiceOnDeviceOnly',
+      true,
+    );
+    _onlineAsrEnabled = _readNativeBool('zime.ai.onlineAsrEnabled', false);
+    _asrUrlCtrl.text = _readNativeString(
+      'zime.ai.onlineAsrBaseURL',
+      'https://api.siliconflow.cn/v1',
+    );
+    _asrKeyCtrl.text = _readNativeString('zime.ai.onlineAsrApiKey', '');
+    _asrModelCtrl.text = _readNativeString(
+      'zime.ai.onlineAsrModel',
+      'FunAudioLLM/SenseVoiceSmall',
+    );
+    _aiPolishEnabled = _readNativeBool('zime.ai.polishEnabled', false);
+    _aiUrlCtrl.text = _readNativeString(
+      'zime.ai.apiBaseURL',
+      'https://api.deepseek.com/v1',
+    );
+    _aiKeyCtrl.text = _readNativeString('zime.ai.apiKey', '');
+    _aiModelCtrl.text = _readNativeString('zime.ai.model', 'deepseek-chat');
+    _aiPolishStyle = _readNativeString('zime.ai.polishStyle', 'smooth');
+  }
+
   void _ensureSyncIdentity() {
     var changed = false;
     if (widget.settings.syncDeviceId.trim().isEmpty) {
@@ -920,9 +1171,14 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
         syncPort: _clipboardSyncPort,
         syncEnabled: _clipboardSyncEnabled,
         role: _syncRole,
-        pairingCode: _activePairingCode,
+        pairingCode: Platform.isWindows ? '' : _activePairingCode,
         hasMesh: _hasActiveMesh(),
       ),
+      issueGrant:Platform.isWindows?(req){
+        if(_lanPeerClient!=null||_clipboardServer?.isRunning!=true)return null;
+        try{return _windowsHost.issue(req.fromDeviceId,req.fromAlias,req.fromPlatform);}
+        catch(_){return null;}
+      }:null,
       onEnsureSyncServerEnabled: () async {
         if (!_clipboardSyncEnabled) {
           _clipboardSyncEnabled = true;
@@ -996,6 +1252,11 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
     final url = widget.settings.pairedLanPeerUrl.trim();
     final code = widget.settings.pairedLanPeerCode.trim();
     if (url.isEmpty || code.length < 16) return;
+    if(Platform.isWindows&&!code.startsWith('zm2-')){
+      _lanPairFeedbackOk=false;
+      _lanPairFeedback='已升级为独立授权，请重新扫描并配对。原有词库保留。';
+      return;
+    }
     _startLanPeerClient(
       peerId: widget.settings.pairedLanPeerId,
       peerName: widget.settings.pairedLanPeerName.isNotEmpty
@@ -1016,6 +1277,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
   }) {
     _lanPeerClient?.stop(notify: false);
     final client = LanPeerSyncClient(
+      memory:Platform.isWindows?_windowsMemory:null,
       clipboard: _HubClipboardStore(),
       rust: _rust,
       userDir: _userDir,
@@ -1029,23 +1291,52 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
               ? 'windows'
               : Platform.operatingSystem,
       isHubProvider: () => _syncRole == 'hub',
+      nativePrefs: _native,
+      autoSyncUserDbOnConnect: true,
       peerDeviceId: peerId,
       peerName: peerName,
       peerUrl: peerUrl,
       pairingCode: pairingCode,
       peerPlatform: peerPlatform,
       onStatusChanged: () {
-        if (mounted) setState(() {});
+        if (mounted) {
+          setState(() {
+            final peer = _lanPeerClient;
+            if (Platform.isWindows &&
+                peer != null &&
+                peer.managed &&
+                peer.mesh.isNotEmpty) {
+              final role =
+                  peer.mesh['owner'] == peer.myDeviceId ? 'hub' : 'follower';
+              if (_syncRole != role) {
+                _syncRole = role;
+                widget.settings.syncDeviceRole = role;
+                widget.settings.save(_userDir);
+              }
+            }
+          });
+        }
       },
       onDataMerged: () {
-        if (mounted) setState(_loadData);
+        if (mounted) {
+          setState(() {
+            _loadData();
+            _refreshMultimodalUiFromNativePrefs();
+          });
+        }
+        if (Platform.isWindows) {
+          unawaited(_configureVoiceShortcut());
+        } else if (Platform.isMacOS) {
+          unawaited(_applyNativeSyncConfig());
+        }
       },
     );
     _lanPeerClient = client;
     client.start();
+    if(Platform.isWindows && client.managed)unawaited(_applyClipboardSyncServer());
   }
 
-  String get _myMeshId => computeZimeMeshId(_activePairingCode);
+  String get _myMeshId => Platform.isMacOS || Platform.isWindows ? '' : computeZimeMeshId(_activePairingCode);
 
   bool _hasActiveMesh() =>
       _lanPeerClient != null ||
@@ -1055,7 +1346,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
 
   Future<void> _adoptMeshPairingCode(String newCode) async {
     final trimmed = newCode.trim();
-    if (trimmed.length < 16) return;
+    if (trimmed.length < 16 || trimmed.startsWith('zm2-') || _lanPeerClient?.managed==true) return;
     if (widget.settings.syncPairingCode.trim() == trimmed &&
         _generatedPairingCode == trimmed) {
       return;
@@ -1108,7 +1399,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
       }
     }
     // Transitive auto-mesh: if A-B and A-C share the same meshId, B and C auto-link without pairing!
-    if (autoConnectCandidate != null &&
+    if (_lanPeerClient?.managed!=true && autoConnectCandidate != null &&
         widget.autoStartLocalSend &&
         _activePairingCode.length >= 16) {
       final client = _lanPeerClient;
@@ -1146,6 +1437,10 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
 
   Future<void> _startZeroQrPairing(DiscoveredLocalSendPeer peer) async {
     if (_pairingInProgress) return;
+    if(Platform.isWindows&&(_meshGrants.isNotEmpty||_lanPeerClient!=null)){
+      setState((){_lanPairFeedback='已有组网，请先退出当前 Mesh，或在本机批准其他设备加入。';_lanPairFeedbackOk=false;});
+      return;
+    }
     final hadMeshBefore = _hasActiveMesh();
     setState(() {
       _pairingInProgress = true;
@@ -1174,8 +1469,11 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
           }
         },
       );
+      if(Platform.isWindows&&!grant.pairingCode.startsWith('zm2-'))throw StateError('请先升级对方的独立授权服务');
       var effectiveCode = grant.pairingCode;
-      if (hadMeshBefore && !grant.hasMesh && _activePairingCode.length >= 16) {
+      // Never adopt an individual grant as the local server's shared secret.
+      final individual = grant.pairingCode.startsWith('zm2-');
+      if (!individual && hadMeshBefore && !grant.hasMesh && _activePairingCode.length >= 16) {
         final adopted = await _localSend.adoptPeerMeshKey(
           peer,
           currentPairingCode: grant.pairingCode,
@@ -1186,7 +1484,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
         } else {
           await _adoptMeshPairingCode(grant.pairingCode);
         }
-      } else {
+      } else if (!individual) {
         await _adoptMeshPairingCode(grant.pairingCode);
       }
       _recordNetworkedPeerId(grant.deviceId);
@@ -1256,6 +1554,14 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
   }
 
   bool _isPeerAlreadyNetworked(DiscoveredLocalSendPeer peer) {
+    if (Platform.isWindows) {
+      return _meshGrants.contains(peer.zimeSync?.deviceId) ||
+          (_lanPeerClient != null &&
+              peer.zimeSync?.deviceId == _lanPeerClient!.peerDeviceId);
+    }
+    if (Platform.isMacOS && peer.deviceType == 'mobile') {
+      return _meshGrants.contains(peer.zimeSync?.deviceId);
+    }
     final peerMesh = peer.zimeSync?.meshId.trim() ?? '';
     final myMesh = _myMeshId;
     if (peerMesh.isNotEmpty && myMesh.isNotEmpty && peerMesh == myMesh) {
@@ -1279,6 +1585,10 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
     final oldId = widget.settings.pairedLanPeerId.trim();
     _lanPeerClient?.stop(notify: false);
     _lanPeerClient = null;
+    if(Platform.isWindows){
+      _syncRole='hub';
+      widget.settings.syncDeviceRole=_syncRole;
+    }
     if (oldId.isNotEmpty) {
       widget.settings.knownNetworkedPeerIds.remove(oldId);
     }
@@ -1289,6 +1599,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
       ..pairedLanPeerCode = ''
       ..pairedLanPeerPlatform = '';
     widget.settings.save(_userDir);
+    if(Platform.isWindows)unawaited(_applyClipboardSyncServer());
     setState(() {
       _lanPairFeedbackOk = true;
       _lanPairFeedback = '已断开与对端电脑的局域网直连配对';
@@ -1297,6 +1608,8 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
 
   @override
   void dispose() {
+    _voiceTimer?.cancel();
+    if(Platform.isWindows) DesktopShell.channel.setMethodCallHandler(null);
     _syncStatusTimer?.cancel();
     _lanPeerClient?.stop(notify: false);
     _lanPeerClient = null;
@@ -4169,6 +4482,8 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
   void _applyNativeSyncStatus(Object? raw) {
     if (!mounted || raw is! Map) return;
     final map = Map<String, dynamic>.from(raw);
+    Set<String> ids(String key) => (map[key] as List?)?.whereType<String>().toSet() ?? {};
+    final meshSnapshot = ['meshOwner','meshGrants','meshPaused','meshMuted','meshOnline'].map((k)=>map[k]).join('|');
     final rawRole = map['deviceRole'];
     final rawLastHub = map['lastHubName'];
     final rawChangedAt = map['roleChangedAt'];
@@ -4192,6 +4507,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
     final kicked = map['kicked'] == true;
     final roleChanged = role != null && !_syncRoleEdited && _syncRole != role;
     final changed =
+        meshSnapshot != _meshSnapshot ||
         roleChanged ||
         _syncLastHubName != lastHubName ||
         _syncAsrCompatibility != asrCompatibility ||
@@ -4211,6 +4527,12 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
       _syncAsrCompatibility = asrCompatibility;
       _syncRoleChangedAt = changedAt;
       _syncKicked = kicked;
+      _meshSnapshot = meshSnapshot;
+      _meshOwner = map['meshOwner'] as String? ?? '';
+      _meshGrants = ids('meshGrants');
+      _meshPaused = ids('meshPaused');
+      _meshMuted = ids('meshMuted');
+      _meshOnline = ids('meshOnline');
       _syncFollowers = followers;
       _syncKickedDevices = kickedDevices;
     });
@@ -4399,8 +4721,43 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
     });
   }
 
+  Future<void> _meshCommand(String action, String id) async {
+    try {
+      if(Platform.isWindows){
+        final host=_windowsHost;
+        if(host.command(host.host,action,id)==null)throw StateError('节点权限已改变');
+        if(action=='leave'){
+          _clipboardSyncEnabled=false;
+          _native.writeBool('zime.sync.enabled',false);
+          await _applyClipboardSyncServer();
+        }
+        return;
+      }
+      final control = _zimeControl;
+      if (control == null) throw StateError('未连接 Mac 输入法');
+      final response = await control.request('sync.mesh', fields: {'action': action, 'id': id});
+      if (!mounted) return;
+      if (response['ok'] == false) throw StateError(response['error'].toString());
+      _applyNativeSyncStatus(response['status']);
+      if (action == 'leave') {
+        _disconnectPairedLanPeer();
+        setState(() => _clipboardSyncEnabled = false);
+      }
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('操作失败：$error')));
+    }
+  }
+
+  Widget _meshMenu(SyncFollowerInfo f) => MeshMemberMenu(
+    id: f.id, name: f.name, paused: _meshPaused.contains(f.id), command: _meshCommand,
+  );
+
   Widget _buildNodeRoleCard(ColorScheme cs) {
-    final isHub = _syncRole == 'hub';
+    final peer=_lanPeerClient;
+    if(Platform.isWindows&&peer!=null&&peer.managed)return _windowsMeshCard(peer);
+    final isHub = _meshGrants.isNotEmpty ? _meshOwner.isEmpty : _syncRole == 'hub';
+    final members = _syncFollowers.where((f) => _meshGrants.contains(f.id)).toList();
+    final me = widget.settings.syncDeviceId;
     final description = isHub
         ? '根服务器全局唯一。本机作为根服务器时，短语、固定与屏蔽名单、细胞词库与英文开关以本机为准，同步后整表覆盖所有从节点；若其他设备被设为根服务器，本机同步时会自动降为从节点。'
         : '根服务器全局唯一。同步时以主节点词库配置整表覆盖本机；若本机被设为根服务器，其他根节点会在同步后自动降为从节点。';
@@ -4421,44 +4778,37 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
           style: TextStyle(fontFamily: 'monospace', fontSize: 11.5),
         ),
         const SizedBox(height: 10),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            if (isHub)
-              FilledButton.icon(
-                key: const ValueKey('node-role-hub'),
-                onPressed: null,
-                icon: const Icon(Icons.dns_rounded, size: 15),
-                label: const Text('当前：主节点（根服务器）', style: TextStyle(fontSize: 12)),
-              )
-            else
-              OutlinedButton.icon(
-                key: const ValueKey('node-role-hub'),
-                onPressed: _syncBusy ? null : () => _switchNodeRole('hub'),
-                icon: const Icon(Icons.dns_outlined, size: 15),
-                label: const Text('设为主节点（根服务器）', style: TextStyle(fontSize: 12)),
-              ),
-            if (!isHub)
-              FilledButton.icon(
-                key: const ValueKey('node-role-follower'),
-                onPressed: null,
-                icon: const Icon(Icons.devices_rounded, size: 15),
-                label: const Text('当前：从节点（跟随主节点）', style: TextStyle(fontSize: 12)),
-              )
-            else
-              OutlinedButton.icon(
-                key: const ValueKey('node-role-follower'),
-                onPressed: _syncBusy ? null : () => _switchNodeRole('follower'),
-                icon: const Icon(Icons.devices_other_rounded, size: 15),
-                label: const Text('设为从节点（跟随主节点）', style: TextStyle(fontSize: 12)),
-              ),
-          ],
-        ),
-        const SizedBox(height: 10),
+        if (_meshGrants.isNotEmpty) ...[
+          MeshTopology(
+            nodes: [
+              for (final f in members)
+                (
+                  name: f.id == _meshOwner ? '${f.name} · 主节点' : f.name,
+                  mobile: f.platform.toLowerCase() == 'android',
+                  link: _meshPaused.contains(f.id) || _meshPaused.contains(me)
+                      ? MeshLink.paused
+                      : !_meshOnline.contains(f.id) ? MeshLink.offline
+                      : _meshMuted.contains(f.id) || _meshMuted.contains(me)
+                      ? MeshLink.muted : MeshLink.direct,
+                ),
+            ],
+            actionFor: isHub ? (i) => _meshMenu(members[i]) : null,
+          ),
+          if (!isHub)
+            MeshSelfActions(paused: _meshPaused.contains(me), muted: _meshMuted.contains(me), host: true, command: _meshCommand)
+          else
+            const Text('局域网设备独立授权 · WebDAV 和手动快传独立运行',style:TextStyle(fontSize:12)),
+        ] else
+          Padding(
+            padding: const EdgeInsets.only(bottom: 4),
+            child: Text(
+              '尚未授权局域网设备。在下方局域网配对批准后，可直接在拓扑中暂停、恢复、移交主节点或移出设备。',
+              style: TextStyle(fontSize: 12, color: cs.onSurface),
+            ),
+          ),
+        const SizedBox(height: 8),
         Text(
-          description,
+          _meshGrants.isNotEmpty ? (isHub ? '通过设备菜单暂停同步、移交管理权或移出设备。' : '主节点可暂停本机。管理权移交回本机后可批准新设备。') : description,
           style: TextStyle(
             fontSize: 11.5,
             height: 1.4,
@@ -4568,7 +4918,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
     final known = follower;
     final platform = _syncPlatformLabel(known.platform);
     final seen = _formatFollowerSeen(known.lastSeen);
-    final meta = [if (platform.isNotEmpty) platform, '最近同步 $seen'].join(' · ');
+    final meta = [if (platform.isNotEmpty) platform, if (Platform.isMacOS && !_meshGrants.contains(known.id)) '局域网需重新配对', '最近同步 $seen'].join(' · ');
     return Container(
       key: ValueKey('mac-follower-row-${known.id}'),
       margin: const EdgeInsets.only(top: 8),
@@ -4613,6 +4963,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
             ),
           ),
           const SizedBox(width: 8),
+          if (_meshGrants.contains(known.id)) _meshMenu(known) else
           OutlinedButton(
             key: ValueKey('mac-kick-follower-${known.id}'),
             onPressed: () => _kickSyncFollower(known),
@@ -4765,7 +5116,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
               overview.exists ? overview.syncDir : '${overview.syncDir}（尚未创建）',
             ),
             const SizedBox(height: 14),
-            Row(
+            if (!Platform.isMacOS && !Platform.isWindows) Row(
               children: [
                 Expanded(
                   child: Container(
@@ -5299,7 +5650,14 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
             const SizedBox(height: 12),
             Row(
               children: [
-                Expanded(child: roleDropdown),
+                Expanded(
+                  child: (_meshGrants.isNotEmpty || _lanPeerClient?.managed == true)
+                      ? Text(
+                          _syncRole == 'hub' ? '节点角色 · 主节点' : '节点角色 · 从节点',
+                          style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                        )
+                      : roleDropdown,
+                ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Container(
@@ -5724,9 +6082,12 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
             _syncConfigRevision,
           );
           if (_native.isSupported) {
-            _nativePrefs = _native.readAllSync(_nativePrefKeys);
+            _refreshMultimodalUiFromNativePrefs();
           }
         });
+        if (Platform.isWindows) {
+          unawaited(_configureVoiceShortcut());
+        }
       } catch (e) {
         if (!mounted) return;
         setState(() {
@@ -5755,9 +6116,12 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
       }
       _loadData();
       if (_native.isSupported) {
-        _nativePrefs = _native.readAllSync(_nativePrefKeys);
+        _refreshMultimodalUiFromNativePrefs();
       }
     });
+    if (Platform.isWindows) {
+      unawaited(_configureVoiceShortcut());
+    }
   }
 
   // ---------------------------------------------------------------------------
@@ -6466,7 +6830,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
               : '多模态、在线语音与 AI 润色（写回本机配置）',
           children: [
             Text(
-              '长按语音输入 / 多模态动作',
+              Platform.isWindows ? '在线听写与截屏识字' : '长按语音输入 / 多模态动作',
               style: TextStyle(
                 fontSize: 11.5,
                 fontWeight: FontWeight.w600,
@@ -6508,6 +6872,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                       onChanged: (v) => setState(() => _voiceHoldKey = v),
                     ),
                   ),
+                if (!Platform.isWindows)
                 SizedBox(
                   width: 250,
                   child: Material(
@@ -6539,6 +6904,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
               Padding(
                 padding: const EdgeInsets.only(top: 6),
                 child: Text(
+                  Platform.isWindows?(_shortcutAvailable?'Ctrl + Alt + Shift + V 开始或结束在线听写，校对后确认上屏。音频和常用词提示会发给所选服务。':'启用在线语音、填写密钥并关闭强制本地离线识别，保存后可使用 Ctrl + Alt + Shift + V。若快捷键被占用，可点击在线听写。音频和常用词提示会发给所选服务。'):
                   '长按触发按键由各平台输入法后端决定；这里保存语音识别、AI 润色与本地识别偏好。',
                   style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
                 ),
@@ -6557,6 +6923,13 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                     icon: const Icon(Icons.mic_rounded, size: 15),
                     label: const Text('打开语音输入', style: TextStyle(fontSize: 12)),
                   ),
+                  VoiceMemoryButton(request: (command) async {
+                    final response = await _zimeControl!.request(
+                      'voice.memory', fields: {'command': command},
+                    );
+                    if (response['ok'] != true) throw StateError(response['error'].toString());
+                    return Map<String, dynamic>.from(response['memory'] as Map);
+                  }),
                   OutlinedButton.icon(
                     onPressed: _triggerNativeAction(
                       ZimeNativeBridge.openTextRewriteHud,
@@ -6582,21 +6955,50 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                 ],
               )
             else if (Platform.isWindows) ...[
-              FilledButton.icon(
-                onPressed: _ocrRunning ? null : _runWindowsOcr,
-                icon: _ocrRunning
-                    ? const SizedBox(
-                        width: 14,
-                        height: 14,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.document_scanner_rounded, size: 15),
-                label: Text(
-                  _ocrRunning ? '正在识别…' : '截屏识字 (OCR)',
-                  style: const TextStyle(fontSize: 12),
-                ),
+              Wrap(
+                spacing: 12,
+                runSpacing: 10,
+                children: [
+                  FilledButton.icon(
+                    onPressed: () => _dictate(false),
+                    icon: const Icon(Icons.mic_rounded, size: 15),
+                    label: const Text('在线听写', style: TextStyle(fontSize: 12)),
+                  ),
+                  VoiceMemoryButton(
+                    request: (command) async {
+                      final view = await _windowsMemory.request(command);
+                      if (command['op'] != 'status') unawaited(_exchangeVoice());
+                      return view;
+                    },
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: () => showDialog<void>(
+                      context: context,
+                      builder: (_) => RewriteDialog(service: _rewriteService),
+                    ),
+                    icon: const Icon(Icons.auto_awesome_rounded, size: 15),
+                    label: const Text(
+                      '打开 AI 改写浮窗',
+                      style: TextStyle(fontSize: 12),
+                    ),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: _ocrRunning ? null : _runWindowsOcr,
+                    icon: _ocrRunning
+                        ? const SizedBox(
+                            width: 14,
+                            height: 14,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.document_scanner_rounded, size: 15),
+                    label: Text(
+                      _ocrRunning ? '正在识别…' : '截屏识字 (OCR)',
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                  ),
+                ],
               ),
-              _actionNote('截屏时 Hub 会暂时隐藏；识别结果可在弹窗复制，直接上屏与语音动作由输入法后端提供。'),
+              _actionNote('截屏时 Hub 会暂时隐藏，识别结果可在弹窗复制。'),
             ] else
               _actionNote('截屏识字与语音输入等系统动作暂未在 Linux 提供；当前平台保存同一套接口与识别偏好。'),
             const Divider(height: 32),
@@ -6669,7 +7071,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                 contentPadding: const EdgeInsets.symmetric(vertical: 10),
                 dense: true,
                 title: const Text(
-                  '语音识别后自动 AI 去口水词、加标点并润色',
+                  '语音识别后发送至 AI 去口水词、加标点并润色',
                   style: TextStyle(fontSize: 12.5),
                 ),
                 value: _aiPolishEnabled,
@@ -7608,6 +8010,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
       _native.writeString('zime.ai.polishStyle', _aiPolishStyle),
     ];
     final ok = results.every((e) => e);
+    if (ok) unawaited(_configureVoiceShortcut());
     if (ok) unawaited(ZimeNativeBridge.notifyPreferencesChanged());
     setState(() {
       _nativePrefs = _native.readAllSync(_nativePrefKeys);
@@ -7736,13 +8139,13 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
           ),
           const SizedBox(width: 8),
           FilledButton.icon(
-            onPressed: () {
-              _recordNetworkedPeerId(req.fromDeviceId);
+            onPressed: _meshOwner.isNotEmpty || (Platform.isWindows&&_lanPeerClient!=null) ? null : () {
+              if(!Platform.isWindows)_recordNetworkedPeerId(req.fromDeviceId);
               unawaited(_localSend.approvePairing(req.requestId));
               setState(() {});
             },
             icon: const Icon(Icons.check_rounded, size: 15),
-            label: const Text('同意配对', style: TextStyle(fontSize: 12)),
+            label: Text(_meshOwner.isNotEmpty ? '请先交还管理权' : '同意配对', style: const TextStyle(fontSize: 12)),
           ),
         ],
       ),
@@ -7787,6 +8190,26 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
               label: const Text('扫描附近设备', style: TextStyle(fontSize: 12)),
             ),
       children: [
+        if (_meshGrants.isEmpty && client?.managed != true) MeshTopology(nodes: [
+          if (client != null)
+            (
+              name: client.peerName,
+              mobile: false,
+              link: client.isOnline ? MeshLink.direct : MeshLink.offline,
+            ),
+          for (final peer in networkedPeers)
+            if (client == null ||
+                (peer.ip != Uri.tryParse(client.peerUrl)?.host &&
+                    (widget.settings.pairedLanPeerId.isEmpty ||
+                        peer.zimeSync?.deviceId != widget.settings.pairedLanPeerId)))
+              (
+                name: peer.alias,
+                mobile: peer.deviceType == 'mobile',
+                link: _myMeshId.isNotEmpty && peer.zimeSync?.meshId == _myMeshId
+                    ? MeshLink.mesh
+                    : MeshLink.known,
+              ),
+        ]),
         if (!hasActiveMesh) ...[
           Text(
             '复用 LocalSend 组播自动发现同一 Wi-Fi 下的 Mac、Windows 与 Android 设备。点「一键配对」并在对方屏幕上核对 6 位确认码点「同意」，即可免扫码直连同步剪贴板、短语与输入统计。',
@@ -7861,6 +8284,7 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
                       icon: const Icon(Icons.refresh_rounded, size: 15),
                       label: const Text('检测连接', style: TextStyle(fontSize: 12)),
                     ),
+                    if(!client.managed||!client.isOnline)
                     OutlinedButton.icon(
                       onPressed: _disconnectPairedLanPeer,
                       icon: const Icon(Icons.link_off_rounded, size: 15),
@@ -7872,25 +8296,6 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
             ),
           ),
           const SizedBox(height: 12),
-        ],
-        if (hasActiveMesh && networkedPeers.isNotEmpty) ...[
-          Wrap(
-            spacing: 8,
-            runSpacing: 6,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Icon(Icons.check_circle_rounded, size: 15, color: tokens.success),
-              Text(
-                '当前局域网已组网在线：',
-                style: TextStyle(fontSize: 11.5, color: cs.onSurfaceVariant),
-              ),
-              for (final peer in networkedPeers)
-                RheinmetallStatusTag(
-                  label: '${peer.alias} (${peer.deviceModel})',
-                ),
-            ],
-          ),
-          const SizedBox(height: 10),
         ],
         if (_pairingInProgress && _outgoingPairCode.isNotEmpty) ...[
           Container(
@@ -8062,7 +8467,9 @@ class _ControlCenterShellState extends State<ControlCenterShell> {
         const SizedBox(height: 8),
         Row(
           children: [
-            TextButton.icon(
+            if (Platform.isMacOS || Platform.isWindows)
+              const Expanded(child: Text('请在手机或电脑上扫描附近设备，核对确认码后授权。旧共享码已停用。',style:TextStyle(fontSize:12)))
+            else TextButton.icon(
               onPressed: () => setState(() => _showFallbackQr = !_showFallbackQr),
               icon: Icon(
                 _showFallbackQr ? Icons.expand_less_rounded : Icons.qr_code_2_rounded,
